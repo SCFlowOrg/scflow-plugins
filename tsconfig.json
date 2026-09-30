@@ -15,7 +15,7 @@
     "paths": {
       // The ONLY shell contract a plugin may import. There is deliberately no
       // mapping for other @app/* modules: shell internals are out of reach.
-      "@app/kernel/plugin-api": ["./packages/plugin-api/dist/index.d.ts", "./types/plugin-api-fallback.d.ts"],
+      "@app/kernel/plugin-api": ["./packages/plugin-api/dist/index.d.ts", "./types/plugin-api-fallback"],
       "*": ["./packages/*/index.ts", "./packages/*"]
     }
   }
