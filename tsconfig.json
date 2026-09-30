@@ -12,12 +12,11 @@
     "skipLibCheck": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "baseUrl": ".",
     "paths": {
       // The ONLY shell contract a plugin may import. There is deliberately no
       // mapping for other @app/* modules: shell internals are out of reach.
-      "@app/kernel/plugin-api": ["packages/plugin-api/dist/index.d.ts"],
-      "*": ["packages/*/index.ts", "packages/*"]
+      "@app/kernel/plugin-api": ["./packages/plugin-api/dist/index.d.ts"],
+      "*": ["./packages/*/index.ts", "./packages/*"]
     }
   }
 }
