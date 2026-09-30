@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun run tools/studio/serve.ts",
     "build": "bun run tools/plugins/cli.ts build",
-    "build:dev": "bun run tools/plugins/cli.ts build && bun run scripts/build-dist.ts",
+    "build:dev": "bun run tools/plugins/cli.ts build && bun run ./scripts/build-dist.ts",
     "plugin:build": "bun run tools/plugins/cli.ts build",
     "plugin:watch": "bun run tools/plugins/cli.ts watch",
     "plugin:new": "bun run tools/plugins/cli.ts new",
