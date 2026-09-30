@@ -1,3 +1,4 @@
 node_modules/
 # Generated plugin bundles (rebuilt by `bun run dev` / `bun run build`)
 public/plugins/
+dist

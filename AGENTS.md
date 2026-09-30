@@ -48,3 +48,4 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - `bun run check` — typecheck. `bun run test` — unit tests.
 
 - Typecheck falls back to `types/plugin-api-fallback.d.ts` when `packages/plugin-api/dist` is missing — keeps the preview check green on checkouts without generated types.
+- `build:dev` builds plugins then `scripts/build-dist.ts` copies shell/ + public/plugins/ + studio.json into dist/ — Lovable deploys dist/.
