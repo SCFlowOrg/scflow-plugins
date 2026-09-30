@@ -4,7 +4,7 @@
  */
 export interface SliceHandle<T> {
   get(): T;
-  set(next: T | ((prev: T) => T)): void;
+  set(next: Partial<T> | ((prev: T) => Partial<T>)): void;
   [key: string]: any;
 }
 
