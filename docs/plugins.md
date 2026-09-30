@@ -1,0 +1,1258 @@
+# Writing a plugin
+
+A plugin is a JavaScript module with a default export. It can be bundled with
+the app (`src/plugins/*`) or loaded at runtime from a URL or a local file — both
+use exactly the same API.
+
+```js
+export default {
+  id: "my-plugin",
+  name: "My plugin",
+  version: "1.0.0",
+  description: "What it does",
+
+  setup(ctx) {
+    // Own persisted state + model data (namespaced to this plugin)
+    const slice = ctx.slice({ items: [] });
+
+    // Declare the data shape (shown in the Registry panel)
+    ctx.defineModel({ id: "item", fields: { id: "string", label: "string" } });
+
+    // The only place state may change
+    ctx.registerHandler("my-plugin/item.add", ({ payload }) => {
+      slice.set((prev) => ({ items: [...prev.items, payload] }));
+    });
+
+    // A named action, optional shortcut, shown in the command palette
+    ctx.registerCommand({
+      id: "my-plugin.add",
+      title: "My plugin: Add item",
+      shortcut: "mod+i",
+      event: "my-plugin/item.add",
+      payload: { id: "1", label: "Hello" },
+    });
+
+    // UI into a surface: topBar | leftSidebar | rightPanel | bottomPanel | statusBar
+    ctx.contribute({
+      id: "panel",
+      surface: "leftSidebar",
+      title: "My panel",
+      order: 20,
+      component: () => {
+        const { items } = slice.use();               // subscribe to own slice
+        return items.length + " items";
+      },
+    });
+
+    // A document view that work-area tabs can open
+    ctx.registerView({ id: "editor", component: ({ params }) => null });
+
+    // Replace a platform capability, e.g. a different file load/save
+    ctx.provideService({
+      files: {
+        openTextFile: async () => ({ name: "demo.txt", contents: "from a plugin" }),
+        saveTextFile: async () => ({ name: "demo.txt" }),
+      },
+    });
+
+    // Observe without changing state
+    ctx.on("shell/ready", (event) => console.log(event.payload));
+  },
+
+  dispose() {
+    // clean up timers, listeners you created yourself
+  },
+};
+```
+
+## Shell UI components (index)
+
+The shell provides the UI; a plugin declares what it wants. This is only an
+index — each component is documented in its own section, which stays the single
+source of truth.
+
+| `ctx.ui.*`    | Declarative form in `ui.json` | What it is                                     | Section                                          |
+| ------------- | ----------------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| `Toolbar`     | `toolbars` + `placements`     | Command bar (global, per tab, per panel)       | [Menus, toolbars and command placements](#menus-toolbars-and-command-placements) |
+| `ContextMenu` | `menus` (`contextMenu`)       | Right-click menu bound to a context            | [Menus, toolbars and command placements](#menus-toolbars-and-command-placements) |
+| `Tree`        | `panel.tree`                  | Reactive tree fed by a slice path              | [Trees, lists and declarative panels](#trees-lists-and-declarative-panels) |
+| `List`        | `panel.list`                  | Backward-compatible one-level tree alias       | [Trees, lists and declarative panels](#trees-lists-and-declarative-panels) |
+| `Table`       | `panel.table` / view tables   | Typed columns using registered value types     | [Tables](#tables)                                |
+| `Graph`       | `panel.graph` / view graphs   | Positioned nodes, directed edges and swimlanes | [Graphs](#graphs)                                |
+| `Form`        | `panel.form`                  | Property editor for the current selection      | [Property panels](#property-panels)              |
+
+Menus in the top bar, settings forms and value editors are rendered by the
+shell too, from declarations only — see [Settings](#settings) and
+[Value types](#value-types).
+
+## Flow
+
+
+```text
+UI action -> ctx.emit(event) -> handler -> (model change) -> slice.set -> UI refresh
+```
+
+UI never writes state directly. It emits an event; a handler decides what
+happens. Every event is visible live in the Events panel.
+
+## Transactions
+
+A **primary** event is one that carries an origin: `{ origin: "ui" }` for a user
+action (later, `"macro"`). The bus opens a *transaction* on a primary event and
+keeps it open for every event that cascades from it, including `async` handlers.
+
+While a transaction is open:
+
+- store writes are buffered — handlers see them via `slice.get()`, but no
+  component re-renders yet;
+- on success everything is published in one refresh;
+- on failure everything is dropped, so the UI never shows a partial state.
+
+Always pass `{ origin: "ui" }` when you emit from your own UI:
+
+```js
+onClick: () => ctx.emit("notes/document.select", { docId }, { origin: "ui" }),
+```
+
+Commands, menus, toolbars and shell buttons already emit with a `"ui"` origin.
+
+Subscribe to the boundaries to snapshot and restore your own model:
+
+```js
+ctx.onTransaction({
+  onBegin: (info) => { /* snapshot your model */ },
+  onPrepareCommit: async (info) => { /* phase 1: persist, throw to veto */ },
+  onCommit: (info) => { /* writes are published: record undo, etc. */ },
+  onRollback: (info, error) => { /* writes were dropped: restore */ },
+});
+```
+
+### Lifecycle and two-phase commit
+
+```text
+primary event
+  -> onBegin          may be async: the event is dispatched once all resolve
+  -> handlers         cascades and async handlers are awaited
+  -> onPrepareCommit  may be async (database, file…); throw/reject to veto
+  -> onCommit | onRollback   synchronous; store published or dropped
+```
+
+`onPrepareCommit` is phase 1: flush your I/O there. If any participant
+rejects, the whole transaction rolls back and **every** participant gets
+`onRollback`, including those that already prepared — undo your I/O there.
+Store writes are dropped by the kernel, but a model kept outside the store
+(Notes keeps text and tasks in memory) must be restored by the plugin.
+
+Transactions never nest. A primary event emitted while a transaction is open
+(a user click during an async save) is queued and runs in its own, fresh
+transaction once the current one has settled. Emitting `{ origin: "ui" }` from
+a handler is therefore discouraged: it will not join the current work.
+`kernel.transactions.waitSettled()` waits for the queue too.
+
+Notes demo: *Notes → Demo: make the next change fail to save*, then edit a
+note — the fake database refuses the change after 400 ms and the note reverts.
+
+A handler can also fail the current transaction explicitly with
+`tx.fail(error)` from its context, or simply throw.
+
+The kernel emits `transaction/started`, `transaction/committed` and
+`transaction/failed`; the Events panel shows the transaction id per event.
+
+### Undo / redo belongs to the plugin
+
+The kernel has no undo stack. A transaction is the natural atom for one, so a
+plugin records history in `onCommit`. The Notes plugin keeps one stack pair per
+document (title, text, tasks and precedences as they were before each committed
+transaction, see `packages/notes-core/history.ts`) and contributes its own
+`notes-tsx.undo` / `notes-tsx.redo` commands with `mod+z` / `mod+shift+z`, placed
+in its menu and in the editor toolbar. Undo and redo run in a transaction too, so
+`onBegin` ignores its own `notes-tsx/document.undo` and `…redo` events instead of
+recording a new restore point.
+
+## Core events
+
+| Event | Payload |
+| --- | --- |
+| `shell/tab.open` | `{ id?, title, viewId, params?, closeEvent?, groupId? }` — opens in the active group by default; a stable `id` restores its saved group after restart. With `closeEvent` the shell emits that event instead of closing the tab itself, so the plugin can confirm unsaved changes |
+| `shell/tab.close` / `shell/tab.activate` | `{ id }` |
+| `shell/tab.update` | `{ id, title?, dirty? }` |
+| `shell/tab.move` | `{ tabId, groupId, index? }` — move or reorder a tab |
+| `shell/tab.split` | `{ tabId, groupId, direction: "left" \| "right" \| "top" \| "bottom" }` — move a tab into a new adjacent group |
+| `shell/panel.toggle` | `{ panel: "left" \| "right" \| "bottom" }` |
+| `shell/status.set` | `{ text }` |
+| `plugins/install.url` | `{ url }` |
+| `plugins/toggle` | `{ id, enabled }` |
+| `plugins/remove` | `{ id }` |
+| `plugins/dependency.missing` | `{ id, toEnable, missing }` |
+| `notes/document.saved` | `{ document }` |
+| `notes/document.save` / `notes/document.saveAs` | `{ docId? }` — save overwrites the known path (desktop) and otherwise opens the picker |
+| `notes/document.close` | `{ docId?, tabId?, force? }` — prompts when the document is dirty unless `force` |
+| `notes/document.saveAndClose` / `notes/document.closeCancel` | answers of the prompt |
+| `i18n/locale.set` | `{ locale }` — change the language |
+| `i18n/locale.changed` | `{ locale }` — emitted after the change |
+
+
+## Installing at runtime
+
+Open the **Plugins** panel, paste a module URL (try `/plugins/clock/index.js`) or pick
+a `.js` file. Installed plugins and their enabled state are saved, so they come
+back on next launch. A plugin runs with the same access as the app itself —
+only install from sources you trust.
+
+## Resources (JSON, text, binary)
+
+A plugin can load files located next to its own module through
+`ctx.resources`:
+
+```js
+const data = await ctx.resources.loadJson("data/defaults.json");
+const text = await ctx.resources.loadText("templates/note.md");
+const bytes = await ctx.resources.loadBinary("images/logo.png"); // ArrayBuffer
+const url = await ctx.resources.loadUrl("images/logo.png");      // usable in <img>
+```
+
+- Paths are **relative to the plugin's folder**. Absolute paths/URLs and any
+  `..` escaping that folder are rejected.
+- Where the folder is depends on how the plugin was installed:
+  - **URL plugin** — sibling of the module URL, fetched over HTTP.
+  - **File plugin on desktop** — the plugin's real folder on disk.
+  - **File plugin on the web** — the browser cannot see the folder, so each
+    load asks the user to pick the file.
+  - **Built-in plugin** — served from `/plugins/<id>/` in the app bundle.
+- Files in `plugins/<name>/resources/` are copied next to the bundle by
+  `bun run plugin:build`, so they are reachable by their relative path.
+- Try it: install `/plugins/clock/index.js` and run **Clock: Load bundled JSON
+  data** — it reads `data.json` from the same folder.
+
+## Dependencies
+
+A plugin can declare that it needs other plugins to be active first:
+
+```js
+export default {
+  id: "notes-sync",
+  name: "Notes sync",
+  dependsOn: ["notes"],
+  setup(ctx) {
+    const notes = ctx.useApi("notes");
+    if (!notes) {
+      // The dependency is missing or disabled.
+      return;
+    }
+    notes.onDocumentSaved((doc) => {
+      // react to the dependency's API
+    });
+  },
+};
+```
+
+Rules:
+
+- `dependsOn` is a list of plugin ids.
+- `ctx.useApi(id)` only works for ids listed in `dependsOn`. It returns
+  `undefined` when the dependency is missing, disabled or exposes no API.
+- A plugin exposes an API with `ctx.provideApi(api)` during `setup`.
+  Returning the API from `setup()` does the same thing.
+- If a dependency is installed but disabled, the Plugins panel offers to
+  enable it. If it is not installed, you must install it first.
+- Disabling or removing a plugin disables all active plugins that depend on
+  it, directly or transitively.
+
+## Web vs desktop
+
+`ctx.getServices()` and the `services` object in handlers expose `files`,
+`preferences` and `notifications`. On the web these use browser APIs; in the
+Tauri desktop app they use native dialogs, real files and native
+notifications. Plugin code stays identical.
+
+## Translations (i18n)
+
+The shell ships English and French. A plugin declares its own texts; they are
+registered while the plugin is active and removed when it is disabled.
+
+```js
+export default {
+  id: "clock",
+  name: "Clock",
+  messages: {
+    en: { name: "Clock", "command.announce": "Clock: Announce the time" },
+    fr: { name: "Horloge", "command.announce": "Horloge : Annoncer l'heure" },
+  },
+  setup(ctx) {
+    ctx.registerCommand({
+      id: "clock.announce",
+      title: ctx.i18n.key("command.announce"), // full key, resolved by the shell
+      event: "clock/announce",
+    });
+
+    ctx.emit("shell/status.set", { text: ctx.i18n.t("status.now", { time: "12:00" }) });
+  },
+};
+```
+
+Rules:
+
+- Keys are automatically prefixed with the plugin id, so `command.announce`
+  becomes `clock.command.announce`. `ctx.i18n.key(k)` returns that full key.
+- `ctx.i18n.t(key, params)` interpolates `{name}` placeholders. Missing keys
+  fall back to English, then to the key itself — so plain strings still work.
+- Command titles, panel titles and status texts are translated by the shell at
+  render time: pass a key, not a finished string.
+- In React components, use `useT()` from `@/kernel` with the full key so the UI
+  re-renders when the language changes.
+- `ctx.i18n.formatDate` / `ctx.i18n.formatNumber` format with the active locale.
+- The `name` key is used as the plugin label in the command palette.
+- The language lives in the core store slice, so it persists on the web and in
+  the desktop app. Change it with `emit("i18n/locale.set", { locale: "fr" })`.
+
+## Settings
+
+A plugin declares its settings; the shell builds the form in the settings
+dialog (gear icon in the top bar, or `Ctrl+,` / `⌘,`).
+
+```ts
+const settings = ctx.defineSettings<{ limit: number; theme: string }>({
+  title: ctx.i18n.key("settings.title"), // optional, defaults to the plugin name
+  order: 20,                              // position in the section list
+  settings: [
+    {
+      key: "limit",
+      type: "number",                     // string | number | boolean | enum | color
+      label: ctx.i18n.key("settings.limit"),
+      description: ctx.i18n.key("settings.limitHint"),
+      default: 200,
+      min: 20,
+      max: 2000,
+      step: 20,
+    },
+    {
+      key: "theme",
+      type: "enum",
+      label: ctx.i18n.key("settings.theme"),
+      default: "dark",
+      options: [{ value: "dark", label: ctx.i18n.key("settings.theme.dark") }],
+    },
+  ],
+  // component: MyPanel, // optional custom panel rendered under the generated form
+});
+
+settings.get().limit;   // outside React
+settings.use().limit;   // inside a component, re-renders on change
+settings.set({ limit: 500 });
+settings.reset();
+```
+
+Rules:
+
+- Labels and descriptions are i18n keys, translated at render time.
+- Values live in their own persisted `settings` slice, keyed by plugin id, so
+  they survive disabling or reinstalling the plugin.
+- The dialog never mutates state directly: it emits `settings/value.set`
+  (`{ pluginId, key, value }`) and `settings/section.reset` (`{ pluginId }`);
+  the kernel handlers write the store and emit `settings/changed`.
+- Reading a value always overlays the saved value on the declared default, so
+  adding a new setting later needs no migration.
+- The shell's own `General` section (language) uses the same mechanism.
+
+## Menus, toolbars and command placements
+
+Commands are declared once and *placed* anywhere. The flow does not change:
+a menu entry or toolbar button emits the command's event, a handler updates
+the store, and a **state source** derives what the entry should look like.
+
+```ts
+import { fromSlice } from "@/kernel"; // bundled plugins; runtime plugins receive nothing extra
+
+// 1. Declare the command, with an icon and (optionally) a default state.
+ctx.registerCommand({
+  id: "notes.save",
+  title: ctx.i18n.key("command.save"),   // shown in the palette, menus, tooltips
+  shortcut: "mod+s",
+  event: "notes/document.save",
+  icon: Save,
+  state: fromSlice(slice, (state, context) => ({
+    enabled: Boolean(targetDoc(context, state)?.dirty),
+    icon: targetDoc(context, state)?.dirty ? Save : CheckCircle2,
+  })),
+});
+
+// 2. Place it.
+ctx.place({ commandId: "notes.save", menu: "file", group: "save", order: 30 });
+ctx.place({ commandId: "notes.save", toolbar: "view:notes:editor", payload: docPayload });
+ctx.place({ commandId: "notes.save", menu: "notes.document", payload: docPayload });
+
+// 3. Menus: top-level (menubar), submenu, or standalone (context / dropdown).
+ctx.registerMenu({ id: "notes", title: ctx.i18n.key("menu.notes"), order: 20 });
+ctx.registerMenu({ id: "notes.recent", parent: "notes", title: ctx.i18n.key("menu.recent") });
+ctx.registerMenu({ id: "notes.document", title: ctx.i18n.key("menu.document"), standalone: true });
+```
+
+### Targets
+
+| Target                              | Rendered by                                 |
+| ----------------------------------- | ------------------------------------------- |
+| `menu: "file"` / `"view"`           | Shell menubar (File, View are built in)     |
+| `menu: "<your-menu>"`               | Your own menubar menu, submenu or context menu |
+| `toolbar: "shell:main"`             | Global toolbar under the top bar            |
+| `toolbar: "view:<pluginId>:<viewId>"` | Above the active editor tab of that view  |
+| `toolbar: "panel:<pluginId>:<contributionId>"` | Header of that side/bottom panel |
+| `toolbar: "<anything>"`             | Wherever you render `<ctx.ui.Toolbar id=… />` |
+| `place({ …, dropdown: "menuId" })`  | Toolbar button that opens a menu instead    |
+
+Ids are namespaced: a view registered as `editor` by plugin `notes` is
+`notes:editor`, a contribution `documents` is `notes:documents`.
+
+### State sources
+
+A state source is `{ subscribe(listener), get(context) }` returning any of
+`{ enabled, checked, icon, title }`:
+
+- `enabled: false` greys the entry, disables the button, and blocks the
+  shortcut and the palette.
+- `checked` turns the entry into a checkbox item and the button into a
+  pressed toggle (the shell's panel toggles work this way).
+- `icon` / `title` swap the visual per state (e.g. a check mark once saved).
+
+Helpers: `fromSlice(slice, derive)`, `fromObservable(observable, derive)`,
+`combineStates(a, b)`. A `state` on a placement overrides the command's own
+state for that placement only.
+
+### Context
+
+Every placement receives a **context**: the editor toolbar passes
+`{ tabId, params }` of the active tab, `ctx.ui.ContextMenu` passes whatever
+you give it. Both `payload` and `state.get` may be functions of that context,
+so one command can target "the active document" from the File menu and "the
+document under the pointer" from a context menu.
+
+```tsx
+const { ContextMenu, Toolbar } = ctx.ui;
+
+<ContextMenu menuId="notes.document" context={{ docId: doc.id }}>
+  <li>{doc.title}</li>
+</ContextMenu>
+
+<Toolbar id="notes:inline" context={{ docId }} />
+```
+
+Hovering a toolbar button shows the command title and its shortcut. Adjacent
+entries with a different `group` are separated. Everything a plugin registers
+is removed when it is disabled.
+
+## Value types
+
+A **value type** describes how one kind of value is displayed and edited. The
+shell ships: `text`, `multiline`, `email`, `number`, `boolean`, `color`,
+`enum`, `status`, `date`, `weekday`, `month`, `month-year` and `duration`.
+Money and quantity are intentionally left to plugins, since they need real
+currency / unit data.
+
+```tsx
+ctx.registerValueType<Priority, void>({
+  id: "priority",                     // becomes "myplugin:priority"
+  name: ctx.i18n.key("type.priority"),
+  description: ctx.i18n.key("type.priorityHint"),
+  format: (value, { size, t }) =>
+    size === "short" ? t(`priority.${value}.short`) : t(`priority.${value}.long`),
+  parse: (raw) => raw as Priority,
+  Editor: PriorityEditor,             // optional; a text field is used otherwise
+  Display: PriorityBadge,             // optional; `format` is used otherwise
+});
+```
+
+- `format(value, context)` gets `size` (`"short"` for lists, badges and
+  toolbars, `"detailed"` for cards and forms), the active `locale`, `t`,
+  `formatDate` and `formatNumber`.
+- `Editor` never writes state: `onChange` reports the draft, `onCommit` the
+  validated value. The caller emits the event.
+- A surface can render a reactive typed value without a plugin component via
+  `panel.value`: provide its `type`, a `value` selector, and optionally
+  `hideWhenFalsy`, `size`, `config`, or `className`.
+
+Use them anywhere in your own UI:
+
+```tsx
+import { ValueDisplay, ValueEditor, GeneratedForm } from "@/kernel";
+
+<ValueDisplay type="duration" value={{ value: 2, unit: "quarter" }} />
+<ValueEditor type="date" value={day} onChange={setDraft} onCommit={commit} />
+<GeneratedForm fields={fields} values={values} onChange={emitChange} />
+```
+
+`duration` values are `{ value: number, unit }` with unit in minute, hour,
+day, week, month, quarter, year; `toMinutes` and `compareDurations` keep
+durations in different units comparable.
+
+### Value types in settings
+
+A setting's `type` may be any registered value type id, with an optional
+`config`:
+
+```ts
+ctx.defineSettings({
+  title: ctx.i18n.key("settings.title"),
+  settings: [
+    { key: "reviewEvery", type: "duration", label: ctx.i18n.key("settings.every"),
+      default: { value: 1, unit: "month" } },
+  ],
+});
+```
+
+## Tables
+
+A plugin describes a table by its **columns** — a title, an optional
+description and a registered value type — and passes the rows. The shell
+renders each cell with the column's type; an editable cell opens that type's
+editor on double-click (or Enter) and reports the validated value. The table
+never writes state: you emit an event, a handler updates the store.
+
+```tsx
+const { Table } = ctx.ui;
+
+const columns = [
+  { key: "title", type: "text", title: ctx.i18n.key("table.title"),
+    description: ctx.i18n.key("table.titleHint"), editable: true, width: "w-64", order: 10 },
+  { key: "due", type: "date", title: ctx.i18n.key("table.due"), order: 20 },
+  { key: "effort", type: "duration", title: ctx.i18n.key("table.effort"), order: 30 },
+];
+
+<Table
+  columns={columns}
+  rows={rows}                       // [{ id, title, due, effort }, …]
+  emptyText={ctx.i18n.key("table.empty")}
+  onRowClick={(rowId) => ctx.emit("notes/document.select", { docId: rowId })}
+  onCommit={(rowId, key, value) =>
+    ctx.emit("notes/document.rename", { value, context: { docId: rowId } })}
+/>
+```
+
+- A column's `type` is any registered value type id, including plugin types.
+- `title` / `description` are i18n keys, translated at render time; the
+  description shows as the header tooltip.
+- Without `editable: true` (or without `onCommit`) the column is read-only.
+  Escape cancels an edit in progress. `onRowClick` only fires on read-only
+  cells, so it never fights with the double-click that starts an edit.
+- `config` is passed to the value type (enum options, duration units…).
+- A row is identified by its `id` field; `idKey` names another field.
+- In TypeScript you can also import `ValueTable` from `@/kernel` directly.
+- Try it: install `/plugins/notes-tsx/index.js` and run **Notes: Documents table** — the
+  title column is editable and reuses the rename event.
+
+### Adding and deleting rows
+
+Two table-level flags turn on a control column on the left. They are
+independent of the per-column `editable` flag, which is what makes a cell
+editable — including in the input row.
+
+```tsx
+<Table
+  columns={columns}
+  rows={rows}
+  creatable                      // input row on top, with a "+" button
+  deletable                      // checkboxes + trash button (Delete key)
+  onCreate={(values) => ctx.emit("notes-tsx/task.add", { docId, task: values })}
+  onDelete={(rowIds) => ctx.emit("notes-tsx/task.remove", { docId, taskIds: rowIds })}
+/>
+```
+
+- `creatable` shows an extra row on top of the existing ones: every editable
+  column is filled there with its type's editor, and the `+` button of the
+  control column reports the collected values as one object through
+  `onCreate` (Escape clears the input row). It stays disabled until something
+  is typed, and the row is cleared once the values are reported.
+- `deletable` gives each row a checkbox — plus a "select all" checkbox in the
+  header — and a trash button that reports the checked row identifiers through
+  `onDelete`. The `Delete` key does the same when the table has focus and no
+  cell is being edited.
+- Same rule as everywhere: the table **emits**, the handler **writes**. The
+  table creates and deletes nothing by itself, and forgets a selected
+  identifier as soon as that row leaves the data.
+- Try it: install `/plugins/notes-tsx/index.js`, create a note, unfold it in
+  the Notes panel and open **Tasks** — name, description, due date and a done
+  checkbox, with creation and deletion enabled.
+
+## Graphs
+
+A graph is a shell-rendered view of positioned nodes, directed edges and
+optional swimlanes. The graph does not write state: dragging a node, selecting a
+node or drawing an edge reports a user gesture, and the plugin handler decides
+what to store.
+
+```tsx
+const { Graph } = ctx.ui;
+
+<Graph
+  nodes={[{
+    id: "a", label: "A", position: { x: 120, y: 120 }, laneId: "todo",
+    shape: "diamond", icon: { name: "check" },
+  }]}
+  edges={[{
+    id: "a-b", source: "a", target: "b", kind: "primary",
+    routing: "taxi", bidirectional: true, taxiTurn: 0.6,
+  }]}
+  lanes={[{ id: "todo", title: "To do", x: 40, y: 40, width: 320, height: 480 }]}
+  onNodeMove={(nodeId, position) => ctx.emit("tasks/move", { nodeId, position })}
+  onEdgeCreate={({ source, target }) => ctx.emit("tasks/link", { source, target })}
+  onEdgeRouteChange={(edgeId, route) => ctx.emit("tasks/route", { edgeId, ...route })}
+/>
+```
+
+- Nodes have `id`, `label`, optional `position` (or `x`/`y`), `laneId`, `kind`,
+  `payload`, `shape` and `icon`. Standard shapes are `round-rectangle` (default),
+  `rectangle`, `ellipse`, `diamond` and `hexagon`. An icon is either a shared
+  shell icon (`{ name: "check" }`) or an image (`{ url: "https://…" }`); an
+  unknown or empty icon is ignored.
+- Edges have `source`, `target`, optional `id`, `label`, `kind`, `payload`,
+  `routing` (`straight` or `taxi`), `bidirectional` and `taxiTurn`. With no
+  routing the existing Bézier rendering remains the default. `taxiTurn` is a
+  proportion from `0` to `1`, defaulting to `0.5`.
+- Lanes are HTML overlays (`id`, `title`, `x`, `y`, `width`, `height`) aligned
+  with the graph viewport; they are visual containers, not graph parents.
+- If `onNodeMove` is present, nodes can be dragged. If `onEdgeCreate` is
+  present, the link button lets the user click a source node then a target node.
+- In `ui.json`, `panel.graph` accepts `nodes`, `edges`, optional `lanes`,
+  `selectedId`, `readonly`, `emptyText`, `className`, `moveEvent`,
+  `createEdgeEvent`, `edgeRouteEvent` and `selectEvent`. Graph data can come from slice paths or
+  from named bindings registered with `ctx.ui.define({ graphNodes, graphEdges,
+  graphLanes })`.
+- Try it: install `/plugins/notes-tsx/index.js`, create a note, add tasks, then
+  open **Graph** under that note. Tasks become draggable nodes; the link button
+  creates precedence arrows between tasks.
+- Saving that note writes one JSON file containing the text, the tasks (with
+  their graph positions) and the precedence edges — see `packages/notes-core/note-file.ts`
+
+Swimlanes accept an optional `color` for their header. `onLaneMove` and
+`onLaneResize` make the header draggable and expose a resize handle. Declarative
+graphs use `laneMoveEvent` and `laneResizeEvent`. A node with a `laneId` is
+attached to that lane: dragging it keeps it clamped inside the lane, unless
+Shift is held, in which case it is dropped freely. The move reports
+`laneId: string | null` — the node's own lane without Shift, the lane under the
+drop point (or `null` for none) with Shift. Moving a lane drags its nodes
+along live; `onLaneMove(laneId, position, { delta, nodeIds })` (declarative
+payload `{ laneId, position, delta, nodeIds }`) lets the plugin shift those
+nodes by `delta` to persist their relative positions. Resizing never moves nodes.
+When `onEdgeRouteChange` is present, every identified taxi edge has a draggable
+handle on its middle segment. Releasing it reports `(edgeId, { taxiTurn })`.
+Declarative graphs emit `{ edgeId, taxiTurn, context, ...params }` through
+`edgeRouteEvent`; the plugin remains responsible for storing the new route.
+
+Edges with an `id` are selectable: a tap emits `edgeSelectEvent` with `{ edgeId }`, and `selectedId` may hold a node or an edge id. Enum `config.options[].label` values in tables, forms and widgets are plugin i18n keys, like field labels.
+  (`serializeNoteFile` / `parseNoteFile`). Opening a plain `.txt`/`.md` file
+  still works: anything that is not a valid note document is read as text.
+
+### Property panels
+
+A panel can edit the properties of whatever is currently selected. The plugin
+declares the fields; the shell renders one widget per field using the registered
+[value types](#value-types) and emits one event per committed field.
+
+```json
+{
+  "id": "task",
+  "surface": "rightPanel",
+  "title": "panel.task",
+  "form": {
+    "values": { "ref": "selectedTask" },
+    "event": "notes-tsx/task.property.set",
+    "emptyText": "panel.taskEmpty",
+    "fields": [
+      { "key": "name", "type": "text", "label": "tasks.name", "order": 10 },
+      { "key": "due", "type": "date", "label": "tasks.due", "order": 30 },
+      { "key": "color", "type": "color", "label": "tasks.color", "order": 40 },
+      { "key": "done", "type": "boolean", "label": "tasks.done", "order": 50 }
+    ]
+  }
+}
+```
+
+- `values` is a slice path or a named binding registered with
+  `ctx.ui.define({ values: { selectedTask } })`; `null` shows `emptyText`.
+- A field commits on Enter or when it loses focus (`commitOn`), and Escape
+  restores the current value. The event payload is `{ key, value, context }`.
+- Fields accept `label`, `description`, `readonly`, `order` and `className`.
+- The selection itself is plugin data, not hidden shell state: in Notes the
+  table (`activeId` / row click) and the graph (`selectedId` / `onSelect`) emit
+  `notes-tsx/task.select`, the handler stores `selectedTaskId` on the note, and
+  the panel reads it back. Because every commit goes through a handler, undo /
+  redo covers the panel edits without extra code.
+- Try it: install `/plugins/notes-tsx/index.js`, open **Tasks** under a note,
+  click a row, then open **Task properties** in the right panel (View → Right
+  panel).
+
+### Toolbar widgets
+
+A placement may render an input instead of a button. It reads its value from a
+source and emits an event on validation — the store is still only written by a
+handler.
+
+```ts
+ctx.place({
+  id: "title",
+  toolbar: "view:notes:editor",
+  order: 5,
+  widget: {
+    valueType: "text",
+    label: ctx.i18n.key("widget.title"),
+    width: "w-48",
+    event: "notes/document.rename",     // payload: { value, context }
+    value: valueFrom(slice, (state, context) => targetDoc(context, state)?.title ?? ""),
+    // commitOn: "change" to emit on every keystroke; default is Enter / blur
+  },
+});
+```
+
+## Trees, lists and declarative panels
+
+Most plugins should not write components at all. A tree is *described*: rows
+come from a value source derived from your slice, and the shell handles
+rendering, selection, `+` / `−` folding and the right-click menu. A click emits
+your event — the handler is still the only place state changes. A list is simply
+a tree with no children.
+
+```ts
+const tree = {
+  items: valueFrom(slice, (state) =>
+    state.documents.map((document) => ({
+      id: document.id,
+      label: document.title,          // i18n key or plain text
+      icon: FileText,
+      trailing: document.dirty ? "•" : undefined,
+      payload: { docId: document.id },  // click payload + context-menu context
+      // children: [...]               // → foldable tree
+    })),
+  ),
+  selectedId: valueFrom(slice, (state) => state.activeDocId),
+  event: "notes/document.select",
+  contextMenu: "notes.document",       // a menu you declared as standalone
+  emptyText: ctx.i18n.key("panel.empty"),
+};
+```
+
+An item also accepts `description` (row tooltip), `badge`, `disabled`,
+`children` and `defaultExpanded`.
+
+A **panel** is then the combination of a toolbar and that tree, with no
+component of yours:
+
+```ts
+ctx.contribute({
+  id: "documents",
+  surface: "leftSidebar",
+  title: ctx.i18n.key("panel.documents"),
+  icon: FileCode,
+  panel: {
+    toolbar: true,     // renders "panel:<pluginId>:documents" above the tree
+    tree,
+  },
+});
+```
+
+- `toolbar: true` uses the panel's own toolbar id, so `ctx.place({ commandId,
+  toolbar: "panel:notes:documents" })` fills it; pass a string to target another
+  toolbar id. The panel header then stops drawing that toolbar itself.
+- `component` and `panel` are exclusive: keep `component` when you really need
+  custom UI (the close prompt of Notes, for example).
+- The same tree is available anywhere in your own UI as `ctx.ui.Tree` (or
+  `ValueTree` from `@/kernel` in TypeScript). `ctx.ui.List` / `ValueList` remain
+  aliases for compatibility.
+- In `ui.json`, use `panel.tree`. Existing `panel.list` files still work as the
+  one-level-tree alias, but a panel cannot declare both `tree` and `list`.
+- Both Notes samples declare their Documents panel this way. Notes (TSX) goes
+  one level deeper: every note has two sub-items, **Text** (the editor tab) and
+  **Tasks** (the table tab titled `<note> : Tasks`). Fixed sub-items like these
+  cannot be expressed by a JSON selector, so its `ui.json` points at a code
+  binding — `"items": { "ref": "documentTree" }` — registered with
+  `ctx.ui.define({ items: { documentTree } })`.
+
+## The interface as a JSON file (`ui.json`)
+
+Everything declarative — translations, model, settings fields, commands, menus,
+toolbars, placements and panels — can live in a JSON file next to the plugin
+instead of in code. The plugin loads it explicitly from `setup()`:
+
+```js
+ctx.ui.define({ slice, icons, states, values, payloads, components });
+await ctx.ui.load("ui.json");           // relative to the plugin's own folder
+const settings = ctx.ui.settings();     // the handle for the declared fields
+```
+
+The manifest goes through the very same registry calls as code, so namespacing,
+i18n and cleanup on disable behave identically. `ctx.ui.apply(object)` does the
+same thing with an object you already have in memory.
+
+### Sections
+
+| Section      | What it declares                                                       |
+| ------------ | ---------------------------------------------------------------------- |
+| `messages`   | `{ en: {...}, fr: {...} }` — the plugin's own catalogs                  |
+| `models`     | documentation of the plugin's data shapes                              |
+| `settings`   | `{ order, fields: [...] }` — the settings fields                       |
+| `commands`   | `id`, `title`, `event`, `shortcut`, `icon`, `state`, `payload`          |
+| `menus`      | `id`, `title`, `order`, `standalone`, `parent`                          |
+| `placements` | a command or a widget in a `menu` or a `toolbar`                        |
+| `panels`     | a surface contribution: `toolbar` + `tree`/`list`/`graph`/`form`/`value`, or a named component |
+
+Ids you *declare* are namespaced automatically (`"new"` becomes `"notes.new"`),
+and so are toolbars (`"view:editor"`, `"panel:documents"`). References to
+something the shell owns are left untouched, so `"menu": "file"` places a
+command in the shell's File menu. Titles and labels are i18n keys relative to
+the plugin.
+
+### What JSON cannot hold: named references
+
+Icons, live command state, tree rows, widget values, dynamic payloads and custom
+components are registered in code with `ctx.ui.define()` and referenced by name:
+
+```json
+{ "id": "save", "title": "command.save", "event": "notes/document.save",
+  "icon": "save", "state": { "ref": "saveState" },
+  "payload": { "ref": "doc" } }
+```
+
+Simple cases need no code at all — small selectors read the plugin slice:
+
+```json
+{ "state": { "from": "slice", "exists": "documents" } }
+{ "value": { "from": "slice", "path": "activeDocId" } }
+{ "items": { "from": "slice", "path": "documents",
+             "map": { "id": "id", "label": "title", "trailingWhen": "dirty",
+                      "payload": { "docId": "id" } } } }
+{ "payload": { "from": "context", "pick": { "docId": "params.docId" },
+               "fallback": { "docId": "activeDocId" } } }
+```
+
+Icon names come from the shared icon set (`ctx.icons`) or from
+`ctx.ui.define({ icons })`.
+
+The Notes sample works this way: its whole interface lives in
+`plugins/notes-tsx/ui.json`. Only handlers, the editor view, the close prompt and
+undo/redo stay in code.
+
+## UI studio — editing a `ui.json` visually
+
+The built-in **UI studio** plugin edits the manifest of another plugin. Its own
+interface is declared in `src/plugins/ui-studio/ui.json`, like any other plugin.
+
+Open the *Interfaces* panel in the activity rail, pick a plugin, and its manifest
+opens in a tab:
+
+- the tree on the left lists the manifest sections (texts, models, settings,
+  commands, menus, placements, panels) and their elements;
+- the form on the right edits the simple fields of the selected element (icons
+  come from a list of shared and plugin-registered names), plus a JSON box for
+  anything more complex;
+- `+ Add` and *Remove* create or delete commands, menu entries, placements,
+  panels, models and settings fields;
+- **Apply** previews the edited manifest: the kernel restarts the target plugin
+  and hands it your version instead of its own file, so contributions go through
+  the usual path. **Reset** drops the preview and reloads the file. **Export**
+  saves the result as a `ui.json` you copy next to the plugin.
+
+The studio never writes plugin code. Handlers, custom views and the names a
+plugin registers with `ctx.ui.define()` are shown as available references only.
+
+Kernel support behind it: `ctx.ui.manifests` (every applied manifest with its
+binding names) and `ctx.ui.preview(pluginId, manifest | null)`.
+
+## Sample plugins
+
+The app ships with a few ready-to-install examples. Paste one of these URLs into
+the Plugins panel and click **Add**:
+
+Every sample is written in TypeScript and bundled with
+`bun run plugin:build <name>`; the sources live in `plugins/<name>/`.
+
+| URL | What it demonstrates |
+| --- | --- |
+| `/plugins/clock/index.js` | The smallest plugin: slice, status bar contribution, JSON resource loading. |
+| `/plugins/notes-tsx/index.js` | Full tabbed editor: save/save-as/close, dirty confirmation, settings, menus, toolbars, tables, task graph, undo/redo, declarative `ui.json`. |
+| `/plugins/notes-sync/index.js` | Plugin dependency: it requires Notes and reuses its public API. |
+| `/plugins/demo-shared-a/index.js` + `/plugins/demo-shared-b/index.js` | A package bundled once by the owner plugin and reused by the dependent one. |
+
+## The plugin space and registries
+
+The Plugins panel can watch a **plugin space** — a folder or URL holding several
+plugins — and scan it at startup. Its settings (Plugin manager section) are:
+
+- **Plugin space**: a URL (`https://…`, or `/plugins/` for something served by
+  the app) or an absolute folder on disk (desktop only).
+- **Scan on startup**: install every plugin listed in the space, disabled, each
+  time the app starts. Plugins that disappeared from the space are removed.
+- **Registries**: one catalogue URL per line, used by the *Discover* section.
+
+A space is described by an `index.json` at its root; entries are relative to it:
+
+```json
+{
+  "version": 1,
+  "plugins": [
+    { "id": "notes-tsx", "entry": "notes-tsx/index.js" },
+    { "id": "demo-shared-a", "entry": "demo-shared-a/index.js" }
+  ]
+}
+```
+
+A registry is a single JSON file describing plugins available for import:
+
+```json
+{
+  "version": 1,
+  "name": "Sample registry",
+  "plugins": [
+    {
+      "id": "notes-tsx",
+      "name": "Notes (TSX)",
+      "description": "Note editor built with TypeScript and React.",
+      "author": "Framework samples",
+      "version": "1.0.0",
+      "entry": "/plugins/notes-tsx/index.js",
+      "homepage": "https://example.com/notes-tsx"
+    }
+  ]
+}
+```
+
+`entry` may be relative to the registry file. Importing copies the bundle (and
+its `ui.json` when there is one) into the space and adds it to `index.json`; when
+the space cannot be written to — a URL space, or the browser — the plugin is
+installed directly from its URL instead, disabled. Imported plugins are never
+enabled automatically: a plugin runs with the same access as the app, so enable
+it yourself once you trust it.
+
+Ready-to-try values: space `/plugins/`, registry `/sample-registry.json`.
+
+## Writing a plugin in TypeScript and JSX (recommended)
+
+The shell ships its own plugin tooling, so you never write a build script:
+
+```bash
+bun run plugin:new my-plugin     # scaffold plugins/my-plugin/, builds immediately
+bun run plugin:build my-plugin   # bundle to public/plugins/my-plugin/
+bun run plugin:watch my-plugin   # rebuild on each save
+```
+
+`plugins/notes-tsx/` is the reference for a real plugin: ordinary `.tsx`
+sources, `import { FileText } from "lucide-react"`, typed slices and settings.
+`bun run plugin:build notes-tsx` bundles it to `public/plugins/notes-tsx/index.js`,
+which you install from the Plugins panel like any other runtime plugin (in your
+own project the bundle can live anywhere reachable by URL or file).
+
+Two rules matter:
+
+- The bundle must not include its own React. The shared builder rewrites every
+  `react` and `react/jsx-runtime` import to the bridge in `plugins/_runtime/`
+  that forwards to the host React handed over in `ctx.react` — automatically,
+  with nothing to configure.
+- Ids are namespaced by the kernel: `ctx.registerView({ id: "editor" })` is
+  reachable as `"<plugin-id>:editor"`.
+
+See `plugins/notes-tsx/README.md` for the full walkthrough and
+`docs/build.md` for the complete tooling reference.
+
+
+## Writing UI in plain JavaScript
+
+Runtime plugins are loaded as plain JavaScript modules. They can still render
+React UI through helpers exposed on the plugin context:
+
+```js
+const h = ctx.h;                       // React.createElement
+const { useSliceValue, useT } = ctx.hooks;
+const { fromSlice, valueFrom } = ctx.states;
+
+function MyPanel() {
+  const state = useSliceValue(slice);  // subscribe to the plugin slice
+  const t = useT();                    // re-renders on locale change
+  return h("div", null, t("my.greeting", { name: state.name }));
+}
+
+ctx.contribute({ id: "panel", surface: "leftSidebar", component: MyPanel });
+```
+
+Available helpers:
+
+- `ctx.react` — the full React namespace (`createElement`, `Fragment`, hooks…).
+- `ctx.h` — shortcut for `React.createElement`.
+- `ctx.hooks.useSliceValue(handle)` — subscribe a component to a slice.
+- `ctx.hooks.useT()` — translate function that re-renders on locale changes.
+- `ctx.states.fromSlice` / `ctx.states.fromObservable` / `ctx.states.combineStates`
+  / `ctx.states.valueFrom` — build reactive command/toolbar state sources.
+- `ctx.icons` — reserved for shared icon components (currently empty; plugins
+  usually ship their own inline SVGs or bundle an icon library).
+
+## Bundled plugins with React / TypeScript / JSX
+
+Write a real plugin in `plugins/<name>/` (TypeScript, JSX, npm imports) and
+build it with the shell's tooling:
+
+```bash
+bun run plugin:new my-plugin      # scaffold
+bun run plugin:build my-plugin    # bundle to public/plugins/my-plugin/
+bun run plugin:watch my-plugin    # rebuild on change
+```
+
+React is never bundled: imports of `react` / `react/jsx-runtime` are
+redirected to a bridge that reuses the shell's instance (`setReact(ctx.react)`
+at the top of `setup()`). Install the result from the Plugins panel:
+`/plugins/my-plugin/index.js`.
+
+## Packages: data and logic outside plugins
+
+Keep the *model* (types, initial values) and the *logic* (pure transitions) in
+a plain package under `packages/<name>/` — no kernel, no React. The plugin is
+only the adapter layer: events, handlers, store slice, declarative UI. See
+[docs/architecture.md](architecture.md) and `packages/notes-core` used by
+`plugins/notes-tsx`.
+
+### Structuring a larger plugin
+
+Once a plugin grows beyond a handful of handlers, split its `setup` by
+concern instead of letting `index.tsx` accumulate everything. The reference
+layout is `plugins/notes-tsx`:
+
+```text
+packages/notes-core/        pure model + logic — no kernel, no React
+  note-file.ts              file format (parse/serialize, migrations)
+  task-store.ts             task/status/precedence transitions
+  history.ts                undo/redo stacks per document
+  content-store.ts          in-memory text store
+
+plugins/notes-tsx/src/
+  env.ts                    session stores + shared helpers + a `NotesEnv`
+                            object passed to every module
+  bindings.ts               the whole `ctx.ui.define` (states, values,
+                            tables, graph nodes/edges/lanes, tree items)
+  handlers/
+    documents.ts            note lifecycle: create, open, save, close…
+    tasks.ts                task selection, editing, moves, precedences
+    statuses.ts             swimlane add/edit/move/resize
+    history.ts              onTransaction, undo/redo, two-phase commit demo
+  index.tsx                 thin orchestrator: value types, `ctx.ui.load`,
+                            module wiring, views, public API, dispose
+```
+
+Why this shape:
+
+- **`packages/<name>`** holds everything testable without a shell: pure
+  functions over plain data. `bun test` covers it without booting the app.
+- **`env.ts`** is the single place that owns session state (in-memory stores
+  that must never be persisted) and the helpers several handlers share, so
+  handlers never import each other.
+- **`bindings.ts`** keeps all reactive UI wiring together — when a `ui.json`
+  reference breaks, there is exactly one file to check.
+- **`handlers/<domain>.ts`** groups `ctx.registerHandler` calls by business
+  domain. Each module receives the `env` object and registers its own
+  handlers; adding a feature means adding one file, not editing a monolith.
+- **`index.tsx`** stays an orchestrator you can read in one screen: what the
+  plugin declares, in what order, and nothing else.
+
+A small plugin does not need this: start with a single `index.tsx`, and split
+out `handlers/` first when it grows, then `env.ts`/`bindings.ts`, and finally
+extract a `packages/<name>` core when the logic becomes worth testing on its
+own.
+
+## Sharing a package between plugins
+
+When plugin B depends on plugin A and both need the same package, B must not
+bundle its own copy. A registers the single instance and B marks the package
+as shared:
+
+```ts
+// plugin A (owner) — setup()
+ctx.providePackage("notes-core", notesCore);
+```
+
+```json
+// plugins/b/plugin.json
+{ "shared": ["notes-core"] }
+```
+
+The builder rewrites every import of `notes-core` in B's bundle — including
+imports inside other bundled packages — to a lazy bridge that resolves against
+A's instance at call time. `dependsOn: ["a"]` guarantees activation order.
+Convention: shared packages export functions and types only.
+
+Demo: `plugins/demo-shared-a` + `plugins/demo-shared-b`
+(`bun test tests/shared-packages.test.ts`).
+
+## Developing a plugin in a separate repository
+
+A plugin that lives in its own repository can keep the exact same imports as
+in-repo plugins (`@app/kernel/plugin-api`, `@app/kernel/store`) and still
+typecheck without cloning the framework sources: install the published types
+package and map the aliases in `tsconfig.json`.
+
+The framework generates a types-only npm package from `src/kernel/`:
+
+```bash
+bun run plugin-types:build
+```
+
+This produces `packages/plugin-api/dist/index.d.ts` — a single, self-contained
+declaration bundle of the whole plugin surface (`PluginContext`,
+`PluginDefinition`, `SliceHandle`, `Services`, settings, value types, tables,
+lists, manifests, transactions…) with `react` kept external. It is regenerated
+from the framework sources, never hand-edited. The npm scope is a placeholder
+(`@scfloworg/plugin-api`): rename it freely when publishing — nothing in
+plugin code changes, because `@app/...` imports are tsconfig aliases, not npm
+packages.
+
+### Installing the types
+
+```bash
+# from the public registry
+npm install -D @scfloworg/plugin-api
+
+# while iterating, without publishing — from the framework repo:
+bun run plugin-types:build
+cd packages/plugin-api && npm pack      # → scaffold-plugin-api-0.1.0.tgz
+npm install -D /path/to/scaffold-plugin-api-0.1.0.tgz
+
+# or a Git repository that commits packages/plugin-api/dist/
+npm install -D github:<org>/<repo>#<branch>
+```
+
+### Wiring the plugin's tsconfig
+
+```jsonc
+{
+  "compilerOptions": {
+    "paths": {
+      // only the public surface resolves; kernel internals stay out of reach
+      "@app/kernel/plugin-api": ["./node_modules/@scfloworg/plugin-api/dist/index.d.ts"],
+      "@app/kernel/store": ["./node_modules/@scfloworg/plugin-api/dist/index.d.ts"]
+    }
+  }
+}
+```
+
+Types never enter the bundle: the builder aliases `react`, and type-only
+imports disappear at compile time. The package is used by the TypeScript
+compiler only (`tsgo --noEmit`); `plugin:build` / `plugin:watch` work exactly
+as for in-repo plugins, pointing at your own `src/`.
+
+The in-repo scaffold (`plugin:new`) generates a `tsconfig.json` with comments
+showing both modes: same-repo (paths to `../../src`) and external-repo (paths
+to the npm package).
+
+## Logging and traces
+
+Every plugin gets `ctx.log`, a console logger tagged with its id:
+
+```ts
+ctx.log.info("editor opened", docId);
+ctx.log.debug("columns", columns.map((column) => column.key));
+ctx.log.trace("render", { rows: rows.length });
+ctx.log.child("tasks").warn("task without id ignored", row);
+```
+
+What actually reaches the console depends on one setting, **General → Log
+level**: `off`, `error`, `warn` (default), `info`, `debug`, `trace`. A message
+prints when its level is at or below the selected one, so debug and trace calls
+can stay in the code permanently.
+
+The shell uses the same logger: the kernel traces every event (`emit`,
+`handle`) at the `trace` level and reports handler failures as errors, and the
+table reports empty or malformed `columns` as warnings. Set the level to
+`trace` to follow the UI → event → handler → store loop in the console.
+
+### Reading the level from a plugin
+
+The same logger exposes the current level, so a plugin can skip expensive work
+or open its own debug view:
+
+```ts
+if (ctx.log.enabled("trace")) ctx.log.trace("state", expensiveSnapshot());
+
+const level = ctx.log.level(); // "off" | "error" | … | "trace"
+const stop = ctx.log.onLevelChange((next) => ctx.log.info("level is now", next));
+// call stop() in the plugin's `dispose()`
+```
+
+In a React component, `useLogLevel()` from `@app/kernel` re-renders on change
+(useful to show a debug panel only at `debug`/`trace`).
+
+To change the level, emit the shell setting — never write it directly:
+
+```ts
+ctx.emit("settings/value.set", { pluginId: "shell", key: "logLevel", value: "trace" });
+```
+
+In code outside a plugin (a package, a component), `createLogger("scope")`
+from `@app/kernel` gives the same logger; `setLogLevel` / `logLevel` read and
+change the current level.
+
+## Recording and replaying event scenarios
+
+The Event inspector can record primary events (plus initial/final store
+snapshots), export them as a JSON scenario, and replay a scenario visually.
+The same scenario format replays headless in unit tests
+(`createHeadlessKernel` + `replayScenario`). See
+[docs/testing.md](testing.md).
+
+## AI assistant (`ai`) and AI help (`ai-help`)
+
+The built-in `ai` plugin owns the connection settings (API address, key, model,
+temperature, instructions, history size — Settings › AI assistant), the
+conversation engine, the sessions and the tool registry. It talks to any
+OpenAI-compatible endpoint through the `ai` platform service
+(`src/services/ai-openai.ts`), so nothing is hard-coded and the key stays on the
+machine. It contributes **no panel of its own**: it is a factory of assistants.
+
+Any plugin can give the model tools. Declare them in your `ui.json`:
+
+```json
+"tools": [
+  {
+    "name": "list_commands",
+    "description": "tool.commands",
+    "kind": "read",
+    "handler": "listCommands",
+    "parameters": { "type": "object", "properties": {} }
+  }
+]
+```
+
+then bind each `handler` to a function, through the `ai` plugin's API:
+
+```ts
+const ai = ctx.useApi<AiApi>("ai");
+ai?.registerManifestTools("my-plugin", manifest, {
+  listCommands: () => ({ commands: [] }),
+});
+```
+
+`kind: "read"` runs as soon as the model asks. `kind: "action"` is shown in the
+conversation and only runs once the user approves it, as a UI transaction.
+Tools disappear with their plugin.
+
+### Creating your own assistant
+
+A plugin asks the `ai` plugin for an assistant; the shell renders the
+conversation, so the plugin writes no UI:
+
+```ts
+const assistant = ai.createAssistant(ctx, {
+  assistantId: "help",             // panel id becomes "<pluginId>:help"
+  title: "my-plugin.panel.title",  // i18n key
+  icon: "sparkles",
+  surface: "leftSidebar",
+  systemPrompt: ctx.i18n.t("prompt"),
+  toolNames: ["list_commands"],    // omit for every registered tool
+});
+```
+
+The panel, its toolbar (new conversation, clear, stop) and the conversations
+belong to the calling plugin: disabling it removes them, while the AI settings
+stay. Call `assistant.dispose()` on `plugins/deactivated`. Several assistants
+can coexist — one for user help, another for the business data — each with its
+own instructions and its own subset of tools.
+
+`ai-help` is a small example built on this: it exposes the live commands,
+panels and settings of the running app as read tools plus a `run_command`
+action, creates its own **Help** panel, and adds a command
+(`View › Help: how do I…?`) that opens it.
+
+### Graph: fit all
+
+`Graph` accepts `fitRequest?: number` (declaratively `fitRequest: ValueSource<number>`). Each time the value changes, the shell frames every node and swimlane. The shell adds no command: the plugin owns it. Example in Notes: command `notes-tsx/graph.fitAll` (Shift+1, graph toolbar) increments a per-note counter (`graphFit` in `host.ts`) that `TaskGraph` passes to `fitRequest`.
