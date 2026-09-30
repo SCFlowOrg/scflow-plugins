@@ -18,22 +18,31 @@ export function registerItemHandlers(env: DemoEnv) {
     });
   });
 
-  ctx.registerHandler<{ label?: string }>("demo/item.add", ({ payload }) => {
-    slice.set((prev: DemoState) => {
-      const item: DemoItem = {
-        id: nextId(prev),
-        label: payload?.label ?? "",
-        priority: "normal",
-        done: false,
-      };
-      return { items: [...prev.items, item], selectedId: item.id };
-    });
-  });
+  /** Command / API: `{ label }`. Table create row: `{ values }`. */
+  ctx.registerHandler<{ label?: string; values?: Partial<DemoItem> }>(
+    "demo/item.add",
+    ({ payload }) => {
+      slice.set((prev: DemoState) => {
+        const values = payload?.values ?? {};
+        const item: DemoItem = {
+          label: payload?.label ?? "",
+          priority: "normal",
+          done: false,
+          ...values,
+          id: nextId(prev),
+        };
+        return { items: [...prev.items, item], selectedId: item.id };
+      });
+    },
+  );
 
-  ctx.registerHandler<{ id?: string; ids?: string[] }>(
+  /** Table delete: `{ rowIds }`. API: `{ id }` or `{ ids }`. */
+  ctx.registerHandler<{ id?: string; ids?: string[]; rowIds?: string[] }>(
     "demo/item.remove",
     ({ payload }) => {
-      const ids = new Set(payload?.ids ?? (payload?.id ? [payload.id] : []));
+      const ids = new Set(
+        payload?.rowIds ?? payload?.ids ?? (payload?.id ? [payload.id] : []),
+      );
       if (ids.size === 0) return;
       slice.set((prev: DemoState) => ({
         ...prev,
@@ -43,12 +52,12 @@ export function registerItemHandlers(env: DemoEnv) {
     },
   );
 
-  /** Table commit: one row, one or several changed cells. */
-  ctx.registerHandler<{ id?: string; changes?: Partial<DemoItem> }>(
+  /** Table commit: the shell sends one cell at a time as `{ rowId, key, value }`. */
+  ctx.registerHandler<{ rowId?: string; key?: string; value?: unknown }>(
     "demo/item.update",
     ({ payload }) => {
-      if (!payload?.id || !payload.changes) return;
-      applyChanges(env, payload.id, payload.changes);
+      if (!payload?.rowId || !payload.key) return;
+      applyChanges(env, payload.rowId, { [payload.key]: payload.value } as Partial<DemoItem>);
     },
   );
 
@@ -62,8 +71,9 @@ export function registerItemHandlers(env: DemoEnv) {
     },
   );
 
-  ctx.registerHandler<{ id?: string }>("demo/item.select", ({ payload }) => {
-    slice.set({ selectedId: payload?.id ?? null });
+  /** Table row click sends `{ rowId }`; the sidebar list sends `{ id }`. */
+  ctx.registerHandler<{ id?: string; rowId?: string }>("demo/item.select", ({ payload }) => {
+    slice.set({ selectedId: payload?.rowId ?? payload?.id ?? null });
   });
 
   function applyChanges(target: DemoEnv, id: string, changes: Partial<DemoItem>) {
