@@ -46,3 +46,5 @@ Event → handler → slice → UI. Never mutate state outside a handler.
   and hot-reloaded on save.
 - `bun run build` — bundle every plugin into `public/plugins/`.
 - `bun run check` — typecheck. `bun run test` — unit tests.
+
+- Typecheck falls back to `types/plugin-api-fallback.d.ts` when `packages/plugin-api/dist` is missing — keeps the preview check green on checkouts without generated types.
