@@ -3,8 +3,8 @@
  * one document type, one table view. All logic lives in `core-sample-core`
  * and receives the MclAccess by injection.
  */
-import type { PluginContext, PluginDefinition, TableDataProvider } from "@app/kernel/plugin-api";
-import { SAMPLE_SCHEMAS, addTask, listTasks, removeTasks, updateTask, type SampleTask } from "core-sample-core";
+import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
+import { SAMPLE_SCHEMAS, addTask, removeTasks, updateTask, type SampleTask } from "core-sample-core";
 
 const DOC_TYPE = "sample-tasks";
 

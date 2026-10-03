@@ -22,14 +22,14 @@
   },
   "views": [
     {
-      "id": "tasks",
+      "id": "sample_task",
       "document": "sample-tasks",
       "default": true,
       "title": "tasks.view",
       "type": "table",
       "config": {
         "rows": {
-          "ref": "taskRows"
+          "ref": "core-plugin:tableRows"
         },
         "creatable": true,
         "deletable": true,
