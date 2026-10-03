@@ -1,0 +1,1802 @@
+import { ComponentType, ReactNode } from 'react';
+
+declare class Observable<T> {
+	private value;
+	private listeners;
+	constructor(value: T);
+	get: () => T;
+	set: (next: T) => void;
+	update: (fn: (previous: T) => T) => void;
+	subscribe: (listener: () => void) => (() => void);
+}
+/**
+ * Platform-agnostic service contracts.
+ *
+ * Every capability the app needs from its host (browser tab or desktop shell)
+ * is declared here as an interface. Feature code depends ONLY on these types,
+ * never on `window.__TAURI__`, the File System Access API, or any other
+ * platform detail.
+ */
+export type Platform = "web" | "desktop";
+export interface FileFilter {
+	/** Human readable name, e.g. "Text documents". */
+	name: string;
+	/** Extensions without the dot, e.g. ["txt", "md"]. */
+	extensions: string[];
+}
+export interface LoadedFile {
+	/** File name including extension, e.g. "notes.md". */
+	name: string;
+	/** Absolute path when the platform exposes one (desktop only). */
+	path?: string | undefined;
+	contents: string;
+}
+export interface OpenFileOptions {
+	filters?: FileFilter[] | undefined;
+}
+export interface SaveFileOptions {
+	suggestedName?: string | undefined;
+	filters?: FileFilter[] | undefined;
+}
+export interface FileService {
+	/** Ask the user for a text file. Resolves to null when they cancel. */
+	openTextFile(options?: OpenFileOptions): Promise<LoadedFile | null>;
+	/** Persist text. Resolves to the stored name/path, or null when cancelled. */
+	saveTextFile(contents: string, options?: SaveFileOptions): Promise<{
+		name: string;
+		path?: string | undefined;
+	} | null>;
+	/**
+	 * Overwrite a known location without asking the user. Desktop uses real
+	 * paths; the web keeps the handle of a file picked this session. It may
+	 * throw when the location is no longer writable — callers then fall back
+	 * to `saveTextFile` ("save as").
+	 */
+	writeTextFile?(path: string, contents: string): Promise<void>;
+	/**
+	 * Read a file at a known location without asking the user. Only platforms
+	 * that expose real paths implement it (desktop); used e.g. by plugin
+	 * resource loading.
+	 */
+	readTextFile?(path: string): Promise<string>;
+	readBinaryFile?(path: string): Promise<ArrayBuffer>;
+	/**
+	 * Files the OS asks the app to open (file association, "Open with",
+	 * second launch). The listener first receives the files given at startup,
+	 * then later requests. Desktop only. Returns an unsubscribe function.
+	 */
+	onOpenRequest?(listener: (paths: string[]) => void): () => void;
+}
+/** Small key/value store for user preferences and session state. */
+export interface PreferencesService {
+	get(key: string): Promise<string | null>;
+	set(key: string, value: string): Promise<void>;
+	remove(key: string): Promise<void>;
+}
+export interface NotificationService {
+	notify(title: string, body?: string): Promise<void>;
+}
+/** Connection to a large language model. */
+export interface AiConfig {
+	/** Base URL of an OpenAI-compatible API, e.g. "https://api.openai.com/v1". */
+	baseUrl: string;
+	apiKey: string;
+	model: string;
+}
+export interface AiToolCall {
+	id: string;
+	name: string;
+	/** Raw JSON arguments as produced by the model. */
+	arguments: string;
+}
+export interface AiMessage {
+	role: "system" | "user" | "assistant" | "tool";
+	content: string;
+	/** Tool calls the assistant asked for (assistant messages). */
+	toolCalls?: AiToolCall[] | undefined;
+	/** Which call this message answers (tool messages). */
+	toolCallId?: string | undefined;
+}
+/** A tool the model may call: JSON-schema parameters, like MCP. */
+export interface AiToolSpec {
+	name: string;
+	description: string;
+	parameters: Record<string, unknown>;
+}
+export interface AiChatRequest {
+	/** Overrides the configured model. */
+	model?: string | undefined;
+	messages: AiMessage[];
+	tools?: AiToolSpec[] | undefined;
+	temperature?: number | undefined;
+}
+export type AiChunk = {
+	type: "text";
+	text: string;
+} | {
+	type: "tool-call";
+	call: AiToolCall;
+} | {
+	type: "done";
+	finishReason?: string | undefined;
+};
+export interface AiService {
+	/** Apply connection settings (called by the `ai` plugin). */
+	configure(config: Partial<AiConfig>): void;
+	getConfig(): AiConfig;
+	/** False while the key, URL or model is missing. */
+	isConfigured(): boolean;
+	/** Streamed completion; abort through `options.signal`. */
+	chat(request: AiChatRequest, options?: {
+		signal?: AbortSignal | undefined;
+	}): AsyncIterable<AiChunk>;
+}
+/** One button of a choice dialog. */
+export interface DialogChoice {
+	id: string;
+	/** Already translated. */
+	label: string;
+	variant?: "default" | "destructive" | "outline" | undefined;
+}
+/**
+ * Modal questions asked by plugins ("save before closing?"). Labels arrive
+ * translated; the answer is the chosen id, or `null` when dismissed.
+ */
+export interface DialogService {
+	choose(options: {
+		title: string;
+		message?: string;
+		choices: DialogChoice[];
+	}): Promise<string | null>;
+	/** Ask for one line of text; `null` when cancelled. */
+	prompt(options: {
+		title: string;
+		message?: string;
+		value?: string;
+		confirmLabel?: string;
+		cancelLabel?: string;
+	}): Promise<string | null>;
+}
+/**
+ * The full set of services available to the app.
+ * Add a new capability by extending this interface, then implementing it in
+ * every platform adapter — TypeScript will point at the gaps.
+ */
+export interface Services {
+	platform: Platform;
+	files: FileService;
+	preferences: PreferencesService;
+	notifications: NotificationService;
+	ai: AiService;
+	/** Absent in headless runs: callers then take the non-interactive path. */
+	dialogs?: DialogService | undefined;
+}
+export interface SliceHandle<T extends object> {
+	namespace: string;
+	get(): T;
+	/** Patch or replace the slice. Only event handlers should call this. */
+	set(next: Partial<T> | ((previous: T) => T)): void;
+	subscribe(listener: () => void): () => void;
+	/** React hook: subscribe a component to this slice. */
+	use(): T;
+}
+/** Where an event came from. Only events with an origin are "primary". */
+export type EventOrigin = "ui" | "macro";
+export interface TransactionInfo {
+	id: string;
+	/** The primary event that opened the transaction. */
+	eventName: string;
+	source: string;
+	origin: EventOrigin;
+	startedAt: number;
+}
+/**
+ * Lifecycle, in order:
+ *
+ *   onBegin          (may be async)  — open your model transaction / snapshot
+ *   handlers + cascades               — tracked, async included
+ *   onPrepareCommit  (may be async)  — phase 1: flush I/O; throw to veto
+ *   onCommit | onRollback  (sync)    — phase 2: finalize or undo
+ *
+ * The primary event is dispatched only once every `onBegin` has resolved, and
+ * the store is published only once every `onPrepareCommit` has resolved.
+ */
+export interface TransactionHooks {
+	/** Before any handler runs. A returned promise delays the dispatch. */
+	onBegin?(info: TransactionInfo): void | Promise<void>;
+	/**
+	 * Every handler finished. Persist what you need (database, file…); throw or
+	 * reject to veto — the whole transaction then rolls back, and every
+	 * participant (including those that already prepared) gets `onRollback`.
+	 */
+	onPrepareCommit?(info: TransactionInfo): void | Promise<void>;
+	/** All participants prepared; store writes are now published. */
+	onCommit?(info: TransactionInfo): void;
+	/** Something failed (begin, handler or prepare): writes were dropped. */
+	onRollback?(info: TransactionInfo, error: unknown): void;
+}
+/** What `prepare` tells the bus to do with an event. */
+export interface TransactionPlan {
+	/** The transaction the event belongs to. */
+	txId?: string | undefined;
+	/** Dispatch only after this resolves (async `onBegin`); false = skip. */
+	ready?: Promise<boolean> | undefined;
+	/** A new primary event while another runs: the bus must not dispatch now. */
+	queued?: boolean | undefined;
+}
+export interface AppEvent<P = unknown> {
+	/** Sequence number, unique per session. */
+	seq: number;
+	/** Dot/slash namespaced event name, e.g. "notes/document.opened". */
+	name: string;
+	payload: P;
+	/** Who emitted it: "shell", "core", or a plugin id. */
+	source: string;
+	/**
+	 * Set when the event was triggered by a user action (or later, a macro).
+	 * Such an event is "primary": it opens a transaction.
+	 */
+	origin?: EventOrigin | undefined;
+	/** The transaction this event belongs to, when one is open. */
+	txId?: string | undefined;
+	timestamp: number;
+}
+/**
+ * Named with an `App` prefix so it never collides with the DOM lib's global
+ * `EventListener` when bundled into the public `@scfloworg/plugin-api` types.
+ */
+export type AppEventListener = (event: AppEvent) => void | Promise<void>;
+/** What the bus needs from the transaction manager. */
+export interface TransactionCoordinator {
+	prepare(event: {
+		name: string;
+		source: string;
+		origin?: EventOrigin | undefined;
+	}, replay: () => void): TransactionPlan;
+	enter(): void;
+	exit(): void;
+	track(promise: Promise<unknown>): void;
+	fail(error: unknown): void;
+}
+declare class EventBus {
+	private listeners;
+	private seq;
+	private transactions;
+	/** Rolling history so panels can show a live event log. */
+	readonly history: Observable<AppEvent<unknown>[]>;
+	/** Wire the transaction manager. Called once by the kernel. */
+	setTransactions(coordinator: TransactionCoordinator): void;
+	/** Subscribe to one event name, or to "*" for everything. */
+	on(name: string, listener: AppEventListener): () => void;
+	once(name: string, listener: AppEventListener): () => void;
+	emit<P>(name: string, payload?: P, source?: string, origin?: EventOrigin): AppEvent<P>;
+	clearHistory(): void;
+}
+/**
+ * Settings are declared, not hand-built: the shell renders a form from these
+ * definitions. Values live in one persisted store slice ("settings"), indexed
+ * by plugin id, so they survive a plugin being disabled or removed.
+ */
+export type SettingValue = string | number | boolean | Record<string, unknown>;
+/**
+ * The four primitives the shell renders itself, or the id of any registered
+ * value type ("date", "duration", "acme:money"…) for a richer field.
+ */
+export type SettingType = "string" | "number" | "boolean" | "enum" | "color" | (string & {});
+export interface SettingOption {
+	value: string;
+	/** i18n key or plain label. */
+	label: string;
+}
+export interface SettingDefinition {
+	key: string;
+	type: SettingType;
+	/** i18n key (or plain text) for the field label. */
+	label: string;
+	description?: string | undefined;
+	default: SettingValue;
+	/** Required for `enum`. */
+	options?: SettingOption[] | undefined;
+	/** Free-choice hints for `string` fields, shown as a dropdown while typing. */
+	suggestions?: string[] | undefined;
+	/** Passed to the value type when `type` is a value type id. */
+	config?: unknown;
+	min?: number | undefined;
+	max?: number | undefined;
+	step?: number | undefined;
+	order?: number | undefined;
+}
+export interface SettingsSection {
+	id: string;
+	pluginId: string;
+	/** i18n key (or plain text) shown in the section list. */
+	title: string;
+	order: number;
+	settings: SettingDefinition[];
+	/** Optional hand-written panel rendered instead of the generated form. */
+	component?: ComponentType | undefined;
+}
+export type SettingValues = Record<string, SettingValue>;
+/** A plugin's typed view of its own settings. */
+export interface SettingsHandle<T extends SettingValues = SettingValues> {
+	get(): T;
+	/** React hook: re-renders the component when a value changes. */
+	use(): T;
+	/** Patch values. Only event handlers should call this. */
+	set(patch: Partial<T>): void;
+	reset(): void;
+}
+export type Locale = "en" | "fr";
+export type Messages = Record<string, string>;
+/** One plugin's (or the shell's) messages, per locale. */
+export type Catalog = Partial<Record<Locale, Messages>>;
+export interface ScopedI18n {
+	/** Current locale. */
+	readonly locale: Locale;
+	/** Translate a key. Keys are automatically prefixed with the plugin id. */
+	t(key: string, params?: Record<string, string | number>): string;
+	/** Fully qualified key, for command/panel titles resolved by the shell. */
+	key(key: string): string;
+	/** Add or replace this plugin's catalog at runtime. */
+	registerCatalog(catalog: Catalog): void;
+	formatDate(value: Date | number, options?: Intl.DateTimeFormatOptions): string;
+	formatNumber(value: number, options?: Intl.NumberFormatOptions): string;
+}
+/**
+ * Declarative value types.
+ *
+ * A "value type" knows how to *show* a value (short or detailed) and how to
+ * *edit* it. The app and the plugins register types in the registry; forms,
+ * lists, detail cards and toolbar widgets are then generated from the type
+ * instead of duplicating rendering code everywhere.
+ *
+ * A type never writes state: its editor hands the new value back, and the
+ * caller emits an event, like everything else in the app.
+ */
+export type ValueDisplaySize = "short" | "detailed";
+/** Everything a `format()` implementation may need. */
+export interface ValueFormatContext<C = unknown> {
+	size: ValueDisplaySize;
+	config?: C | undefined;
+	locale: Locale;
+	t: (key: string, params?: Record<string, string | number>) => string;
+	formatDate: (value: Date | number, options?: Intl.DateTimeFormatOptions) => string;
+	formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
+}
+export interface ValueDisplayProps<V = unknown, C = unknown> {
+	value: V;
+	size: ValueDisplaySize;
+	config?: C | undefined;
+}
+export interface ValueEditorProps<V = unknown, C = unknown> {
+	value: V;
+	config?: C | undefined;
+	/** Every keystroke / selection: the draft value. */
+	onChange: (next: V) => void;
+	/** Validated (Enter, blur, picker closed): the value is ready to be used. */
+	onCommit?: ((next: V) => void) | undefined;
+	disabled?: boolean | undefined;
+	autoFocus?: boolean | undefined;
+	/** Accessible label, provided by the form / widget host. */
+	label?: string | undefined;
+}
+export interface ValueTypeDefinition<V = any, C = any> {
+	/** Global id. Plugin types are prefixed with the plugin id ("notes:title"). */
+	id: string;
+	pluginId: string;
+	/** i18n key (or plain text) for the type name. */
+	name: string;
+	description?: string | undefined;
+	defaultValue: V;
+	/** Text rendering, always available — it is the fallback for `Display`. */
+	format: (value: V, context: ValueFormatContext<C>) => string;
+	/** Richer rendering (badge, colour chip…). Falls back to `format`. */
+	Display?: ComponentType<ValueDisplayProps<V, C>> | undefined;
+	/** Editor. Falls back to a plain text input over `format`/`parse`. */
+	Editor?: ComponentType<ValueEditorProps<V, C>> | undefined;
+	/** Turn user text into a value (used by the fallback editor). */
+	parse?: ((raw: string, config?: C) => V | undefined) | undefined;
+	/** Returns an i18n key describing the problem, or undefined when valid. */
+	validate?: ((value: V, config?: C) => string | undefined) | undefined;
+}
+/** One field of a generated form / list column. */
+export interface FieldDefinition<C = unknown> {
+	key: string;
+	/** Value type id. */
+	type: string;
+	/** i18n key (or plain text). */
+	label: string;
+	description?: string | undefined;
+	config?: C | undefined;
+	required?: boolean | undefined;
+	order?: number | undefined;
+}
+export interface ValueOption {
+	value: string;
+	/** i18n key or plain label. */
+	label: string;
+}
+/** Config of the `enum` built-in type. */
+export interface EnumConfig {
+	options: ValueOption[];
+}
+/**
+ * Declarative command placement.
+ *
+ * A command is declared once (`registerCommand`), then *placed* in menus,
+ * toolbars and context menus (`place`). Each placement may subscribe to a
+ * state source so the menu entry or toolbar button reflects the store:
+ * enabled/disabled, checked/unchecked, a different icon or title.
+ *
+ * The flow stays: click -> event -> handler -> store -> state source -> UI.
+ */
+export type IconComponent = ComponentType<{
+	className?: string;
+}>;
+/** What a placement can reflect. Every field is optional. */
+export interface CommandState {
+	enabled?: boolean | undefined;
+	/** When defined the entry renders as a checkbox item / pressed button. */
+	checked?: boolean | undefined;
+	icon?: IconComponent | undefined;
+	/** i18n key overriding the command title. */
+	title?: string | undefined;
+	/** `false` removes the entry from this menu / toolbar (context-dependent entries). */
+	visible?: boolean | undefined;
+}
+/** Where a placement is rendered: tab of the work area, context-menu target… */
+export interface PlacementContext {
+	tabId?: string | undefined;
+	params?: Record<string, unknown> | undefined;
+	[key: string]: unknown;
+}
+/** A subscribable source of `CommandState`, evaluated per placement. */
+export interface CommandStateSource {
+	subscribe(listener: () => void): () => void;
+	get(context: PlacementContext): CommandState;
+}
+/** Anything with `get()` + `subscribe()`: a slice handle or an Observable. */
+export interface Readable<T> {
+	get(): T;
+	subscribe(listener: () => void): () => void;
+}
+declare function fromSlice<T>(source: Readable<T>, derive: (value: T, context: PlacementContext) => CommandState): CommandStateSource;
+declare const fromObservable: typeof fromSlice;
+declare function combineStates(...sources: CommandStateSource[]): CommandStateSource;
+export interface MenuDefinition {
+	/** Global id, e.g. "file", "view" or "notes.document". */
+	id: string;
+	pluginId: string;
+	/** i18n key. */
+	title: string;
+	order: number;
+	/** Parent menu id: makes this a submenu. Top-level menus go in the menubar. */
+	parent?: string | undefined;
+	/**
+	 * Not shown in the menubar: only opened as a context menu
+	 * (`ui.ContextMenu`) or a toolbar dropdown (`place({ dropdown })`).
+	 */
+	standalone?: boolean | undefined;
+	/** Separator grouping among sibling entries. */
+	group?: string | undefined;
+}
+/** A subscribable source of a value, evaluated per placement context. */
+export interface ValueSource<V = unknown> {
+	subscribe(listener: () => void): () => void;
+	get(context: PlacementContext): V;
+}
+declare function valueFrom<T, V>(source: Readable<T>, derive: (value: T, context: PlacementContext) => V): ValueSource<V>;
+/**
+ * An input rendered inside a toolbar instead of a button: it edits a value
+ * with its value type and emits an event once validated.
+ */
+export interface ToolbarWidget<V = unknown> {
+	/** Value type id, e.g. "text" or "notes:title". */
+	valueType: string;
+	/** Config passed to the type (enum options, allowed duration units…). */
+	config?: unknown;
+	/** Where the current value comes from. */
+	value: ValueSource<V>;
+	/** Event emitted on validation, with `{ value, context }`. */
+	event: string;
+	/** Default: "enter" (Enter or leaving the field). */
+	commitOn?: "enter" | "change" | undefined;
+	/** i18n key used as the accessible label / placeholder. */
+	label?: string | undefined;
+	/** Optional width class for the field, e.g. "w-56". */
+	width?: string | undefined;
+}
+export interface CommandPlacement {
+	id: string;
+	pluginId: string;
+	/** Empty for widget placements. */
+	commandId: string;
+	/** Target menu id (menubar menu, submenu or context menu). */
+	menu?: string | undefined;
+	/** Target toolbar id: "shell:main", "view:<viewId>", "panel:<contributionId>" or your own. */
+	toolbar?: string | undefined;
+	order: number;
+	/** Adjacent entries with a different group are separated. */
+	group?: string | undefined;
+	/** Overrides the command payload; a function receives the placement context. */
+	payload?: unknown | ((context: PlacementContext) => unknown);
+	/** Overrides the command's default state source for this placement. */
+	state?: CommandStateSource | undefined;
+	/** Toolbar only: the button opens this menu instead of running the command. */
+	dropdown?: string | undefined;
+	/** Toolbar only: render an input instead of a button. */
+	widget?: ToolbarWidget | undefined;
+}
+export interface PlacementInput {
+	id?: string;
+	/** Required for a command placement; omitted for a widget. */
+	commandId?: string;
+	menu?: string;
+	toolbar?: string;
+	order?: number;
+	group?: string;
+	payload?: unknown | ((context: PlacementContext) => unknown);
+	state?: CommandStateSource;
+	dropdown?: string;
+	widget?: ToolbarWidget;
+}
+/**
+ * Generic data transfer between views: drag & drop and copy / paste share one
+ * format. The shell only carries `TransferItem`s described by the source view
+ * and delivers them to the target view's declared `dropEvent`; the plugin that
+ * receives them decides to accept, refuse or transform them.
+ *
+ * The drag is pointer-based (not HTML5 drag & drop) so it also starts from a
+ * graph canvas; the clipboard is internal to the application.
+ */
+/** One transported element. */
+export interface TransferItem {
+	/** Plugin-defined kind, e.g. `"notes-tsx/task"`. */
+	kind: string;
+	id: string;
+	/** Shown while dragging. */
+	label?: string | undefined;
+	data?: Record<string, unknown> | undefined;
+	source: {
+		pluginId?: string | undefined;
+		viewId?: string | undefined;
+		tabId?: string | undefined;
+		params?: Record<string, unknown> | undefined;
+	};
+}
+/** `config.transfer` of a declarative table or graph view. */
+export interface TransferConfig {
+	/** Rows / nodes of this view can be dragged and copied as this kind. */
+	export?: {
+		kind: string;
+	} | undefined;
+	/** Kinds this view accepts on drop / paste. */
+	accept?: string[] | undefined;
+	/** Receives a {@link TransferDropPayload} merged with the view params. */
+	dropEvent?: string | undefined;
+}
+/** What `dropEvent` receives (plus the tab params and `context`). */
+export interface TransferDropPayload {
+	items: TransferItem[];
+	operation: "drop" | "paste";
+	/** Graph coordinates of the drop point (graphs only). */
+	position?: {
+		x: number;
+		y: number;
+	} | undefined;
+	/** Lane under the drop point, `null` for none (graphs only). */
+	laneId?: string | null | undefined;
+}
+export interface GraphPosition {
+	x: number;
+	y: number;
+}
+export type GraphNodeShape = "none" | "round-rectangle" | "rectangle" | "ellipse" | "diamond" | "hexagon";
+/**
+ * `outline`: small line pictogram inside the node (default).
+ * `silhouette`: filled shape; with `shape: "none"` it becomes the whole node body.
+ */
+export type GraphNodeIconVariant = "outline" | "silhouette";
+export type GraphNodeIcon = {
+	name: string;
+	variant?: GraphNodeIconVariant | undefined;
+} | {
+	url: string;
+	variant?: GraphNodeIconVariant | undefined;
+};
+export type GraphNodeLabelPosition = "inside" | "above" | "below";
+export type GraphEdgeRouting = "straight" | "taxi";
+export interface GraphNode {
+	id: string;
+	label: string;
+	/** Optional CSS colour applied to the node body. */
+	color?: string | undefined;
+	/** Standard shape rendered by the shell. */
+	shape?: GraphNodeShape | undefined;
+	/** Shared shell icon name or an image URL. */
+	icon?: GraphNodeIcon | undefined;
+	/** Where the label is rendered relative to the node body. */
+	labelPosition?: GraphNodeLabelPosition | undefined;
+	position?: GraphPosition | undefined;
+	x?: number | undefined;
+	y?: number | undefined;
+	laneId?: string | undefined;
+	kind?: string | undefined;
+	payload?: Record<string, unknown> | undefined;
+}
+export interface GraphEdge {
+	id?: string | undefined;
+	source: string;
+	target: string;
+	label?: string | undefined;
+	/** Optional CSS colour applied to the line and its arrows. */
+	color?: string | undefined;
+	kind?: string | undefined;
+	routing?: GraphEdgeRouting | undefined;
+	bidirectional?: boolean | undefined;
+	/** Relative position of a taxi edge's middle segment, from 0 to 1. */
+	taxiTurn?: number | undefined;
+	payload?: Record<string, unknown> | undefined;
+}
+export interface GraphLane {
+	id: string;
+	title: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Optional colour applied to the lane header. */
+	color?: string | undefined;
+	/**
+	 * Group this lane belongs to. Lanes sharing a group id sit side by side,
+	 * move as one block and share their height; widening one shifts the lanes
+	 * on its right. A group has no frame or title of its own.
+	 */
+	group?: GraphLaneGroupRef | undefined;
+	kind?: string | undefined;
+	payload?: Record<string, unknown> | undefined;
+}
+export interface GraphLaneGroupRef {
+	id: string;
+}
+export interface GraphLaneGeometry {
+	id: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+/** Final position of a node, exactly as the graph displayed it at release. */
+export interface GraphNodePlacement {
+	id: string;
+	position: GraphPosition;
+}
+/** Lane geometry and node offsets produced by resizing a (grouped) lane. */
+export interface GraphLaneResizeLayout {
+	lanes: GraphLaneGeometry[];
+	nodeMoves: Array<{
+		id: string;
+		delta: GraphPosition;
+	}>;
+	/**
+	 * Absolute node positions shown at release (set by the graph on commit).
+	 * Prefer them over `nodeMoves`: applying them twice changes nothing.
+	 */
+	nodePositions?: GraphNodePlacement[] | undefined;
+}
+/** Lane geometry and membership after a Shift-drag (`groupId: null` = ungrouped). */
+export interface GraphLaneGroupLayout {
+	lanes: Array<GraphLaneGeometry & {
+		groupId: string | null;
+	}>;
+	nodeMoves: Array<{
+		id: string;
+		delta: GraphPosition;
+	}>;
+	/** Absolute node positions shown at release; prefer them over `nodeMoves`. */
+	nodePositions?: GraphNodePlacement[] | undefined;
+}
+export interface GraphProps {
+	nodes: GraphNode[];
+	edges: GraphEdge[];
+	lanes?: GraphLane[] | undefined;
+	selectedId?: string | null | undefined;
+	readonly?: boolean | undefined;
+	emptyText?: string | undefined;
+	className?: string | undefined;
+	/** Change this counter to frame every node and lane ("fit all"). */
+	fitRequest?: number | undefined;
+	/**
+	 * A node was dropped. `laneId` is the lane it now belongs to, or `null` for
+	 * none: without Shift a node stays clamped in its own lane; with Shift it
+	 * joins the lane under the drop point, or leaves every lane.
+	 */
+	onNodeMove?: ((nodeId: string, position: GraphPosition, laneId: string | null) => void) | undefined;
+	/**
+	 * A lane was moved. Its nodes follow visually; `move.nodePositions` gives
+	 * their absolute positions as displayed at release (apply them as is),
+	 * `move.delta` / `move.nodeIds` remain for relative bookkeeping.
+	 */
+	onLaneMove?: ((laneId: string, position: GraphPosition, move: {
+		delta: GraphPosition;
+		nodeIds: string[];
+		nodePositions: GraphNodePlacement[];
+	}) => void) | undefined;
+	/**
+	 * A lane was resized. `layout` lists every lane geometry to apply (for a
+	 * grouped lane: common height, lanes on the right shifted) and the node
+	 * offsets that keep nodes inside their shifted lanes.
+	 */
+	onLaneResize?: ((laneId: string, size: {
+		width: number;
+		height: number;
+	}, layout: GraphLaneResizeLayout) => void) | undefined;
+	/** A lane group was moved as one block by its header. */
+	onLaneGroupMove?: ((groupId: string, move: {
+		delta: GraphPosition;
+		laneIds: string[];
+		nodeIds: string[];
+		/** Absolute lane positions shown at release. */
+		lanePositions: Array<GraphPosition & {
+			id: string;
+		}>;
+		/** Absolute node positions shown at release. */
+		nodePositions: GraphNodePlacement[];
+	}) => void) | undefined;
+	/**
+	 * A lane was Shift-dragged: groups were created, extended, merged or split.
+	 * `layout` lists every lane geometry and membership to apply, plus the node
+	 * offsets; the plugin applies it as is.
+	 */
+	onLaneGroupChange?: ((laneId: string, layout: GraphLaneGroupLayout) => void) | undefined;
+	onEdgeCreate?: ((edge: {
+		source: string;
+		target: string;
+	}) => void) | undefined;
+	onEdgeRouteChange?: ((edgeId: string, route: {
+		taxiTurn: number;
+	}) => void) | undefined;
+	onSelect?: ((id: string | null) => void) | undefined;
+	/** Tap on an edge that has an id; without it edges are not selectable. */
+	onEdgeSelect?: ((edgeId: string) => void) | undefined;
+	/** Shell internal: receives a reader of the rendered nodes (positions and sizes). */
+	renderedNodesRef?: {
+		current: (() => Array<{
+			id: string;
+			position: GraphPosition;
+			width: number;
+			height: number;
+		}>) | null;
+	} | undefined;
+	/** Shell internal: receives a converter from client to graph coordinates. */
+	toGraphRef?: {
+		current: ((clientX: number, clientY: number) => GraphPosition) | null;
+	} | undefined;
+	/**
+	 * Alt+press on a node: the node does not move inside the graph, the caller
+	 * may start a transfer out of it instead. `done` re-enables node dragging.
+	 */
+	onNodeExportStart?: ((nodeId: string, point: {
+		clientX: number;
+		clientY: number;
+	}, done: () => void) => void) | undefined;
+}
+export interface GraphDefinition {
+	nodes: ValueSource<GraphNode[]>;
+	edges: ValueSource<GraphEdge[]>;
+	lanes?: ValueSource<GraphLane[]> | undefined;
+	selectedId?: ValueSource<string | null | undefined> | undefined;
+	/** Counter source: each change fits the whole graph. */
+	fitRequest?: ValueSource<number> | undefined;
+	readonly?: boolean | undefined;
+	emptyText?: string | undefined;
+	className?: string | undefined;
+	moveEvent?: string | undefined;
+	laneMoveEvent?: string | undefined;
+	laneResizeEvent?: string | undefined;
+	/** Emitted with `{ groupId, delta, laneIds, nodeIds, lanePositions, nodePositions }`. */
+	laneGroupMoveEvent?: string | undefined;
+	/** Emitted with `{ laneId, layout }` after a Shift-drag of a lane. */
+	laneGroupEvent?: string | undefined;
+	/**
+	 * Emitted with `{ nodePositions }` (absolute) when a plugin calls
+	 * `ctx.graphs.applyPositions` on this view, e.g. an automatic layout.
+	 */
+	positionsEvent?: string | undefined;
+	createEdgeEvent?: string | undefined;
+	edgeRouteEvent?: string | undefined;
+	selectEvent?: string | undefined;
+	/** Emitted with `{ edgeId }` when an edge is tapped. */
+	edgeSelectEvent?: string | undefined;
+	/** Emitted with `{ nodeIds }` on Delete over the focused graph. */
+	removeEvent?: string | undefined;
+	/** Drag & drop / copy-paste of nodes (Alt+drag a node to take it out). */
+	transfer?: TransferConfig | undefined;
+}
+export interface GraphDeclarativeProps extends GraphDefinition {
+	context?: PlacementContext | undefined;
+}
+export interface FormField<C = unknown> {
+	/** Key of the value inside the record. */
+	key: string;
+	/** Registered value type id ("text", "date", "color"…). */
+	type: string;
+	/** i18n key (or plain text) shown next to the widget. */
+	label: string;
+	/** i18n key (or plain text) shown under the label. */
+	description?: string | undefined;
+	/** Config handed to the value type. */
+	config?: C | undefined;
+	/** Shown, never edited. */
+	readonly?: boolean | undefined;
+	order?: number | undefined;
+}
+export interface FormProps {
+	fields: FormField[];
+	/** The record being edited; null / undefined means "no selection". */
+	values?: Record<string, unknown> | null | undefined;
+	/** Validated value of one property. */
+	onCommit?: ((key: string, value: unknown) => void) | undefined;
+	/** "enter" (default) commits on Enter or blur; "change" on every keystroke. */
+	commitOn?: "enter" | "change" | undefined;
+	/** i18n key (or plain text) shown when there is no record. */
+	emptyText?: string | undefined;
+	disabled?: boolean | undefined;
+	className?: string | undefined;
+}
+export interface FormDefinition {
+	fields: FormField[];
+	/** Where the edited record comes from, e.g. the selected task. */
+	values: ValueSource<Record<string, unknown> | null | undefined>;
+	/** Panel title while this form is the active alternative of `forms`. */
+	title?: string | undefined;
+	/** Event emitted on validation, with `{ key, value, context }`. */
+	event?: string | undefined;
+	commitOn?: "enter" | "change" | undefined;
+	emptyText?: string | undefined;
+	className?: string | undefined;
+}
+/** A reactive typed value rendered by the shell in a declarative surface. */
+export interface DeclarativeValueDefinition {
+	type: string;
+	value: ValueSource<unknown>;
+	config?: unknown;
+	size?: ValueDisplaySize | undefined;
+	hideWhenFalsy?: boolean | undefined;
+	className?: string | undefined;
+}
+export interface TreeItem {
+	id: string;
+	/** i18n key or plain text. */
+	label: string;
+	icon?: IconComponent | undefined;
+	/** i18n key or plain text, shown as the row tooltip. */
+	description?: string | undefined;
+	/** i18n key or plain text, shown as a small badge before the trailing mark. */
+	badge?: string | undefined;
+	/** Small marker aligned right, e.g. "•" for a modified document. */
+	trailing?: string | undefined;
+	/** Payload of the click event and context of the right-click menu. */
+	payload?: Record<string, unknown> | undefined;
+	disabled?: boolean | undefined;
+	/** Sub-items: the declaration becomes a foldable tree. */
+	children?: TreeItem[] | undefined;
+	/** Right-click menu for this row only, overriding the tree's `contextMenu`. */
+	contextMenu?: string | undefined;
+	/** Tree node folded open on first render. */
+	defaultExpanded?: boolean | undefined;
+}
+export interface TreeDefinition {
+	/** Where the rows come from, e.g. `valueFrom(slice, (state) => …)`. */
+	items: ValueSource<TreeItem[]>;
+	/** Id of the highlighted row. */
+	selectedId?: ValueSource<string | null | undefined> | undefined;
+	/** Event emitted on row click, with the item's payload. */
+	event?: string | undefined;
+	/** Menu id opened on right-click, with the item's payload as context. */
+	contextMenu?: string | undefined;
+	/** i18n key shown when there is no item. */
+	emptyText?: string | undefined;
+	className?: string | undefined;
+}
+export interface TreeProps extends TreeDefinition {
+	/** Extra context merged into the payload of the context menu. */
+	context?: PlacementContext | undefined;
+}
+export type ListDefinition = TreeDefinition;
+export type ListProps = TreeProps;
+/** A panel made of shell components only: a toolbar and/or a tree/list/graph. */
+export interface PanelDefinition {
+	/**
+	 * Toolbar rendered above the tree. `true` uses the panel's own toolbar id
+	 * (`panel:<pluginId>:<contributionId>`); a string targets another toolbar.
+	 */
+	toolbar?: boolean | string | undefined;
+	/** Preferred declaration. */
+	tree?: TreeDefinition | undefined;
+	/** Backward-compatible alias: list = one-level tree. */
+	list?: ListDefinition | undefined;
+	/** Positioned nodes, directed edges and optional swimlanes. */
+	graph?: GraphDefinition | undefined;
+	/** Properties of the selected record, one widget per property. */
+	form?: FormDefinition | undefined;
+	/** Mutually exclusive forms: the first with a record is shown and titles the panel. */
+	forms?: FormDefinition[] | undefined;
+	/** A reactive value rendered through the registered value-type system. */
+	value?: DeclarativeValueDefinition | undefined;
+}
+export interface TableColumn<C = unknown> {
+	/** Key of the value inside a row. */
+	key: string;
+	/** Registered value type id ("text", "date", "notes:priority"…). */
+	type: string;
+	/** i18n key (or plain text) shown in the header. */
+	title: string;
+	/** i18n key (or plain text) shown as the header tooltip. */
+	description?: string | undefined;
+	/** Config handed to the value type (enum options, duration units…). */
+	config?: C | undefined;
+	/** Cells become editable on double-click / Enter. */
+	editable?: boolean | undefined;
+	/** Tailwind width class, e.g. "w-64". */
+	width?: string | undefined;
+	/** Resolved pixel width (set by the shell from the saved layout). */
+	pixelWidth?: number | undefined;
+	order?: number | undefined;
+}
+export interface TableRow {
+	/** Row identifier. Another field can be used through `idKey`. */
+	id?: string;
+	[key: string]: unknown;
+}
+/** User layout of one column: kept by the shell's view-state service. */
+export interface TableColumnLayout {
+	key: string;
+	/** false = hidden by the user. */
+	visible?: boolean | undefined;
+	/** Width in pixels, set by dragging the header edge. */
+	width?: number | undefined;
+}
+/** User layout of a whole table. Plain JSON, stored by the owning plugin. */
+export interface TableViewState {
+	columns?: TableColumnLayout[] | undefined;
+	/** false = hide the input row of a creatable table. Defaults to visible. */
+	createRowVisible?: boolean | undefined;
+	/** Column the user sorted by clicking its header. */
+	sort?: TableSort | undefined;
+}
+/** Sort order requested by a header click. */
+export interface TableSort {
+	key: string;
+	direction: "asc" | "desc";
+}
+/** One window of rows asked to a {@link TableDataProvider}. */
+export interface TableRowRequest {
+	offset: number;
+	limit: number;
+	sort?: TableSort | undefined;
+}
+export interface TableRowResponse {
+	/** Rows `offset .. offset + rows.length`, already sorted. */
+	rows: TableRow[];
+	/** Total number of rows (known or estimated). */
+	total: number;
+}
+/**
+ * Paged, possibly asynchronous rows (a database, a server…). The table only
+ * asks the window it shows, and sorting is delegated through `request.sort`.
+ * `subscribe` tells the table its cached pages are stale.
+ */
+export interface TableDataProvider {
+	getRows(request: TableRowRequest, context: PlacementContext): Promise<TableRowResponse> | TableRowResponse;
+	subscribe?(listener: () => void): () => void;
+}
+/** What a `tables` binding may be: rows, or a paged provider. */
+export type TableRowsBinding = ValueSource<TableRow[]> | ValueSource<TableRow[] | TableDataProvider> | TableDataProvider;
+export interface TableProps {
+	columns: TableColumn[];
+	rows: TableRow[];
+	/** Field holding the row identifier. Defaults to "id". */
+	idKey?: string | undefined;
+	/** Called with the validated value of an editable cell. */
+	onCommit?: ((rowId: string, columnKey: string, value: unknown) => void) | undefined;
+	/**
+	 * Row click (selection, opening a document…). Reported for every column,
+	 * including editable ones: a single click selects, a double click edits.
+	 */
+	onRowClick?: ((rowId: string) => void) | undefined;
+	/** Identifier of the current row: highlighted, like a selection. */
+	activeId?: string | null | undefined;
+	/**
+	 * Show the input row on top: the editable columns are filled there and the
+	 * `+` button reports the collected values. The table creates nothing itself.
+	 */
+	creatable?: boolean | undefined;
+	/** Show the checkboxes and the trash button (Delete key also works). */
+	deletable?: boolean | undefined;
+	/** Called with the values typed in the input row. */
+	onCreate?: ((values: Record<string, unknown>) => void) | undefined;
+	/** Called with the identifiers of the checked rows. */
+	onDelete?: ((rowIds: string[]) => void) | undefined;
+	/** i18n key (or plain text) shown when there is no row. */
+	emptyText?: string | undefined;
+	/** Extra classes for the table container (sizing, scrolling). */
+	className?: string | undefined;
+	/**
+	 * User layout (column order, hidden columns, widths). Provided by the
+	 * shell's view-state service when the table lives in a work-area tab.
+	 */
+	layout?: TableViewState | undefined;
+	/** Reports a layout the user changed, so the shell can remember it. */
+	onLayoutChange?: ((next: TableViewState) => void) | undefined;
+	/**
+	 * Paged mode: number of rows the table scrolls through, `rowAt(i)` gives the
+	 * loaded row (undefined = still loading, drawn as a placeholder) and
+	 * `onVisibleRange` asks the owner to load a window. Without them `rows` is
+	 * the whole, already sorted list.
+	 */
+	rowCount?: number | undefined;
+	rowAt?: ((index: number) => TableRow | undefined) | undefined;
+	onVisibleRange?: ((start: number, end: number) => void) | undefined;
+	/** true while the first page is loading (no empty text yet). */
+	loading?: boolean | undefined;
+	/** Sort shown in the header; header clicks call `onSortChange`. */
+	sort?: TableSort | undefined;
+	onSortChange?: ((sort: TableSort | undefined) => void) | undefined;
+}
+/**
+ * Manifest-side table: the rows and the current row come from value sources
+ * (evaluated with the placement context, so a work-area tab can pass its own
+ * `params`), and every gesture emits the declared event.
+ */
+export interface TableDefinition {
+	columns: TableColumn[];
+	/** Rows in memory, or a paged {@link TableDataProvider} (sync or async). */
+	rows: ValueSource<TableRow[] | TableDataProvider> | ValueSource<TableRow[]>;
+	idKey?: string | undefined;
+	activeId?: ValueSource<string | null | undefined> | undefined;
+	creatable?: boolean | undefined;
+	deletable?: boolean | undefined;
+	emptyText?: string | undefined;
+	className?: string | undefined;
+	/** Emitted with `{ ...params, values, context }`. */
+	createEvent?: string | undefined;
+	/** Emitted with `{ ...params, rowIds, context }`. */
+	deleteEvent?: string | undefined;
+	/** Emitted with `{ ...params, rowId, key, value, context }`. */
+	commitEvent?: string | undefined;
+	/** Emitted with `{ ...params, rowId, context }`. */
+	selectEvent?: string | undefined;
+	/** Drag & drop / copy-paste of rows. */
+	transfer?: TransferConfig | undefined;
+}
+export interface TableDeclarativeProps extends TableDefinition {
+	context?: PlacementContext | undefined;
+}
+/** Code-side bindings a manifest can reference by name. */
+export interface ManifestBindings {
+	/** The plugin slice the `from: "slice"` selectors read. */
+	slice?: Readable<Record<string, unknown>>;
+	icons?: Record<string, IconComponent>;
+	states?: Record<string, CommandStateSource>;
+	values?: Record<string, ValueSource<unknown>>;
+	items?: Record<string, ValueSource<TreeItem[]>>;
+	/** Rows of a declarative table, usually derived from domain data. */
+	tables?: Record<string, TableRowsBinding>;
+	graphNodes?: Record<string, ValueSource<GraphNode[]>>;
+	graphEdges?: Record<string, ValueSource<GraphEdge[]>>;
+	graphLanes?: Record<string, ValueSource<GraphLane[]>>;
+	payloads?: Record<string, unknown | ((context: PlacementContext) => unknown)>;
+	components?: Record<string, ComponentType>;
+}
+/** The tab an engine instance renders inside. */
+export interface ViewEngineContext {
+	tabId: string;
+	params: Record<string, unknown>;
+	/** Id of the declared view (e.g. the schema a shared table source serves). */
+	viewId?: string;
+	/** Plugin that declared the view. */
+	pluginId?: string;
+	/** Extra placement keys the shell may add. */
+	[key: string]: unknown;
+}
+export interface ViewEngineProps<TConfig = unknown> {
+	/** The view's `config`, already resolved by the shell when it knows the type. */
+	config: TConfig;
+	context: ViewEngineContext;
+	/** Code-side bindings, for engines resolving their own data selectors. */
+	bindings?: ManifestBindings | undefined;
+}
+export interface ViewEngine<TConfig = unknown, TState = unknown> {
+	/** Matched against a view's `type`. */
+	id: string;
+	/** Owning plugin, when the engine comes from one. */
+	pluginId?: string | undefined;
+	Component: ComponentType<ViewEngineProps<TConfig>>;
+	/** Presentation state of one tab, ready to store as JSON. */
+	captureState?: (tabId: string) => TState | undefined;
+	/** Reapply a snapshot to a tab that is being reopened. */
+	restoreState?: (tabId: string, state: TState) => void;
+	/** Called when the tab closes. */
+	cleanup?: (tabId: string) => void;
+}
+/** A view as the manifest declares it, once the shell has resolved its config. */
+export interface ViewDeclaration<TConfig = unknown> {
+	type: string;
+	config: TConfig;
+}
+/** Places in the chrome a plugin can render into. */
+export type Surface = "topBar" | "leftSidebar" | "rightPanel" | "bottomPanel" | "statusBar";
+export interface Contribution {
+	id: string;
+	pluginId: string;
+	surface: Surface;
+	/** Shown as the panel/tab title. Omit for bare top bar or status bar items. */
+	title?: string | undefined;
+	/** Reactive title overriding `title` while it returns a string. */
+	titleSource?: {
+		subscribe(listener: () => void): () => void;
+		get(): string | undefined;
+	} | undefined;
+	icon?: ComponentType<{
+		className?: string;
+	}> | undefined;
+	order: number;
+	component: ComponentType;
+	/** The contribution renders its own toolbar: the panel header skips it. */
+	ownToolbar?: boolean | undefined;
+}
+/** A document view rendered inside a work-area tab. */
+export interface ViewDefinition {
+	id: string;
+	pluginId: string;
+	/** View engine rendering it, for declarative views ("table", "map"…). */
+	type?: string | undefined;
+	component: ComponentType<{
+		tabId: string;
+		params: Record<string, unknown>;
+	}>;
+	/** Document type this view belongs to (declared in ui.json). */
+	document?: string | undefined;
+	/** Namespaced i18n key for menus, when declared. */
+	title?: string | undefined;
+	/** Created automatically for a new document of its type. */
+	default?: boolean | undefined;
+}
+export interface Command {
+	id: string;
+	pluginId: string;
+	/** i18n key. */
+	title: string;
+	/** e.g. "mod+s" — "mod" is Cmd on macOS, Ctrl elsewhere. */
+	shortcut?: string | undefined;
+	/** Event emitted when the command runs. */
+	event: string;
+	payload?: unknown;
+	/** Default icon for toolbar placements. */
+	icon?: IconComponent | undefined;
+	/** Default state source, inherited by every placement (and the palette). */
+	state?: CommandStateSource | undefined;
+	/** Keep the command out of the command palette (placement-only actions). */
+	hidden?: boolean | undefined;
+}
+/** Shape of the data a plugin stores, declared for tooling and inspection. */
+export interface ModelDefinition {
+	id: string;
+	pluginId: string;
+	description?: string | undefined;
+	fields: Record<string, string>;
+}
+export type ServiceOverrides = Partial<Omit<Services, "platform">>;
+export interface GraphViewNode extends GraphNode {
+	position: GraphPosition;
+	width: number;
+	height: number;
+}
+export interface GraphViewSnapshot {
+	tabId: string;
+	viewId: string | undefined;
+	params: Record<string, unknown>;
+	nodes: GraphViewNode[];
+	edges: GraphEdge[];
+	lanes: GraphLane[];
+}
+/** Placement context of a view toolbar: `{ tabId, params }`. */
+export interface GraphViewTarget {
+	tabId?: string | undefined;
+	params?: Record<string, unknown> | undefined;
+}
+export interface GraphViewsApi {
+	/** What an open graph shows, or null when no graph is mounted for this tab. */
+	snapshot(target: GraphViewTarget): GraphViewSnapshot | null;
+	/**
+	 * Send absolute node positions to the view's `positionsEvent`, applied by
+	 * its owner in one transaction. Returns false when the view declares none.
+	 */
+	applyPositions(target: GraphViewTarget, nodePositions: GraphNodePlacement[]): boolean;
+	/** Offer a capability for a graph view type (`viewId`). */
+	provide<T>(capability: string, viewId: string, implementation: T): () => void;
+	/** Capability implementations by view id. */
+	providers<T>(capability: string): Map<string, T>;
+	/** Notified when providers change. */
+	subscribeProviders(listener: () => void): () => void;
+}
+declare const LOG_LEVELS: readonly [
+	"off",
+	"error",
+	"warn",
+	"info",
+	"debug",
+	"trace"
+];
+export type LogLevel = (typeof LOG_LEVELS)[number];
+export interface Logger {
+	error(...args: unknown[]): void;
+	warn(...args: unknown[]): void;
+	info(...args: unknown[]): void;
+	debug(...args: unknown[]): void;
+	/** Very fine-grained flow: only printed at the "trace" level. */
+	trace(...args: unknown[]): void;
+	/** A child scope, e.g. `log.child("table")` -> `[notes-tsx/table]`. */
+	child(scope: string): Logger;
+	/** The level currently set in the general settings. */
+	level(): LogLevel;
+	/** True when a message of that level would be printed. */
+	enabled(level: Exclude<LogLevel, "off">): boolean;
+	/** Follow level changes (e.g. to attach a debug view). Returns an unsubscribe. */
+	onLevelChange(listener: (level: LogLevel) => void): () => void;
+}
+export type SplitOrientation = "horizontal" | "vertical";
+export interface TabGroupNode {
+	type: "group";
+	id: string;
+	tabIds: string[];
+	activeTabId: string | null;
+}
+export interface TabSplitNode {
+	type: "split";
+	id: string;
+	orientation: SplitOrientation;
+	sizes: [
+		number,
+		number
+	];
+	children: [
+		WorkAreaNode,
+		WorkAreaNode
+	];
+}
+export type WorkAreaNode = TabGroupNode | TabSplitNode;
+export interface TabViewState {
+	/** Stable tab id the plugin uses (kept so the plugin's own events match). */
+	id: string;
+	viewId: string;
+	title: string;
+	/** Work-area group the tab lived in, so side-by-side splits come back. */
+	groupId?: string | undefined;
+	/** Event the shell emits instead of closing the tab itself. */
+	closeEvent?: string | undefined;
+	/** The tab that was selected in its group. */
+	active?: boolean | undefined;
+	/** Tab parameters besides the scope key (plain JSON), e.g. which view instance. */
+	params?: Record<string, unknown> | undefined;
+}
+/** Presentation state of one view, as its engine produced it. */
+export interface ViewSnapshot {
+	/** Engine the state came from ("table", "graph", "map"…). */
+	type?: string | undefined;
+	state?: unknown;
+}
+/** Everything the shell remembers for one entity. Plain JSON. */
+export interface ScopeViewState {
+	version: number;
+	/**
+	 * Scope key the tab ids were built from. A document reopened from a file
+	 * gets a new key, so restore rewrites the ids and the plugin's own
+	 * `tab.update` / `tab.close` events keep matching.
+	 */
+	scopeKey?: string | undefined;
+	tabs: TabViewState[];
+	/**
+	 * Per tab id, so two views of the same kind (two task tables) keep their own
+	 * layout. Older files keyed by view id are still read.
+	 */
+	views: Record<string, ViewSnapshot>;
+	/** How those tabs were arranged: groups, split orientations and sizes. */
+	layout?: WorkAreaNode | undefined;
+}
+/** The plugin-facing surface of the service. */
+export interface ViewStateApi {
+	/** Snapshot of the open views of one entity, ready to store as JSON. */
+	capture(scopeKey: string, options?: {
+		paramKey?: string;
+	}): ScopeViewState;
+	/** Reopen and reconfigure those views. False when nothing was restored. */
+	restore(scopeKey: string, state: unknown, options?: {
+		paramKey?: string;
+	}): boolean;
+	/** Add a view engine (`map`, `calendar`…) usable by any view declaration. */
+	registerEngine<TConfig, TState>(engine: ViewEngine<TConfig, TState>): () => void;
+}
+/** A view created inside a document: `tasks:2` is the second tasks view. */
+export interface DocumentView {
+	/** `<typeId>:<n>`, unique inside the document. */
+	key: string;
+	typeId: string;
+	/** Extra tab parameters given by the view-type provider (e.g. an entity). */
+	params?: Record<string, unknown> | undefined;
+	/** Free title chosen by the user; default is `<document>:<key>`. */
+	title?: string | undefined;
+}
+/** What is persisted about an open document: never its data. */
+export interface DocumentMeta {
+	id: string;
+	/** Document type id, owned by one plugin (`note`…). */
+	typeId: string;
+	title: string;
+	path?: string | undefined;
+	dirty?: boolean | undefined;
+	undoDepth?: number | undefined;
+	redoDepth?: number | undefined;
+	views: DocumentView[];
+}
+export interface DocumentsModel {
+	documents: DocumentMeta[];
+	activeDocId: string | null;
+	/** View last activated per document, for the tree highlight. */
+	activeViewKey?: Record<string, string> | undefined;
+}
+/** A plugin callback may answer now or later: `documents` always awaits it. */
+export type MaybePromise<T> = T | Promise<T>;
+interface Readable$1<T> {
+	get(): T;
+	subscribe(listener: () => void): () => void;
+}
+/**
+ * A plugin's transactional store, driven by `documents` around every user
+ * transaction. `D` is opaque and JSON-serializable. Order per transaction:
+ * `begin` → (handlers edit, or `revert(delta)` for undo/redo) → `prepare`
+ * (may throw to veto) → `commit` | `rollback`. The delta `prepare` returns
+ * for a transaction containing `revert(d)` must be the inverse of `d`.
+ * Stacks only change at commit.
+ */
+export interface DocumentHistory<D = unknown> {
+	begin(docId: string, label?: string): Promise<void>;
+	/** Phase 1, may throw to veto. `delta` = what changed since begin (null if nothing). */
+	prepare(docId: string): Promise<{
+		changed: boolean;
+		delta: D | null;
+	}>;
+	/** Phase 2, must not fail. */
+	commit(docId: string): Promise<void>;
+	/** Discard every change since begin. */
+	rollback(docId: string): Promise<void>;
+	/** Apply the inverse of `delta` in the current transaction. Throws `stale_delta` if the state doesn't match. */
+	revert(docId: string, delta: D): Promise<void>;
+}
+/** A kind of document one plugin owns (a note, a project…). */
+export interface DocumentTypeDefinition {
+	id: string;
+	/** i18n key (already namespaced) or plain text, shown in "New". */
+	title: string;
+	/** Extensions offered by the file dialogs. */
+	extensions?: string[] | undefined;
+	/** Default file extension for "Save as" (no dot), e.g. "note.json". */
+	defaultExtension?: (() => string) | undefined;
+	/** Put a new, empty document in memory. */
+	create(docId: string): MaybePromise<void>;
+	/** Put a document read from a file in memory. `data` is the envelope's. */
+	load(docId: string, data: unknown): MaybePromise<void>;
+	/** What goes into the envelope's `data` when saving. */
+	save(docId: string): MaybePromise<unknown>;
+	/**
+	 * Read a file written before the envelope existed. Return `null` when the
+	 * text is not one of yours.
+	 */
+	parseLegacy?: ((text: string) => MaybePromise<{
+		data: unknown;
+		title?: string | undefined;
+	} | null>) | undefined;
+	/**
+	 * Transactional store driving undo / redo with deltas. Preferred over
+	 * `snapshot` / `restore` when present.
+	 */
+	history?: DocumentHistory | undefined;
+	/** Fallback: everything undo restores (JSON). Omit both to opt out. */
+	snapshot?: ((docId: string) => MaybePromise<unknown>) | undefined;
+	restore?: ((docId: string, snapshot: unknown) => MaybePromise<void>) | undefined;
+	/** Drop the in-memory data of a closed document. */
+	dispose(docId: string): MaybePromise<void>;
+	/** View types created for a brand new document (e.g. `["editor"]`). */
+	defaultViews?: string[] | undefined;
+}
+/** A kind of view that can be created inside documents. */
+export interface ViewTypeDefinition {
+	/** Unique id, used in view keys: `tasks` gives `tasks:1`, `tasks:2`… */
+	id: string;
+	/** Registered work-area view (`<pluginId>:<viewId>`). */
+	viewId: string;
+	/** i18n key (already namespaced) or plain text, shown in "New view". */
+	title: string;
+}
+/** What one view type offers for one document. */
+export interface ViewTypeOffer {
+	typeId: string;
+	/** Extra tab params (an entity name…), also used to label the entry. */
+	params?: Record<string, unknown> | undefined;
+	/** Menu label override (i18n key or text). */
+	title?: string | undefined;
+}
+/** Decides, per document, which view types to offer. */
+export interface ViewTypeProvider {
+	viewTypesFor(document: DocumentMeta): ViewTypeOffer[];
+	/** Notify when the offers may have changed (an entity appeared…). */
+	subscribe?: ((listener: () => void) => () => void) | undefined;
+}
+/** Extra data another plugin stores in the same file. */
+export interface DocumentExtension {
+	/** Stored under `extensions[<id>]`. */
+	id: string;
+	save(document: DocumentMeta): MaybePromise<unknown>;
+	load(document: DocumentMeta, value: unknown): MaybePromise<void>;
+	dispose?: ((docId: string) => MaybePromise<void>) | undefined;
+}
+export interface DocumentsApi {
+	/** Open documents, active one, views: reactive. */
+	model: Readable$1<DocumentsModel>;
+	registerDocumentType(type: DocumentTypeDefinition): () => void;
+	registerViewTypes(types: ViewTypeDefinition[], provider?: ViewTypeProvider): () => void;
+	registerExtension(extension: DocumentExtension): () => void;
+	/** Mark a document modified outside a user transaction. */
+	markDirty(docId: string): void;
+	/** The document of a view context (`params.docId`), else the active one. */
+	docIdOf(context?: Record<string, unknown> | undefined): string | null;
+}
+/**
+ * Typed registry of plugin APIs: `ctx.useApi(id)` returns `PluginApis[id]`.
+ * A plugin publishing an API adds itself by module augmentation:
+ *
+ *   declare module "@app/kernel/plugin-api" {
+ *     interface PluginApis { "my-plugin": MyApi }
+ *   }
+ */
+export interface PluginApis {
+	documents: DocumentsApi;
+}
+/** Components the shell supplies to the kernel (they live in the chrome). */
+export interface ShellUi {
+	/** Renders the placements of a toolbar id anywhere in plugin UI. */
+	Toolbar: ComponentType<{
+		id: string;
+		context?: PlacementContext;
+		className?: string;
+	}>;
+	/** Right-click on the children opens the given menu with this context. */
+	ContextMenu: ComponentType<{
+		menuId: string;
+		context?: PlacementContext;
+		children: ReactNode;
+	}>;
+}
+/** Ready-made components a plugin can use inside its own UI. */
+export interface PluginUi extends ShellUi {
+	/** Table built from typed columns; the plugin passes the rows. */
+	Table: ComponentType<TableProps>;
+	/** Tree built from a declaration (items, selection, menu, folding). */
+	Tree: ComponentType<TreeProps>;
+	/** Backward-compatible alias: a list is a one-level tree. */
+	List: ComponentType<ListProps>;
+	/** Graph with positioned nodes, directed edges and coloured editable swimlanes. */
+	Graph: ComponentType<GraphProps>;
+	/** Properties of the selected record, one widget per property. */
+	Form: ComponentType<FormProps>;
+}
+/**
+ * Declarative interface loaded from a JSON file next to the plugin: commands,
+ * menus, toolbars, placements, panels, settings fields and translations.
+ */
+export interface UiManifestApi {
+	/** Load and apply a manifest sitting next to the plugin, e.g. "ui.json". */
+	load(path: string): Promise<void>;
+	/** Apply a manifest already in memory. */
+	apply(manifest: unknown): void;
+	/**
+	 * Register what a manifest cannot express: the slice its selectors read,
+	 * plus named icons, states, values, tree/list sources, payloads and components.
+	 */
+	define(bindings: ManifestBindings): void;
+	/** Typed handle on the settings section declared by the manifest. */
+	settings<T extends SettingValues = SettingValues>(): SettingsHandle<T>;
+	/**
+	 * Every manifest currently applied, keyed by plugin id, with the binding
+	 * names each plugin registered in code. Read-only material for tools that
+	 * inspect or edit an interface (the UI studio).
+	 */
+	manifests: Readable<Record<string, unknown>>;
+	/**
+	 * Preview an edited manifest for another plugin: it replaces that plugin's
+	 * own file and the plugin restarts. `null` drops the preview.
+	 */
+	preview(pluginId: string, manifest: unknown | null): Promise<void>;
+}
+/**
+ * Where a plugin's resources live. Derived from its source:
+ * - `url`: sibling files of the module URL (also used for built-ins, served
+ *   from `/plugins/<id>/`).
+ * - `file`: a real folder on disk (desktop).
+ * - `none`: a web file install — the browser cannot see the folder, so each
+ *   load asks the user to pick the file.
+ */
+export type PluginResourceBase = {
+	type: "url";
+	baseUrl: string;
+} | {
+	type: "file";
+	dir: string;
+} | {
+	type: "none";
+}
+/** In-memory files — used by headless tests to hand a plugin its ui.json. */
+ | {
+	type: "memory";
+	files: Record<string, string>;
+};
+/**
+ * Loads files located next to the plugin (JSON, text, binary). Paths are
+ * relative to the plugin's own folder — absolute paths/URLs and `..` escapes
+ * are rejected.
+ */
+export interface PluginResources {
+	loadJson(path: string): Promise<unknown>;
+	loadText(path: string): Promise<string>;
+	loadBinary(path: string): Promise<ArrayBuffer>;
+	/** A URL usable in <img>, <audio>… (object URL for non-URL sources). */
+	loadUrl(path: string): Promise<string>;
+}
+export interface HandlerContext<P = unknown> {
+	event: AppEvent<P>;
+	payload: P;
+	/** Emit a follow-up event. It joins the current transaction. */
+	emit: (name: string, payload?: unknown) => void;
+	/** Platform services, including any plugin overrides. */
+	services: Services;
+	bus: EventBus;
+	/** The transaction this handler runs in, when there is one. */
+	tx: {
+		id?: string | undefined;
+		origin?: EventOrigin | undefined;
+		/** Abort the transaction: every store write is dropped. */
+		fail: (error: unknown) => void;
+	};
+}
+export type EventHandler<P = unknown> = (context: HandlerContext<P>) => void | Promise<void>;
+/**
+ * The toolkit handed to a plugin's `setup()`. Everything a plugin can do goes
+ * through this object; it is scoped to the plugin, so a plugin can only read
+ * and write its own store slice.
+ */
+export interface PluginContext {
+	pluginId: string;
+	/** Translations scoped to this plugin (keys are prefixed with its id). */
+	i18n: ScopedI18n;
+	/** Other plugins this plugin declares it needs. */
+	dependsOn?: string[];
+	/**
+	 * Console logger tagged with the plugin id. What gets printed follows the
+	 * log level of the general settings (off / error / warn / info / debug /
+	 * trace), so debugging traces can be left in place.
+	 */
+	log: Logger;
+	/** Listen to an event without changing state (logging, side effects). */
+	on<P = unknown>(name: string, listener: (event: AppEvent<P>) => void): void;
+	/**
+	 * Emit an event. Never mutate state directly from the UI — emit instead.
+	 * Pass `{ origin: "ui" }` for a user action so it opens a transaction.
+	 */
+	emit(name: string, payload?: unknown, options?: {
+		origin?: EventOrigin;
+	}): void;
+	/**
+	 * React to transactions: snapshot your model on begin, keep it on commit,
+	 * restore it on rollback. Removed when the plugin is disabled.
+	 */
+	onTransaction(hooks: TransactionHooks): () => void;
+	/** The one place state is allowed to change: a handler for an event name. */
+	registerHandler<P = unknown>(name: string, handler: EventHandler<P>): void;
+	/**
+	 * A named action, shown in the command palette, optional shortcut. `icon`
+	 * and `state` are the defaults for every placement of the command.
+	 */
+	registerCommand(command: Omit<Command, "pluginId">): void;
+	/**
+	 * Declare a menu: top-level in the menubar (no `parent`), a submenu
+	 * (`parent` set) or a context menu (opened through `ui.ContextMenu`).
+	 * Menu ids are global; prefix yours with the plugin id.
+	 */
+	registerMenu(menu: {
+		id: string;
+		/** i18n key. */
+		title: string;
+		order?: number;
+		/** Parent menu id: makes this a submenu of a menubar menu. */
+		parent?: string;
+		/** Context menu / toolbar dropdown only: never listed in the menubar. */
+		standalone?: boolean;
+		group?: string;
+	}): () => void;
+	/**
+	 * Place a command in a menu (`menu`) or a toolbar (`toolbar`). The optional
+	 * `state` source drives enabled / checked / icon for this placement only.
+	 * Returns a function that removes the placement.
+	 */
+	place(placement: PlacementInput): () => void;
+	/**
+	 * Toolbar and context-menu hosts for use inside plugin components, plus the
+	 * declarative manifest loader (`ctx.ui.load("ui.json")`).
+	 */
+	ui: PluginUi & UiManifestApi;
+	/** React namespace for plugins that build UI without a bundler. */
+	react: typeof import("react");
+	/** Shortcut for React.createElement. */
+	h: typeof import("react").createElement;
+	/** React hooks exposed to plugins without a bundler. */
+	hooks: {
+		/** Subscribe a component to a slice handle. */
+		useSliceValue<T extends object>(handle: SliceHandle<T>): T;
+		/** Translate function that re-renders when the locale changes. */
+		useT(): (key: string, params?: Record<string, string | number>) => string;
+	};
+	/** State-source helpers for command/toolbar state and values. */
+	states: {
+		fromSlice: typeof fromSlice;
+		fromObservable: typeof fromObservable;
+		combineStates: typeof combineStates;
+		valueFrom: typeof valueFrom;
+	};
+	/** Shared icon components a plugin can use for commands and panels. */
+	icons: Record<string, ComponentType<{
+		className?: string;
+	}>>;
+	/**
+	 * Open graph views: read what a graph shows (`snapshot`) and send absolute
+	 * node positions back to its owner (`applyPositions`). `provide` /
+	 * `providers` let plugins exchange capabilities per graph view type
+	 * without depending on each other.
+	 */
+	graphs: GraphViewsApi;
+	/**
+	 * Render into a surface of the chrome. Returns a function that removes the
+	 * contribution again, so a plugin can show or hide a panel at runtime.
+	 */
+	contribute(options: {
+		id: string;
+		surface: Surface;
+		/** Your own component. Omit it and pass `panel` for a declarative panel. */
+		component?: ComponentType;
+		/** Declarative panel built from shell components (toolbar + tree/list). */
+		panel?: PanelDefinition;
+		title?: string;
+		icon?: ComponentType<{
+			className?: string;
+		}>;
+		order?: number;
+	}): () => void;
+	/** Register a document view that work-area tabs can open. */
+	registerView(options: {
+		id: string;
+		/** Engine rendering it, when the view is declarative. */
+		type?: string | undefined;
+		component: ViewDefinition["component"];
+		/** Document type this view belongs to; the documents plugin offers it. */
+		document?: string | undefined;
+		/** Namespaced i18n key for the "New view" menu. */
+		title?: string | undefined;
+		/** Created automatically for a new document of its type. */
+		default?: boolean | undefined;
+	}): void;
+	/** Replace a platform service, e.g. a different file load/save. */
+	provideService(overrides: ServiceOverrides): void;
+	/** Declare the shape of the data this plugin keeps in its slice. */
+	defineModel(model: Omit<ModelDefinition, "pluginId">): void;
+	/**
+	 * Declare a value type: how a value of this kind is displayed (short /
+	 * detailed) and edited. The id is prefixed with the plugin id.
+	 */
+	registerValueType<V, C>(type: Omit<ValueTypeDefinition<V, C>, "pluginId">): () => void;
+	/** This plugin's own persisted state + model data. */
+	slice<T extends object>(initial: T, options?: {
+		persist?: boolean;
+	}): SliceHandle<T>;
+	/**
+	 * Declare this plugin's settings. The shell builds the form in the settings
+	 * dialog from the definitions; pass `component` to render your own panel.
+	 * Values are stored outside the plugin slice, so they survive a disable.
+	 */
+	defineSettings<T extends SettingValues = SettingValues>(options: {
+		id?: string;
+		/** i18n key for the section title; defaults to the plugin name. */
+		title?: string;
+		order?: number;
+		settings: SettingDefinition[];
+		component?: ComponentType;
+	}): SettingsHandle<T>;
+	/** Read-only access to platform services (files, preferences, notifications). */
+	getServices(): Services;
+	/**
+	 * Read-only view of what is currently installed: commands, panels, menus,
+	 * placements and settings sections. Used by tools that describe the app
+	 * (the AI help plugin), never to mutate anything.
+	 */
+	installed: {
+		commands: Readable<Command[]>;
+		contributions: Readable<Contribution[]>;
+		menus: Readable<MenuDefinition[]>;
+		placements: Readable<CommandPlacement[]>;
+		settingsSections: Readable<SettingsSection[]>;
+		views: Readable<ViewDefinition[]>;
+	};
+	/** Load files located next to the plugin (JSON, text, binary). */
+	resources: PluginResources;
+	/**
+	 * Presentation memory owned by the shell: which work-area tabs were open for
+	 * one of your entities and how their tables were arranged. Capture it when
+	 * you write your file, hand it back when you read it — the object is opaque
+	 * JSON, you never have to understand its contents.
+	 */
+	views: ViewStateApi;
+	/**
+	 * Expose a public API for plugins that declare this one in `dependsOn`.
+	 * Must be called during setup.
+	 */
+	provideApi<T>(api: T): void;
+	/**
+	 * Access the public API of a plugin this plugin depends on.
+	 * Returns undefined if the dependency is missing, disabled or exposes nothing.
+	 * Ids listed in `PluginApis` are typed automatically (`useApi("documents")`).
+	 */
+	useApi<K extends keyof PluginApis>(id: K): PluginApis[K] | undefined;
+	useApi<T>(id: string): T | undefined;
+	/**
+	 * Expose a bundled package (data + logic) as THE shared instance. Dependent
+	 * plugins mark the package as `shared` in their plugin.json; the builder
+	 * then rewrites their imports of the package to a lazy bridge that reads
+	 * the instance registered here. Call during setup.
+	 */
+	providePackage(name: string, implementation: object): void;
+}
+export interface PluginDefinition {
+	id: string;
+	name: string;
+	version?: string | undefined;
+	description?: string | undefined;
+	/** Plugin ids this plugin requires to be active before it starts. */
+	dependsOn?: string[];
+	/** Translations for this plugin, registered while it is active. */
+	messages?: Catalog | undefined;
+	setup: (context: PluginContext) => void | Promise<void>;
+	dispose?: () => void | Promise<void>;
+}
+export type PluginSource = {
+	type: "builtin";
+} | {
+	type: "url";
+	url: string;
+} | {
+	type: "file";
+	name: string;
+	code: string;
+	path?: string | undefined;
+};
+export interface PluginRecord {
+	id: string;
+	name: string;
+	version?: string | undefined;
+	description?: string | undefined;
+	dependsOn?: string[] | undefined;
+	source: PluginSource;
+	enabled: boolean;
+	status: "active" | "disabled" | "error";
+	error?: string | undefined;
+}
+
+export {};

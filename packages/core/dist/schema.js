@@ -1,0 +1,32 @@
+/**
+ * Small helpers reading the schema-level constraints defined in
+ * document_part-definition-schema_constraints.md / document_part-concept-ownership.md.
+ * Centralized here so command.ts, filter.ts and api.ts agree on what they mean.
+ */
+export function isEmbedded(schema) {
+    return schema.constraints.embedded === true;
+}
+export function isSharedByName(schema) {
+    return schema.constraints.shared_by_name === true;
+}
+/** Every non-embedded schema is "shared" — by name if `shared_by_name`, else by generated id. */
+export function isShared(schema) {
+    return !isEmbedded(schema);
+}
+export function isRoot(schema) {
+    return schema.constraints.is_root === true;
+}
+/** "name" for shared_by_name schemas, "id" for plain shared schemas, null if embedded. */
+export function keyPropertyName(schema) {
+    if (isEmbedded(schema))
+        return null;
+    return isSharedByName(schema) ? "name" : "id";
+}
+export function findProperty(schema, name) {
+    return schema.properties.find((p) => p.name === name);
+}
+/** Relation properties that own the instance they point at ("this is owned by that"). */
+export function ownerProperties(schema) {
+    return schema.properties.filter((p) => p.constraints.owner === true);
+}
+//# sourceMappingURL=schema.js.map

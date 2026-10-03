@@ -1,0 +1,261 @@
+import { modelError } from "./errors.js";
+import { findProperty, isEmbedded } from "./schema.js";
+import { derivePropertyRoles, resolveType } from "./schemaProcessing.js";
+/**
+ * Filter matching, per document_part-definition-filter.md.
+ */
+const COMBINATORS = new Set(["and", "or", "not"]);
+function deepEqual(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+function comparablePrimitive(value) {
+    if (typeof value === "number")
+        return value;
+    if (typeof value === "string") {
+        const t = Date.parse(value);
+        if (!Number.isNaN(t) && /^\d{4}-\d{2}-\d{2}/.test(value))
+            return t;
+        return value;
+    }
+    return String(value);
+}
+function applyOperator(op, actual, expected) {
+    switch (op) {
+        case "eq":
+            return deepEqual(actual, expected);
+        case "ne":
+            return !deepEqual(actual, expected);
+        case "lt":
+            return comparablePrimitive(actual) < comparablePrimitive(expected);
+        case "lte":
+            return comparablePrimitive(actual) <= comparablePrimitive(expected);
+        case "gt":
+            return comparablePrimitive(actual) > comparablePrimitive(expected);
+        case "gte":
+            return comparablePrimitive(actual) >= comparablePrimitive(expected);
+        case "in":
+            return Array.isArray(expected) && expected.some((e) => deepEqual(actual, e));
+        case "contains":
+            if (Array.isArray(actual))
+                return actual.some((e) => deepEqual(e, expected));
+            if (typeof actual === "string")
+                return actual.includes(String(expected));
+            return false;
+        case "matches":
+            return typeof actual === "string" && new RegExp(String(expected)).test(actual);
+        case "exists": {
+            const present = actual !== null && (!Array.isArray(actual) || actual.length > 0);
+            return expected === false ? !present : present;
+        }
+        default:
+            throw modelError("invalid_operator", `unknown filter operator "${op}"`);
+    }
+}
+function matchPredicate(actual, predicateValue) {
+    if (predicateValue !== null && typeof predicateValue === "object" && !Array.isArray(predicateValue)) {
+        for (const [op, operand] of Object.entries(predicateValue)) {
+            if (!applyOperator(op, actual, operand))
+                return false;
+        }
+        return true;
+    }
+    return applyOperator("eq", actual, predicateValue);
+}
+async function getPathValue(instance, schema, path, ctx) {
+    let current = instance;
+    let currentSchema = schema;
+    for (let i = 0; i < path.length; i++) {
+        const segment = path[i];
+        const isLast = i === path.length - 1;
+        if (current === null || typeof current !== "object" || Array.isArray(current)) {
+            return null;
+        }
+        const obj = current;
+        const prop = currentSchema ? findProperty(currentSchema, segment) : undefined;
+        if (!prop && segment !== "id" && segment !== "name") {
+            throw modelError("unknown_property", `"${segment}" does not resolve on schema "${currentSchema?.name}"`);
+        }
+        const value = obj[segment] ?? null;
+        if (isLast)
+            return value;
+        // descending further requires this segment to be a relation
+        if (!prop)
+            return null;
+        const resolved = resolveType(prop.type, ctx);
+        if (resolved.kind !== "relation") {
+            throw modelError("unknown_property", `"${segment}" is not a relation, cannot continue path "${path.join(".")}"`);
+        }
+        if (Array.isArray(value) || value === null)
+            return null; // multi-valued/absent — not traversable further here
+        const target = await ctx.impl.getInstance(ctx.rest, resolved.schema.name, value, derivePropertyRoles(resolved.schema));
+        current = target;
+        currentSchema = resolved.schema;
+    }
+    return current;
+}
+/**
+ * Resolves a property path on the schema alone — no instance is read — the
+ * same way `getPathValue` navigates it: a relation segment continues on its
+ * target schema, `id` and `name` resolve as single-valued scalars when not
+ * declared. Returns whether the property the path ends on is an array;
+ * throws `unknown_property` when the path does not resolve.
+ */
+function resolvePathIsArray(schema, path, ctx) {
+    let currentSchema = schema;
+    for (let i = 0; i < path.length; i++) {
+        const segment = path[i];
+        const isLast = i === path.length - 1;
+        const prop = findProperty(currentSchema, segment);
+        if (!prop) {
+            if ((segment === "id" || segment === "name") && isLast)
+                return false;
+            throw modelError("unknown_property", `"${segment}" does not resolve on schema "${currentSchema.name}"`);
+        }
+        if (isLast)
+            return prop.constraints.is_array === true;
+        const resolved = resolveType(prop.type, ctx);
+        if (resolved.kind !== "relation") {
+            throw modelError("unknown_property", `"${segment}" is not a relation, cannot continue path "${path.join(".")}"`);
+        }
+        currentSchema = resolved.schema;
+    }
+    return false;
+}
+function arrayValueMismatch(path, what) {
+    return modelError("type_mismatch", `${what} on "${path}", which is not an array property — to match any of several values, write {"${path}": {"in": [...]}}`);
+}
+function isMapping(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function describeShape(value) {
+    if (value === null)
+        return "null";
+    if (Array.isArray(value))
+        return "an array";
+    return `a ${typeof value}`;
+}
+/**
+ * Checks one level of a filter against the filter spec's *Shape*: the filter
+ * is a mapping, `and`/`or` hold arrays, `not` holds a mapping. Nested filters
+ * are checked as `checkFilter` recurses into them.
+ */
+function checkFilterShape(filter, where) {
+    if (!isMapping(filter)) {
+        throw modelError("invalid_filter", `${where} must be a mapping of property paths, got ${describeShape(filter)} — several conditions are several keys of one mapping, or the elements of {"and": [...]}`);
+    }
+    const obj = filter;
+    for (const key of ["and", "or"]) {
+        if (obj[key] !== undefined && !Array.isArray(obj[key])) {
+            throw modelError("invalid_filter", `"${key}" must be an array of filters, got ${describeShape(obj[key])}`);
+        }
+    }
+    if (obj.not !== undefined && !isMapping(obj.not)) {
+        throw modelError("invalid_filter", `"not" must be a single filter mapping, got ${describeShape(obj.not)}`);
+    }
+}
+/**
+ * Checks a filter against a schema before any instance is read: its shape
+ * (`invalid_filter`, per the filter spec's *Shape*), then, per *Arrays as
+ * values*, every property path must resolve (`unknown_property`), an array
+ * used as a value — bare, or as the operand of `eq`/`ne` — on a property that
+ * is not an array is refused, and so is an `in` operand that is not an array
+ * (`type_mismatch`).
+ */
+export function checkFilter(filter, schema, ctx, where = "filters") {
+    if (filter === undefined || filter === null)
+        return;
+    checkFilterShape(filter, where);
+    (filter.and ?? []).forEach((f, i) => checkFilter(f, schema, ctx, `"and"[${i}]`));
+    (filter.or ?? []).forEach((f, i) => checkFilter(f, schema, ctx, `"or"[${i}]`));
+    if (filter.not !== undefined)
+        checkFilter(filter.not, schema, ctx, `"not"`);
+    return checkPredicates(filter, schema, ctx);
+}
+function checkPredicates(filter, schema, ctx) {
+    for (const [key, predicateValue] of Object.entries(filter)) {
+        if (COMBINATORS.has(key))
+            continue;
+        const isArray = resolvePathIsArray(schema, key.split("."), ctx);
+        if (Array.isArray(predicateValue)) {
+            if (!isArray)
+                throw arrayValueMismatch(key, "an array is used as a value");
+            continue;
+        }
+        if (predicateValue === null || typeof predicateValue !== "object")
+            continue;
+        for (const [op, operand] of Object.entries(predicateValue)) {
+            if ((op === "eq" || op === "ne") && Array.isArray(operand) && !isArray) {
+                throw arrayValueMismatch(key, `an array is the operand of "${op}"`);
+            }
+            if (op === "in" && !Array.isArray(operand)) {
+                throw modelError("type_mismatch", `the operand of "in" on "${key}" must be an array`);
+            }
+        }
+    }
+}
+/**
+ * `checkFilter` over the candidate schemas of one command (a schema and those
+ * extending it): a path that resolves on none of them is `unknown_property`;
+ * the candidates it does not resolve on keep matching as before.
+ */
+export function checkFilterOnCandidates(filter, candidates, ctx) {
+    if (filter === undefined || filter === null)
+        return;
+    let firstUnknown = null;
+    let resolvedOnAny = false;
+    for (const candidate of candidates) {
+        try {
+            checkFilter(filter, candidate, ctx);
+            resolvedOnAny = true;
+        }
+        catch (err) {
+            if (err.code !== "unknown_property")
+                throw err;
+            firstUnknown ??= err;
+        }
+    }
+    if (!resolvedOnAny && firstUnknown)
+        throw firstUnknown;
+}
+export async function matchFilter(instance, filter, schema, ctx) {
+    if (!filter || Object.keys(filter).length === 0)
+        return true;
+    if (filter.and) {
+        for (const f of filter.and) {
+            if (!(await matchFilter(instance, f, schema, ctx)))
+                return false;
+        }
+    }
+    if (filter.or) {
+        if (filter.or.length === 0)
+            return false;
+        let any = false;
+        for (const f of filter.or) {
+            if (await matchFilter(instance, f, schema, ctx)) {
+                any = true;
+                break;
+            }
+        }
+        if (!any)
+            return false;
+    }
+    if (filter.not) {
+        if (await matchFilter(instance, filter.not, schema, ctx))
+            return false;
+    }
+    for (const [key, predicateValue] of Object.entries(filter)) {
+        if (COMBINATORS.has(key))
+            continue;
+        const actual = await getPathValue(instance, schema, key.split("."), ctx);
+        if (!matchPredicate(actual, predicateValue))
+            return false;
+    }
+    return true;
+}
+/** True for embedded schemas — filters never traverse into embedded arrays as list targets here (out of scope for v1). */
+export function assertNotEmbedded(schema) {
+    if (isEmbedded(schema)) {
+        throw modelError("unknown_schema", `"${schema.name}" is embedded, not a queryable schema`);
+    }
+}
+//# sourceMappingURL=filter.js.map

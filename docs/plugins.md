@@ -253,6 +253,18 @@ Rules:
   `undefined` when the dependency is missing, disabled or exposes no API.
 - A plugin exposes an API with `ctx.provideApi(api)` during `setup`.
   Returning the API from `setup()` does the same thing.
+- Typing: ids listed in the `PluginApis` interface of `plugin-api` are typed
+  without generics (`ctx.useApi("documents")` returns `DocumentsApi`). A
+  plugin publishing its own API adds itself by module augmentation, in a
+  type-only `api.ts` that consumers include:
+
+  ```ts
+  declare module "@app/kernel/plugin-api" {
+    interface PluginApis { "my-plugin": MyApi }
+  }
+  ```
+
+  `ctx.useApi<T>("other-id")` still works for untyped ids.
 - If a dependency is installed but disabled, the Plugins panel offers to
   enable it. If it is not installed, you must install it first.
 - Disabling or removing a plugin disables all active plugins that depend on
@@ -443,7 +455,11 @@ is removed when it is disabled.
 
 A **value type** describes how one kind of value is displayed and edited. The
 shell ships: `text`, `multiline`, `email`, `number`, `boolean`, `color`,
-`enum`, `status`, `date`, `weekday`, `month`, `month-year` and `duration`.
+`enum`, `icon`, `status`, `date`, `weekday`, `month`, `month-year` and `duration`.
+
+`icon` lists every registered icon live — shell icons, graph silhouettes and
+icons plugins define via `ctx.ui.define({ icons })` — with a glyph preview.
+Config: `{ allowEmpty?: boolean, defaultLabel?: string, kinds?: ["icon" | "silhouette"] }`.
 Money and quantity are intentionally left to plugins, since they need real
 currency / unit data.
 
@@ -538,6 +554,33 @@ const columns = [
 - Try it: install `/plugins/notes-tsx/index.js` and run **Notes: Documents table** — the
   title column is editable and reuses the rename event.
 
+### Sorting, large and asynchronous data
+
+Clicking a header cycles the sort: ascending, descending, none. The sort is
+saved with the table's per-view state, like column widths. Only the visible
+rows are drawn (virtualized), so long tables stay fast.
+
+A `tables` binding gives either the whole row list (sorted in memory by the
+shell) or a **paged provider**, sync or async, for a database or a server:
+
+```ts
+ctx.ui.define({
+  tables: {
+    customerRows: {
+      async getRows({ offset, limit, sort }, context) {
+        const { rows, total } = await db.query(context.viewId, { offset, limit, sort });
+        return { rows, total };
+      },
+      subscribe: (listener) => db.onChange(listener), // drop cached pages
+    },
+  },
+});
+```
+
+The table asks pages of 100 rows covering what is on screen, draws
+placeholders while they load, and asks again when the sort changes or
+`subscribe` fires. With a provider, sorting is yours: honour `request.sort`.
+
 ### Adding and deleting rows
 
 Two table-level flags turn on a control column on the left. They are
@@ -584,11 +627,11 @@ const { Graph } = ctx.ui;
 <Graph
   nodes={[{
     id: "a", label: "A", position: { x: 120, y: 120 }, laneId: "todo",
-    shape: "diamond", icon: { name: "check" },
+    shape: "diamond", icon: { name: "check" }, labelPosition: "below",
   }]}
   edges={[{
     id: "a-b", source: "a", target: "b", kind: "primary",
-    routing: "taxi", bidirectional: true, taxiTurn: 0.6,
+    color: "#16a34a", routing: "taxi", bidirectional: true, taxiTurn: 0.6,
   }]}
   lanes={[{ id: "todo", title: "To do", x: 40, y: 40, width: 320, height: 480 }]}
   onNodeMove={(nodeId, position) => ctx.emit("tasks/move", { nodeId, position })}
@@ -599,11 +642,14 @@ const { Graph } = ctx.ui;
 
 - Nodes have `id`, `label`, optional `position` (or `x`/`y`), `laneId`, `kind`,
   `payload`, `shape` and `icon`. Standard shapes are `round-rectangle` (default),
-  `rectangle`, `ellipse`, `diamond` and `hexagon`. An icon is either a shared
+  `rectangle`, `ellipse`, `diamond` and `hexagon`; `none` displays the icon
+  without a geometric body. `labelPosition` is `inside` (default), `above` or
+  `below`, and is set independently on every node. An icon is either a shared
   shell icon (`{ name: "check" }`) or an image (`{ url: "https://…" }`); an
   unknown or empty icon is ignored.
 - Edges have `source`, `target`, optional `id`, `label`, `kind`, `payload`,
-  `routing` (`straight` or `taxi`), `bidirectional` and `taxiTurn`. With no
+  `color`, `routing` (`straight` or `taxi`), `bidirectional` and `taxiTurn`. The
+  optional CSS `color` applies to the line and both arrowheads. With no
   routing the existing Bézier rendering remains the default. `taxiTurn` is a
   proportion from `0` to `1`, defaulting to `0.5`.
 - Lanes are HTML overlays (`id`, `title`, `x`, `y`, `width`, `height`) aligned
@@ -621,7 +667,8 @@ const { Graph } = ctx.ui;
 - Saving that note writes one JSON file containing the text, the tasks (with
   their graph positions) and the precedence edges — see `packages/notes-core/note-file.ts`
 
-Swimlanes accept an optional `color` for their header. `onLaneMove` and
+Swimlanes accept an optional `color` for their header and a lighter tint of
+the same colour is applied to their body. `onLaneMove` and
 `onLaneResize` make the header draggable and expose a resize handle. Declarative
 graphs use `laneMoveEvent` and `laneResizeEvent`. A node with a `laneId` is
 attached to that lane: dragging it keeps it clamped inside the lane, unless
@@ -630,7 +677,24 @@ Shift is held, in which case it is dropped freely. The move reports
 drop point (or `null` for none) with Shift. Moving a lane drags its nodes
 along live; `onLaneMove(laneId, position, { delta, nodeIds })` (declarative
 payload `{ laneId, position, delta, nodeIds }`) lets the plugin shift those
-nodes by `delta` to persist their relative positions. Resizing never moves nodes.
+nodes by `delta` to persist their relative positions. Resizing never moves nodes
+of the resized lane.
+
+**Lane groups.** A lane may carry `group: { id }`. Lanes sharing a group id
+are a block of side-by-side lanes, with no frame or title of their own. A
+grouped lane never moves alone: dragging its header moves the whole block and
+reports `onLaneGroupMove(groupId, { delta, laneIds, nodeIds })` (declarative
+`laneGroupMoveEvent`). **Shift-drag** of a lane edits groups: inside a group the
+block splits just left of the dragged lane (nothing splits for the first lane);
+near another lane or block (`LANE_SNAP_DISTANCE`) the target is highlighted and
+the drop snaps beside it, top-aligned at its height — creating, extending or
+merging a group. The pure `laneGroupDrop(lanes, nodes, laneId, delta)` computes
+it; `onLaneGroupChange(laneId, layout)` (declarative `laneGroupEvent`, payload
+`{ laneId, layout }`) carries `layout: { lanes: (GraphLaneGeometry & { groupId:
+string | null })[], nodeMoves }` to apply as-is. Resizing a grouped lane gives
+every lane of the group the new height and shifts the lanes on its right;
+`onLaneResize(laneId, size, layout)` carries the same kind of layout.
+The shell persists nothing; groups are plugin data.
 When `onEdgeRouteChange` is present, every identified taxi edge has a draggable
 handle on its middle segment. Releasing it reports `(edgeId, { taxiTurn })`.
 Declarative graphs emit `{ edgeId, taxiTurn, context, ...params }` through
@@ -791,6 +855,7 @@ same thing with an object you already have in memory.
 | `menus`      | `id`, `title`, `order`, `standalone`, `parent`                          |
 | `placements` | a command or a widget in a `menu` or a `toolbar`                        |
 | `panels`     | a surface contribution: `toolbar` + `tree`/`list`/`graph`/`form`/`value`, or a named component |
+| `views`      | a work-area view: `{ id, type, config }` for a view engine, or a named component |
 
 Ids you *declare* are namespaced automatically (`"new"` becomes `"notes.new"`),
 and so are toolbars (`"view:editor"`, `"panel:documents"`). References to
@@ -827,6 +892,145 @@ Icon names come from the shared icon set (`ctx.icons`) or from
 The Notes sample works this way: its whole interface lives in
 `plugins/notes-tsx/ui.json`. Only handlers, the editor view, the close prompt and
 undo/redo stay in code.
+
+## Work-area views and view engines
+
+A view opened in a work-area tab is declared with one uniform shape — no key is
+privileged, and the shell has no built-in notion of "the table" or "the graph":
+
+```json
+{
+  "views": [
+    { "id": "tasks", "type": "table", "config": { "rows": { "ref": "taskRows" }, "columns": [] } },
+    { "id": "graph", "type": "graph", "config": { "nodes": { "ref": "taskNodes" }, "edges": { "ref": "taskEdges" } } },
+    { "id": "fleet", "type": "map",   "config": { "markers": { "ref": "vehicles" } } },
+    { "id": "editor", "component": "editorView" }
+  ]
+}
+```
+
+`type` is the id of a **view engine**. The kernel registers `table` and `graph`;
+any plugin adds its own:
+
+```ts
+ctx.views.registerEngine({
+  id: "map",
+  Component: ({ config, context, bindings }) => <LeafletView ... />,
+  captureState: (tabId) => ({ center, zoom }),   // optional
+  restoreState: (tabId, state) => { /* reapply */ },
+  cleanup: (tabId) => { /* drop resources */ },
+});
+```
+
+A plugin using a view type provided by another plugin declares that plugin in
+`dependsOn`, so engines are registered before its views open. A view whose
+engine is missing shows a message instead of breaking the tab.
+
+For the two engines it ships, the shell resolves the data selectors of the
+config (`{ "ref": ... }`, `{ "from": "slice", ... }`) before handing it over.
+Any other type receives its `config` exactly as declared, plus the `bindings`
+registered with `ctx.ui.define()`, and resolves them itself.
+
+`captureState` / `restoreState` plug the engine into the view-state service: the
+snapshot a plugin stores in its own file (`ctx.views.capture(docId)`) carries
+each view's state — the tables' columns, a map's centre and zoom — and gives it
+back on reopening, without the plugin knowing what is inside.
+
+The snapshot also carries the arrangement of those tabs (`layout`): the groups,
+split orientations and their relative sizes, pruned to the tabs of that one
+entity. `ctx.views.restore` rebuilds the groups before reopening the tabs, so
+side-by-side views come back where they were; documents already on screen keep
+their own arrangement, the restored one is grafted beside the active group.
+
+
+A toolbar above a view is never automatic: place commands on
+`"toolbar": "view:<pluginId>:<viewId>"` and they appear at the top of that tab,
+with the tab's params in the payload.
+
+## Documents (`documents`, built-in and optional)
+
+The `documents` plugin manages documents so business plugins do not have to:
+a Documents panel (one node per open document, `•` when modified, its views
+below), New / Open / Save / Save as / Close / Undo / Redo in the File menu and
+the top toolbar, a "save changes?" question on close, undo / redo per
+document, and the view state saved in the file.
+
+A plugin declares `dependsOn: ["documents"]` and uses its API:
+
+Every callback (`create`, `load`, `save`, `parseLegacy`, `snapshot`,
+`restore`, `dispose`, and the extension `save` / `load` / `dispose`) may be
+`async`: `documents` awaits it, so a plugin can read or write a database.
+A rejected `save` cancels the save (nothing written, document stays dirty);
+a rejected `dispose` is logged and the document closes anyway.
+
+```ts
+// Typed automatically: `DocumentsApi` is part of `@app/kernel/plugin-api`.
+const docs = ctx.useApi("documents")!;
+docs.registerDocumentType({
+  id: "note", title: ctx.i18n.key("document.note"), extensions: ["json"],
+  create(id) {}, load(id, data) {}, save: (id) => data, dispose(id) {},
+  snapshot: (id) => data, restore(id, snapshot) {}, // undo / redo
+});
+docs.registerExtension({ id: "tags", save: (doc) => value, load: (doc, value) => {} });
+```
+
+Views join their document type right in their declaration — in ui.json:
+
+```json
+{ "id": "tasks", "type": "table", "document": "note", "title": "tasks",
+  "config": { … } }
+```
+
+or in code: `ctx.registerView({ id: "editor", component: Editor,
+document: "note", title: ctx.i18n.key("tree.text"), default: true })`.
+
+- `document` ties the view to a document type: it appears in the **New view**
+  menu of those documents only, and cannot be created elsewhere.
+- `default: true` marks the views created for a brand new document (the first
+  declared view when none is marked). `registerDocumentType`'s `defaultViews`
+  remains as an explicit override.
+- The collection is lazy and reactive: a plugin depending on the type owner
+  sets up after it, and its declared views are picked up as soon as it is
+  activated (and withdrawn when it is disabled).
+
+For dynamic offers (one view per entity present in the document), the
+imperative API remains:
+
+```ts
+docs.registerViewTypes(
+  [{ id: "tasks", viewId: "my-plugin:tasks", title: ctx.i18n.key("tasks") }],
+  { viewTypesFor: (document) => [{ typeId: "tasks" }], subscribe: (fn) => off },
+);
+```
+
+- Right-click a document → **New view** lists the view types offered for it;
+  a view is named `<document>:<type>:<n>` until renamed. Its tab gets
+  `params: { docId, viewKey, ...offer.params }`.
+- File format: `{ format: "app-document", version, type, title, data, views,
+  viewState, extensions }`. Files without the envelope go to each type's
+  `parseLegacy`.
+- Undo / redo, two strategies per document type:
+  - **Transactional store (preferred):** give the type `history:
+    DocumentHistory<D>`. Around every user transaction `documents` calls
+    `begin(docId, eventName)` → handlers edit your store → `prepare(docId)`
+    (throw to veto; return `{changed, delta}`, `D` opaque JSON) →
+    `commit(docId)` or `rollback(docId)`. Undo / redo are transactions too:
+    `documents` calls `revert(docId, delta)` and the delta your `prepare`
+    returns then must be the inverse; it goes on the opposite stack. Stacks
+    only change at commit. If `revert` throws `stale_delta` (`code` or
+    `message`, see `isStaleDelta`), the transaction rolls back and that
+    document's history is cleared.
+  - **Fallback:** `snapshot` / `restore` — a full copy is compared at each
+    transaction (simple, but costly for large documents).
+  Either way a recorded change marks the document modified;
+  `docs.markDirty(id)` covers other changes.
+- Events: `documents/document.new {typeId?}`, `.open`, `.save`, `.saveAs`,
+  `.close {docId, force?}`, `.rename`, `.undo`, `.redo`,
+  `documents/view.create {docId, typeId, params?}`, `view.open`, `view.rename`,
+  `view.delete`; notifications `documents/opened|created|saved|closed|activated`
+  and `documents/view.created|view.deleted {docId, key, typeId}` — plugins
+  holding per-view state (e.g. Notes' graph placements) clean it up on
+  `view.deleted`.
 
 ## UI studio — editing a `ui.json` visually
 
@@ -1256,3 +1460,41 @@ action, creates its own **Help** panel, and adds a command
 ### Graph: fit all
 
 `Graph` accepts `fitRequest?: number` (declaratively `fitRequest: ValueSource<number>`). Each time the value changes, the shell frames every node and swimlane. The shell adds no command: the plugin owns it. Example in Notes: command `notes-tsx/graph.fitAll` (Shift+1, graph toolbar) increments a per-note counter (`graphFit` in `host.ts`) that `TaskGraph` passes to `fitRequest`.
+
+## Graph views and automatic layouts (`ctx.graphs`)
+
+A plugin can work on any open graph without knowing who owns its data:
+
+- `ctx.graphs.snapshot({ tabId })` returns `{ viewId, params, nodes, edges, lanes }`, with node positions and sizes as rendered.
+- `ctx.graphs.applyPositions({ tabId }, nodePositions)` sends absolute positions to the view's `positionsEvent` (declared in the graph config). The owner applies them in the current transaction, so one undo reverts them.
+- `ctx.graphs.provide(capability, viewId, impl)` / `providers(capability)` let plugins exchange per-view-type capabilities without `dependsOn`.
+
+The `flow-layout` plugin uses this: its pure algorithm (`packages/flow-layout-core`, `flowLayout` for one region, `layoutLanes` per lane) gets the direction and the edge depths from a `"flow-layout"` provider (`{ direction(view), edgeDepth(view, edgeId) }`). Notes provides one: direction = the "Flow layout direction" setting, depth = the precedence "Layout depth" field (1 default, 0 ignored, >1 longer, negative reversed). Nodes outside lanes never move; edges between lanes are ignored.
+
+### Cross-plugin refs and view context
+
+A data ref may name another plugin with `"<pluginId>:<name>"`, e.g.
+`"rows": { "ref": "base-model:schemaRows" }`. It resolves lazily to the
+`ctx.ui.define` binding of that plugin (values, tables, graph nodes/edges/lanes),
+so a satellite plugin can declare one table view per schema with no code.
+Declare the providing plugin as a dependency. Every declared view's context
+carries `viewId` (the view id as written in `ui.json`) and `pluginId`, so the
+shared source reads `context.viewId` as the schema name in `get(context)`, and
+table events receive it in `payload.context`.
+
+## Transfer between views (drag & drop, copy / paste)
+
+Declarative tables and graphs accept a `transfer` block in their `config`:
+
+```json
+"transfer": {
+  "export": { "kind": "my-plugin/item" },
+  "accept": ["my-plugin/item"],
+  "dropEvent": "my-plugin/view.drop"
+}
+```
+
+- `export`: table rows (grip handle, checked rows included) and graph nodes (Alt+drag) become `TransferItem { kind, id, label?, source: { pluginId, viewId, tabId, params } }`. Ctrl+C copies the active row / selected node into the application clipboard.
+- `accept` + `dropEvent`: dropped or pasted (Ctrl+V) items reach `dropEvent` as `{ ...params, items, operation: "drop" | "paste", position?, laneId?, context }`; graphs give the drop point in graph coordinates and the lane under it.
+- The shell never changes data: the receiving plugin validates and applies the items in its handler (one transaction, so one undo step).
+- Graphs also accept `removeEvent`, emitted with `{ nodeIds }` on Delete.
