@@ -44,6 +44,15 @@ setup(ctx) {
 }
 ```
 
+## Rule: business packages work by injecting `MclAccess`
+
+Every package a business plugin uses (`packages/<name>-core/`) receives an `MclAccess` and a locator as parameters, as `mcl.md` prescribes. It never imports core-plugin, the kernel or the `js` format, and imports only types from `@scfloworg/core`.
+
+- In the plugin: `tasksCore.addTask(core.mcl, core.locatorOf(docId), input)`.
+- In tests: the same functions get a real `ApiSession` over the Node `js` format (an `ApiSession` is already an `MclAccess`), so they are tested with `bun test` without the shell.
+- core-plugin-core provides a small test helper to build such a session with given schemas.
+- This rule is recorded in `AGENTS.md`.
+
 ## Steps
 
 1. `packages/core-plugin-core/`: pure logic without the shell — schema registry (merge, clash detection, builtin upgrade), locator rules, the `DocumentHistory` adapter over an `ApiSession`, the filtered `MclAccess`. Unit tests with `bun test` on the Node `js` format: create / edit / undo / redo / stale delta / dump-restore / refused locator.
