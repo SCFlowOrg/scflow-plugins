@@ -27,17 +27,8 @@ const plugin: PluginDefinition = {
       return typeof docId === "string" && core.isOpen(docId) ? docId : null;
     };
 
-    const rows: TableDataProvider = {
-      async getRows(request, context) {
-        const docId = docIdFrom(context);
-        if (!docId) return { rows: [], total: 0 };
-        const all = await listTasks(core.mcl, core.locatorOf(docId));
-        return { rows: all.slice(request.offset, request.offset + request.limit) as never, total: all.length };
-      },
-      subscribe: (listener) => core.onChange(null, () => listener()),
-    };
-
-    ctx.ui.define({ tables: { taskRows: rows } });
+    // Rows come from core-plugin's generic "core-plugin:tableRows" ref: the
+    // view id in ui.json is the schema name ("sample_task").
     await ctx.ui.load("ui.json");
 
     core.registerDocumentType({
