@@ -4,9 +4,43 @@
  * Bridges `core-plugin-core` (datasets, schemas, transactions, filtered
  * MclAccess) to the `documents` plugin. No UI of its own.
  */
-import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
+import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
 import { createCoreRuntime, type CorePluginApi } from "core-plugin-core";
 import "./api";
+
+/**
+ * Generic table source for every business plugin: `"rows": { "ref":
+ * "core-plugin:tableRows" }`. The schema name arrives with the view context
+ * (`context.viewId`, by convention the view id IS the schema name) and the
+ * document through `context.params.docId`.
+ */
+function createTableRows(runtime: ReturnType<typeof createCoreRuntime>): TableDataProvider {
+  const docIdFrom = (source: Record<string, unknown> | undefined): string | null => {
+    const params = (source?.params ?? source) as Record<string, unknown> | undefined;
+    const docId = params?.docId;
+    return typeof docId === "string" && runtime.isOpen(docId) ? docId : null;
+  };
+  return {
+    async getRows(request, context) {
+      const schema = context?.viewId;
+      const docId = docIdFrom(context as Record<string, unknown> | undefined);
+      if (typeof schema !== "string" || !schema || !docId) return { rows: [], total: 0 };
+      const result = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema });
+      const all = [...result.after] as TableRow[];
+      const sort = request.sort;
+      if (sort) {
+        const dir = sort.direction === "desc" ? -1 : 1;
+        all.sort((a, b) => {
+          const va = (a as Record<string, unknown>)[sort.key];
+          const vb = (b as Record<string, unknown>)[sort.key];
+          return va === vb ? 0 : va === undefined || va === null ? 1 : vb === undefined || vb === null ? -1 : va < vb ? -dir : dir;
+        });
+      }
+      return { rows: all.slice(request.offset, request.offset + request.limit), total: all.length };
+    },
+    subscribe: (listener) => runtime.onChange(null, () => listener()),
+  };
+}
 
 const plugin: PluginDefinition = {
   id: "core-plugin",
