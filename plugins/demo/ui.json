@@ -64,19 +64,48 @@
       "icon": "plus"
     }
   ],
-  "menus": [{ "id": "menu", "title": "menu.demo", "order": 8 }],
+  "menus": [
+    {
+      "id": "menu",
+      "title": "menu.demo",
+      "order": 8
+    }
+  ],
   "placements": [
-    { "commandId": "open", "menu": "menu", "group": "board", "order": 10 },
-    { "commandId": "add", "menu": "menu", "group": "board", "order": 20 },
-    { "commandId": "add", "toolbar": "view:demo:board", "order": 10 },
-    { "commandId": "open", "toolbar": "panel:board", "order": 10 }
+    {
+      "commandId": "open",
+      "menu": "menu",
+      "group": "board",
+      "order": 10
+    },
+    {
+      "commandId": "add",
+      "menu": "menu",
+      "group": "board",
+      "order": 20
+    },
+    {
+      "commandId": "add",
+      "toolbar": "view:demo:board",
+      "order": 10
+    },
+    {
+      "commandId": "open",
+      "toolbar": "panel:board",
+      "order": 10
+    }
   ],
   "views": [
     {
       "id": "board",
-      "table": {
-        "rows": { "ref": "itemRows" },
-        "activeId": { "ref": "selectedItemId" },
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "itemRows"
+        },
+        "activeId": {
+          "ref": "selectedItemId"
+        },
         "creatable": true,
         "deletable": true,
         "emptyText": "board.empty",
@@ -102,9 +131,18 @@
             "order": 20,
             "config": {
               "options": [
-                { "value": "low", "label": "priority.low" },
-                { "value": "normal", "label": "priority.normal" },
-                { "value": "high", "label": "priority.high" }
+                {
+                  "value": "low",
+                  "label": "priority.low"
+                },
+                {
+                  "value": "normal",
+                  "label": "priority.normal"
+                },
+                {
+                  "value": "high",
+                  "label": "priority.high"
+                }
               ]
             }
           },
@@ -129,8 +167,13 @@
       "order": 20,
       "toolbar": true,
       "list": {
-        "items": { "ref": "itemList" },
-        "selectedId": { "from": "slice", "path": "selectedId" },
+        "items": {
+          "ref": "itemList"
+        },
+        "selectedId": {
+          "from": "slice",
+          "path": "selectedId"
+        },
         "event": "demo/item.select",
         "emptyText": "panel.boardEmpty"
       }
@@ -142,11 +185,18 @@
       "icon": "pencil",
       "order": 20,
       "form": {
-        "values": { "ref": "selectedItem" },
+        "values": {
+          "ref": "selectedItem"
+        },
         "event": "demo/item.property.set",
         "emptyText": "panel.detailsEmpty",
         "fields": [
-          { "key": "label", "type": "text", "label": "board.label", "order": 10 },
+          {
+            "key": "label",
+            "type": "text",
+            "label": "board.label",
+            "order": 10
+          },
           {
             "key": "priority",
             "type": "enum",
@@ -154,13 +204,27 @@
             "order": 20,
             "config": {
               "options": [
-                { "value": "low", "label": "priority.low" },
-                { "value": "normal", "label": "priority.normal" },
-                { "value": "high", "label": "priority.high" }
+                {
+                  "value": "low",
+                  "label": "priority.low"
+                },
+                {
+                  "value": "normal",
+                  "label": "priority.normal"
+                },
+                {
+                  "value": "high",
+                  "label": "priority.high"
+                }
               ]
             }
           },
-          { "key": "done", "type": "boolean", "label": "board.done", "order": 30 }
+          {
+            "key": "done",
+            "type": "boolean",
+            "label": "board.done",
+            "order": 30
+          }
         ]
       }
     },
@@ -170,7 +234,9 @@
       "order": 30,
       "value": {
         "type": "number",
-        "value": { "ref": "openCount" },
+        "value": {
+          "ref": "openCount"
+        },
         "hideWhenFalsy": true
       }
     }
