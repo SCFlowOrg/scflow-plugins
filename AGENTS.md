@@ -64,3 +64,4 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `packages/core-plugin-core/testing.ts`.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
+- core-plugin provides the generic table source `"ref": "core-plugin:tableRows"`: the view id in ui.json is the schema name, the document arrives as `context.params.docId`. Business plugins use it instead of writing their own row provider.
