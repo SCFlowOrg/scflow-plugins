@@ -1,0 +1,6 @@
+{
+  "name": "core-sample-core",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}
