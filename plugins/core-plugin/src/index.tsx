@@ -56,6 +56,8 @@ const plugin: PluginDefinition = {
     const runtime = createCoreRuntime();
     await runtime.init();
 
+    ctx.ui.define({ tables: { tableRows: createTableRows(runtime) } });
+
     const api: CorePluginApi = {
       mcl: runtime.mcl,
       locatorOf: runtime.locatorOf,
