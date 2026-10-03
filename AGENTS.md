@@ -54,3 +54,13 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 
 - Typecheck falls back to `types/plugin-api-fallback.d.ts` when `packages/plugin-api/dist` is missing — keeps the preview check green on checkouts without generated types.
 - `build:dev` builds plugins then `scripts/build-dist.ts` copies shell/ + public/plugins/ + studio.json into dist/ — Lovable deploys dist/.
+
+## MCL plugins (core-plugin)
+
+- Every business plugin declares `dependsOn: ["core-plugin"]` and gets `ctx.useApi("core-plugin")` (`CorePluginApi`, types in `packages/core-plugin-core/types.ts`) — one place owns the engine, datasets and undo/redo.
+- core-plugin is the only bundle containing `@scfloworg/core` and the `js` format; other plugins import only types from `@scfloworg/core` — a single engine instance and model cache.
+- One dataset per document at `js:app/<encoded docId>`; all plugin schemas live in the shared built-in `js:app`, registered with `registerSchemas` during setup — documents see them through the built-in overlay.
+- Undo/redo is `documents`' `DocumentHistory` mapped onto `ApiSession` transactions; deltas are core deltas stored as is.
+- Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `packages/core-plugin-core/testing.ts`.
+- `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
+- ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
