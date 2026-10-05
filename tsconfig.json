@@ -1,6 +1,6 @@
 {
   "include": ["plugins/**/*.ts", "plugins/**/*.tsx", "packages/**/*.ts", "tests/**/*.ts", "types/yaml.d.ts"],
-  "exclude": ["packages/plugin-api/dist", "public"],
+  "exclude": ["packages/plugin-api/dist", "packages/*/dist", "public"],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",
@@ -21,6 +21,11 @@
       "@scfloworg/core": ["./packages/core/dist/index"],
       "@scfloworg/format-js": ["./packages/format-js/dist/index"],
       "@scfloworg/format-js/browser": ["./packages/format-js/dist/browser"],
+      // core-plugin-core is still a source folder here until the first sync
+      // from `core`; switch these to ./packages/core-plugin-core/dist/* then.
+      "@scfloworg/core-plugin-core": ["./packages/core-plugin-core/index.ts"],
+      "@scfloworg/core-plugin-core/testing": ["./packages/core-plugin-core/testing.ts"],
+      "@scfloworg/core-plugin-core/types": ["./packages/core-plugin-core/types.ts"],
       "*": ["./packages/*/index.ts", "./packages/*"]
     }
   }

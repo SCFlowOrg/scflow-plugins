@@ -5,7 +5,7 @@
  * MclAccess) to the `documents` plugin. No UI of its own.
  */
 import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
-import { createCoreRuntime, type CorePluginApi } from "core-plugin-core";
+import { createCoreRuntime, type CorePluginApi } from "@scfloworg/core-plugin-core";
 import "./api";
 
 /**
