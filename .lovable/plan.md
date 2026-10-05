@@ -20,10 +20,19 @@ Yes, it is a good move: `core-plugin-core` is pure logic (no shell, no kernel), 
    - `PLUGIN-STRUCTURE.md` keeps only the UI side (plugin orchestrator, `ui.json`, `gen:tables`, UI checklist) and links to the business-model doc in `packages/core-plugin-core/docs/`.
 5. **Rules**: update `AGENTS.md` and project knowledge: `packages/core-plugin-core/` is a synced copy, not editable.
 
+## Prepare `packages/core-plugin-core/` to be copied as is
+
+Make the folder self-contained so you can drop it into `core/packages/`:
+
+- `package.json`: name `@scfloworg/core-plugin-core`, `version`, `type: module`, `exports` (`"."`, `"./testing"`, `"./types"`) pointing to `dist/`, `types`, `files: ["dist", "docs"]`, `dependencies` on `@scfloworg/core` and `@scfloworg/format-js` (workspace versions), `js-yaml` if needed, `scripts.build: "tsc -p tsconfig.build.json"`, `scripts.test: "bun test"`.
+- `tsconfig.build.json`: emits `dist/` with declarations (same settings style as `core`).
+- `tests/core-plugin.test.ts` moved into `packages/core-plugin-core/tests/`, importing relatively.
+- `docs/business-model.md`: the business-model part of `PLUGIN-STRUCTURE.md`.
+- `README.md`: short purpose + API summary + link to the doc.
+- Here, until the first sync, the workspace keeps working from the sources: `tsconfig.json` paths map `@scfloworg/core-plugin-core` to `dist/` first, then to the `.ts` sources as a fallback; root `bun run test` includes the moved test.
+
 ## Order
 
-Until the package exists in `core` with a `dist/`, the sync would fail. So: I prepare the draft doc and the sync entry now; you move the code and build in `core`; then run `bun run sync:packages` and I switch the imports and remove the local test.
-
-## Open point
-
-The draft `business-model.md` will be placed at `/tmp`-free location `drafts/core-plugin-core/docs/business-model.md` in this repo so you can copy it; it is deleted after the first sync.
+1. Now: prepare the folder (above), switch imports to `@scfloworg/core-plugin-core`, add the sync entry, split the docs. Everything stays green here.
+2. You: copy the folder into `core`, build it there, publish/commit.
+3. Then `bun run sync:packages` replaces the local folder with the published copy; I drop the source fallback path.
