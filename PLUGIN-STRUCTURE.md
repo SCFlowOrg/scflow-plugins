@@ -27,85 +27,11 @@ Guiding principles:
 
 ## 1. The business package — `packages/<name>-core/`
 
-### Contents
-
-```
-packages/<name>-core/
-  package.json        name: "<name>-core", typed exports
-  schemas.yaml        the MCL schemas (source of truth of the model)
-  index.ts            exports the schemas + the business functions
-```
-
-### The schemas (`schemas.yaml`)
-
-The data model is declared in YAML (readable, commentable). Example:
-
-```yaml
-schemas:
-  - name: task
-    is_root: true
-    ui_access: editable
-    properties:
-      - name: title
-        type: string
-        mandatory: true
-      - name: done
-        type: boolean
-        default_value: false
-```
-
-All MCL constraints are available: `ui_access`, `mandatory`,
-`default_value`, `is_array`, `min_length`/`max_length`, relations
-(`owner`, `inverse_name`, `inverse_is_array`), scalar types (`enum`,
-`pattern`, `minimum`, `maximum`, `date`, `email`, `uuid`, `markdown`…).
-Full reference: `packages/core/docs/mcl.md`.
-
-The file is loaded as is (Bun's YAML loader, declared in
-`types/yaml.d.ts`) and re-exported by `index.ts`:
-
-```ts
-import schemas from "./schemas.yaml";
-export const SCHEMAS = schemas;
-```
-
-> Eventually, if the package is published from another repo, the YAML
-> will be compiled to `.ts`/`.json` at publication time so it stays
-> consumable everywhere. The source remains the YAML.
-
-### The business functions
-
-Each function receives a `MclAccess` and a locator **as parameters** —
-never an import of core-plugin or the kernel:
-
-```ts
-import type { MclAccess } from "@scfloworg/core"; // types only
-
-export async function addTask(
-  mcl: MclAccess,
-  locator: string,
-  values: { title: string },
-) {
-  await mcl.runCommand(locator, {
-    kind: "create",
-    schema: "task",
-    values,
-  });
-}
-```
-
-### The tests
-
-The package is tested with `bun test`, without the shell, thanks to the
-helper from `core-plugin-core` that creates a real MCL session in
-memory:
-
-```ts
-import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
-
-const { mcl, locator } = await createTestDocument(SCHEMAS);
-await addTask(mcl, locator, { title: "A" });
-// assertions via mcl.runCommand(locator, { kind: "query", schema: "task" })
-```
+Documented with the runtime it builds on:
+[`packages/core-plugin-core/docs/business-model.md`](packages/core-plugin-core/docs/business-model.md)
+(schemas in YAML, business functions with injected `MclAccess`, tests with
+`createTestDocument`). That document lives in the `core` repository and is
+copied here by `bun run sync:packages`.
 
 ## 2. The UI plugin — `plugins/<name>/`
 
@@ -206,25 +132,21 @@ overwritten by `sync:packages`) reads
 
 Columns marked `"generated": false` are never touched.
 
-## 4. What core-plugin provides (recap)
+## 4. What core-plugin provides to the UI
 
 | Mechanism | Role |
 |---|---|
-| `registerSchemas(pluginId, schemas)` | publishes the schemas into the shared builtin `js:app` (with clash detection) |
 | `registerDocumentType({ id, title, onCreate })` | one document type = one dataset `js:app/<docId>` |
-| `core.mcl` | filtered `MclAccess`: only open documents are writable |
-| `core.locatorOf(docId)` / `core.isOpen(docId)` | locator resolution |
-| `core.onChange(docId, fn)` | notification on every commit |
 | `core-plugin:tableRows` | generic table source (the view id = the schema) |
 | `core-plugin/row.create\|update\|delete` | generic CRUD handlers of tables |
-| undo/redo | `ApiSession` transactions wired onto the document history |
+| undo/redo | wired onto the document history, nothing to do in the plugin |
+
+The model-side mechanisms (`registerSchemas`, `mcl`, `locatorOf`,
+`onChange`) are listed in the business-model document.
 
 ## 5. Checklist for a new business plugin
 
-1. Create `packages/<name>-core/`: `schemas.yaml` + `index.ts` +
-   `package.json`.
-2. Write the business functions with injected `MclAccess`.
-3. Write the tests with `createTestDocument` (`bun test`).
+1-3. Create the business package (see the business-model document).
 4. Create `plugins/<name>/`: `src/index.tsx` (orchestrator) +
    `tsconfig.json`.
 5. Run `bun run gen:tables <name>` to generate the view in `ui.json`.

@@ -24,7 +24,12 @@
       },
     },
     "packages/core-plugin-core": {
-      "name": "core-plugin-core",
+      "name": "@scfloworg/core-plugin-core",
+      "version": "0.1.0",
+      "dependencies": {
+        "@scfloworg/core": "^0.1.0",
+        "@scfloworg/format-js": "^0.1.0",
+      },
     },
     "packages/core-sample-core": {
       "name": "core-sample-core",
@@ -48,6 +53,8 @@
   "packages": {
     "@scfloworg/core": ["@scfloworg/core@workspace:packages/core"],
 
+    "@scfloworg/core-plugin-core": ["@scfloworg/core-plugin-core@workspace:packages/core-plugin-core"],
+
     "@scfloworg/format-js": ["@scfloworg/format-js@workspace:packages/format-js"],
 
     "@scfloworg/plugin-api": ["@scfloworg/plugin-api@workspace:packages/plugin-api"],
@@ -61,8 +68,6 @@
     "argparse": ["argparse@2.0.1", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/argparse/-/argparse-2.0.1.tgz", {}, "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="],
 
     "bun-types": ["bun-types@1.4.2", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/bun-types/-/bun-types-1.4.2.tgz", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
-
-    "core-plugin-core": ["core-plugin-core@workspace:packages/core-plugin-core"],
 
     "core-sample-core": ["core-sample-core@workspace:packages/core-sample-core"],
 
