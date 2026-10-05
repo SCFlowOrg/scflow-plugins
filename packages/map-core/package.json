@@ -1,0 +1,6 @@
+{
+  "name": "map-core",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "messages": {
+    "en": {
+      "name": "Map sample",
+      "menu": "Map",
+      "command.open": "Open sample map",
+      "tab": "Stops (map)",
+      "route": "Route",
+      "stop": "Stop"
+    },
+    "fr": {
+      "name": "Exemple carte",
+      "menu": "Carte",
+      "command.open": "Ouvrir la carte d'exemple",
+      "tab": "Arrêts (carte)",
+      "route": "Itinéraire",
+      "stop": "Arrêt"
+    }
+  },
+  "commands": [
+    { "id": "open", "title": "command.open", "event": "map-sample/open" }
+  ],
+  "menus": [{ "id": "menu", "title": "menu", "order": 9 }],
+  "placements": [{ "commandId": "open", "menu": "menu", "order": 10 }],
+  "views": [
+    {
+      "id": "stops",
+      "type": "map",
+      "config": {
+        "provider": "osm",
+        "markers": { "ref": "stops" },
+        "lines": { "ref": "route" },
+        "editable": true,
+        "moveEvent": "map-sample/stop.move",
+        "createEvent": "map-sample/stop.create",
+        "selectEvent": "map-sample/stop.select"
+      }
+    }
+  ]
+}
