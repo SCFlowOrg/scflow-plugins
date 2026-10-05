@@ -2,8 +2,8 @@
  * Test helper for business packages: an open document with the given schemas,
  * reached through the same filtered `MclAccess` the plugin hands out.
  */
-import { createCoreRuntime, type CoreRuntime } from "./index";
-import type { SchemaPackage } from "./types";
+import { createCoreRuntime, type CoreRuntime } from "./index.js";
+import type { SchemaPackage } from "./types.js";
 
 let counter = 0;
 
