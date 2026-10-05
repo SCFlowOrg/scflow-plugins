@@ -27,6 +27,10 @@ const plugin: PluginDefinition = {
       id: DOC_TYPE,
       title: ctx.i18n.key("document.model"),
     });
+
+    ctx.registerHandler("scflow/new", () => {
+      ctx.emit("documents/document.new", { typeId: DOC_TYPE });
+    });
   },
 };
 

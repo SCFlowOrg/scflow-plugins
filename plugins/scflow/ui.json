@@ -274,10 +274,7 @@
     {
       "id": "new",
       "title": "command.new",
-      "event": "documents/document.new",
-      "payload": {
-        "typeId": "scflow-model"
-      }
+      "event": "scflow/new"
     }
   ],
   "menus": [
