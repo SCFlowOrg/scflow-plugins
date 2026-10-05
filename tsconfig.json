@@ -1,6 +1,6 @@
 {
   "include": ["plugins/**/*.ts", "plugins/**/*.tsx", "packages/**/*.ts", "tests/**/*.ts", "types/yaml.d.ts"],
-  "exclude": ["packages/plugin-api/dist", "packages/*/dist", "public"],
+  "exclude": ["packages/plugin-api/dist", "packages/*/dist", "public", "packages/scflow-core"],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",
