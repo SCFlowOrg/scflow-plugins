@@ -119,11 +119,22 @@ function report(label: string, before: string | null, after: string | null): boo
   return differs;
 }
 
-/** A workspace member would install its devDependencies and could run its scripts for nothing. */
+/**
+ * A workspace member would install its devDependencies and could run its scripts for nothing.
+ * Local `file:`/`link:` specs point into the source repo layout and break `bun install` here:
+ * they become `workspace:*` (the synced copy).
+ */
 function stripDevelopmentFields(packageJson: string): void {
   const content = JSON.parse(fs.readFileSync(packageJson, "utf8"));
   delete content.devDependencies;
   delete content.scripts;
+  for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
+    const deps = content[field] as Record<string, string> | undefined;
+    if (!deps) continue;
+    for (const [name, spec] of Object.entries(deps)) {
+      if (/^(file|link):/.test(spec)) deps[name] = "workspace:*";
+    }
+  }
   fs.writeFileSync(packageJson, `${JSON.stringify(content, null, 2)}\n`);
 }
 

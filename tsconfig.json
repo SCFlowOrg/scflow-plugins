@@ -1,6 +1,6 @@
 {
   "include": ["plugins/**/*.ts", "plugins/**/*.tsx", "packages/**/*.ts", "tests/**/*.ts", "types/yaml.d.ts"],
-  "exclude": ["packages/plugin-api/dist", "packages/*/dist", "public"],
+  "exclude": ["packages/plugin-api/dist", "packages/*/dist", "public", "packages/scflow-core"],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",
@@ -24,6 +24,7 @@
       "@scfloworg/core-plugin-core": ["./packages/core-plugin-core/dist/index"],
       "@scfloworg/core-plugin-core/testing": ["./packages/core-plugin-core/dist/testing"],
       "@scfloworg/core-plugin-core/types": ["./packages/core-plugin-core/dist/types"],
+      "@scfloworg/scflow-core": ["./packages/scflow-core/dist/index"],
       "*": ["./packages/*/index.ts", "./packages/*"]
     }
   }
