@@ -42,6 +42,7 @@ const PACKAGES: PackageSource[] = [
     dest: "packages/core-plugin-core",
     required: ["docs/business-model.md"],
   },
+  { repo: "scflow", dir: "packages/scflow-core", dest: "packages/scflow-core", required: [] },
 ];
 
 const HARNESS = {
