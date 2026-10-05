@@ -1,0 +1,70 @@
+# SCFLOW schemas and scalar types, as authored by core-plugin.
+# Source of truth: scflow_model, section 3 (THE SCHEMAS). This file follows it.
+# Compiled to src/schemas.generated.ts by scripts/build-schemas.mjs.
+
+scalar_types:
+  - name: flow_domain
+    extends: string
+    enum: [physical, information, financial, service]
+
+schemas:
+  - name: flow_network
+    description: The flow network a dataset describes, holding its root scopes
+    singleton: true
+    is_root: true
+    shared_by_name: true
+    has_description: true
+    properties:
+      - name: name
+        type: identifier
+      - name: display_name
+        type: string
+      - name: description
+        type: markdown
+
+  - name: actor_type
+    description: A type of actor, with the flow domains it belongs to
+    is_root: true
+    shared_by_name: true
+    has_description: true
+    properties:
+      - name: name
+        type: identifier
+      - name: display_name
+        type: string
+      - name: description
+        type: markdown
+      - name: domains
+        type: flow_domain
+        is_array: true
+        min_length: 1
+
+  - name: flow_type
+    description: A type of flow, with the one flow domain it belongs to
+    is_root: true
+    shared_by_name: true
+    has_description: true
+    properties:
+      - name: name
+        type: identifier
+      - name: display_name
+        type: string
+      - name: description
+        type: markdown
+      - name: domain
+        type: flow_domain
+
+  - name: item_type
+    description: A type of item, with the one flow domain it belongs to
+    is_root: true
+    shared_by_name: true
+    has_description: true
+    properties:
+      - name: name
+        type: identifier
+      - name: display_name
+        type: string
+      - name: description
+        type: markdown
+      - name: domain
+        type: flow_domain
