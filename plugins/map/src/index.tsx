@@ -13,15 +13,19 @@ const EXTRA_CSS = `
 .map-engine-marker span{display:block;width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .map-engine-create{width:30px;height:30px;font-size:18px;line-height:1;border:2px solid rgba(0,0,0,.2);border-radius:4px;background:#fff;cursor:pointer}
 .map-engine-create.active{background:#2563eb;color:#fff}
+.map-engine{position:relative;isolation:isolate;z-index:0}
 .map-engine .leaflet-container{font:inherit}
 `;
 
 function injectCss() {
-  if (document.getElementById("map-engine-css")) return;
-  const style = document.createElement("style");
-  style.id = "map-engine-css";
+  // Reuse the tag across hot reloads but always refresh its content.
+  let style = document.getElementById("map-engine-css") as HTMLStyleElement | null;
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "map-engine-css";
+    document.head.appendChild(style);
+  }
   style.textContent = leafletCss + EXTRA_CSS;
-  document.head.appendChild(style);
 }
 
 const plugin: PluginDefinition = {
