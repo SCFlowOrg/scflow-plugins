@@ -69,3 +69,8 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - core-plugin handles `core-plugin/row.create|update|delete` generically (schema = `payload.schema` or the view id in `context.viewId`) — business tables need no CRUD handlers.
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
 - `bun run gen:tables <plugin> [--document <type>]` (`scripts/gen-tables.ts`, outside the synced `tools/`) generates table views into `plugins/<plugin>/ui.json` with a non-destructive merge; columns with `"generated": false` are never touched.
+
+## Map view engine
+
+- `plugins/map` registers the `"type": "map"` view engine (Leaflet bundled in that plugin only, CSS injected as text, markers as CSS `divIcon`s so no image assets); pure logic in `packages/map-core` — one map library instance, testable without the shell.
+- The map engine is MCL-independent: it resolves `{ ref }` against the declaring plugin's `values` bindings (or `{ from: "slice" }`) and emits configured events; MCL feeding comes later through a core-plugin source, like `tableRows`.
