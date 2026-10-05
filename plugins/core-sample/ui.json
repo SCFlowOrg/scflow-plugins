@@ -8,11 +8,7 @@
       "tasks.title": "Task",
       "tasks.done": "Done",
       "tasks.view": "Tasks",
-      "tasks.empty": "No task: fill the top row and press +.",
-      "sample_task.title": "Title",
-      "sample_task.done": "Done",
-      "sample_task.view": "Sample task",
-      "sample_task.empty": "No row."
+      "tasks.empty": "No task: fill the top row and press +."
     },
     "fr": {
       "name": "Exemple core",
@@ -21,11 +17,7 @@
       "tasks.title": "Tâche",
       "tasks.done": "Terminée",
       "tasks.view": "Tâches",
-      "tasks.empty": "Aucune tâche : remplissez la ligne du haut et appuyez sur +.",
-      "sample_task.title": "Title",
-      "sample_task.done": "Done",
-      "sample_task.view": "Sample task",
-      "sample_task.empty": "Aucune ligne."
+      "tasks.empty": "Aucune tâche : remplissez la ligne du haut et appuyez sur +."
     }
   },
   "views": [
