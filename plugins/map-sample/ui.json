@@ -19,7 +19,7 @@
     }
   },
   "commands": [
-    { "id": "open", "title": "command.open", "event": "map-sample/open", "icon": "map" }
+    { "id": "open", "title": "command.open", "event": "map-sample/open", }
   ],
   "menus": [{ "id": "menu", "title": "menu", "order": 9 }],
   "placements": [{ "commandId": "open", "menu": "menu", "order": 10 }],
