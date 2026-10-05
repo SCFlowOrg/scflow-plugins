@@ -27,7 +27,7 @@ const pkgDir = join(root, "packages", `${plugin}-core`);
 const uiPath = join(root, "plugins", plugin, "ui.json");
 
 function loadSchemas(): Json {
-  for (const name of ["schemas.yaml", "schemas.yml", "schemas.json"]) {
+  for (const name of ["schemas.yaml", "schemas.yml", "schemas.json", "src/schemas.yaml", "src/schemas.yml", "src/schemas.json"]) {
     const p = join(pkgDir, name);
     if (existsSync(p)) {
       const text = readFileSync(p, "utf8");

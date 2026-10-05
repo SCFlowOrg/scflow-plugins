@@ -24,6 +24,7 @@
       "@scfloworg/core-plugin-core": ["./packages/core-plugin-core/dist/index"],
       "@scfloworg/core-plugin-core/testing": ["./packages/core-plugin-core/dist/testing"],
       "@scfloworg/core-plugin-core/types": ["./packages/core-plugin-core/dist/types"],
+      "@scfloworg/scflow-core": ["./packages/scflow-core/dist/index"],
       "*": ["./packages/*/index.ts", "./packages/*"]
     }
   }

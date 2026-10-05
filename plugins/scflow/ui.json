@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "messages": {
+    "en": { "name": "SCFLOW", "document.model": "Flow model (SCFLOW)" },
+    "fr": { "name": "SCFLOW", "document.model": "Modèle de flux (SCFLOW)" }
+  },
+  "views": []
+}
