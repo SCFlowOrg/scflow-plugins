@@ -18,11 +18,14 @@ const EXTRA_CSS = `
 `;
 
 function injectCss() {
-  if (document.getElementById("map-engine-css")) return;
-  const style = document.createElement("style");
-  style.id = "map-engine-css";
+  // Reuse the tag across hot reloads but always refresh its content.
+  let style = document.getElementById("map-engine-css") as HTMLStyleElement | null;
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "map-engine-css";
+    document.head.appendChild(style);
+  }
   style.textContent = leafletCss + EXTRA_CSS;
-  document.head.appendChild(style);
 }
 
 const plugin: PluginDefinition = {
