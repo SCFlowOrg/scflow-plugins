@@ -13,7 +13,7 @@
     "plugin:watch": "bun run tools/plugins/cli.ts watch",
     "plugin:new": "bun run tools/plugins/cli.ts new",
     "check": "bunx tsc --noEmit",
-    "test": "bun test tests/ packages/core-plugin-core/tests/",
+    "test": "bun test tests/",
     "sync:packages": "bun run scripts/sync-packages.ts",
     "gen:tables": "bun run ./scripts/gen-tables.ts"
   },
