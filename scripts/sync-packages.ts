@@ -3,7 +3,7 @@
  * workspace. Lovable reads this repository only, so the copies are committed.
  *
  *  - packages: the published files (as listed by `npm pack`) of `core`,
- *    `format-js` and `core-plugin-core`, copied into packages/<name>/ without the devDependencies and
+ *    `format-js`, `core-plugin-core` and `scflow-core`, copied into packages/<name>/ without the devDependencies and
  *    scripts of their package.json.
  *  - harness: shell/, plugin-api, documents-core, the React bridge, tools/ and
  *    docs/, copied from templates/plugin-studio of scflow-app-framework.
@@ -42,6 +42,7 @@ const PACKAGES: PackageSource[] = [
     dest: "packages/core-plugin-core",
     required: ["docs/business-model.md"],
   },
+  { repo: "scflow", dir: "packages/scflow-core", dest: "packages/scflow-core", required: [] },
 ];
 
 const HARNESS = {
