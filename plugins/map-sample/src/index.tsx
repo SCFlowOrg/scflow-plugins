@@ -43,14 +43,6 @@ const plugin: PluginDefinition = {
     });
     await ctx.ui.load("ui.json");
 
-    // Undo/redo of the slice through the shell's transactions.
-    let snapshot: State | null = null;
-    ctx.onTransaction({
-      begin: () => { snapshot = slice.get(); },
-      commit: () => { snapshot = null; },
-      rollback: () => { if (snapshot) slice.set(snapshot); snapshot = null; },
-    } as never);
-
     ctx.registerHandler("map-sample/open", () => {
       ctx.emit("shell/tab.open", { id: TAB_ID, title: ctx.i18n.t("tab"), viewId: VIEW_ID });
     });
