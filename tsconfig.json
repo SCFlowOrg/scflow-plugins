@@ -1,5 +1,5 @@
 {
-  "include": ["plugins/**/*.ts", "plugins/**/*.tsx", "packages/**/*.ts", "tests/**/*.ts"],
+  "include": ["plugins/**/*.ts", "plugins/**/*.tsx", "packages/**/*.ts", "tests/**/*.ts", "types/yaml.d.ts"],
   "exclude": ["packages/plugin-api/dist", "public"],
   "compilerOptions": {
     "target": "ES2022",
