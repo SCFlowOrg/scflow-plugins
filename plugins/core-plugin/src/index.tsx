@@ -58,6 +58,43 @@ const plugin: PluginDefinition = {
 
     ctx.ui.define({ tables: { tableRows: createTableRows(runtime) } });
 
+    // Universal CRUD handlers for tables bound to "core-plugin:tableRows".
+    // The schema is `payload.schema` or the view id carried by the context.
+    type RowPayload = Record<string, unknown> & {
+      schema?: string;
+      context?: Record<string, unknown>;
+      values?: Record<string, unknown>;
+      rowId?: string;
+      rowIds?: string[];
+      key?: string;
+      value?: unknown;
+    };
+    const resolve = (p: RowPayload | undefined) => {
+      if (!p) return null;
+      const c = p.context ?? {};
+      const params = (c.params ?? {}) as Record<string, unknown>;
+      const docId = [p.docId, params.docId, c.docId].find((d) => typeof d === "string" && runtime.isOpen(d)) as string | undefined;
+      const schema = typeof p.schema === "string" ? p.schema : typeof c.viewId === "string" ? c.viewId : undefined;
+      return docId && schema ? { locator: runtime.locatorOf(docId), schema } : null;
+    };
+    const run = (locator: string, command: unknown) => runtime.mcl.runCommand(locator, command as never);
+
+    ctx.registerHandler<RowPayload>("core-plugin/row.create", async ({ payload }) => {
+      const t = resolve(payload);
+      if (t) await run(t.locator, { kind: "create", schema: t.schema, input: payload?.values ?? {} });
+    });
+    ctx.registerHandler<RowPayload>("core-plugin/row.update", async ({ payload }) => {
+      const t = resolve(payload);
+      if (!t || !payload?.rowId || !payload.key) return;
+      await run(t.locator, { kind: "update", schema: t.schema, filters: { id: payload.rowId }, input: { [payload.key]: payload.value } });
+    });
+    ctx.registerHandler<RowPayload>("core-plugin/row.delete", async ({ payload }) => {
+      const t = resolve(payload);
+      const ids = payload?.rowIds ?? [];
+      if (!t || ids.length === 0) return;
+      await run(t.locator, { kind: "delete", schema: t.schema, filters: { or: ids.map((id) => ({ id })) } });
+    });
+
     const api: CorePluginApi = {
       mcl: runtime.mcl,
       locatorOf: runtime.locatorOf,

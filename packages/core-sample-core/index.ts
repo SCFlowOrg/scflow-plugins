@@ -3,19 +3,10 @@
  * `MclAccess` + locator: no document, no kernel, no copy of core.
  */
 import type { MclAccess } from "@scfloworg/core";
+import schemasYaml from "./schemas.yaml";
 
-export const SAMPLE_SCHEMAS = {
-  schemas: [
-    {
-      name: "sample_task",
-      is_root: true,
-      properties: [
-        { name: "title", type: "string", default_value: "" },
-        { name: "done", type: "boolean", default_value: false },
-      ],
-    },
-  ],
-};
+/** Schemas live in `schemas.yaml` (bundled as data by Bun). */
+export const SAMPLE_SCHEMAS = schemasYaml as { schemas: Record<string, unknown>[] };
 
 export interface SampleTask {
   id: string;

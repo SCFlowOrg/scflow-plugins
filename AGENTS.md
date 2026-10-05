@@ -65,3 +65,6 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - core-plugin provides the generic table source `"ref": "core-plugin:tableRows"`: the view id in ui.json is the schema name, the document arrives as `context.params.docId`. Business plugins use it instead of writing their own row provider.
+- core-plugin handles `core-plugin/row.create|update|delete` generically (schema = `payload.schema` or the view id in `context.viewId`) — business tables need no CRUD handlers.
+- Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
+- `bun run gen:tables <plugin> [--document <type>]` (`scripts/gen-tables.ts`, outside the synced `tools/`) generates table views into `plugins/<plugin>/ui.json` with a non-destructive merge; columns with `"generated": false` are never touched.

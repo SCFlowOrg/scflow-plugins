@@ -2,7 +2,9 @@
   "name": "plugin-workspace",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "bun run tools/studio/serve.ts",
     "build": "bun run tools/plugins/cli.ts build",
@@ -12,7 +14,8 @@
     "plugin:new": "bun run tools/plugins/cli.ts new",
     "check": "bunx tsc --noEmit",
     "test": "bun test tests/",
-    "sync:packages": "bun run scripts/sync-packages.ts"
+    "sync:packages": "bun run scripts/sync-packages.ts",
+    "gen:tables": "bun run ./scripts/gen-tables.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.3.2",
