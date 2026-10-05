@@ -1,44 +1,44 @@
-# Structure d'un plugin métier
+# Business plugin structure
 
-Document de référence pour développer un nouveau plugin sur la base de
-`core-plugin`. Il évolue avec l'architecture — mettez-le à jour à chaque
-changement de convention.
+Reference document for developing a new business plugin on top of
+`core-plugin`. It evolves with the architecture — update it every time a
+convention changes.
 
-## Vue d'ensemble
+## Overview
 
-Un plugin métier se compose de **deux parties séparées** :
+A business plugin consists of **two separated parts**:
 
 ```
-packages/<name>-core/     le modèle métier — pur, testable, sans shell ni React
-plugins/<name>/           la projection UI — déclarative au maximum (ui.json)
+packages/<name>-core/     the business model — pure, testable, no shell, no React
+plugins/<name>/           the UI projection — as declarative as possible (ui.json)
 ```
 
-Principes directeurs :
+Guiding principles:
 
-- **Le package métier ne connaît rien du shell** : ni kernel, ni React, ni
-  `ui.json`. Il reçoit tout ce dont il a besoin par **injection** (un
-  `MclAccess` + un locator).
-- **Le plugin UI ne contient presque pas de code** : les tableaux, les
-  événements CRUD et l'i18n sont déclarés dans `ui.json` et pris en charge
-  par les mécanismes génériques de `core-plugin`.
-- **Un seul moteur MCL** : `core-plugin` est le seul bundle qui embarque
-  `@scfloworg/core` et le format `js`. Les packages métier n'en importent
-  que les **types**.
+- **The business package knows nothing about the shell**: no kernel, no
+  React, no `ui.json`. It receives everything it needs through
+  **injection** (a `MclAccess` + a locator).
+- **The UI plugin contains almost no code**: tables, CRUD events and i18n
+  are declared in `ui.json` and handled by the generic mechanisms of
+  `core-plugin`.
+- **A single MCL engine**: `core-plugin` is the only bundle that embeds
+  `@scfloworg/core` and the `js` format. Business packages import only
+  its **types**.
 
-## 1. Le package métier — `packages/<name>-core/`
+## 1. The business package — `packages/<name>-core/`
 
-### Contenu
+### Contents
 
 ```
 packages/<name>-core/
-  package.json        name: "<name>-core", exports typés
-  schemas.yaml        les schémas MCL (source de vérité du modèle)
-  index.ts            exporte les schémas + les fonctions métier
+  package.json        name: "<name>-core", typed exports
+  schemas.yaml        the MCL schemas (source of truth of the model)
+  index.ts            exports the schemas + the business functions
 ```
 
-### Les schémas (`schemas.yaml`)
+### The schemas (`schemas.yaml`)
 
-Le modèle de données est déclaré en YAML (lisible, commentable). Exemple :
+The data model is declared in YAML (readable, commentable). Example:
 
 ```yaml
 schemas:
@@ -54,31 +54,31 @@ schemas:
         default_value: false
 ```
 
-Toutes les contraintes MCL sont disponibles : `ui_access`, `mandatory`,
+All MCL constraints are available: `ui_access`, `mandatory`,
 `default_value`, `is_array`, `min_length`/`max_length`, relations
-(`owner`, `inverse_name`, `inverse_is_array`), types scalaires (`enum`,
+(`owner`, `inverse_name`, `inverse_is_array`), scalar types (`enum`,
 `pattern`, `minimum`, `maximum`, `date`, `email`, `uuid`, `markdown`…).
-Référence complète : `packages/core/docs/mcl.md`.
+Full reference: `packages/core/docs/mcl.md`.
 
-Le fichier est chargé tel quel (loader YAML de Bun, déclaré dans
-`types/yaml.d.ts`) et réexporté par `index.ts` :
+The file is loaded as is (Bun's YAML loader, declared in
+`types/yaml.d.ts`) and re-exported by `index.ts`:
 
 ```ts
 import schemas from "./schemas.yaml";
 export const SCHEMAS = schemas;
 ```
 
-> À terme, si le package est publié depuis un autre repo, le YAML sera
-> compilé en `.ts`/`.json` à la publication pour rester consommable
-> partout. La source reste le YAML.
+> Eventually, if the package is published from another repo, the YAML
+> will be compiled to `.ts`/`.json` at publication time so it stays
+> consumable everywhere. The source remains the YAML.
 
-### Les fonctions métier
+### The business functions
 
-Chaque fonction reçoit un `MclAccess` et un locator **en paramètres** —
-jamais d'import de core-plugin ni du kernel :
+Each function receives a `MclAccess` and a locator **as parameters** —
+never an import of core-plugin or the kernel:
 
 ```ts
-import type { MclAccess } from "@scfloworg/core"; // types uniquement
+import type { MclAccess } from "@scfloworg/core"; // types only
 
 export async function addTask(
   mcl: MclAccess,
@@ -93,10 +93,11 @@ export async function addTask(
 }
 ```
 
-### Les tests
+### The tests
 
-Le package se teste avec `bun test`, sans shell, grâce au helper de
-`core-plugin-core` qui crée une vraie session MCL en mémoire :
+The package is tested with `bun test`, without the shell, thanks to the
+helper from `core-plugin-core` that creates a real MCL session in
+memory:
 
 ```ts
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
@@ -106,20 +107,20 @@ await addTask(mcl, locator, { title: "A" });
 // assertions via mcl.runCommand(locator, { kind: "query", schema: "task" })
 ```
 
-## 2. Le plugin UI — `plugins/<name>/`
+## 2. The UI plugin — `plugins/<name>/`
 
-### Contenu
+### Contents
 
 ```
 plugins/<name>/
-  ui.json           vues, i18n, menus — déclaratif
-  src/index.tsx     orchestrateur minimal (enregistrements uniquement)
+  ui.json           views, i18n, menus — declarative
+  src/index.tsx     minimal orchestrator (registrations only)
   tsconfig.json
 ```
 
-### `src/index.tsx` — l'orchestrateur
+### `src/index.tsx` — the orchestrator
 
-Il ne fait que **trois choses** :
+It only does **three things**:
 
 ```ts
 const plugin: PluginDefinition = {
@@ -130,31 +131,30 @@ const plugin: PluginDefinition = {
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("<name> needs core-plugin");
 
-    // 1. publier les schémas dans le builtin partagé js:app
+    // 1. publish the schemas into the shared builtin js:app
     await core.registerSchemas("<name>", SCHEMAS);
 
-    // 2. charger la déclaration UI
+    // 2. load the UI declaration
     await ctx.ui.load("ui.json");
 
-    // 3. déclarer le type de document (+ seed éventuel)
+    // 3. declare the document type (+ optional seed)
     core.registerDocumentType({
       id: "<name>-docs",
       title: ctx.i18n.key("document.title"),
       async onCreate(_docId, mcl, locator) {
-        // contenu initial du document, via les fonctions du package métier
+        // initial document content, via the business package functions
       },
     });
   },
 };
 ```
 
-Pas de handlers CRUD ici : ils sont génériques (voir ci-dessous).
+No CRUD handlers here: they are generic (see below).
 
-### `ui.json` — la vue tableau déclarative
+### `ui.json` — the declarative table view
 
-Convention clé : **l'`id` de la vue est le nom du schéma**. C'est ce qui
-permet à la source générique `core-plugin:tableRows` de retrouver les
-données.
+Key convention: **the view `id` is the schema name**. This is what lets
+the generic `core-plugin:tableRows` source find the data.
 
 ```json
 {
@@ -187,60 +187,60 @@ données.
 }
 ```
 
-Ce bloc est **généré** (voir §3) puis ajustable à la main : largeurs,
-ordre, titres i18n, colonnes masquées. La génération est non destructive.
+This block is **generated** (see §3) then manually adjustable: widths,
+order, i18n titles, hidden columns. Generation is non-destructive.
 
-## 3. Génération des tables — `bun run gen:tables <name>`
+## 3. Table generation — `bun run gen:tables <name>`
 
-Le script `scripts/gen-tables.ts` (hors de `tools/`, donc jamais écrasé
-par `sync:packages`) lit `packages/<name>-core/schemas.yaml` et produit
-ou met à jour la vue dans `plugins/<name>/ui.json` :
+The script `scripts/gen-tables.ts` (outside `tools/`, so never
+overwritten by `sync:packages`) reads
+`packages/<name>-core/schemas.yaml` and produces or updates the view in
+`plugins/<name>/ui.json`:
 
-- type MCL → type de colonne (`string`→text, `boolean`→boolean,
+- MCL type → column type (`string`→text, `boolean`→boolean,
   `integer`/`number`→number, `date`→date, `enum`→enum…),
 - `ui_access` → `editable`, `creatable`, `deletable`,
-- clés i18n par convention `<schema>.<propriété>`,
-- câblage sur `core-plugin:tableRows` et les événements
+- i18n keys by convention `<schema>.<property>`,
+- wiring to `core-plugin:tableRows` and the events
   `core-plugin/row.create|update|delete`.
 
-Les colonnes marquées `"generated": false` ne sont jamais retouchées.
+Columns marked `"generated": false` are never touched.
 
-## 4. Ce que fournit core-plugin (rappel)
+## 4. What core-plugin provides (recap)
 
-| Mécanisme | Rôle |
+| Mechanism | Role |
 |---|---|
-| `registerSchemas(pluginId, schemas)` | publie les schémas dans le builtin partagé `js:app` (avec détection de conflits) |
-| `registerDocumentType({ id, title, onCreate })` | un type de document = un dataset `js:app/<docId>` |
-| `core.mcl` | `MclAccess` filtré : seuls les documents ouverts sont accessibles en écriture |
-| `core.locatorOf(docId)` / `core.isOpen(docId)` | résolution de locator |
-| `core.onChange(docId, fn)` | notification à chaque commit |
-| `core-plugin:tableRows` | source de tableau générique (l'id de la vue = le schéma) |
-| `core-plugin/row.create\|update\|delete` | handlers CRUD génériques des tableaux |
-| undo/redo | transactions `ApiSession` branchées sur l'historique des documents |
+| `registerSchemas(pluginId, schemas)` | publishes the schemas into the shared builtin `js:app` (with clash detection) |
+| `registerDocumentType({ id, title, onCreate })` | one document type = one dataset `js:app/<docId>` |
+| `core.mcl` | filtered `MclAccess`: only open documents are writable |
+| `core.locatorOf(docId)` / `core.isOpen(docId)` | locator resolution |
+| `core.onChange(docId, fn)` | notification on every commit |
+| `core-plugin:tableRows` | generic table source (the view id = the schema) |
+| `core-plugin/row.create\|update\|delete` | generic CRUD handlers of tables |
+| undo/redo | `ApiSession` transactions wired onto the document history |
 
-## 5. Checklist pour un nouveau plugin métier
+## 5. Checklist for a new business plugin
 
-1. Créer `packages/<name>-core/` : `schemas.yaml` + `index.ts` +
+1. Create `packages/<name>-core/`: `schemas.yaml` + `index.ts` +
    `package.json`.
-2. Écrire les fonctions métier avec injection de `MclAccess`.
-3. Écrire les tests avec `createTestDocument` (`bun test`).
-4. Créer `plugins/<name>/` : `src/index.tsx` (orchestrateur) +
+2. Write the business functions with injected `MclAccess`.
+3. Write the tests with `createTestDocument` (`bun test`).
+4. Create `plugins/<name>/`: `src/index.tsx` (orchestrator) +
    `tsconfig.json`.
-5. Lancer `bun run gen:tables <name>` pour générer la vue dans `ui.json`.
-6. Ajuster `ui.json` (titres, largeurs, i18n fr/en).
-7. Vérifier : `bun run check`, `bun run test`, puis un passage dans le
-   navigateur (créer le document, ajouter/éditer/supprimer une ligne,
-   undo/redo).
+5. Run `bun run gen:tables <name>` to generate the view in `ui.json`.
+6. Adjust `ui.json` (titles, widths, fr/en i18n).
+7. Verify: `bun run check`, `bun run test`, then a pass in the browser
+   (create the document, add/edit/delete a row, undo/redo).
 
-## Règles à ne pas enfreindre
+## Rules that must never be broken
 
-- Jamais d'import de `@app/kernel/*` autre que `@app/kernel/plugin-api`.
-- Jamais d'import de `core-plugin` ou du kernel dans un package métier.
-- Jamais de React bundlé : le builder réécrit les imports `react` vers le
-  bridge du shell ; un composant React appelle `setReact(ctx.react)` en
-  premier dans `setup()`.
-- Ne jamais éditer `shell/`, `tools/`, `plugins/_runtime/`,
-  `packages/plugin-api/dist/`, ni les copies faites par `sync:packages`
+- Never import `@app/kernel/*` other than `@app/kernel/plugin-api`.
+- Never import `core-plugin` or the kernel in a business package.
+- Never bundle React: the builder rewrites every `react` import to the
+  shell's bridge; a React component calls `setReact(ctx.react)` first
+  thing in `setup()`.
+- Never edit `shell/`, `tools/`, `plugins/_runtime/`,
+  `packages/plugin-api/dist/`, nor the copies made by `sync:packages`
   (`packages/core/`, `packages/format-js/`…).
-- État modifié uniquement dans des handlers (event → handler → slice → UI)
-  — pour les plugins MCL, uniquement via `core.mcl` sur un document ouvert.
+- State is changed only in handlers (event → handler → slice → UI)
+  — for MCL plugins, only via `core.mcl` on an open document.
