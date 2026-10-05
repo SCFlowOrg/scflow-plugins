@@ -6,7 +6,7 @@ import type { MclAccess } from "@scfloworg/core";
 import schemasYaml from "./schemas.yaml";
 
 /** Schemas live in `schemas.yaml` (bundled as data by Bun). */
-export const SAMPLE_SCHEMAS = schemasYaml as { schemas: unknown[] };
+export const SAMPLE_SCHEMAS = schemasYaml as { schemas: Record<string, unknown>[] };
 
 export interface SampleTask {
   id: string;
