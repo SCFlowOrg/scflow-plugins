@@ -20,9 +20,9 @@ import {
   type TransactionId,
 } from "@scfloworg/core";
 import { jsFormat } from "@scfloworg/format-js/browser";
-import type { SchemaPackage } from "./types";
+import type { SchemaPackage } from "./types.js";
 
-export type * from "./types";
+export type * from "./types.js";
 
 /** Same shape as `DocumentHistory` of `documents` (structural, no kernel import). */
 export interface CoreHistory {

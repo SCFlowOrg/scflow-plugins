@@ -2,8 +2,8 @@
  * Copies packages of sibling repositories and the studio harness into this
  * workspace. Lovable reads this repository only, so the copies are committed.
  *
- *  - packages: the published files (as listed by `npm pack`) of `core` and
- *    `format-js`, copied into packages/<name>/ without the devDependencies and
+ *  - packages: the published files (as listed by `npm pack`) of `core`,
+ *    `format-js` and `core-plugin-core`, copied into packages/<name>/ without the devDependencies and
  *    scripts of their package.json.
  *  - harness: shell/, plugin-api, documents-core, the React bridge, tools/ and
  *    docs/, copied from templates/plugin-studio of scflow-app-framework.
@@ -36,6 +36,12 @@ interface PackageSource {
 const PACKAGES: PackageSource[] = [
   { repo: "core", dir: "packages/core", dest: "packages/core", required: ["docs/mcl.md"] },
   { repo: "core", dir: "packages/format-js", dest: "packages/format-js", required: [] },
+  {
+    repo: "core",
+    dir: "packages/core-plugin-core",
+    dest: "packages/core-plugin-core",
+    required: ["docs/business-model.md"],
+  },
 ];
 
 const HARNESS = {

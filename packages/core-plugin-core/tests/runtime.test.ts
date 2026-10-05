@@ -1,7 +1,41 @@
 import { describe, expect, test } from "bun:test";
-import { createCoreRuntime, type CoreRuntime } from "core-plugin-core";
-import { createTestDocument } from "../packages/core-plugin-core/testing";
-import { SAMPLE_SCHEMAS, addTask, listTasks, removeTasks, updateTask } from "core-sample-core";
+import type { MclAccess } from "@scfloworg/core";
+import { createCoreRuntime, type CoreRuntime } from "../index.js";
+import { createTestDocument } from "../testing.js";
+
+/** Self-contained fixture: one root schema and tiny MCL helpers. */
+const SAMPLE_SCHEMAS = {
+  schemas: [
+    {
+      name: "sample_task",
+      is_root: true,
+      properties: [
+        { name: "title", type: "string", default_value: "" },
+        { name: "done", type: "boolean", default_value: false },
+      ],
+    },
+  ],
+};
+
+interface Task { id: string; title: string; done: boolean }
+const toTask = (v: unknown): Task => {
+  const r = v as Record<string, unknown>;
+  return { id: String(r.id), title: String(r.title ?? ""), done: Boolean(r.done) };
+};
+async function listTasks(mcl: MclAccess, locator: string): Promise<Task[]> {
+  const { after } = await mcl.runCommand(locator, { kind: "query", schema: "sample_task" } as never);
+  return (after as unknown[]).map(toTask);
+}
+async function addTask(mcl: MclAccess, locator: string, input: Partial<Task>): Promise<Task> {
+  const { after } = await mcl.runCommand(locator, { kind: "create", schema: "sample_task", input } as never);
+  return toTask((after as unknown[])[0]);
+}
+async function updateTask(mcl: MclAccess, locator: string, id: string, input: Partial<Task>) {
+  await mcl.runCommand(locator, { kind: "update", schema: "sample_task", filters: { id }, input } as never);
+}
+async function removeTasks(mcl: MclAccess, locator: string, ids: string[]) {
+  await mcl.runCommand(locator, { kind: "delete", schema: "sample_task", filters: { or: ids.map((id) => ({ id })) } } as never);
+}
 
 async function inTx(runtime: CoreRuntime, docId: string, fn: () => Promise<void>) {
   await runtime.history.begin(docId, "edit");

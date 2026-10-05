@@ -57,11 +57,12 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 
 ## MCL plugins (core-plugin)
 
-- Every business plugin declares `dependsOn: ["core-plugin"]` and gets `ctx.useApi("core-plugin")` (`CorePluginApi`, types in `packages/core-plugin-core/types.ts`) — one place owns the engine, datasets and undo/redo.
+- Every business plugin declares `dependsOn: ["core-plugin"]` and gets `ctx.useApi("core-plugin")` (`CorePluginApi`, types in `@scfloworg/core-plugin-core`) — one place owns the engine, datasets and undo/redo.
 - core-plugin is the only bundle containing `@scfloworg/core` and the `js` format; other plugins import only types from `@scfloworg/core` — a single engine instance and model cache.
 - One dataset per document at `js:app/<encoded docId>`; all plugin schemas live in the shared built-in `js:app`, registered with `registerSchemas` during setup — documents see them through the built-in overlay.
 - Undo/redo is `documents`' `DocumentHistory` mapped onto `ApiSession` transactions; deltas are core deltas stored as is.
-- Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `packages/core-plugin-core/testing.ts`.
+- Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `@scfloworg/core-plugin-core/testing`.
+- `packages/core-plugin-core/` belongs to the `core` repository and is copied here by `sync:packages` (not published yet, installable later) — never edit it here; until the first sync its `tsconfig.json` paths point to the `.ts` sources, switch them to `dist/` afterwards.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - core-plugin provides the generic table source `"ref": "core-plugin:tableRows"`: the view id in ui.json is the schema name, the document arrives as `context.params.docId`. Business plugins use it instead of writing their own row provider.
