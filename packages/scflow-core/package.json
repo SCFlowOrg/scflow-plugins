@@ -13,6 +13,6 @@
     }
   },
   "dependencies": {
-    "@scfloworg/core": "file:../../../core/packages/core"
+    "@scfloworg/core": "workspace:*"
   }
 }
