@@ -2,9 +2,14 @@
  * core-sample — a minimal business plugin on top of core-plugin: one schema,
  * one document type, one table view. All logic lives in `core-sample-core`
  * and receives the MclAccess by injection.
+ *
+ * The table is fully declarative: rows come from core-plugin's generic
+ * "core-plugin:tableRows" ref (the view id in ui.json is the schema name)
+ * and CRUD goes through core-plugin's generic row.create/update/delete
+ * handlers — no handler code here.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { SAMPLE_SCHEMAS, addTask, removeTasks, updateTask, type SampleTask } from "core-sample-core";
+import { SAMPLE_SCHEMAS, addTask } from "core-sample-core";
 
 const DOC_TYPE = "sample-tasks";
 
@@ -20,15 +25,6 @@ const plugin: PluginDefinition = {
     if (!core) throw new Error("core-sample needs core-plugin");
 
     await core.registerSchemas("core-sample", SAMPLE_SCHEMAS);
-
-    const docIdFrom = (source: Record<string, unknown> | undefined): string | null => {
-      const params = (source?.params ?? source) as Record<string, unknown> | undefined;
-      const docId = params?.docId;
-      return typeof docId === "string" && core.isOpen(docId) ? docId : null;
-    };
-
-    // Rows come from core-plugin's generic "core-plugin:tableRows" ref: the
-    // view id in ui.json is the schema name ("sample_task").
     await ctx.ui.load("ui.json");
 
     core.registerDocumentType({
@@ -37,31 +33,6 @@ const plugin: PluginDefinition = {
       async onCreate(_docId, mcl, locator) {
         await addTask(mcl, locator, { title: ctx.i18n.t("task.first") });
       },
-    });
-
-    type Payload = Record<string, unknown> & { docId?: string };
-    const target = (payload: Payload | undefined) => {
-      const docId = docIdFrom(payload) ?? docIdFrom(payload?.context as Record<string, unknown>);
-      return docId ? core.locatorOf(docId) : null;
-    };
-
-    ctx.registerHandler<Payload & { values?: Partial<SampleTask> }>("core-sample/task.add", async ({ payload }) => {
-      const locator = target(payload);
-      if (locator) await addTask(core.mcl, locator, payload?.values ?? {});
-    });
-
-    ctx.registerHandler<Payload & { rowId?: string; key?: string; value?: unknown }>(
-      "core-sample/task.update",
-      async ({ payload }) => {
-        const locator = target(payload);
-        if (!locator || !payload?.rowId || !payload.key) return;
-        await updateTask(core.mcl, locator, payload.rowId, { [payload.key]: payload.value });
-      },
-    );
-
-    ctx.registerHandler<Payload & { rowIds?: string[] }>("core-sample/task.remove", async ({ payload }) => {
-      const locator = target(payload);
-      if (locator) await removeTasks(core.mcl, locator, payload?.rowIds ?? []);
     });
   },
 };
