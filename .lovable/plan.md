@@ -34,5 +34,5 @@ Make the folder self-contained so you can drop it into `core/packages/`:
 ## Order
 
 1. Now: prepare the folder (above), switch imports to `@scfloworg/core-plugin-core`, add the sync entry, split the docs. Everything stays green here.
-2. You: copy the folder into `core`, build it there, publish/commit.
-3. Then `bun run sync:packages` replaces the local folder with the published copy; I drop the source fallback path.
+2. You: copy the folder into `core` and build it there (no publishing needed: the sync copies the files `npm pack` would publish, same as `core` and `format-js`). The `exports`/`files` setup keeps it ready for a later `bun add`.
+3. Then `bun run sync:packages` (with `core` as a sibling folder) replaces the local folder with the published copy; I drop the source fallback path.
