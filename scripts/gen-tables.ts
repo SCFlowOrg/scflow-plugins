@@ -44,17 +44,42 @@ function humanize(name: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Built-in core scalar types -> shell value types. */
+const BUILTIN_VALUE_TYPES: Record<string, string> = {
+  string: "text",
+  identifier: "text",
+  uuid: "text",
+  email: "email",
+  markdown: "multiline",
+  boolean: "boolean",
+  integer: "number",
+  number: "number",
+  date: "date",
+  date_time: "date",
+  time: "text",
+};
+
+/** Maps a core property type to a shell column `{ type, config? }`, following `extends` chains. */
 function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<string>): Json | null {
   if (prop.is_array) return null;
-  const t = String(prop.type ?? "string");
+  let t = String(prop.type ?? "string");
   if (schemaNames.has(t)) return null; // relations: not a plain column
-  if (t === "boolean") return { type: "boolean" };
-  if (t === "integer" || t === "number") return { type: "number" };
-  if (t === "date" || t === "date_time") return { type: "date" };
-  const scalar = scalars.get(t);
-  if (scalar?.enum) return { type: "select", options: (scalar.enum as unknown[]).map((v) => ({ value: v, label: String(v) })) };
-  if (scalar && (scalar.type === "integer" || scalar.type === "number")) return { type: "number" };
-  return { type: "text" };
+  const seen = new Set<string>();
+  while (scalars.has(t) && !seen.has(t)) {
+    seen.add(t);
+    const scalar = scalars.get(t)!;
+    if (Array.isArray(scalar.enum)) {
+      const options = (scalar.enum as unknown[]).map((v) => {
+        const key = `${scalar.name}.${String(v)}`;
+        ui.messages.en[key] ??= humanize(String(v));
+        ui.messages.fr[key] ??= humanize(String(v));
+        return { value: String(v), label: key };
+      });
+      return { type: "enum", config: { options } };
+    }
+    t = String(scalar.extends ?? scalar.type ?? "string");
+  }
+  return { type: BUILTIN_VALUE_TYPES[t] ?? "text" };
 }
 
 function mergeMissing(target: Json, source: Json): Json {
@@ -140,7 +165,14 @@ for (const schema of schemas) {
     if (!existing) {
       view.config.columns.push(col);
       report.push(`  + column ${col.key}`);
-    } else if (existing.generated !== false) mergeMissing(existing, col);
+    } else if (existing.generated !== false) {
+      // Type mapping is authoritative for generated columns; other keys stay hand-tunable.
+      existing.type = col.type;
+      if (col.config) existing.config = col.config;
+      else delete existing.config;
+      delete existing.options;
+      mergeMissing(existing, col);
+    }
   }
 }
 
