@@ -163,6 +163,8 @@ function syncPackage(source: PackageSource): boolean {
     if (!fs.existsSync(path.join(sourceDir, file))) fail(`${source.dir}: listed file ${file} is missing`);
   }
 
+  // Always copy, even when the version is unchanged: the source may have been
+  // rebuilt without a version bump.
   fs.rmSync(destDir, { recursive: true, force: true });
   for (const file of files) {
     const to = path.join(destDir, file);
@@ -170,6 +172,7 @@ function syncPackage(source: PackageSource): boolean {
     fs.copyFileSync(path.join(sourceDir, file), to);
   }
   stripDevelopmentFields(path.join(destDir, "package.json"));
+  console.log(`${source.dest}: copied ${files.length} files`);
   return differs;
 }
 
