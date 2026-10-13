@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+#
+# Full refresh of this workspace (scflow-plugin) from its sibling repositories.
+#
+# Steps:
+#   1. pull scflow-plugin (this repo) from GitHub
+#   2. pull scflow-app-framework and build it (bun)
+#   3. build core (npm — its packages are built with npm, not bun)
+#   4. run `bun run sync:packages` here to copy packages + harness
+#   5. install dependencies if they changed, then commit and push
+#
+# Layout expected (all repos side by side):
+#   <parent>/scflow-plugin        (this workspace)
+#   <parent>/core
+#   <parent>/scflow-app-framework
+#
+# Usage: ./scripts/sync-all.sh [--parent <dir>] [--no-push]
+#
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PARENT="$(dirname "$ROOT")"
+PUSH=1
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --parent) PARENT="$(cd "$2" && pwd)"; shift 2 ;;
+    --no-push) PUSH=0; shift ;;
+    *) echo "sync-all: unknown option $1" >&2; exit 1 ;;
+  esac
+done
+
+step() { echo; echo "==> $*"; }
+
+# 1. Update scflow-plugin from GitHub
+step "1/5 pull scflow-plugin"
+git -C "$ROOT" pull --ff-only
+
+# 2. Update scflow-app-framework and build it
+step "2/5 pull + build scflow-app-framework"
+git -C "$PARENT/scflow-app-framework" pull --ff-only
+( cd "$PARENT/scflow-app-framework" && bun install && bun run build )
+
+# 3. Build core (npm)
+step "3/5 build core (npm)"
+( cd "$PARENT/core" && npm install && npm run build )
+
+# 4. Synchronise packages + harness into this workspace
+step "4/5 sync:packages"
+( cd "$ROOT" && bun run sync:packages && bun install )
+
+# 5. Commit and push
+step "5/5 commit + push scflow-plugin"
+git -C "$ROOT" add -A
+if git -C "$ROOT" diff --cached --quiet; then
+  echo "nothing to commit: workspace already up to date"
+else
+  git -C "$ROOT" commit -m "chore: sync packages and harness from core + scflow-app-framework"
+  if [[ $PUSH -eq 1 ]]; then
+    git -C "$ROOT" push
+  else
+    echo "committed locally (--no-push): run \`git push\` when ready"
+  fi
+fi
+
+echo
+echo "sync-all: done"
