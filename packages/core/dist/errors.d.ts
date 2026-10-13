@@ -1,105 +1,114 @@
 /**
- * Every exception code named across the Model convention's "Exceptions" tables
- * (Command, TypeScript API, Persistence Interface, Schema Processing, Filter,
- * Script), collected under one error class so callers can branch on `.code`
- * instead of parsing messages.
+ * The error class every failure of the engine uses: callers branch on `.code`,
+ * never on a message.
  */
+/** Every code a `ModelError` carries, each with the condition that raises it. */
 export declare const ErrorCode: {
+    /** The format prefix of a locator is not registered. */
     readonly unknown_persistent_format: "unknown_persistent_format";
+    /** A dataset already exists at the locator given to `initDataset` or `restoreDataset`. */
     readonly dataset_already_exists: "dataset_already_exists";
+    /** No dataset exists at the locator. */
     readonly dataset_not_found: "dataset_not_found";
+    /** A `schema` or a `scalar_type` is created under a name the model already uses. */
     readonly duplicate_name: "duplicate_name";
+    /** A storage operation names a key that no instance holds. */
     readonly key_not_found: "key_not_found";
+    /** A dump does not parse, or lacks the structure `dumpDataset` writes. */
     readonly invalid_dump: "invalid_dump";
+    /** A command is not a mapping, or carries neither `kind` nor one of `query`, `create`, `update`, `delete`. */
     readonly missing_command_kind: "missing_command_kind";
+    /** A command carries several of `query`, `create`, `update`, `delete`, or one of them together with `kind`. */
     readonly ambiguous_command_kind: "ambiguous_command_kind";
+    /** A command carries a key other than `kind`, `schema`, `namespace`, `filters`, `input`, `result` and `as`. */
     readonly unknown_command_property: "unknown_command_property";
+    /** `schema` of a command names no schema of the model, or an embedded schema, which is not queryable. */
     readonly unknown_schema: "unknown_schema";
+    /** An `update` carries no `input`. */
     readonly empty_input: "empty_input";
+    /**
+     * An `input` is malformed or breaks a constraint of its schema. Also raised
+     * for a constraint value a schema or property description cannot take (such
+     * as a `ui_access` outside its three levels), for `create` and `delete` on
+     * `dataset`, and for a text operation used where it does not apply.
+     */
     readonly constraint_violation: "constraint_violation";
     /**
-     * `result` is not a mapping, or carries a key other than `properties`/
-     * `before` — see document_part-definition-command.md's "Result shaping".
-     * A name in `result.properties` that isn't declared on the target schema
-     * throws `unknown_property` instead, the code Filter already uses for a
-     * property path that doesn't resolve.
+     * `result` is not a mapping, or carries a key other than `properties` or
+     * `before`. A name in `result.properties` that the target schema does not
+     * declare throws `unknown_property` instead.
      */
     readonly unknown_result_option: "unknown_result_option";
     /**
      * A text operation (an `update` patch value that is a mapping) whose key is
-     * neither `append` nor `replace`, or that carries several keys — see the
-     * part `command`'s "Text operations". Malformed operands of a valid
-     * operation throw `constraint_violation` instead.
+     * neither `append` nor `replace`, or that carries several keys. Malformed
+     * operands of a valid operation throw `constraint_violation` instead.
      */
     readonly unknown_text_operation: "unknown_text_operation";
     /** A `replace` finds no occurrence of `find` in the current value (`all: true` included). */
     readonly text_not_found: "text_not_found";
     /** A `replace` without `all: true` finds several occurrences of `find`. */
     readonly text_not_unique: "text_not_unique";
-    /**
-     * Thrown by validateRelationTargets (command.ts) when a relation
-     * property's value doesn't resolve, by key, to an instance of that
-     * relation's declared schema or a schema extending it — see
-     * document_part-definition-relations.md and document_part-definition-
-     * command.md's Exceptions table.
-     */
+    /** A relation value is not the key of an instance of the relation's schema or of a schema extending it. */
     readonly unknown_relation_target: "unknown_relation_target";
+    /** A `schema` or `scalar_type` command runs against a locator that is not an upgrade locator. */
     readonly not_upgrade_locator: "not_upgrade_locator";
+    /** A data command runs against an upgrade locator. */
     readonly upgrade_locator: "upgrade_locator";
     /**
-     * Not named in document_part-definition-typescript_api_model_upgrade.md's
-     * upgradeDataset exceptions table as written (only unknown_persistent_format/
-     * dataset_not_found/not_upgrade_locator are listed there), but
-     * document_part-definition-model_upgrade.md's concept doc is explicit that
-     * an incompatible change "is rejected — the modelling language does not
-     * perform it." Added here the same way deleteDataset was added to
-     * PersistenceInterface: implementation needed a code the doc doesn't yet
-     * spell out. Flagged in scaffoldplan-log.md for Rémi to fold back into the
-     * vault doc's exceptions table.
+     * A model change cannot be applied to the stored instances
+     * (`upgradeDataset`), or an instance cannot take the current definition of a
+     * built-in schema (`restoreDataset`). Nothing is changed.
      */
     readonly incompatible_upgrade: "incompatible_upgrade";
-    /** beginTransaction/prepareTransaction/commitTransaction/rollbackTransaction/revert, on a locator whose format's supportsTransactions isn't true. */
+    /** A transaction or `revert` call on a locator whose format does not set `supportsTransactions`. */
     readonly transactions_not_supported: "transactions_not_supported";
-    /** prepareTransaction/commitTransaction/rollbackTransaction/revert, when the locator has no open transaction (through this ApiSession). */
+    /** `prepareTransaction`, `commitTransaction`, `rollbackTransaction` or `revert` on a locator with no open transaction in this session. */
     readonly no_transaction_in_progress: "no_transaction_in_progress";
-    /** commitTransaction/rollbackTransaction, when transactionId doesn't match the locator's currently open transaction. */
+    /** `commitTransaction` or `rollbackTransaction` with a `transactionId` that is not the one of the open transaction. */
     readonly transaction_id_mismatch: "transaction_id_mismatch";
-    /** prepareTransaction, when the locator's open transaction is nested more than one deep. */
+    /** `prepareTransaction` while the open transaction is nested more than one deep. */
     readonly transaction_not_outermost: "transaction_not_outermost";
-    /** runCommand/runScript/createScriptSession/ScriptSession.run/revert/beginTransaction/prepareTransaction, when the locator's open transaction is already prepared. */
+    /** A command, script, script session, `revert`, `beginTransaction` or `prepareTransaction` on a locator whose open transaction is already prepared. */
     readonly transaction_prepared: "transaction_prepared";
-    /** revert, when the value is not a delta returned by prepareTransaction. */
+    /** `revert` with a value that is not a delta returned by `prepareTransaction`. */
     readonly invalid_delta: "invalid_delta";
-    /** revert, when the dataset's versions differ from the versions the delta embeds. */
+    /** `revert` when the dataset's versions differ from the versions the delta embeds. */
     readonly stale_delta: "stale_delta";
+    /** `extends` names a schema or scalar type that does not exist, or an inverse relation targets an unknown schema. */
     readonly unknown_extends_target: "unknown_extends_target";
+    /** A schema extends itself through its chain of parents. */
     readonly extends_cycle: "extends_cycle";
+    /** A schema declares the same property name twice. */
     readonly duplicate_property_name: "duplicate_property_name";
     /**
      * A property overriding an inherited one of the same name states a
-     * different `type`. Restating the inherited type is fine — it's what makes
-     * the two the same property; changing it isn't an override at all, so it's
-     * rejected rather than silently taken. See document_part-feature-schema_processing.md's
-     * "Extends resolution".
+     * different `type`. Restating the inherited type is allowed, as it is what
+     * makes the two the same property; changing it is not an override, so it is
+     * rejected.
      */
     readonly property_type_change: "property_type_change";
+    /** An `inverse_name` is already a property of the target schema and is not a generated inverse relation. */
     readonly inverse_name_conflict: "inverse_name_conflict";
+    /** A property `type` is neither a known scalar type nor a schema. */
     readonly unknown_scalar_type: "unknown_scalar_type";
-    /**
-     * A filter that is not a mapping (an array, a string...), an `and`/`or`
-     * that is not an array, or a `not` that is not a mapping — see
-     * document_part-definition-filter.md's "Shape". Without it, an array filter
-     * reached `Object.entries` and surfaced as `unknown_property` on "0".
-     */
+    /** A filter is not a mapping, an `and` or `or` is not an array, or a `not` is not a mapping. */
     readonly invalid_filter: "invalid_filter";
+    /** A property path of a filter, a name in `result.properties`, or the property given to `uiAccessOf` does not exist. */
     readonly unknown_property: "unknown_property";
+    /** A filter predicate names an operator that does not exist or does not apply to the property's type. */
     readonly invalid_operator: "invalid_operator";
+    /** A filter operand has the wrong type: a bare array, or an array operand of `eq` or `ne`, on a property that is not an array; or an `in` operand that is not an array. */
     readonly type_mismatch: "type_mismatch";
+    /** A placeholder does not resolve: its root, function, `as` name or path is unknown. */
     readonly unknown_reference: "unknown_reference";
 };
+/** The name of one code of `ErrorCode`. */
 export type ErrorCodeName = keyof typeof ErrorCode;
+/** The error the engine throws: `code` names the cause (see `ErrorCode`), `message` describes it. */
 export declare class ModelError extends Error {
     readonly code: ErrorCodeName;
     constructor(code: ErrorCodeName, message?: string);
 }
+/** Builds a `ModelError`; `message` defaults to the code. */
 export declare function modelError(code: ErrorCodeName, message?: string): ModelError;

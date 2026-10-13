@@ -3,8 +3,8 @@ import { NO_ROLES, SCHEMA_ROLES } from "./schemaProcessing.js";
 export async function loadResolvers(impl, rest) {
     const schemas = new Map(Object.entries(META_SCHEMAS));
     const scalarTypes = new Map();
-    // The area's built-in, loaded live and never cached/copied, per T017
-    // (10-CORE `todo_item` T017, document_part-definition-import.md's
+    // The area's built-in, loaded live and never cached/copied (see the `import`
+    // part of dataset `core`, section
     // "Built-in — virtual, not imported"). Loaded FIRST so `rest`'s own
     // schemas/scalar_types below always win on a name collision. api.ts's
     // `loadBuiltinOverlay` is the same lookup for dump/restore/queryDataset —

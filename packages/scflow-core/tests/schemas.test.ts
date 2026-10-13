@@ -7,13 +7,21 @@ async function setup() {
 }
 
 describe("SCFLOW schemas", () => {
-  it("exports the first batch of schemas and the flow_domain scalar type", () => {
-    expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual(["flow_domain"]);
+  it("exports the scalar types and the schemas of the model", () => {
+    expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual(["flow_domain", "transformation_role"]);
     expect(SCHEMAS.schemas.map((s) => s.name)).toEqual([
       "flow_network",
       "actor_type",
       "flow_type",
       "item_type",
+      "actor",
+      "flow",
+      "item",
+      "item_at_actor",
+      "item_on_flow",
+      "transformation",
+      "transformation_line",
+      "scope",
     ]);
   });
 

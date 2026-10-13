@@ -1,0 +1,108 @@
+# Authoring a model
+
+A schema and a scalar type are authored as JSON and created through an upgrade
+locator (see [model-upgrade.md](model-upgrade.md)). A key of an authored schema or
+property that the meta-model does not declare is a **constraint**; `true` switches
+a boolean one on.
+
+```ts
+const upgrade = await createUpgradeLocator("js:app");
+await runScript(upgrade, { commands: [
+  { kind: "create", schema: "scalar_type", input: [
+    { name: "task_status", extends: "string", enum: ["open", "in_progress", "done"] },
+  ] },
+  { kind: "create", schema: "schema", input: [
+    { name: "person", shared_by_name: true, properties: [
+      { name: "name", type: "identifier" },
+      { name: "email", type: "email" },
+    ] },
+    { name: "task", is_root: true, ui_access: "editable", properties: [
+      { name: "title", type: "string", mandatory: true },
+      { name: "status", type: "task_status", default_value: "open" },
+      { name: "tags", type: "[string]" },
+      { name: "assignee", type: "person", inverse_name: "assigned_tasks",
+        inverse_is_array: true },
+    ] },
+    { name: "comment", properties: [
+      { name: "task", type: "task", mandatory: true, owner: true,
+        inverse_name: "comments", inverse_is_array: true },
+      { name: "body", type: "markdown" },
+      { name: "created_at", type: "date_time", default_value: "${now()}" },
+    ] },
+  ] },
+] });
+await upgradeDataset("js:app", upgrade);
+```
+
+Create a scalar type before the schemas that name it.
+
+## Schemas and keys
+
+| Constraint | Effect |
+| --- | --- |
+| `shared_by_name` | Instances are shared and keyed by their `name` |
+| `is_root` | Instances are not owned; the dataset owns them |
+| `embedded` | Instances live inside their owner and are not shared |
+| `singleton` | At most one instance in the dataset; a `create` of a second one fails with `constraint_violation` |
+| `constant` | Instances are immutable after creation |
+| `observable` | Instances are tracked for change notifications; incompatible with `embedded` (see [observability.md](observability.md)) |
+| `extends: "schema"` | Inherits the properties and constraints of another schema |
+| `ui_access` | `hidden`, `read_only` (default) or `editable`: how a user interface may expose the instances |
+
+- A schema that is shared but not `shared_by_name` gets a generated `id`; `id`
+  and `key` are reserved property names. The key of an instance cannot change.
+- A schema that is neither `is_root` nor `embedded` is owned: each instance has
+  exactly one owner, through a relation marked `owner`. An instance left with no
+  owner is deleted.
+
+### UI access
+
+`ui_access` is a hint for user interfaces. Commands ignore it: an `update` of a
+`read_only` property succeeds. A schema without `ui_access` is `read_only`. A
+property has no default level: it takes its schema's level, may restrict it and
+never exceeds it. A value other than the three levels, on a schema or on a
+property, fails with `constraint_violation` when the schema is created or updated.
+`uiAccessOf` computes the effective level of a schema or of one of its properties;
+its doc comment states the rules.
+
+## Properties and scalar types
+
+| Key | Effect |
+| --- | --- |
+| `type` | `string`, `number`, `integer`, `boolean`, a scalar type, a schema (a relation), `[type]` for an array |
+| `default_value` | Value taken when the property is left out; may hold a `${...}` placeholder |
+| `mandatory` | A relation cannot be null |
+| `constant` | Fixed at creation |
+| `is_array`, `min_length`, `max_length` | Array of scalars, and its bounds |
+| `observable` | On a relation of an `observable` schema: a change of the target notifies the instance (see [observability.md](observability.md)) |
+| `ui_access` | Level of this property, never above the schema's |
+
+A scalar type refines a base type: `enum`, `pattern`, `min_length`, `max_length`,
+`minimum`, `maximum`, `exclusive_minimum`, `exclusive_maximum`, `multiple_of`,
+`markdown`.
+
+## Relations
+
+A relation is a property whose type is a shared schema; its value is the key of
+an instance of that schema or of a schema extending it. It may be null, and it is
+single-valued.
+
+| Constraint | Effect |
+| --- | --- |
+| `mandatory` | The relation cannot be null |
+| `owner` | The target owns this instance |
+| `inverse_name` | Generates the inverse relation on the target schema |
+| `inverse_is_array` | The inverse relation holds several instances |
+
+The only way to reach several instances is an inverse relation with
+`inverse_is_array`. A many-to-many link is a schema of its own, holding one
+relation to each side. An inverse relation is read, filtered and written like a
+declared one, and is never stored. The target of an inverse relation may be a
+schema created by the same command, before or after the declaring schema.
+
+## Placeholders
+
+A `${...}` placeholder in a `default_value` resolves when an instance is
+created, in the order of the properties. A path starts at `this` (the instance
+under construction) and the functions are `to_display_name(s)`, `now()`,
+`year(d)`, `month(d)` and `day(d)`.

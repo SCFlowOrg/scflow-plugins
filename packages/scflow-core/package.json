@@ -13,6 +13,6 @@
     }
   },
   "dependencies": {
-    "@scfloworg/core": "workspace:*"
+    "@scfloworg/core": "^0.1.0"
   }
 }

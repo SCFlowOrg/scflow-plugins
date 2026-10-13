@@ -3,9 +3,11 @@
  * document_part-definition-schema_constraints.md / document_part-concept-ownership.md.
  * Centralized here so command.ts, filter.ts and api.ts agree on what they mean.
  */
+/** Whether the schema is `embedded`: its instances live inside their owner and have no key of their own. */
 export function isEmbedded(schema) {
     return schema.constraints.embedded === true;
 }
+/** Whether the schema is `shared_by_name`: its instances are keyed by their `name`. */
 export function isSharedByName(schema) {
     return schema.constraints.shared_by_name === true;
 }
@@ -13,6 +15,7 @@ export function isSharedByName(schema) {
 export function isShared(schema) {
     return !isEmbedded(schema);
 }
+/** Whether the schema is `is_root`: its instances have no owner instance, the dataset owns them. */
 export function isRoot(schema) {
     return schema.constraints.is_root === true;
 }
@@ -22,6 +25,7 @@ export function keyPropertyName(schema) {
         return null;
     return isSharedByName(schema) ? "name" : "id";
 }
+/** The property of `schema` called `name`, or `undefined` when it has none. */
 export function findProperty(schema, name) {
     return schema.properties.find((p) => p.name === name);
 }

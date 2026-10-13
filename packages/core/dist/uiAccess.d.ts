@@ -10,7 +10,11 @@ export declare function validateUiAccessConstraints(schemaName: string, properti
  * Without `propertyName`, the schema's `ui_access` (`read_only` when absent).
  * With one, the lowest of the schema's level, the property's own `ui_access`
  * (the schema's level when absent) and, for a property that cannot be updated,
- * `read_only`. Advisory: nothing in command processing consults it.
+ * `read_only`. A property cannot be updated when it is `constant`, the key of a
+ * shared instance (`name` of a `shared_by_name` schema, `id` of another shared
+ * schema), a property of a `constant` schema, or generated (an inverse
+ * relation). A `hidden` schema hides all its properties. Advisory: nothing in
+ * command processing consults it.
  * Throws `unknown_property` when the schema has no such property.
  */
 export declare function uiAccessOf(schema: NormalizedSchema, propertyName?: string): UiAccess;

@@ -1,7 +1,29 @@
 import { BASE_SCALAR_TYPES } from "./builtins.js";
 import type { NormalizedProperty, NormalizedScalarType, NormalizedSchema, TransientValue } from "./types.js";
+/**
+ * Normalizes an authored property: the `[type]` sugar becomes `is_array`, and
+ * every key the meta-model does not declare becomes a constraint. `inherited`
+ * is the property of the same name on the parent schema: its type, default
+ * value, null value and constraints carry over unless restated, and a
+ * different `type` throws `property_type_change`.
+ */
 export declare function processPropertyDescription(raw: TransientValue, inherited?: NormalizedProperty): NormalizedProperty;
+/**
+ * Normalizes an authored schema. The schema named by `extends` must exist and
+ * is flattened in: the result holds the complete property list and the merged
+ * constraints, so nothing downstream walks the `extends` chain. An own property
+ * named like an inherited one refines it. Throws `unknown_extends_target`,
+ * `extends_cycle`, `duplicate_property_name`, `property_type_change`, and
+ * `constraint_violation` for a malformed description or a constraint that does
+ * not hold.
+ */
 export declare function processSchemaDescription(raw: TransientValue, ctx: TypeResolutionContext): NormalizedSchema;
+/**
+ * Normalizes an authored scalar type: its constraints are those of the scalar
+ * type it extends, found through `resolveScalarType`, overlaid by its own; a
+ * base scalar type contributes none. Throws `unknown_extends_target` for an
+ * unknown parent and `extends_cycle` for a cycle.
+ */
 export declare function processScalarTypeDescription(raw: TransientValue, resolveScalarType: (name: string) => NormalizedScalarType | undefined): NormalizedScalarType;
 export type ResolvedType = {
     kind: "scalar";
@@ -15,6 +37,15 @@ export interface TypeResolutionContext {
     resolveSchema(name: string): NormalizedSchema | undefined;
     resolveScalarType(name: string): NormalizedScalarType | undefined;
 }
+/**
+ * Resolves a property `type` to a base scalar type with its merged
+ * constraints, or to a relation target. A scalar type declared by the dataset
+ * or by its format's built-in overlay (`ctx.resolveScalarType`) takes
+ * precedence over the placeholder of `BUILTIN_SCALAR_TYPES`, which serves only
+ * when none is declared: the pattern of the format's `identifier` governs, not
+ * the placeholder's empty pattern. A name that is neither a scalar type nor a
+ * schema throws `unknown_scalar_type`.
+ */
 export declare function resolveType(typeName: string, ctx: TypeResolutionContext): ResolvedType;
 export declare function scalarDefaultValue(resolved: Extract<ResolvedType, {
     kind: "scalar";
@@ -25,7 +56,7 @@ export declare function scalarNullValue(resolved: Extract<ResolvedType, {
 /**
  * The schema's `propertyRoles` — `Record<role, propertyName>` — handed to
  * `PersistenceInterface`'s `getInstance`/`listInstances`/`putInstance` per
- * document_part-definition-persistence_interface.md. Assumes `schema` already
+ * the doc comment of `getInstance`. Assumes `schema` already
  * passed `validatePropertyRoles` (true for anything that went through
  * `processSchemaDescription`), so no re-validation here — just extraction.
  * Deliberately not memoized: `schema.properties` is already resolved,

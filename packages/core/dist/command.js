@@ -494,8 +494,8 @@ async function propagateInverseChange(impl, rest, resolvers, sourceSchema, sourc
  * *generated* owner property (e.g. `thing.box`, generated from
  * `owner_box.things`'s `owns` + `inverse_name`) — nothing else does this
  * once the generated property itself is never stored, so without it a
- * direct delete would leave a dangling key in the owner's array (10-CORE
- * bug_item B003 / todo T010). Skipped for a cascade delete: the owner is
+ * direct delete would leave a dangling key in the owner's array.
+ * Skipped for a cascade delete: the owner is
  * itself being deleted, so its array is about to disappear too. A
  * *declared* owner property (e.g. `comment.task`) needs no action here —
  * its value lives on the instance being deleted, which is already going
@@ -725,7 +725,7 @@ function collectExtendingSchemas(schema, resolvers) {
  * resolves, by key, to an instance of that relation's declared schema or a
  * schema extending it (transitively) — see document_part-definition-
  * relations.md. Nothing else checks this: computePropertyValue stores a
- * relation's value as an opaque key with no lookup at all, so before this
+ * relation's value as an opaque key with no lookup at all, so without this
  * check a relation could point at a nonexistent key or at an instance of a
  * completely unrelated schema and nothing would notice. One exception,
  * `unknown_relation_target`, covers both cases — a dangling key and a
@@ -812,8 +812,8 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
     }
     // A `schema`/`scalar_type` change is created or changed through
     // runCommand/runScript "exactly like any other instance", per
-    // document_part-definition-typescript_api_model_upgrade.md's "Changing the
-    // model" — but only ever against an upgrade locator; an ordinary locator
+    // `docs/model-upgrade.md` —
+    // but only ever against an upgrade locator; an ordinary locator
     // can only *read* the model (kind: query). Conversely an upgrade locator
     // never holds real data, only a copy of the model — a non-query command
     // against any other schema is rejected there. This single choke point
@@ -943,6 +943,11 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 else {
                     key = await impl.nextId(rest, schema.name);
                     instance.id = key;
+                }
+                // `singleton`: the schema holds at most one instance in the dataset,
+                // so a second one is refused before it is stored.
+                if (schema.constraints.singleton === true && (await impl.listInstances(rest, schema.name, roles)).length > 0) {
+                    throw modelError("constraint_violation", `schema "${schema.name}" is a singleton and already has an instance`);
                 }
                 await validateRelationTargets(impl, rest, resolvers, schema, instance);
                 validateInstance(schema, instance, resolvers, { isUpdate: false });
@@ -1149,7 +1154,7 @@ async function buildDatasetTransientForm(impl, rest) {
     };
 }
 /**
- * Handles commands targeting the `dataset` singleton schema. Per T096:
+ * Handles commands targeting the `dataset` singleton schema:
  * - query: returns the dataset's transient form (same as queryDataset)
  * - update: renames the dataset (only `name` is writable)
  * - create/delete: refused with constraint_violation

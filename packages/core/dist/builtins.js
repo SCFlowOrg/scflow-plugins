@@ -4,7 +4,9 @@
  * Never stored in a dataset, always resolvable by name ahead of the dataset's own
  * schemas and scalar types.
  */
+/** The four base scalar types every scalar type ultimately extends: `string`, `number`, `integer` and `boolean`. */
 export const BASE_SCALAR_TYPES = ["string", "number", "integer", "boolean"];
+/** Whether `name` is one of `BASE_SCALAR_TYPES`. */
 export function isBaseScalarType(name) {
     return BASE_SCALAR_TYPES.includes(name);
 }
@@ -46,7 +48,7 @@ export const BUILTIN_SCALAR_TYPES = {
  * Meta-schemas for `schema`, `scalar_type`, and `dataset` themselves, hard-coded rather
  * than bootstrapped through Schema Processing (which would need them to already exist).
  * This lets `runCommand({schema: "schema", kind: "query", ...})` work like any other
- * schema, per document_part-definition-persistence_interface.md's Scope note, without
+ * schema, per the `PersistenceInterface` doc comment, without
  * requiring a self-referential bootstrap pass. `property` is intentionally not listed
  * here — it is always `embedded` within a schema's `properties`, never an independently
  * addressable/queryable instance schema.

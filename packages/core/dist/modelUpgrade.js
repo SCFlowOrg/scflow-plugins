@@ -4,7 +4,7 @@ import { NO_ROLES, SCHEMA_ROLES, processScalarTypeDescription, processSchemaDesc
 /**
  * Shared internals for changing a dataset's model (`schema`/`scalar_type`)
  * through an upgrade locator, per document_part-definition-model_upgrade.md
- * and document_part-definition-typescript_api_model_upgrade.md.
+ * and `docs/model-upgrade.md`.
  *
  * Split out from command.ts/api.ts so command.ts's engine (the single choke
  * point `runCommand`/`runScript`/`createScriptSession` all funnel through,
@@ -19,11 +19,12 @@ export function clone(value) {
 }
 // ---------------------------------------------------------------------------
 // `schema` / `scalar_type` are the only two model-level entities, per
-// document_part-feature-schema_processing.md — `property` has no add call of
+// the `schema_processing` part — `property` has no add call of
 // its own (always embedded in a schema's `properties`). `dataset` is NOT a
 // model schema: it's a singleton data instance, and renaming it (the only
-// writable operation) is a data change, not a model change (T096).
+// writable operation) is a data change, not a model change.
 // ---------------------------------------------------------------------------
+/** Whether `name` is a model-level schema, `schema` or `scalar_type`: a command on it goes through an upgrade locator. `dataset` is not one. */
 export function isModelSchema(name) {
     return name === "schema" || name === "scalar_type";
 }
@@ -97,6 +98,15 @@ async function isInheritedRelation(impl, rest, schemas, schema, prop) {
     }
     return false;
 }
+/**
+ * Generates, on the target schema of each `inverse_name` relation of `schema`,
+ * the virtual inverse relation. The target is looked up in `schemas`, then in
+ * storage: it must already be registered, so a caller creating several schemas
+ * registers all of them before applying the inverse relations of any.
+ * Throws `unknown_extends_target` when a target is found in neither, and
+ * `inverse_name_conflict` when the target already has a non-generated property
+ * of that name.
+ */
 export async function applyInverseRelations(impl, rest, schemas, schema, acc) {
     for (const prop of schema.properties) {
         const inverseName = prop.constraints.inverse_name;
@@ -179,6 +189,15 @@ function itemName(item) {
  * full replacement description (not a property-by-property patch) since a
  * schema's `properties` list is a whole structure, not a set of independent
  * scalar fields — the same behavior the old `updateSchema` had.
+ *
+ * A `create` of several schemas stores and registers all of them before it
+ * generates any inverse relation, so the target of an `inverse_name` relation
+ * may be a schema of the same command, placed before or after the declaring
+ * one, or the declaring schema itself. A target found neither in the command
+ * nor in the model throws `unknown_extends_target`. The `after` of the result
+ * lists the schemas with the inverse properties generated on them. An `update`
+ * keeps the inverse properties generated on a schema, including those generated
+ * by another entry of the same command.
  */
 export async function runSchemaCommand(impl, rest, command, resolvers) {
     const acc = { updatedBefore: [], updatedAfter: [] };
@@ -214,7 +233,7 @@ export async function runSchemaCommand(impl, rest, command, resolvers) {
     }
     switch (command.kind) {
         case "create": {
-            const after = [];
+            const created = [];
             for (const item of command.input ?? []) {
                 const name = itemName(item);
                 if (typeof name === "string" && resolvers.schemas.has(name)) {
@@ -223,7 +242,17 @@ export async function runSchemaCommand(impl, rest, command, resolvers) {
                 const normalized = processSchemaDescription(item, resolvers.ctx);
                 await impl.putInstance(rest, "schema", normalized.name, normalized, SCHEMA_ROLES);
                 resolvers.schemas.set(normalized.name, normalized);
+                created.push(normalized);
+            }
+            // Every schema of the command is registered before the first inverse relation is
+            // applied, so the target of an inverse relation may be declared later in the command.
+            for (const normalized of created) {
                 await applyInverseRelations(impl, rest, resolvers.schemas, normalized, acc);
+            }
+            // Read once every inverse relation is applied: a schema of the command carries the
+            // inverse properties that the other schemas of the command generate on it.
+            const after = [];
+            for (const normalized of created) {
                 after.push(clone((await impl.getInstance(rest, "schema", normalized.name, SCHEMA_ROLES))));
             }
             return { before: [], after, "cascade-deleted": [], "updated-before": acc.updatedBefore, "updated-after": acc.updatedAfter };
@@ -244,8 +273,10 @@ export async function runSchemaCommand(impl, rest, command, resolvers) {
                 }
                 const normalized = processSchemaDescription({ ...patch, name: prev.name }, resolvers.ctx);
                 // preserve virtual properties injected by other schemas' inverse relations,
-                // which the freshly-authored `patch` won't mention
-                for (const p of prev.properties) {
+                // which the freshly-authored `patch` won't mention. They come from the current schema:
+                // an earlier entry of this command may have generated one since `matched` was read.
+                const current = resolvers.schemas.get(prev.name) ?? prev;
+                for (const p of current.properties) {
                     if (p.constraints.__generated === true && !normalized.properties.some((np) => np.name === p.name)) {
                         normalized.properties.push(p);
                     }

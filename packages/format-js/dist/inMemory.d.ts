@@ -1,15 +1,14 @@
 import type { Key, PersistenceInterface, TransientValue } from "@scfloworg/core";
 /**
- * The `js` persistent format's pure in-memory core: dataset storage, the
- * CRUD primitives, and the `areaOf`/`builtinRestFor` pair — no filesystem
- * access anywhere, no import of anything that touches one. `index.ts` (the
- * package's default, Node-capable entry) layers `areaYaml.ts`'s disk-backed
- * area built-in fallback on top of this via the `diskFallback` hook below;
- * `browser.ts` (bundler-safe, no `node:fs`/`js-yaml`) calls this with no
- * hook at all, so it and everything it imports — this module alone — never
- * reference either. See README.md's "Two entry points" and 10-CORE
- * `todo_item` T034.
+ * The `js` format's in-memory core: dataset storage, the persistence
+ * primitives and the `areaOf`/`builtinRestFor` pair. Internal to the package,
+ * not a public entry point.
+ *
+ * This module imports nothing that touches the filesystem, so the browser
+ * entry point can load it alone. The Node entry point adds the area's YAML
+ * fallback through the `diskFallback` hook of `createJsPersistenceInterfaceCore`.
  */
+/** A dataset's own properties: name, the four version numbers and the two timestamps. */
 export interface DatasetRecord {
     name: string;
     model_major_version: number;
@@ -20,47 +19,45 @@ export interface DatasetRecord {
     updated_at: string;
     [key: string]: TransientValue;
 }
+/** One dataset's storage: its own properties, one `Map` per schema, and the id counter of each schema. */
 export interface DatasetState {
     info: DatasetRecord;
     stores: Map<string, Map<Key, TransientValue>>;
     idCounters: Map<string, number>;
 }
+/** Deep copy through a JSON round-trip, so no two callers share an object. */
 export declare function cloneValue<T extends TransientValue>(value: T): T;
 /**
- * `rest`'s own area — this format's convention: `rest` is always
- * `"<area>/<localRest>"`. Returns the part before the *last* `/` (so the
- * path itself may contain `/`s), or `""` if `rest` has no `/` at all. A
- * pure string function, no I/O — used identically by every entry point.
+ * The area of `rest`: the part before its last `/`, or `""` when `rest` has
+ * no `/`. `rest` is `"<area>/<localRest>"`, and the area may itself contain
+ * `/`. A pure string function with no I/O, identical on every entry point.
  */
 export declare function areaOf(rest: string): string;
 /**
- * Builds a `js` `PersistenceInterface` around a purely in-memory dataset
- * registry (`Map` of `Map`, per README.md's "Storage shape"). Every read
- * (`getInstance`/`listInstances`/`getDataset`) and write
- * (`putInstance`/`updateDataset`/`createDataset`) deep-clones via
- * `cloneValue`, so callers can freely mutate what they get back and two
- * calls never hand out aliased objects. `nextId` returns `"<schema>_<n>"`,
- * an incrementing per-schema counter, unique and never reused after
- * deletion.
+ * Builds a `js` `PersistenceInterface` over an in-memory dataset registry.
  *
- * `diskFallback`, when given, is consulted by every read primitive (via
- * `resolveState`) and by `createDataset`'s existence check, exactly when
- * `rest` isn't already in the in-memory registry — the one seam the area's
- * built-in YAML-file fallback (`areaYaml.ts`) plugs into from `index.ts`.
- * The write primitives (`createDataset` aside)
- * — `updateDataset`/`putInstance`/`deleteInstance`/`deleteDataset` — only
- * ever look at the in-memory registry, `diskFallback` or not: this is what
- * makes a rest resolved from disk naturally read-only, in both entry
- * points.
+ * Every read and write deep-copies through `cloneValue`, so callers may
+ * mutate what they receive and two calls never return aliased objects.
+ * `nextId` returns `"<schema>_<n>"` from a per-schema counter and never
+ * reuses an id. `lock` serializes the callers of one `rest` in arrival order.
+ * `getInstance` returns `null` for a missing key, while `deleteInstance`
+ * throws `key_not_found`.
  *
- * `supportsTransactions: true` (document_part-definition-typescript_api_transactions.md,
- * 10-CORE `todo_item` T020) — safe here because every rest this format can
- * actually mutate lives purely in the in-memory `datasets` registry above:
- * nothing outside this process ever changes it between a delta being
- * captured and it being reverted/redone, unlike a format backed by files a
- * human or another tool can edit directly. A rest resolved only through
- * `diskFallback` is already read-only for every write primitive (`getState`
- * throws `dataset_not_found` for it) regardless of transactions, so this
- * flag changes nothing about that path.
+ * `diskFallback`, when given, supplies the dataset of a `rest` that has no
+ * in-memory dataset. The read primitives and the existence check of
+ * `createDataset` consult it; `updateDataset`, `putInstance`,
+ * `deleteInstance`, `deleteDataset` and `nextId` do not, so a dataset
+ * resolved only through the fallback is read-only and those calls throw
+ * `dataset_not_found` for it.
+ *
+ * `supportsTransactions` is `true`: only this process mutates an in-memory
+ * dataset, so a captured delta can always be reverted or redone.
+ *
+ * @param name - the format prefix the interface answers to.
+ * @param diskFallback - resolves a `rest` to a read-only dataset, or `null`
+ * when nothing is there.
+ * @throws `dataset_already_exists` from `createDataset` when `rest` resolves
+ * to a dataset; `dataset_not_found` from any other dataset-level call on a
+ * `rest` that does not.
  */
 export declare function createJsPersistenceInterfaceCore(name: string, diskFallback?: (rest: string) => Promise<DatasetState | null>): PersistenceInterface;

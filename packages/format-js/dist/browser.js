@@ -1,32 +1,24 @@
 import { createJsPersistenceInterfaceCore } from "./inMemory.js";
 /**
- * The `js` persistent format's bundler-safe entry point: the same in-memory
- * core `index.ts` uses (`inMemory.ts`), with no disk-backed area built-in
- * fallback layered on top of it. This module, and everything it imports
- * (`inMemory.ts` alone), never references `node:fs`/`node:fs/promises`/
- * `js-yaml` — so it is safe to load into a browser bundle even if nothing
- * built-in-related is ever called, unlike the default `.` export (see
- * `index.ts` and 10-CORE `todo_item` T034 for the bug this fixes).
+ * Creates a `js` persistence interface with its own empty dataset registry,
+ * for a browser bundle: nothing this entry point imports touches `node:fs` or
+ * `js-yaml`.
  *
- * `areaOf`/`builtinRestFor` still work exactly as in `index.ts` — pure
- * string functions of `rest`, no I/O either way. The one behavioral
- * difference: `datasetExists`/`getDataset`/`getInstance`/`listInstances`
- * against an area's built-in rest resolve to "no dataset" (or throw
- * `dataset_not_found`, per the usual rules) unless that rest was
- * `createDataset`'d in-memory first — there is no YAML-file fallback to
- * fall through to. A consumer that creates and populates its own built-in
- * dataset in-memory before anything reads it — `@scfloworg/app-framework`'s
- * `ensureApplicationModelBuiltin`, see app_framework's
- * `application_model_builtin` (HOW) — never hits that difference. A
- * consumer that actually needs the disk-backed fallback (the REPL,
- * interactively, or this package's own tests) imports the default
- * `@scfloworg/format-js` instead.
+ * The area's built-in dataset has no YAML fallback here. Reading a built-in
+ * rest answers "no dataset" (`datasetExists` is false, the other reads throw
+ * `dataset_not_found`) until a dataset was created at that rest in memory.
+ * `areaOf` and `builtinRestFor` are the same pure string functions as on the
+ * Node entry point.
+ *
+ * @param name - the format prefix the interface answers to; defaults to `"js"`.
+ * @returns a `PersistenceInterface` whose registry is shared with no other
+ * instance.
  */
 export function createJsPersistenceInterface(name = "js") {
     return createJsPersistenceInterfaceCore(name);
 }
-/** A ready-to-register shared instance, for convenience. */
+/** A shared `js` interface, created once with the default name `"js"`. */
 export const jsFormat = createJsPersistenceInterface();
-/** Alias of `jsFormat`, for symmetry with `index.ts`'s own `format` export. */
+/** `jsFormat` under the export name `--format-module` loaders read. */
 export const format = jsFormat;
 //# sourceMappingURL=browser.js.map

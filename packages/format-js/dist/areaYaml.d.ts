@@ -1,10 +1,9 @@
 import type { TransientValue } from "@scfloworg/core";
 import type { DatasetRecord, DatasetState } from "./inMemory.js";
 /**
- * The `dumpDataset`-shaped file a `rest`'s area's built-in dataset is read
- * from — `dataset`/`schemas`/`scalar_types` only; `imports`/`data` (present
- * in a real `dumpDataset` output) are ignored, since a built-in dataset is
- * `model_only` (see document_part-feature-dataset.md).
+ * The parts of a `dumpDataset` file that an area's built-in dataset reads:
+ * `dataset`, `schemas` and `scalar_types`. `imports` and `data` are ignored
+ * because a built-in dataset holds a model only.
  */
 interface ParsedAreaDump {
     dataset: DatasetRecord;
@@ -13,18 +12,22 @@ interface ParsedAreaDump {
 }
 /**
  * Reads and parses the YAML file at `path` as an area's built-in dataset.
- * Never throws — a missing file, unreadable YAML, or a shape that isn't at
- * least `dumpDataset`-like (a `dataset.name` string plus `schemas`/
- * `scalar_types` objects) all resolve to `null`, so every caller treats them
- * identically to "no dataset here". Read fresh on every call — nothing here
- * is cached, so an edit to the file on disk is visible on the very next call
- * that touches this rest.
+ *
+ * The file is read on every call and never cached, so an edit on disk shows
+ * on the next call.
+ *
+ * @param path - filesystem path of the YAML file.
+ * @returns the parsed dump, or `null` when the file is missing, is not valid
+ * YAML, or lacks a `dataset.name` string and `schemas` and `scalar_types`
+ * objects. Never throws.
  */
 export declare function readAreaYaml(path: string): Promise<ParsedAreaDump | null>;
 /**
- * The `diskFallback` hook `index.ts` passes to `createJsPersistenceInterfaceCore`:
- * reads `rest` as a filesystem path to an area's built-in YAML dump, or
- * resolves to `null` if there's nothing usable there. See `readAreaYaml`.
+ * Resolves `rest` as the filesystem path of an area's built-in YAML dump.
+ *
+ * @param rest - the area of a locator, used as a file path.
+ * @returns a throwaway read-only dataset state, or `null` when `readAreaYaml`
+ * finds nothing usable at that path.
  */
 export declare function resolveAreaYamlState(rest: string): Promise<DatasetState | null>;
 export {};

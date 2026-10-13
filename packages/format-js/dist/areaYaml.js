@@ -1,25 +1,25 @@
 import { readFile } from "node:fs/promises";
 import { load as loadYaml } from "js-yaml";
 /**
- * Node-only disk-backed fallback for the `js` format's area built-in
- * dataset (document_part-definition-persistence_interface.md's "Area and
- * built-in dataset"). Isolated in its own module — the only place in this
- * package that imports `node:fs/promises`/`js-yaml` — so `browser.ts` can
- * import `inMemory.ts` alone and stay free of both; `index.ts` (the
- * package's default, Node-capable entry) wires `resolveAreaYamlState` in as
- * `createJsPersistenceInterfaceCore`'s `diskFallback` hook.
+ * Node-only fallback that reads an area's built-in dataset from a YAML file.
+ * Internal to the package: this is the only module importing
+ * `node:fs/promises` and `js-yaml`, which keeps the browser entry point free
+ * of both. The Node entry point passes `resolveAreaYamlState` to
+ * `createJsPersistenceInterfaceCore` as its `diskFallback`.
  */
 function isPlainObject(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 /**
  * Reads and parses the YAML file at `path` as an area's built-in dataset.
- * Never throws — a missing file, unreadable YAML, or a shape that isn't at
- * least `dumpDataset`-like (a `dataset.name` string plus `schemas`/
- * `scalar_types` objects) all resolve to `null`, so every caller treats them
- * identically to "no dataset here". Read fresh on every call — nothing here
- * is cached, so an edit to the file on disk is visible on the very next call
- * that touches this rest.
+ *
+ * The file is read on every call and never cached, so an edit on disk shows
+ * on the next call.
+ *
+ * @param path - filesystem path of the YAML file.
+ * @returns the parsed dump, or `null` when the file is missing, is not valid
+ * YAML, or lacks a `dataset.name` string and `schemas` and `scalar_types`
+ * objects. Never throws.
  */
 export async function readAreaYaml(path) {
     let text;
@@ -65,9 +65,11 @@ function stateFromAreaDump(dump) {
     };
 }
 /**
- * The `diskFallback` hook `index.ts` passes to `createJsPersistenceInterfaceCore`:
- * reads `rest` as a filesystem path to an area's built-in YAML dump, or
- * resolves to `null` if there's nothing usable there. See `readAreaYaml`.
+ * Resolves `rest` as the filesystem path of an area's built-in YAML dump.
+ *
+ * @param rest - the area of a locator, used as a file path.
+ * @returns a throwaway read-only dataset state, or `null` when `readAreaYaml`
+ * finds nothing usable at that path.
  */
 export async function resolveAreaYamlState(rest) {
     const dump = await readAreaYaml(rest);

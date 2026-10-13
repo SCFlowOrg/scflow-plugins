@@ -7,10 +7,9 @@
  * whose `level` is a plain mutable property — assigning it directly is the
  * whole mechanism a host uses to change verbosity at runtime, no restart
  * required.
- *
- * See document_part-definition-logging.md.
  */
 const LEVEL_ORDER = { debug: 0, info: 1, warn: 2, error: 3 };
+/** Whether `value` is one of the four `LogLevel`s. */
 export function isLogLevel(value) {
     return value === "debug" || value === "info" || value === "warn" || value === "error";
 }

@@ -7,11 +7,12 @@
  * whose `level` is a plain mutable property — assigning it directly is the
  * whole mechanism a host uses to change verbosity at runtime, no restart
  * required.
- *
- * See document_part-definition-logging.md.
  */
+/** A log level, from the least to the most severe: `debug`, `info`, `warn`, `error`. */
 export type LogLevel = "debug" | "info" | "warn" | "error";
+/** Whether `value` is one of the four `LogLevel`s. */
 export declare function isLogLevel(value: unknown): value is LogLevel;
+/** A leveled logger: `log` reaches the host's sink only when its level is at or above `level`. */
 export interface Logger {
     /** Mutable — a host toggles verbosity by assigning it directly (`logger.level = "debug"`); `log` reads it fresh on every call. */
     level: LogLevel;

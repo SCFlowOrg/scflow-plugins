@@ -16,7 +16,7 @@
   },
   "files": [
     "dist",
-    "docs/mcl.md"
+    "docs"
   ],
   "dependencies": {
     "js-yaml": "^4.1.0"

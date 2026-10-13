@@ -65,8 +65,8 @@ function parseTypeSugar(type) {
  * `default_value: 10`) is exactly as authored as a string one — only the
  * shape stored differs — and stringifying it is not a narrowing, just
  * matching the storage contract. Anything else (an array, an object) has no
- * sensible string form and is rejected. (B017: the previous `typeof x ===
- * "string"` check treated an authored non-string default/null as absent,
+ * sensible string form and is rejected. (A `typeof x ===
+ * "string"` check would treat an authored non-string default/null as absent,
  * silently falling back to the inherited value or to null instead of storing
  * the author's override.)
  */
@@ -79,6 +79,13 @@ function normalizeValueField(propName, field, value) {
         return String(value);
     throw modelError("constraint_violation", `property "${propName}"'s \`${field}\` must be a string, number, boolean, or null`);
 }
+/**
+ * Normalizes an authored property: the `[type]` sugar becomes `is_array`, and
+ * every key the meta-model does not declare becomes a constraint. `inherited`
+ * is the property of the same name on the parent schema: its type, default
+ * value, null value and constraints carry over unless restated, and a
+ * different `type` throws `property_type_change`.
+ */
 export function processPropertyDescription(raw, inherited) {
     const obj = asObject(raw, "a property description");
     if (typeof obj.name !== "string" || !obj.name) {
@@ -113,6 +120,15 @@ function checkExtendsCycle(childName, parent, resolve) {
         current = next ? next.extends : null;
     }
 }
+/**
+ * Normalizes an authored schema. The schema named by `extends` must exist and
+ * is flattened in: the result holds the complete property list and the merged
+ * constraints, so nothing downstream walks the `extends` chain. An own property
+ * named like an inherited one refines it. Throws `unknown_extends_target`,
+ * `extends_cycle`, `duplicate_property_name`, `property_type_change`, and
+ * `constraint_violation` for a malformed description or a constraint that does
+ * not hold.
+ */
 export function processSchemaDescription(raw, ctx) {
     const obj = asObject(raw, "a schema description");
     if (typeof obj.name !== "string" || !obj.name) {
@@ -174,6 +190,12 @@ export function processSchemaDescription(raw, ctx) {
         constraints,
     };
 }
+/**
+ * Normalizes an authored scalar type: its constraints are those of the scalar
+ * type it extends, found through `resolveScalarType`, overlaid by its own; a
+ * base scalar type contributes none. Throws `unknown_extends_target` for an
+ * unknown parent and `extends_cycle` for a cycle.
+ */
 export function processScalarTypeDescription(raw, resolveScalarType) {
     const obj = asObject(raw, "a scalar_type description");
     if (typeof obj.name !== "string" || !obj.name) {
@@ -192,6 +214,15 @@ export function processScalarTypeDescription(raw, resolveScalarType) {
     }
     return { name: obj.name, extends: extendsName, constraints };
 }
+/**
+ * Resolves a property `type` to a base scalar type with its merged
+ * constraints, or to a relation target. A scalar type declared by the dataset
+ * or by its format's built-in overlay (`ctx.resolveScalarType`) takes
+ * precedence over the placeholder of `BUILTIN_SCALAR_TYPES`, which serves only
+ * when none is declared: the pattern of the format's `identifier` governs, not
+ * the placeholder's empty pattern. A name that is neither a scalar type nor a
+ * schema throws `unknown_scalar_type`.
+ */
 export function resolveType(typeName, ctx) {
     if (isBaseScalarType(typeName)) {
         return { kind: "scalar", base: typeName, constraints: {} };
@@ -234,8 +265,8 @@ export function scalarNullValue(resolved) {
 }
 // ---------------------------------------------------------------------------
 // Property roles — is_content/is_folder, per document_part-definition-
-// property_constraints.md's "Property roles" and document_part-definition-
-// persistence_interface.md's "Property roles". Neither changes what's valid
+// property_constraints.md's "Property roles" and
+// the `getInstance` doc comment of `PersistenceInterface`. Neither changes what's valid
 // data; each just marks which (at most one) property a persistent format may
 // treat specially. Validated here, at Schema Processing time, rather than
 // left to whichever format first tries to interpret a bad schema.
@@ -282,8 +313,8 @@ function validatePropertyRoles(schemaName, properties, ctx) {
     }
 }
 // ---------------------------------------------------------------------------
-// Relations are single-valued when directly declared — document_part-
-// definition-relations.md (revised 2026-08-28): "A directly declared
+// Relations are single-valued when directly declared — `relations` part:
+// "A directly declared
 // relation is always single-valued: is_array cannot be set on a relation
 // property ... A relation reaching several instances only exists as a
 // virtual relation, generated on the target schema from inverse_is_array ...
@@ -300,7 +331,7 @@ function validatePropertyRoles(schemaName, properties, ctx) {
 // exemption, extends resolution's own property merge (a few lines up, in
 // processSchemaDescription) carries a parent's already-generated relation
 // into every extending child, and the child's very next processing pass
-// trips this check on a property it never authored at all (B005).
+// trips this check on a property it never authored at all.
 // ---------------------------------------------------------------------------
 function validateRelationsAreSingleValued(schemaName, properties, ctx) {
     for (const prop of properties) {
@@ -315,7 +346,7 @@ function validateRelationsAreSingleValued(schemaName, properties, ctx) {
     }
 }
 /**
- * Validates the `observable` schema constraint (T078b): incompatible with
+ * Validates the `observable` schema constraint: incompatible with
  * `embedded` — an embedded instance has no key, so it can't be named in a
  * `(schema, key)` delta entry.
  */
@@ -325,7 +356,7 @@ function validateObservableConstraint(schemaName, constraints) {
     }
 }
 /**
- * Validates property-level `observable` constraints (T078c): valid only on a
+ * Validates property-level `observable` constraints: valid only on a
  * relation property, and only when the owning schema itself carries the
  * schema-level `observable` constraint.
  */
@@ -348,7 +379,7 @@ function validateObservablePropertyConstraints(schemaName, properties, schemaCon
 /**
  * The schema's `propertyRoles` — `Record<role, propertyName>` — handed to
  * `PersistenceInterface`'s `getInstance`/`listInstances`/`putInstance` per
- * document_part-definition-persistence_interface.md. Assumes `schema` already
+ * the doc comment of `getInstance`. Assumes `schema` already
  * passed `validatePropertyRoles` (true for anything that went through
  * `processSchemaDescription`), so no re-validation here — just extraction.
  * Deliberately not memoized: `schema.properties` is already resolved,

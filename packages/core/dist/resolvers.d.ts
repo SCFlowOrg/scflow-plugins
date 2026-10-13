@@ -6,7 +6,7 @@ import type { NormalizedScalarType, NormalizedSchema, PersistenceInterface } fro
  * single command or script run can be synchronous. Datasets are expected to be
  * small enough (this is a modelling tool, not a data warehouse) that reloading
  * per command is simpler than incremental caching — see the core README.
- * META_SCHEMAS includes `schema`, `scalar_type`, and `dataset` (T096), so
+ * META_SCHEMAS includes `schema`, `scalar_type`, and `dataset`, so
  * they're all resolvable.
  */
 export interface Resolvers {

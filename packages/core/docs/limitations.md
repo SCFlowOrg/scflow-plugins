@@ -1,0 +1,29 @@
+# Limitations
+
+- **No imports.** A dataset cannot reference the instances of another dataset. The
+  only overlay is the built-in dataset of its area, which is not a standing import.
+- **Embedded schemas are not command targets.** An embedded schema is a data shape
+  inside its owner; a command addressed to it fails with `unknown_schema`.
+- **Unknown input keys are ignored.** A key of a `create` or `update` `input` that
+  is not a property of the schema is dropped, not refused.
+- **`mandatory` on a scalar is not enforced.** Instance validation checks
+  `mandatory` on relations only, so a text operation can empty a `mandatory`
+  `string`.
+- **Text operations are narrow.** They apply to single-valued `string` properties
+  only: no array and no regular expression. An `update` writes each matched
+  instance before it processes the next, so a refusal on a later instance leaves
+  the earlier ones written.
+- **A script session from `createScriptSession` loads the model once**, when it
+  opens. A schema added later through an upgrade locator is not visible to it. A
+  script session opened from an `ApiSession` revalidates the model on each `run`.
+- **A same-name rename bumps versions through scripts.** A rename of a dataset to
+  its current name changes nothing through `runCommand`, but through `runScript` or
+  a `ScriptSession` it still bumps `data_minor_version` and `updated_at`.
+- **`restoreDataset` validates the dump's structure only.** It checks that the dump
+  has the `dataset`, `schemas`, `scalar_types` and `data` shape of `dumpDataset`; it
+  does not run schema processing or instance validation again over the dumped
+  entities.
+- **A model upgrade is classified conservatively.** A property whose `type` or
+  array-ness changes is incompatible outright, even when every stored value would
+  still fit, as in a relation retargeted so that every existing reference still
+  resolves.

@@ -1,26 +1,23 @@
 import type { PersistenceInterface } from "@scfloworg/core";
 /**
- * The `js` persistent format: an in-memory PersistenceInterface implementation
- * backed by plain JS objects (Maps of Maps), plus the area's built-in
- * YAML-file fallback (`node:fs/promises` + `js-yaml`). See README.md's
- * "Two entry points" — this is the package's default, Node-capable export;
- * a browser bundle imports `@scfloworg/format-js/browser` instead (see
- * `browser.ts`, and 10-CORE `todo_item` T034 for why this split exists).
+ * Creates a `js` persistence interface with its own empty dataset registry.
  *
- * Everything this module has always exported from `.` is unchanged:
- * `@scfloworg/repl` (`--format-module @scfloworg/format-js`),
- * `@scfloworg/mcp`, and this package's own tests keep working against this
- * entry point exactly as before.
+ * Datasets live in memory for the lifetime of the returned interface. The
+ * built-in dataset of an area is the exception: when `rest`'s area holds no
+ * in-memory dataset, reads fall back to the YAML file the area names (see the
+ * README, "Area and built-in dataset"). This is the Node entry point; a
+ * browser bundle imports `@scfloworg/format-js/browser`, which has no such
+ * fallback.
+ *
+ * @param name - the format prefix the interface answers to; defaults to `"js"`.
+ * @returns a `PersistenceInterface` whose registry is shared with no other
+ * instance.
  */
 export declare function createJsPersistenceInterface(name?: string): PersistenceInterface;
-/** A ready-to-register shared instance, for convenience. */
+/** A shared `js` interface, created once with the default name `"js"`. */
 export declare const jsFormat: PersistenceInterface;
 /**
- * Alias of `jsFormat` under the fixed name `packages/repl`'s `--format-module`
- * loader requires (see `packages/repl/README.md`'s "Persistent format
- * modules"): every persistent format module exports its `PersistenceInterface`
- * as `format`, so the loader doesn't need a package-specific export name.
- * `jsFormat` itself stays as the direct, package-name-scoped import other
- * code (this repo's own tests included) already uses.
+ * `jsFormat` under the export name `--format-module` loaders read: a
+ * persistent format module exports its `PersistenceInterface` as `format`.
  */
 export declare const format: PersistenceInterface;

@@ -8,11 +8,12 @@ import { isEmbedded, keyPropertyName } from "./schema.js";
 import { createScriptSession as createScriptSessionEngine, runScript as runScriptEngine } from "./script.js";
 import { NO_ROLES, SCHEMA_ROLES, derivePropertyRoles, resolveType } from "./schemaProcessing.js";
 /**
- * The modelling language's public surface, per document_part-definition-typescript_api.md.
+ * The modelling language's public surface; usage is in `docs/mcl.md`.
  * Every function takes `locator: string` as a plain argument — no session/handle object,
  * so the same Command/Script is replayable against any locator.
  */
 const registry = new Map();
+/** Registers `impl` under `impl.name`, the prefix of the locators it serves; a later registration under the same name replaces the earlier one. */
 export function registerPersistentFormat(impl) {
     registry.set(impl.name, impl);
 }
@@ -35,10 +36,25 @@ async function bumpVersion(impl, rest, field) {
     const current = typeof dataset[field] === "number" ? dataset[field] : 0;
     await impl.updateDataset(rest, { [field]: current + 1, updated_at: new Date().toISOString() });
 }
+/**
+ * Runs `fn` under `rest`'s write lock when the format provides one, and
+ * releases it however `fn` settles. The lock is not re-entrant, so `fn` never
+ * calls back into another `withLock` on the same `rest`.
+ */
+async function withLock(impl, rest, fn) {
+    if (!impl.lock)
+        return fn();
+    const release = await impl.lock(rest);
+    try {
+        return await fn();
+    }
+    finally {
+        await release();
+    }
+}
 // ---------------------------------------------------------------------------
 // Built-in overlay (document_part-definition-import.md's "Built-in — virtual,
-// not imported", document_part-definition-persistence_interface.md's "Area
-// and built-in dataset"): a dataset never copies its area's built-in
+// not imported", `PersistenceInterface`'s `builtinRestFor`): a dataset never copies its area's built-in
 // schemas/scalar_types in, and never gets a standing import for them.
 // `initDataset` does nothing built-in-related at all; `loadResolvers`
 // (resolvers.ts) and `datasetTransientForm` below read the built-in live,
@@ -209,6 +225,10 @@ function reconcileInstanceAgainstSchema(schema, instance, ctx, datasetValue, loc
 // ---------------------------------------------------------------------------
 // Dataset lifecycle
 // ---------------------------------------------------------------------------
+/**
+ * Creates an empty dataset named `name` at `locator` and returns its transient form; observers get a reset.
+ * Throws `unknown_persistent_format` and `dataset_already_exists`. See `docs/datasets.md`.
+ */
 export async function initDataset(locator, name) {
     const { impl, rest } = resolveImpl(locator);
     await impl.createDataset(rest, name);
@@ -216,17 +236,15 @@ export async function initDataset(locator, name) {
     return datasetTransientForm(impl, rest);
 }
 /**
- * Assembles a dataset's transient form per document_part-feature-dataset.md's
- * `dataset` schema: the scalar fields from getDataset (name, the four version
- * numbers, created_at/updated_at) plus schemas/scalar_types/imports as arrays
- * of names — a relation value is always a Key (name), never a nested object,
- * per document_part-definition-typescript_api.md's TransientValue.
+ * Assembles a dataset's transient form per the `dataset` schema of the
+ * `dataset_unit` part (dataset `core`): the scalar fields from getDataset (name,
+ * the four version numbers, created_at/updated_at) plus
+ * schemas/scalar_types/imports as arrays of names — a relation value is always
+ * a Key (name), never a nested object (see `TransientValue`).
  * `schemas`/`scalar_types` include the area's built-in overlay (see
- * `loadBuiltinOverlay`) alongside `rest`'s own, per T017 (10-CORE
- * `todo_item` T017) — `rest`'s own names win on a name collision. `imports`
- * is always `[]`: the built-in is never a standing import (see
- * document_part-definition-import.md's "Built-in — virtual, not imported"),
- * and no other kind of import is implemented yet (see scaffoldplan.md).
+ * `loadBuiltinOverlay`) alongside `rest`'s own; `rest`'s own names win on a
+ * name collision. `imports` is always `[]`: the built-in is never a standing
+ * import (`import` part, "Built-in — virtual, not imported").
  */
 async function datasetTransientForm(impl, rest) {
     const info = (await impl.getDataset(rest));
@@ -247,6 +265,7 @@ async function datasetTransientForm(impl, rest) {
         imports: [],
     };
 }
+/** Returns the transient form of the dataset at `locator`, or `null` when none exists. Throws `unknown_persistent_format`. */
 export async function queryDataset(locator) {
     const { impl, rest } = resolveImpl(locator);
     if (!(await impl.datasetExists(rest)))
@@ -255,8 +274,7 @@ export async function queryDataset(locator) {
 }
 /**
  * Bumps model_major_version and/or data_major_version by 1, resetting that
- * part's minor version to 0 (semver-style) — confirmed with Rémi 2026-08-12,
- * see scaffoldplan-log.md.
+ * part's minor version to 0 (semver-style).
  */
 export async function bumpMajorVersions(locator, bumpModel, bumpPdata) {
     const { impl, rest } = resolveImpl(locator);
@@ -275,6 +293,10 @@ export async function bumpMajorVersions(locator, bumpModel, bumpPdata) {
     await impl.updateDataset(rest, patch);
     return datasetTransientForm(impl, rest);
 }
+/**
+ * Removes the dataset at `locator` and returns its transient form as it was before removal; observers get a reset.
+ * Throws `unknown_persistent_format` and `dataset_not_found`.
+ */
 export async function deleteDataset(locator) {
     const { impl, rest } = resolveImpl(locator);
     const before = await datasetTransientForm(impl, rest); // throws dataset_not_found if missing
@@ -467,12 +489,11 @@ async function populateRestoredDataset(impl, rest, locator, parsed) {
 }
 // ---------------------------------------------------------------------------
 // Model Upgrade — createUpgradeLocator/queryUpgradeLocator/checkUpgrade/
-// upgradeDataset, per document_part-definition-typescript_api_model_upgrade.md.
-// `schema`/`scalar_type` are no longer created or changed directly (the old
-// addSchema/updateSchema/addScalarType/updateScalarType functions are gone) —
-// they go through runCommand/runScript like any other instance, but only
-// against an upgrade locator created here; see modelUpgrade.ts's
-// `runSchemaCommand`, wired into command.ts's engine.
+// upgradeDataset; see `docs/model-upgrade.md`.
+// `schema`/`scalar_type` are created or changed only through
+// runCommand/runScript against an upgrade locator created here, like any other
+// instance; see modelUpgrade.ts's `runSchemaCommand`, wired into command.ts's
+// engine.
 // ---------------------------------------------------------------------------
 let upgradeLocatorCounter = 0;
 function newUpgradeRest(rest) {
@@ -756,9 +777,8 @@ function backfillInstance(oldSchema, newSchema, instance, ctx, datasetValue) {
  * any instance was actually touched). Rejects outright — `incompatible_upgrade`
  * — if `checkUpgrade` would report any `modifiedSchema`/`lostSchema` entries,
  * per document_part-definition-model_upgrade.md's "If the change is
- * incompatible, it is rejected." Not in
- * document_part-definition-typescript_api_model_upgrade.md's own exceptions
- * table as written — see errors.ts's `incompatible_upgrade` doc comment.
+ * incompatible, it is rejected." See `docs/model-upgrade.md` and the
+ * `incompatible_upgrade` doc comment of `ErrorCode`.
  */
 export async function upgradeDataset(locator, upgradeLocator) {
     const { impl, rest } = resolveImpl(locator);
@@ -843,24 +863,37 @@ function isNoopDatasetRename(command, result) {
         return false;
     return result.before[0].name === result.after[0].name;
 }
+/**
+ * Runs one command against the dataset at `locator` and returns its result; a command that writes data bumps the data minor version.
+ * Throws `unknown_persistent_format`, `dataset_not_found`, `not_upgrade_locator`, `upgrade_locator`, and any Command or Filter exception.
+ * See `docs/commands.md`.
+ */
 export async function runCommand(locator, command) {
     const { impl, rest } = resolveImpl(locator);
-    const resolvers = await loadResolvers(impl, rest);
     const resolved = resolveCommandForm(command);
-    const result = await runCommandEngine(impl, rest, resolved, resolvers);
-    if (resolved.kind !== "query" && !isModelSchema(resolved.schema) && !isNoopDatasetRename(resolved, result))
-        await bumpVersion(impl, rest, "data_minor_version");
-    return result;
+    return withLock(impl, rest, async () => {
+        const resolvers = await loadResolvers(impl, rest);
+        const result = await runCommandEngine(impl, rest, resolved, resolvers);
+        if (resolved.kind !== "query" && !isModelSchema(resolved.schema) && !isNoopDatasetRename(resolved, result))
+            await bumpVersion(impl, rest, "data_minor_version");
+        return result;
+    });
 }
+/**
+ * Runs the commands of `script` in order against the dataset at `locator` and returns the result of the last one;
+ * a command names its result with `as` for later placeholders. Throws what `runCommand` throws, and `unknown_reference`.
+ */
 export async function runScript(locator, script) {
     const { impl, rest } = resolveImpl(locator);
-    const resolvers = await loadResolvers(impl, rest);
     const resolvedCommands = script.commands.map((c) => resolveCommandForm(c));
-    const resolvedScript = { commands: resolvedCommands };
-    const result = await runScriptEngine(impl, rest, resolvedScript, async () => resolvers);
-    if (resolvedCommands.some((c) => c.kind !== "query" && !isModelSchema(c.schema)))
-        await bumpVersion(impl, rest, "data_minor_version");
-    return result;
+    return withLock(impl, rest, async () => {
+        const resolvers = await loadResolvers(impl, rest);
+        const resolvedScript = { commands: resolvedCommands };
+        const result = await runScriptEngine(impl, rest, resolvedScript, async () => resolvers);
+        if (resolvedCommands.some((c) => c.kind !== "query" && !isModelSchema(c.schema)))
+            await bumpVersion(impl, rest, "data_minor_version");
+        return result;
+    });
 }
 /**
  * Opens a `ScriptSession` against `locator` — the incremental counterpart to
@@ -869,10 +902,9 @@ export async function runScript(locator, script) {
  * complete `Script` in one call. See script.ts's `createScriptSession`.
  *
  * `resolvers` (schemas/scalar_types) are loaded once, when the session opens
- * — a schema added mid-session via `addSchema` on this same locator won't be
- * picked up by later `run()` calls on this session. Acceptable for now (the
- * REPL's `:new`/`:use` already implies "open a fresh session"); revisit if
- * that turns out to matter in practice.
+ * — a model change on this same locator is not picked up by later `run()`
+ * calls on this session. A caller that needs a fresh model opens a fresh
+ * session (the REPL's `:new`/`:use` does).
  *
  * Unlike `runScript`'s single bump for the whole script, each `run()` call
  * here bumps `data_minor_version` on its own if it wasn't a `query` — every
@@ -884,21 +916,27 @@ export async function createScriptSession(locator) {
     const session = await createScriptSessionEngine(impl, rest, async () => resolvers);
     return {
         variables: session.variables,
-        async run(scriptCommand) {
-            const result = await session.run(scriptCommand);
-            if (scriptCommand.kind !== "query" && !isModelSchema(scriptCommand.schema))
-                await bumpVersion(impl, rest, "data_minor_version");
-            return result;
+        run(scriptCommand) {
+            return withLock(impl, rest, async () => {
+                const result = await session.run(scriptCommand);
+                if (scriptCommand.kind !== "query" && !isModelSchema(scriptCommand.schema))
+                    await bumpVersion(impl, rest, "data_minor_version");
+                return result;
+            });
         },
     };
 }
 // ---------------------------------------------------------------------------
-// Observable notifications (T078b) — module-level registry, independent of
+// Observable notifications — module-level registry, independent of
 // any ApiSession. Keyed by locator alone; a listener may register before a
 // dataset exists at that locator, or after one has been deleted, and stays
 // registered. Survives restoreDataset (an Open), not just set up after one.
 // ---------------------------------------------------------------------------
 const observableListeners = new Map();
+/**
+ * Registers `listener` for the changes of `observable` schemas at `locator`, independent of any session, and returns the function that unregisters it.
+ * The registration may precede the dataset. See `docs/observability.md`.
+ */
 export function subscribeObservable(locator, listener) {
     let listeners = observableListeners.get(locator);
     if (!listeners) {
@@ -932,17 +970,17 @@ function notifyObservable(locator, change) {
  * Filters a transaction's delta map to only include entries for schemas
  * carrying the `observable` constraint, and adds related-change entries
  * for instances whose `observable`-marked relations point at changed targets
- * (T078c). Returns the filtered delta in the ObservableDelta format
+ * Returns the filtered delta in the ObservableDelta format
  * (before/after as `null` rather than `undefined` for create/delete).
- * Dataset changes (schema="dataset", key="dataset") are excluded: per T096 decision 6,
- * a dataset patch is not reported to subscribeObservable.
+ * Dataset changes (schema="dataset", key="dataset") are excluded: a dataset
+ * patch is not reported to subscribeObservable.
  */
 async function filterObservableDelta(entries, resolvers, impl, rest) {
     const result = [];
     const directlyTouched = new Set();
     // First pass: collect directly-touched entries
     for (const entry of entries) {
-        // Exclude dataset changes from observable notifications (T096 decision 6)
+        // Exclude dataset changes from observable notifications
         if (entry.schema === "dataset" && entry.key === "dataset")
             continue;
         const schema = resolvers.schemas.get(entry.schema);
@@ -1045,9 +1083,7 @@ function newTransactionId() {
  * shape. A second touch of the same (schema, key) keeps the earliest
  * `before` and the latest `after`; a touch that nets out to no change at
  * all — created then deleted within the same transaction — drops the entry
- * entirely. Per document_part-definition-typescript_api_transactions.md's
- * "TRANSACTIONS": "per-(schema,key) delta collapsing... earliest before,
- * latest after; create+delete cancels out."
+ * entirely, as `docs/sessions.md` (Delta and revert) states.
  */
 function touchDelta(state, schema, key, before, after) {
     const mapKey = `${schema}::${key}`;
@@ -1276,16 +1312,16 @@ function decodeDelta(delta) {
  * `Resolvers` for the life of the session; every later call against the same
  * `locator`, through this same session, reuses them — including a
  * `ScriptSession` this session opens later, or a `runCommand`/`runScript`
- * call made in between two of that `ScriptSession`'s `run()` calls. A plain
- * performance optimization, not a consistency guarantee: this never checks
- * whether a locator's model changed since it was cached. A caller that knows
- * a locator's model changed — `upgradeDataset` against that locator's own
- * upgrade locator, say — drops the stale entry with `invalidate`; one with no
- * way to know starts a new session, or uses the plain `runCommand`/
- * `runScript`/`createScriptSession` instead.
+ * call made in between two of that `ScriptSession`'s `run()` calls. Each
+ * entry carries the `model_major_version`/`model_minor_version` pair it was
+ * loaded under, and every call that uses the model compares it with the
+ * dataset's current pair first, reloading when they differ: a model change
+ * made by another session, caller or upgrade is seen by the next call, at the
+ * cost of one dataset read. `invalidate` drops an entry at once for a caller
+ * that makes the change itself.
  *
- * The cache is a `Map<locator, Promise<Resolvers>>` rather than
- * `Map<locator, Resolvers>` so that two calls against the same locator
+ * The cache is a `Map<locator, Promise<CachedModel>>` rather than a map of
+ * plain values so that two calls against the same locator
  * arriving before the first `loadResolvers` has resolved still share the one
  * in-flight load instead of racing to start a second.
  *
@@ -1302,13 +1338,45 @@ export function createApiSession() {
     const resolversCache = new Map();
     const openTx = new Map();
     const pending = new Map();
-    function getResolvers(impl, rest, locator) {
+    async function modelVersionsOf(impl, rest) {
+        const info = (await impl.getDataset(rest));
+        return `${info.model_major_version}.${info.model_minor_version}`;
+    }
+    // The versions are read before the model, so a change landing in between
+    // leaves the entry stamped with the older pair and the next call reloads it.
+    async function loadModel(impl, rest) {
+        const modelVersions = await modelVersionsOf(impl, rest);
+        return { modelVersions, resolvers: await loadResolvers(impl, rest) };
+    }
+    async function getResolvers(impl, rest, locator) {
         let cached = resolversCache.get(locator);
         if (!cached) {
-            cached = loadResolvers(impl, rest);
+            cached = loadModel(impl, rest);
             resolversCache.set(locator, cached);
         }
-        return cached;
+        return (await cached).resolvers;
+    }
+    /**
+     * Drops `locator`'s cached model when the dataset's model versions are no
+     * longer the pair it was loaded under, so a change made by another session,
+     * caller or upgrade is seen by this call. Called once at the start of each
+     * call that uses the model; a locator never cached costs nothing.
+     */
+    async function revalidateModel(impl, rest, locator) {
+        const cached = resolversCache.get(locator);
+        if (!cached)
+            return;
+        let loadedUnder;
+        try {
+            loadedUnder = (await cached).modelVersions;
+        }
+        catch {
+            if (resolversCache.get(locator) === cached)
+                resolversCache.delete(locator);
+            return;
+        }
+        if ((await modelVersionsOf(impl, rest)) !== loadedUnder && resolversCache.get(locator) === cached)
+            resolversCache.delete(locator);
     }
     function serialize(locator, fn) {
         const prior = pending.get(locator) ?? Promise.resolve();
@@ -1333,6 +1401,23 @@ export function createApiSession() {
             throw modelError("transaction_id_mismatch", `"${transactionId}" is not the currently open transaction on "${locator}"`);
         }
         return state;
+    }
+    /**
+     * Runs `fn` under the format's write lock, unless an open transaction on
+     * `locator` already holds it: the lock is taken once at the outermost
+     * `beginTransaction` and covers every command run inside the transaction.
+     */
+    function withWriteLock(locator, impl, rest, fn) {
+        if (openTx.has(locator))
+            return fn();
+        return withLock(impl, rest, fn);
+    }
+    /** Releases the lock a transaction took at its outermost begin, once, whichever way the transaction ends. */
+    async function releaseTransactionLock(state) {
+        const release = state.release;
+        state.release = undefined;
+        if (release)
+            await release();
     }
     /** Throws `transaction_prepared` when `locator`'s open transaction is prepared — shared by every entry point a prepared transaction refuses. */
     function refuseIfPrepared(locator) {
@@ -1374,13 +1459,16 @@ export function createApiSession() {
             return serialize(locator, async () => {
                 refuseIfPrepared(locator);
                 const { impl, rest } = resolveImpl(locator);
-                const resolvers = await getResolvers(impl, rest, locator);
-                const resolved = resolveCommandForm(command);
-                const deltaImpl = wrapForDeltaCapture(impl, locator, openTx, () => getResolvers(impl, rest, locator));
-                const result = await runCommandEngine(deltaImpl, rest, resolved, resolvers);
-                if (resolved.kind !== "query" && !isModelSchema(resolved.schema) && !isNoopDatasetRename(resolved, result))
-                    await bumpVersion(impl, rest, "data_minor_version");
-                return result;
+                return withWriteLock(locator, impl, rest, async () => {
+                    await revalidateModel(impl, rest, locator);
+                    const resolvers = await getResolvers(impl, rest, locator);
+                    const resolved = resolveCommandForm(command);
+                    const deltaImpl = wrapForDeltaCapture(impl, locator, openTx, () => getResolvers(impl, rest, locator));
+                    const result = await runCommandEngine(deltaImpl, rest, resolved, resolvers);
+                    if (resolved.kind !== "query" && !isModelSchema(resolved.schema) && !isNoopDatasetRename(resolved, result))
+                        await bumpVersion(impl, rest, "data_minor_version");
+                    return result;
+                });
             });
         },
         runScript(locator, script) {
@@ -1388,12 +1476,15 @@ export function createApiSession() {
                 refuseIfPrepared(locator);
                 const { impl, rest } = resolveImpl(locator);
                 const resolvedCommands = script.commands.map((c) => resolveCommandForm(c));
-                const resolvedScript = { commands: resolvedCommands };
-                const deltaImpl = wrapForDeltaCapture(impl, locator, openTx, () => getResolvers(impl, rest, locator));
-                const result = await runScriptEngine(deltaImpl, rest, resolvedScript, () => getResolvers(impl, rest, locator));
-                if (resolvedCommands.some((c) => c.kind !== "query" && !isModelSchema(c.schema)))
-                    await bumpVersion(impl, rest, "data_minor_version");
-                return result;
+                return withWriteLock(locator, impl, rest, async () => {
+                    await revalidateModel(impl, rest, locator);
+                    const resolvedScript = { commands: resolvedCommands };
+                    const deltaImpl = wrapForDeltaCapture(impl, locator, openTx, () => getResolvers(impl, rest, locator));
+                    const result = await runScriptEngine(deltaImpl, rest, resolvedScript, () => getResolvers(impl, rest, locator));
+                    if (resolvedCommands.some((c) => c.kind !== "query" && !isModelSchema(c.schema)))
+                        await bumpVersion(impl, rest, "data_minor_version");
+                    return result;
+                });
             });
         },
         async createScriptSession(locator) {
@@ -1406,10 +1497,13 @@ export function createApiSession() {
                 run(scriptCommand) {
                     return serialize(locator, async () => {
                         refuseIfPrepared(locator);
-                        const result = await session.run(scriptCommand);
-                        if (scriptCommand.kind !== "query" && !isModelSchema(scriptCommand.schema) && !isNoopDatasetRename(scriptCommand, result))
-                            await bumpVersion(impl, rest, "data_minor_version");
-                        return result;
+                        return withWriteLock(locator, impl, rest, async () => {
+                            await revalidateModel(impl, rest, locator);
+                            const result = await session.run(scriptCommand);
+                            if (scriptCommand.kind !== "query" && !isModelSchema(scriptCommand.schema) && !isNoopDatasetRename(scriptCommand, result))
+                                await bumpVersion(impl, rest, "data_minor_version");
+                            return result;
+                        });
                     });
                 },
             };
@@ -1422,7 +1516,12 @@ export function createApiSession() {
                 return;
             void serialize(locator, async () => {
                 const { impl, rest } = resolveImpl(locator);
-                await rollbackState(locator, impl, rest, state);
+                try {
+                    await rollbackState(locator, impl, rest, state);
+                }
+                finally {
+                    await releaseTransactionLock(state);
+                }
             }).catch(() => {
                 // Best-effort: this transaction is already abandoned from the
                 // caller's point of view (no id left to act on it with) — nothing
@@ -1446,15 +1545,24 @@ export function createApiSession() {
                     return existing.id;
                 }
                 const id = newTransactionId();
-                const info = (await impl.getDataset(rest));
-                const versionsAtBegin = {
-                    model_major_version: info.model_major_version,
-                    model_minor_version: info.model_minor_version,
-                    data_major_version: info.data_major_version,
-                    data_minor_version: info.data_minor_version,
-                    updated_at: info.updated_at,
-                };
-                openTx.set(locator, { id, depth: 1, label, delta: new Map(), versionsAtBegin });
+                // The lock is taken before the versions are read, so `versionsAtBegin`
+                // is what no other writer can change until this transaction ends.
+                const release = impl.lock ? await impl.lock(rest) : undefined;
+                try {
+                    const info = (await impl.getDataset(rest));
+                    const versionsAtBegin = {
+                        model_major_version: info.model_major_version,
+                        model_minor_version: info.model_minor_version,
+                        data_major_version: info.data_major_version,
+                        data_minor_version: info.data_minor_version,
+                        updated_at: info.updated_at,
+                    };
+                    openTx.set(locator, { id, depth: 1, label, delta: new Map(), versionsAtBegin, release });
+                }
+                catch (error) {
+                    await release?.();
+                    throw error;
+                }
                 return id;
             });
         },
@@ -1490,8 +1598,13 @@ export function createApiSession() {
                 const prepared = state.prepared;
                 state.depth = 0;
                 openTx.delete(locator);
-                if (prepared.observableDelta.length > 0) {
-                    notifyObservable(locator, { kind: "delta", changes: prepared.observableDelta });
+                try {
+                    await releaseTransactionLock(state);
+                }
+                finally {
+                    if (prepared.observableDelta.length > 0) {
+                        notifyObservable(locator, { kind: "delta", changes: prepared.observableDelta });
+                    }
                 }
             });
         },
@@ -1506,7 +1619,12 @@ export function createApiSession() {
                 // same id) becomes invalid the moment the open transaction is gone.
                 // A prepared transaction rolls back the same way.
                 openTx.delete(locator);
-                await rollbackState(locator, impl, rest, state);
+                try {
+                    await rollbackState(locator, impl, rest, state);
+                }
+                finally {
+                    await releaseTransactionLock(state);
+                }
             });
         },
         revert(locator, delta) {
@@ -1523,6 +1641,7 @@ export function createApiSession() {
                 }
                 if (entries.length === 0)
                     return;
+                await revalidateModel(impl, rest, locator);
                 const resolvers = await getResolvers(impl, rest, locator);
                 const deltaImpl = wrapForDeltaCapture(impl, locator, openTx, () => getResolvers(impl, rest, locator));
                 await applyEntries(deltaImpl, rest, resolvers, entries, true);
@@ -1543,8 +1662,14 @@ export function createApiSession() {
                 const { impl, rest } = resolveImpl(locator);
                 const state = openTx.get(locator);
                 openTx.delete(locator);
-                if (state)
-                    await rollbackState(locator, impl, rest, state);
+                if (state) {
+                    try {
+                        await rollbackState(locator, impl, rest, state);
+                    }
+                    finally {
+                        await releaseTransactionLock(state);
+                    }
+                }
                 resolversCache.delete(locator);
                 return deleteDataset(locator);
             });
