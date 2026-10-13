@@ -7,6 +7,8 @@
 import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
 import { createCoreRuntime, type CorePluginApi } from "@scfloworg/core-plugin-core";
 import "./api";
+import { setReact } from "../../_runtime/react";
+import { registerRelationType } from "./relation";
 
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
@@ -50,6 +52,7 @@ const plugin: PluginDefinition = {
   dependsOn: ["documents"],
 
   async setup(ctx: PluginContext) {
+    setReact(ctx.react);
     const docs = ctx.useApi("documents");
     if (!docs) throw new Error("core-plugin needs the documents plugin");
 
@@ -57,6 +60,7 @@ const plugin: PluginDefinition = {
     await runtime.init();
 
     ctx.ui.define({ tables: { tableRows: createTableRows(runtime) } });
+    registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
 
     // Universal CRUD handlers for tables bound to "core-plugin:tableRows".
     // The schema is `payload.schema` or the view id carried by the context.
