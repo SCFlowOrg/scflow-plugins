@@ -63,7 +63,12 @@ const BUILTIN_VALUE_TYPES: Record<string, string> = {
 function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<string>): Json | null {
   if (prop.is_array) return null;
   let t = String(prop.type ?? "string");
-  if (schemaNames.has(t)) return null; // relations: not a plain column
+  if (schemaNames.has(t)) {
+    // Single-valued relation: the value is the target key, edited by core-plugin's picker.
+    const config: Json = { targetSchema: t };
+    if (!prop.mandatory) config.optional = true;
+    return { type: "core-plugin:relation", config };
+  }
   const seen = new Set<string>();
   while (scalars.has(t) && !seen.has(t)) {
     seen.add(t);
