@@ -115,7 +115,7 @@ function report(label: string, before: string | null, after: string | null): boo
   const differs = before !== after;
   if (before === null) console.log(`${label}: new (${after})`);
   else if (differs) console.log(`${label}: ${before} -> ${after}`);
-  else console.log(`${label}: up to date (${after})`);
+  else console.log(`${label}: version unchanged (${after}) — files are still recopied`);
   return differs;
 }
 
@@ -163,6 +163,8 @@ function syncPackage(source: PackageSource): boolean {
     if (!fs.existsSync(path.join(sourceDir, file))) fail(`${source.dir}: listed file ${file} is missing`);
   }
 
+  // Always copy, even when the version is unchanged: the source may have been
+  // rebuilt without a version bump.
   fs.rmSync(destDir, { recursive: true, force: true });
   for (const file of files) {
     const to = path.join(destDir, file);
@@ -170,6 +172,7 @@ function syncPackage(source: PackageSource): boolean {
     fs.copyFileSync(path.join(sourceDir, file), to);
   }
   stripDevelopmentFields(path.join(destDir, "package.json"));
+  console.log(`${source.dest}: copied ${files.length} files`);
   return differs;
 }
 
