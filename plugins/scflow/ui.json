@@ -46,7 +46,13 @@
       "item.display_name": "Display name",
       "item.description": "Description",
       "item.view": "Item",
-      "item.empty": "No row."
+      "item.empty": "No row.",
+      "actor.type": "Type",
+      "actor.scope": "Scope",
+      "flow.type": "Type",
+      "flow.source": "Source",
+      "flow.destination": "Destination",
+      "item.type": "Type"
     },
     "fr": {
       "name": "SCFLOW",
@@ -93,7 +99,13 @@
       "item.display_name": "Display name",
       "item.description": "Description",
       "item.view": "Item",
-      "item.empty": "Aucune ligne."
+      "item.empty": "Aucune ligne.",
+      "actor.type": "Type",
+      "actor.scope": "Scope",
+      "flow.type": "Type",
+      "flow.source": "Source",
+      "flow.destination": "Destination",
+      "item.type": "Type"
     }
   },
   "views": [
@@ -346,6 +358,27 @@
             "title": "actor.description",
             "editable": true,
             "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor_type"
+            },
+            "title": "actor.type",
+            "editable": false,
+            "order": 40
+          },
+          {
+            "key": "scope",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "scope",
+              "optional": true
+            },
+            "title": "actor.scope",
+            "editable": true,
+            "order": 50
           }
         ]
       },
@@ -386,6 +419,36 @@
             "title": "flow.description",
             "editable": true,
             "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "flow_type"
+            },
+            "title": "flow.type",
+            "editable": false,
+            "order": 40
+          },
+          {
+            "key": "source",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor"
+            },
+            "title": "flow.source",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "destination",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor"
+            },
+            "title": "flow.destination",
+            "editable": true,
+            "order": 60
           }
         ]
       },
@@ -426,6 +489,16 @@
             "title": "item.description",
             "editable": true,
             "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item_type"
+            },
+            "title": "item.type",
+            "editable": false,
+            "order": 40
           }
         ]
       },
