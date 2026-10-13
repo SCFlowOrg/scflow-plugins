@@ -115,7 +115,7 @@ function report(label: string, before: string | null, after: string | null): boo
   const differs = before !== after;
   if (before === null) console.log(`${label}: new (${after})`);
   else if (differs) console.log(`${label}: ${before} -> ${after}`);
-  else console.log(`${label}: up to date (${after})`);
+  else console.log(`${label}: version unchanged (${after}) — files are still recopied`);
   return differs;
 }
 
