@@ -98,7 +98,8 @@ export function registerProperties(
     if (values[key]) return;
     const binding = source(() => cache.get(key) ?? null);
     values[key] = binding;
-    ctx.ui.define({ values: { [key]: binding } as Record<string, ValueSource<unknown>> });
+    // Re-define the whole set: a define call may replace earlier values bindings.
+    ctx.ui.define({ values: { ...values } });
   };
   ctx.ui.define({ values: { selectedId } });
 
