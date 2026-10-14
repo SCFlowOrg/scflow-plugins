@@ -90,9 +90,8 @@ export function registerProperties(
     },
   });
 
-  const values: Record<string, ValueSource<unknown>> = {
-    selectedId: source(() => (selection && selection.docId === activeDocId() ? selection.id : null)),
-  };
+  const selectedId = source(() => (selection && selection.docId === activeDocId() ? selection.id : null));
+  const values: Record<string, ValueSource<unknown>> = { selectedId };
   const defineFor = (schema: string, singleton: boolean) => {
     const key = singleton ? `singleton_${schema}` : `selected_${schema}`;
     if (values[key]) return;
@@ -100,7 +99,7 @@ export function registerProperties(
     values[key] = binding;
     ctx.ui.define({ values: { [key]: binding } as Record<string, ValueSource<unknown>> });
   };
-  ctx.ui.define({ values: { selectedId: values.selectedId } });
+  ctx.ui.define({ values: { selectedId } });
 
   /** Track schemas so their bindings exist before the declaring plugin loads its ui.json. */
   function trackSchemas(pluginId: string, schemas: Row[]) {
