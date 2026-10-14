@@ -5,7 +5,7 @@
  *   (emitted by generated tables).
  * - Bindings `core-plugin:selectedId`, `core-plugin:selected:<schema>` and
  *   `core-plugin:singleton:<schema>` feed right-panel forms.
- * - `core-plugin/property.set` commits one field through MCL `update` inside the
+ * - `core-plugin/<schema>.property.set` commits one field through MCL `update` inside the
  *   document session (validation, dirty flag and undo / redo for free).
  * - Singleton schemas (`singleton: true`) are seeded when a document is created.
  *
@@ -36,7 +36,6 @@ export function registerProperties(
 ) {
   /** pluginId -> singleton schema names (from registerSchemas). */
   const singletonsByPlugin = new Map<string, string[]>();
-  const allSchemas = new Set<string>();
   let selection: Selection | null = null;
   const cache = new Map<string, Row | null>();
   const listeners = new Set<() => void>();
@@ -108,9 +107,9 @@ export function registerProperties(
     for (const s of schemas) {
       const name = String(s.name ?? "");
       if (!name) continue;
-      allSchemas.add(name);
       if (s.singleton === true) singles.push(name);
       defineFor(name, s.singleton === true);
+      registerPropertyHandler(name, s.singleton === true);
     }
     singletonsByPlugin.set(pluginId, singles);
     void refresh();
@@ -137,31 +136,21 @@ export function registerProperties(
     void refresh();
   });
 
-  type PropertyPayload = { key?: string; value?: unknown; schema?: string; context?: Row };
-  ctx.registerHandler<PropertyPayload>("core-plugin/property.set", async ({ payload }) => {
-    const docId = activeDocId();
-    if (!docId || !payload?.key) return;
-    // The form's values binding tells us the target: the panel context carries no schema,
-    // so the schema is given in the payload or resolved from the panel id convention.
-    const panelId = String((payload.context as Row | undefined)?.panelId ?? "");
-    const schema = payload.schema ?? schemaFromPanel(panelId) ?? selection?.schema;
-    if (!schema) return;
-    const locator = runtime.locatorOf(docId);
-    const isSingleton = [...singletonsByPlugin.values()].some((l) => l.includes(schema));
-    let id: unknown;
-    if (isSingleton) {
-      id = (await query(docId, schema))[0]?.id;
-    } else if (selection && selection.docId === docId && selection.schema === schema) {
-      id = selection.id;
-    }
-    if (!id) return;
-    await runtime.mcl.runCommand(locator, { kind: "update", schema, filters: { id }, input: { [payload.key]: payload.value } } as never);
-  });
-
-  /** Generated panels are named `<schema>_properties` (namespaced `<plugin>.<schema>_properties`). */
-  function schemaFromPanel(panelId: string): string | undefined {
-    const m = /(?:^|\.)([^.]+)_properties$/.exec(panelId);
-    return m && allSchemas.has(m[1]) ? m[1] : undefined;
+  type PropertyPayload = { key?: string; value?: unknown };
+  /** One commit event per schema (`core-plugin/<schema>.property.set`): the target is unambiguous. */
+  const registered = new Set<string>();
+  function registerPropertyHandler(schema: string, singleton: boolean) {
+    if (registered.has(schema)) return;
+    registered.add(schema);
+    ctx.registerHandler<PropertyPayload>(`core-plugin/${schema}.property.set`, async ({ payload }) => {
+      const docId = activeDocId();
+      if (!docId || !payload?.key) return;
+      let id: unknown;
+      if (singleton) id = (await query(docId, schema))[0]?.id;
+      else if (selection && selection.docId === docId && selection.schema === schema) id = selection.id;
+      if (!id) return;
+      await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "update", schema, filters: { id }, input: { [payload.key]: payload.value } } as never);
+    });
   }
 
   return { trackSchemas, seedSingletons };
