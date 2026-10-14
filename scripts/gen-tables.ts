@@ -2,6 +2,11 @@
  * gen:tables — generate table views in plugins/<name>/ui.json from the MCL
  * schemas of packages/<name>-core/schemas.yaml (or .json).
  *
+ * Also generates one right-panel property form per root schema
+ * (`<schema>_properties`): singletons are bound to the document's unique
+ * instance, other schemas to the row selected in their table. Singletons get
+ * no table view.
+ *
  * Usage: bun run gen:tables <plugin> [--document <docType>]
  *
  * Non-destructive merge: existing views/columns keep their manual settings
@@ -104,6 +109,7 @@ const schemaNames = new Set(schemas.map((s) => s.name));
 
 const ui: Json = existsSync(uiPath) ? JSON.parse(readFileSync(uiPath, "utf8")) : { version: 1 };
 ui.views ??= [];
+ui.panels ??= [];
 ui.messages ??= {};
 ui.messages.en ??= {};
 ui.messages.fr ??= {};
@@ -111,6 +117,7 @@ ui.messages.fr ??= {};
 const report: string[] = [];
 for (const schema of schemas) {
   if (!schema.is_root || schema.embedded || schema.ui_access === "hidden") continue;
+  const singleton = schema.singleton === true;
   const readOnly = schema.ui_access === "read_only";
   const name: string = schema.name;
   const columns: Json[] = [];
@@ -131,6 +138,15 @@ for (const schema of schemas) {
     });
     order += 10;
   }
+  generatePanel(schema, columns, singleton, readOnly);
+  if (singleton) {
+    const i = ui.views.findIndex((v: Json) => v.id === name && v.config?.rows?.ref === "core-plugin:tableRows");
+    if (i >= 0) {
+      ui.views.splice(i, 1);
+      report.push(`- view ${name} (singleton)`);
+    }
+    continue;
+  }
   const viewKey = `${name}.view`;
   const emptyKey = `${name}.empty`;
   ui.messages.en[viewKey] ??= humanize(name);
@@ -150,6 +166,8 @@ for (const schema of schemas) {
       createEvent: "core-plugin/row.create",
       commitEvent: "core-plugin/row.update",
       deleteEvent: "core-plugin/row.delete",
+      selectEvent: "core-plugin/row.select",
+      activeId: { ref: "core-plugin:selectedId" },
       columns: [],
     },
   };
@@ -177,6 +195,56 @@ for (const schema of schemas) {
       else delete existing.config;
       delete existing.options;
       mergeMissing(existing, col);
+    }
+  }
+}
+
+function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOnly: boolean) {
+  const name: string = schema.name;
+  const id = `${name}_properties`;
+  const titleKey = `${name}.properties`;
+  const emptyKey = `${name}.propertiesEmpty`;
+  ui.messages.en[titleKey] ??= humanize(name);
+  ui.messages.fr[titleKey] ??= humanize(name);
+  ui.messages.en[emptyKey] ??= singleton ? "Open a document." : `Select a row in the ${humanize(name).toLowerCase()} table.`;
+  ui.messages.fr[emptyKey] ??= singleton ? "Ouvrez un document." : "Sélectionnez une ligne dans la table.";
+  const fields = columns.map((c) => {
+    const f: Json = { key: c.key, type: c.type, label: c.title, order: c.order };
+    if (c.config) f.config = c.config;
+    if (readOnly || !c.editable) f.readonly = true;
+    return f;
+  });
+  const generated: Json = {
+    id,
+    surface: "rightPanel",
+    title: titleKey,
+    icon: "pencil",
+    order: singleton ? 10 : 20,
+    form: {
+      values: { ref: singleton ? `core-plugin:singleton_${name}` : `core-plugin:selected_${name}` },
+      event: `core-plugin/${name}.property.set`,
+      emptyText: emptyKey,
+      fields: [],
+    },
+  };
+  let panel = ui.panels.find((p: Json) => p.id === id);
+  if (!panel) {
+    panel = generated;
+    ui.panels.push(panel);
+    report.push(`+ panel ${id}`);
+  } else {
+    mergeMissing(panel, generated);
+    report.push(`~ panel ${id}`);
+  }
+  panel.form.fields ??= [];
+  for (const f of fields) {
+    const existing = panel.form.fields.find((x: Json) => x.key === f.key);
+    if (!existing) panel.form.fields.push(f);
+    else if (existing.generated !== false) {
+      existing.type = f.type;
+      if (f.config) existing.config = f.config;
+      else delete existing.config;
+      mergeMissing(existing, f);
     }
   }
 }
