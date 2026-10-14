@@ -74,7 +74,6 @@ export function registerProperties(
         }
       }
     }
-    console.log("[props] refresh", docId, [...next.entries()].map(([k, v]) => k + "=" + (v ? "row" : "null")).join(","));
     if (gen !== generation) return;
     cache.clear();
     next.forEach((v, k) => cache.set(k, v));
@@ -120,7 +119,6 @@ export function registerProperties(
   /** Seed the singletons of `pluginId` in a fresh document. */
   async function seedSingletons(pluginId: string | undefined, locator: string) {
     const names = pluginId ? singletonsByPlugin.get(pluginId) ?? [] : [];
-    console.log("[props] seed", pluginId, names);
     for (const schema of names) {
       const existing = await runtime.mcl.runCommand(locator, { kind: "query", schema } as never);
       if ((existing.after as Row[]).length > 0) continue;

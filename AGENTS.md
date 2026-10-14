@@ -70,3 +70,5 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
 - `bun run gen:tables <plugin> [--document <type>]` (`scripts/gen-tables.ts`, outside the synced `tools/`) generates table views into `plugins/<plugin>/ui.json` with a non-destructive merge; columns with `"generated": false` are never touched.
 - Map view engine rules: `plugins/map/AGENTS.md`.
+- Generated tables emit `core-plugin/row.select`; core-plugin tracks the selection and exposes `core-plugin:selectedId`, `core-plugin:selected_<schema>` and `core-plugin:singleton_<schema>` for right-panel forms committing through `core-plugin/<schema>.property.set` — one generic edit path through MCL.
+- `gen:tables` also generates one `<schema>_properties` rightPanel form per root schema and no table for `singleton: true` schemas; core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).
