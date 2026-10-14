@@ -3,8 +3,8 @@
  *
  * - `core-plugin/row.select` records the selected instance `{ docId, schema, id }`
  *   (emitted by generated tables).
- * - Bindings `core-plugin:selectedId`, `core-plugin:selected:<schema>` and
- *   `core-plugin:singleton:<schema>` feed right-panel forms.
+ * - Bindings `core-plugin:selectedId`, `core-plugin:selected_<schema>` and
+ *   `core-plugin:singleton_<schema>` feed right-panel forms.
  * - `core-plugin/<schema>.property.set` commits one field through MCL `update` inside the
  *   document session (validation, dirty flag and undo / redo for free).
  * - Singleton schemas (`singleton: true`) are seeded when a document is created.
@@ -59,15 +59,15 @@ export function registerProperties(
       const singletons = [...singletonsByPlugin.values()].flat();
       for (const schema of singletons) {
         try {
-          next.set(`singleton:${schema}`, (await query(docId, schema))[0] ?? null);
+          next.set(`singleton_${schema}`, (await query(docId, schema))[0] ?? null);
         } catch {
-          next.set(`singleton:${schema}`, null);
+          next.set(`singleton_${schema}`, null);
         }
       }
       if (selection && selection.docId === docId) {
         try {
           const row = (await query(docId, selection.schema, { id: selection.id }))[0] ?? null;
-          next.set(`selected:${selection.schema}`, row);
+          next.set(`selected_${selection.schema}`, row);
           if (!row) selection = null;
         } catch {
           selection = null;
@@ -94,7 +94,7 @@ export function registerProperties(
     selectedId: source(() => (selection && selection.docId === activeDocId() ? selection.id : null)),
   };
   const defineFor = (schema: string, singleton: boolean) => {
-    const key = singleton ? `singleton:${schema}` : `selected:${schema}`;
+    const key = singleton ? `singleton_${schema}` : `selected_${schema}`;
     if (values[key]) return;
     values[key] = source(() => cache.get(key) ?? null);
     ctx.ui.define({ values: { [key]: values[key] } });
