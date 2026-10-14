@@ -58,15 +58,12 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 ## MCL plugins (core-plugin)
 
 - Every business plugin declares `dependsOn: ["core-plugin"]` and gets `ctx.useApi("core-plugin")` (`CorePluginApi`, types in `@scfloworg/core-plugin-core`) — one place owns the engine, datasets and undo/redo.
-- core-plugin is the only bundle containing `@scfloworg/core` and the `js` format; other plugins import only types from `@scfloworg/core` — a single engine instance and model cache.
 - One dataset per document at `js:app/<encoded docId>`; all plugin schemas live in the shared built-in `js:app`, registered with `registerSchemas` during setup — documents see them through the built-in overlay.
-- Undo/redo is `documents`' `DocumentHistory` mapped onto `ApiSession` transactions; deltas are core deltas stored as is.
 - Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `@scfloworg/core-plugin-core/testing`.
 - `packages/core-plugin-core/` belongs to the `core` repository and is copied here by `sync:packages` (not published yet, installable later) — never edit it here; resolved like the other synced copies, through `tsconfig.json` paths to its `dist/`.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
-- core-plugin provides the generic table source `"ref": "core-plugin:tableRows"`: the view id in ui.json is the schema name, the document arrives as `context.params.docId`. Business plugins use it instead of writing their own row provider.
-- core-plugin handles `core-plugin/row.create|update|delete` generically (schema = `payload.schema` or the view id in `context.viewId`) — business tables need no CRUD handlers.
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
-- `bun run gen:tables <plugin> [--document <type>]` (`scripts/gen-tables.ts`, outside the synced `tools/`) generates table views into `plugins/<plugin>/ui.json` with a non-destructive merge; columns with `"generated": false` are never touched.
-- Map view engine rules: `plugins/map/AGENTS.md`.
+- `bun run gen:tables <plugin> [--document <type>]` (`scripts/gen-tables.ts`, outside the synced `tools/`) generates table views into `plugins/<plugin>/ui.json` plus `<schema>_properties` rightPanel forms (no table for `singleton: true`), non-destructive merge; `"generated": false` entries untouched.
+- Subdirectories may have their own `AGENTS.md` (`plugins/map`, `plugins/core-plugin`): read it before changing files there.
+- core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).

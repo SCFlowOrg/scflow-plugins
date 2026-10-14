@@ -26,7 +26,8 @@ const plugin: PluginDefinition = {
     core.registerDocumentType({
       id: DOC_TYPE,
       title: ctx.i18n.key("document.model"),
-    });
+      schemaOwner: "scflow",
+    } as never);
 
     ctx.registerHandler("scflow/new", () => {
       ctx.emit("documents/document.new", { typeId: DOC_TYPE });

@@ -1,0 +1,158 @@
+/**
+ * Generic property panels for business schemas.
+ *
+ * - `core-plugin/row.select` records the selected instance `{ docId, schema, id }`
+ *   (emitted by generated tables).
+ * - Bindings `core-plugin:selectedId`, `core-plugin:selected_<schema>` and
+ *   `core-plugin:singleton_<schema>` feed right-panel forms.
+ * - `core-plugin/<schema>.property.set` commits one field through MCL `update` inside the
+ *   document session (validation, dirty flag and undo / redo for free).
+ * - Singleton schemas (`singleton: true`) are seeded when a document is created.
+ *
+ * MCL is async while bindings are sync: values are cached and refreshed on
+ * every dataset change, selection change and active-document change.
+ */
+import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
+import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+
+type Runtime = ReturnType<typeof createCoreRuntime>;
+type Row = Record<string, unknown>;
+
+interface Selection {
+  docId: string;
+  schema: string;
+  id: string;
+}
+
+interface Readable<T> {
+  get(): T;
+  subscribe(listener: () => void): () => void;
+}
+
+export function registerProperties(
+  ctx: PluginContext,
+  runtime: Runtime,
+  docsModel: Readable<{ activeDocId: string | null }>,
+) {
+  /** pluginId -> singleton schema names (from registerSchemas). */
+  const singletonsByPlugin = new Map<string, string[]>();
+  let selection: Selection | null = null;
+  const cache = new Map<string, Row | null>();
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
+
+  const activeDocId = () => {
+    const id = docsModel.get().activeDocId;
+    return id && runtime.isOpen(id) ? id : null;
+  };
+  const query = async (docId: string, schema: string, filters?: Row): Promise<Row[]> => {
+    const result = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema, ...(filters ? { filters } : {}) } as never);
+    return [...(result.after as Row[])];
+  };
+
+  let generation = 0;
+  const refresh = async () => {
+    const gen = ++generation;
+    const docId = activeDocId();
+    const next = new Map<string, Row | null>();
+    if (docId) {
+      const singletons = [...singletonsByPlugin.values()].flat();
+      for (const schema of singletons) {
+        try {
+          next.set(`singleton_${schema}`, (await query(docId, schema))[0] ?? null);
+        } catch {
+          next.set(`singleton_${schema}`, null);
+        }
+      }
+      if (selection && selection.docId === docId) {
+        try {
+          const row = (await query(docId, selection.schema, { id: selection.id }))[0] ?? null;
+          next.set(`selected_${selection.schema}`, row);
+          if (!row) selection = null;
+        } catch {
+          selection = null;
+        }
+      }
+    }
+    if (gen !== generation) return;
+    cache.clear();
+    next.forEach((v, k) => cache.set(k, v));
+    notify();
+  };
+  runtime.onChange(null, () => void refresh());
+  docsModel.subscribe(() => void refresh());
+
+  const source = <V>(get: () => V): ValueSource<V> => ({
+    get,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
+
+  const selectedId = source(() => (selection && selection.docId === activeDocId() ? selection.id : null));
+  const values: Record<string, ValueSource<unknown>> = { selectedId };
+  const defineFor = (schema: string, singleton: boolean) => {
+    const key = singleton ? `singleton_${schema}` : `selected_${schema}`;
+    if (values[key]) return;
+    const binding = source(() => cache.get(key) ?? null);
+    values[key] = binding;
+    // Re-define the whole set: a define call may replace earlier values bindings.
+    ctx.ui.define({ values: { ...values } });
+  };
+  ctx.ui.define({ values: { selectedId } });
+
+  /** Track schemas so their bindings exist before the declaring plugin loads its ui.json. */
+  function trackSchemas(pluginId: string, schemas: Row[]) {
+    const singles: string[] = [];
+    for (const s of schemas) {
+      const name = String(s.name ?? "");
+      if (!name) continue;
+      if (s.singleton === true) singles.push(name);
+      defineFor(name, s.singleton === true);
+      registerPropertyHandler(name, s.singleton === true);
+    }
+    singletonsByPlugin.set(pluginId, singles);
+    void refresh();
+  }
+
+  /** Seed the singletons of `pluginId` in a fresh document. */
+  async function seedSingletons(pluginId: string | undefined, locator: string) {
+    const names = pluginId ? singletonsByPlugin.get(pluginId) ?? [] : [];
+    for (const schema of names) {
+      const existing = await runtime.mcl.runCommand(locator, { kind: "query", schema } as never);
+      if ((existing.after as Row[]).length > 0) continue;
+      await runtime.mcl.runCommand(locator, { kind: "create", schema, input: { name: "main" } } as never);
+    }
+  }
+
+  type SelectPayload = { rowId?: string; id?: string; schema?: string; context?: Row & { params?: Row } };
+  ctx.registerHandler<SelectPayload>("core-plugin/row.select", ({ payload }) => {
+    const c = payload?.context ?? {};
+    const docId = [c.params?.docId, c.docId, activeDocId()].find((d) => typeof d === "string" && runtime.isOpen(d)) as string | undefined;
+    const schema = payload?.schema ?? (typeof c.viewId === "string" ? c.viewId : undefined);
+    const id = payload?.rowId ?? payload?.id;
+    selection = docId && schema && id ? { docId, schema, id } : null;
+    notify();
+    void refresh();
+  });
+
+  type PropertyPayload = { key?: string; value?: unknown };
+  /** One commit event per schema (`core-plugin/<schema>.property.set`): the target is unambiguous. */
+  const registered = new Set<string>();
+  function registerPropertyHandler(schema: string, singleton: boolean) {
+    if (registered.has(schema)) return;
+    registered.add(schema);
+    ctx.registerHandler<PropertyPayload>(`core-plugin/${schema}.property.set`, async ({ payload }) => {
+      const docId = activeDocId();
+      if (!docId || !payload?.key) return;
+      let id: unknown;
+      if (singleton) id = (await query(docId, schema))[0]?.id;
+      else if (selection && selection.docId === docId && selection.schema === schema) id = selection.id;
+      if (!id) return;
+      await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "update", schema, filters: { id }, input: { [payload.key]: payload.value } } as never);
+    });
+  }
+
+  return { trackSchemas, seedSingletons };
+}

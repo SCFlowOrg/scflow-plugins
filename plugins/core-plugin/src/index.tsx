@@ -9,6 +9,7 @@ import { createCoreRuntime, type CorePluginApi } from "@scfloworg/core-plugin-co
 import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
+import { registerProperties } from "./properties";
 
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
@@ -61,6 +62,7 @@ const plugin: PluginDefinition = {
 
     ctx.ui.define({ tables: { tableRows: createTableRows(runtime) } });
     registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
+    const properties = registerProperties(ctx, runtime, docs.model);
 
     // Universal CRUD handlers for tables bound to "core-plugin:tableRows".
     // The schema is `payload.schema` or the view id carried by the context.
@@ -104,7 +106,10 @@ const plugin: PluginDefinition = {
       locatorOf: runtime.locatorOf,
       isOpen: runtime.isOpen,
       onChange: runtime.onChange,
-      registerSchemas: runtime.registerSchemas,
+      async registerSchemas(pluginId, schemas) {
+        await runtime.registerSchemas(pluginId, schemas);
+        properties.trackSchemas(pluginId, (Array.isArray(schemas) ? schemas : schemas.schemas) as Record<string, unknown>[]);
+      },
       registerDocumentType(type) {
         return docs.registerDocumentType({
           id: type.id,
@@ -114,6 +119,8 @@ const plugin: PluginDefinition = {
           defaultViews: type.defaultViews,
           async create(docId) {
             const locator = await runtime.createDocument(docId);
+            // Extension field (not yet in CoreDocumentType): the plugin whose singletons are seeded.
+            await properties.seedSingletons((type as { schemaOwner?: string }).schemaOwner, locator);
             await type.onCreate?.(docId, runtime.mcl, locator);
           },
           load: async (docId, data) => {

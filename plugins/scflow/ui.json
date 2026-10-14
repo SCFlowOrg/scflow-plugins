@@ -52,7 +52,21 @@
       "flow.type": "Type",
       "flow.source": "Source",
       "flow.destination": "Destination",
-      "item.type": "Type"
+      "item.type": "Type",
+      "flow_network.properties": "Flow network",
+      "flow_network.propertiesEmpty": "Open a document.",
+      "actor_type.properties": "Actor type",
+      "actor_type.propertiesEmpty": "Select a row in the actor type table.",
+      "flow_type.properties": "Flow type",
+      "flow_type.propertiesEmpty": "Select a row in the flow type table.",
+      "item_type.properties": "Item type",
+      "item_type.propertiesEmpty": "Select a row in the item type table.",
+      "actor.properties": "Actor",
+      "actor.propertiesEmpty": "Select a row in the actor table.",
+      "flow.properties": "Flow",
+      "flow.propertiesEmpty": "Select a row in the flow table.",
+      "item.properties": "Item",
+      "item.propertiesEmpty": "Select a row in the item table."
     },
     "fr": {
       "name": "SCFLOW",
@@ -105,50 +119,24 @@
       "flow.type": "Type",
       "flow.source": "Source",
       "flow.destination": "Destination",
-      "item.type": "Type"
+      "item.type": "Type",
+      "flow_network.properties": "Flow network",
+      "flow_network.propertiesEmpty": "Ouvrez un document.",
+      "actor_type.properties": "Actor type",
+      "actor_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "flow_type.properties": "Flow type",
+      "flow_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "item_type.properties": "Item type",
+      "item_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "actor.properties": "Actor",
+      "actor.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "flow.properties": "Flow",
+      "flow.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "item.properties": "Item",
+      "item.propertiesEmpty": "Sélectionnez une ligne dans la table."
     }
   },
   "views": [
-    {
-      "id": "flow_network",
-      "title": "flow_network.view",
-      "type": "table",
-      "config": {
-        "rows": {
-          "ref": "core-plugin:tableRows"
-        },
-        "creatable": true,
-        "deletable": true,
-        "emptyText": "flow_network.empty",
-        "createEvent": "core-plugin/row.create",
-        "commitEvent": "core-plugin/row.update",
-        "deleteEvent": "core-plugin/row.delete",
-        "columns": [
-          {
-            "key": "name",
-            "type": "text",
-            "title": "flow_network.name",
-            "editable": true,
-            "order": 10
-          },
-          {
-            "key": "display_name",
-            "type": "text",
-            "title": "flow_network.display_name",
-            "editable": true,
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "multiline",
-            "title": "flow_network.description",
-            "editable": true,
-            "order": 30
-          }
-        ]
-      },
-      "document": "scflow-model"
-    },
     {
       "id": "actor_type",
       "title": "actor_type.view",
@@ -185,7 +173,11 @@
             "editable": true,
             "order": 30
           }
-        ]
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
       },
       "document": "scflow-model"
     },
@@ -252,7 +244,11 @@
               ]
             }
           }
-        ]
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
       },
       "document": "scflow-model"
     },
@@ -319,7 +315,11 @@
               ]
             }
           }
-        ]
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
       },
       "document": "scflow-model"
     },
@@ -380,7 +380,11 @@
             "editable": true,
             "order": 50
           }
-        ]
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
       },
       "document": "scflow-model"
     },
@@ -450,7 +454,11 @@
             "editable": true,
             "order": 60
           }
-        ]
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
       },
       "document": "scflow-model"
     },
@@ -500,7 +508,11 @@
             "editable": false,
             "order": 40
           }
-        ]
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
       },
       "document": "scflow-model"
     }
@@ -524,6 +536,356 @@
       "commandId": "new",
       "menu": "menu",
       "order": 10
+    }
+  ],
+  "panels": [
+    {
+      "id": "flow_network_properties",
+      "surface": "rightPanel",
+      "title": "flow_network.properties",
+      "icon": "pencil",
+      "order": 10,
+      "form": {
+        "values": {
+          "ref": "core-plugin:singleton_flow_network"
+        },
+        "event": "core-plugin/flow_network.property.set",
+        "emptyText": "flow_network.propertiesEmpty",
+        "fields": [
+          {
+            "key": "name",
+            "type": "text",
+            "label": "flow_network.name",
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "text",
+            "label": "flow_network.display_name",
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "multiline",
+            "label": "flow_network.description",
+            "order": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "actor_type_properties",
+      "surface": "rightPanel",
+      "title": "actor_type.properties",
+      "icon": "pencil",
+      "order": 20,
+      "form": {
+        "values": {
+          "ref": "core-plugin:selected_actor_type"
+        },
+        "event": "core-plugin/actor_type.property.set",
+        "emptyText": "actor_type.propertiesEmpty",
+        "fields": [
+          {
+            "key": "name",
+            "type": "text",
+            "label": "actor_type.name",
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "text",
+            "label": "actor_type.display_name",
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "multiline",
+            "label": "actor_type.description",
+            "order": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "flow_type_properties",
+      "surface": "rightPanel",
+      "title": "flow_type.properties",
+      "icon": "pencil",
+      "order": 20,
+      "form": {
+        "values": {
+          "ref": "core-plugin:selected_flow_type"
+        },
+        "event": "core-plugin/flow_type.property.set",
+        "emptyText": "flow_type.propertiesEmpty",
+        "fields": [
+          {
+            "key": "name",
+            "type": "text",
+            "label": "flow_type.name",
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "text",
+            "label": "flow_type.display_name",
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "multiline",
+            "label": "flow_type.description",
+            "order": 30
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "label": "flow_type.domain",
+            "order": 40,
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "item_type_properties",
+      "surface": "rightPanel",
+      "title": "item_type.properties",
+      "icon": "pencil",
+      "order": 20,
+      "form": {
+        "values": {
+          "ref": "core-plugin:selected_item_type"
+        },
+        "event": "core-plugin/item_type.property.set",
+        "emptyText": "item_type.propertiesEmpty",
+        "fields": [
+          {
+            "key": "name",
+            "type": "text",
+            "label": "item_type.name",
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "text",
+            "label": "item_type.display_name",
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "multiline",
+            "label": "item_type.description",
+            "order": 30
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "label": "item_type.domain",
+            "order": 40,
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "actor_properties",
+      "surface": "rightPanel",
+      "title": "actor.properties",
+      "icon": "pencil",
+      "order": 20,
+      "form": {
+        "values": {
+          "ref": "core-plugin:selected_actor"
+        },
+        "event": "core-plugin/actor.property.set",
+        "emptyText": "actor.propertiesEmpty",
+        "fields": [
+          {
+            "key": "name",
+            "type": "text",
+            "label": "actor.name",
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "text",
+            "label": "actor.display_name",
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "multiline",
+            "label": "actor.description",
+            "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "label": "actor.type",
+            "order": 40,
+            "config": {
+              "targetSchema": "actor_type"
+            },
+            "readonly": true
+          },
+          {
+            "key": "scope",
+            "type": "core-plugin:relation",
+            "label": "actor.scope",
+            "order": 50,
+            "config": {
+              "targetSchema": "scope",
+              "optional": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "flow_properties",
+      "surface": "rightPanel",
+      "title": "flow.properties",
+      "icon": "pencil",
+      "order": 20,
+      "form": {
+        "values": {
+          "ref": "core-plugin:selected_flow"
+        },
+        "event": "core-plugin/flow.property.set",
+        "emptyText": "flow.propertiesEmpty",
+        "fields": [
+          {
+            "key": "name",
+            "type": "text",
+            "label": "flow.name",
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "text",
+            "label": "flow.display_name",
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "multiline",
+            "label": "flow.description",
+            "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "label": "flow.type",
+            "order": 40,
+            "config": {
+              "targetSchema": "flow_type"
+            },
+            "readonly": true
+          },
+          {
+            "key": "source",
+            "type": "core-plugin:relation",
+            "label": "flow.source",
+            "order": 50,
+            "config": {
+              "targetSchema": "actor"
+            }
+          },
+          {
+            "key": "destination",
+            "type": "core-plugin:relation",
+            "label": "flow.destination",
+            "order": 60,
+            "config": {
+              "targetSchema": "actor"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "item_properties",
+      "surface": "rightPanel",
+      "title": "item.properties",
+      "icon": "pencil",
+      "order": 20,
+      "form": {
+        "values": {
+          "ref": "core-plugin:selected_item"
+        },
+        "event": "core-plugin/item.property.set",
+        "emptyText": "item.propertiesEmpty",
+        "fields": [
+          {
+            "key": "name",
+            "type": "text",
+            "label": "item.name",
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "text",
+            "label": "item.display_name",
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "multiline",
+            "label": "item.description",
+            "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "label": "item.type",
+            "order": 40,
+            "config": {
+              "targetSchema": "item_type"
+            },
+            "readonly": true
+          }
+        ]
+      }
     }
   ]
 }
