@@ -96,8 +96,9 @@ export function registerProperties(
   const defineFor = (schema: string, singleton: boolean) => {
     const key = singleton ? `singleton_${schema}` : `selected_${schema}`;
     if (values[key]) return;
-    values[key] = source(() => cache.get(key) ?? null);
-    ctx.ui.define({ values: { [key]: values[key] } });
+    const binding = source(() => cache.get(key) ?? null);
+    values[key] = binding;
+    ctx.ui.define({ values: { [key]: binding } });
   };
   ctx.ui.define({ values: { selectedId: values.selectedId } });
 
