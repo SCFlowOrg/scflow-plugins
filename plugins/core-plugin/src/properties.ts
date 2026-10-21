@@ -46,6 +46,8 @@ export function registerProperties(
 ) {
   /** pluginId -> singleton schema names (from registerSchemas). */
   const singletonsByPlugin = new Map<string, string[]>();
+  const schemaDefs = new Map<string, SchemaDef>();
+  const scalarExtends = new Map<string, string>();
   let selection: Selection | null = null;
   const cache = new Map<string, Row | null>();
   const listeners = new Set<() => void>();
@@ -191,5 +193,5 @@ export function registerProperties(
     });
   }
 
-  return { trackSchemas, seedSingletons };
+  return { trackSchemas, seedSingletons, defaultsFor };
 }
