@@ -34,6 +34,8 @@ const LOCALIZED_TYPES = new Set(["localized_string", "localized_markdown"]);
 /** Seed language for required localized properties (`min_length` on the map = at least one entry). */
 const SEED_LANGUAGE = "en";
 
+export type SchemaInput = Row[] | { schemas?: Row[]; scalar_types?: Row[] };
+
 interface Readable<T> {
   get(): T;
   subscribe(listener: () => void): () => void;
@@ -115,7 +117,7 @@ export function registerProperties(
   ctx.ui.define({ values: { selectedId } });
 
   /** Track schemas so their bindings exist before the declaring plugin loads its ui.json. */
-  function trackSchemas(pluginId: string, input: Row[] | { schemas?: Row[]; scalar_types?: Row[] }) {
+  function trackSchemas(pluginId: string, input: SchemaInput) {
     const pkg = Array.isArray(input) ? { schemas: input } : input;
     for (const s of pkg.scalar_types ?? []) {
       const name = String(s.name ?? "");

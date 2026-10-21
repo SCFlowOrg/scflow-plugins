@@ -10,7 +10,7 @@ import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
 import { registerLocalizedTypes } from "./localized";
-import { registerProperties } from "./properties";
+import { registerProperties, type SchemaInput } from "./properties";
 
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
@@ -110,7 +110,7 @@ const plugin: PluginDefinition = {
       onChange: runtime.onChange,
       async registerSchemas(pluginId, schemas) {
         await runtime.registerSchemas(pluginId, schemas);
-        properties.trackSchemas(pluginId, schemas as unknown as Parameters<typeof properties.trackSchemas>[0]);
+        properties.trackSchemas(pluginId, schemas as unknown as SchemaInput);
       },
       registerDocumentType(type) {
         return docs.registerDocumentType({
