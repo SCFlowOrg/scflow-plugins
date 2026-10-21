@@ -5,7 +5,10 @@
  */
 import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { createActorsFromTypes, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectNodes, removeNodes, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectNodes, removeNodes, type GraphEdgeView, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+
+export const EDGE_SELECTION = "scflow:graph_edge";
+export const ACTOR_SELECTION = "core-plugin:actor";
 import { automaticLayout } from "scflow-graph-core/layout";
 
 export const ACTOR_KIND = "scflow/actor";
@@ -33,18 +36,25 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
 
   // ---- cache of projected nodes, per document, refreshed on every change ----
   const cache = new Map<string, GraphNodeView[]>();
+  const edgeCache = new Map<string, GraphEdgeView[]>();
   const palette = new Map<string, PaletteNodeView[]>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
   const refresh = async (docId: string) => {
-    if (!core.isOpen(docId)) return void cache.delete(docId);
+    if (!core.isOpen(docId)) {
+      cache.delete(docId);
+      edgeCache.delete(docId);
+      return;
+    }
     const locator = core.locatorOf(docId);
     const graphId = await findGraph(core.mcl, locator);
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+    edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     palette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
     listeners.forEach((l) => l());
   };
+  ctx.selection.subscribe(() => listeners.forEach((l) => l()));
   core.onChange(null, (docId) => void refresh(docId).catch(console.error));
   docs?.model.subscribe(() => listeners.forEach((l) => l()));
 
