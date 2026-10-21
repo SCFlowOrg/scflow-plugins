@@ -8,3 +8,4 @@
 - [ ] Markdown fields not rendered
 - [ ] Inverse/multiple relations (counts, master-detail, graph views)
 - [x] Add Fit all and Automatic layout buttons to the SCFLOW graph, with an unlaned-node layout engine
+- [ ] Adopt native graph_node_style extension and expose styles on actor_type tables/panels; verify shared graph styling

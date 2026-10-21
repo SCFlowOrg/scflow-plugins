@@ -111,14 +111,6 @@ function toStyle(row: Row | undefined): NodeStyle {
   };
 }
 
-/** The style of an actor type, created with defaults when missing (one per type). */
-export async function ensureNodeStyle(mcl: MclAccess, locator: string, actorTypeId: string): Promise<string> {
-  const existing = await run(mcl, locator, { kind: "query", schema: "graph_node_style", filters: { actor_type: actorTypeId } });
-  if (existing[0]) return String(existing[0].id);
-  const [created] = await run(mcl, locator, { kind: "create", schema: "graph_node_style", input: { actor_type: actorTypeId } });
-  return String(created!.id);
-}
-
 export interface GraphNodeView {
   id: string;
   kind: "actor" | "item_at_actor";
@@ -131,22 +123,23 @@ export interface GraphNodeView {
 
 /** Nodes of a graph with labels resolved in `language`. */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
-  const [nodes, actors, styles] = await Promise.all([
+  const [nodes, actors, types] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "actor" }),
-    run(mcl, locator, { kind: "query", schema: "graph_node_style" }),
+    run(mcl, locator, { kind: "query", schema: "actor_type" }),
   ]);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
-  const styleByType = new Map(styles.map((s) => [refId(s.actor_type), s]));
+  const styleByType = new Map(types.map((t) => [String(t.id), t]));
   return nodes.map((n) => {
     const actorId = refId(n.actor);
     const actor = actorId ? byId.get(actorId) : undefined;
+    const typeId = actor ? refId(actor.type) : undefined;
     return {
       id: String(n.id),
       kind: (n.kind as GraphNodeView["kind"]) ?? "actor",
       actorId,
       label: actor ? pick(actor.display_name, language) : "",
-      style: toStyle(actor ? styleByType.get(refId(actor.type)) : undefined),
+      style: toStyle(typeId ? styleByType.get(typeId) : undefined),
       x: Number(n.x ?? 0),
       y: Number(n.y ?? 0),
     };

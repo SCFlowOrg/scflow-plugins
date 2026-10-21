@@ -72,7 +72,23 @@
       "graph.empty": "Drag actors from the actor table to place them here.",
       "graph.default": "Graph",
       "graph.fitAll": "Fit all",
-      "graph.layout": "Automatic layout"
+      "graph.layout": "Automatic layout",
+      "actor_type.color": "Color",
+      "actor_type.icon": "Icon",
+      "graph_icon_variant.outline": "Outline",
+      "graph_icon_variant.silhouette": "Silhouette",
+      "actor_type.icon_variant": "Icon variant",
+      "graph_node_shape.none": "None",
+      "graph_node_shape.round-rectangle": "Round-rectangle",
+      "graph_node_shape.rectangle": "Rectangle",
+      "graph_node_shape.ellipse": "Ellipse",
+      "graph_node_shape.diamond": "Diamond",
+      "graph_node_shape.hexagon": "Hexagon",
+      "actor_type.shape": "Shape",
+      "graph_label_position.inside": "Inside",
+      "graph_label_position.above": "Above",
+      "graph_label_position.below": "Below",
+      "actor_type.label_position": "Label position"
     },
     "fr": {
       "name": "SCFLOW",
@@ -145,7 +161,23 @@
       "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
       "graph.default": "Graphe",
       "graph.fitAll": "Tout afficher",
-      "graph.layout": "Disposition automatique"
+      "graph.layout": "Disposition automatique",
+      "actor_type.color": "Color",
+      "actor_type.icon": "Icon",
+      "graph_icon_variant.outline": "Outline",
+      "graph_icon_variant.silhouette": "Silhouette",
+      "actor_type.icon_variant": "Icon variant",
+      "graph_node_shape.none": "None",
+      "graph_node_shape.round-rectangle": "Round-rectangle",
+      "graph_node_shape.rectangle": "Rectangle",
+      "graph_node_shape.ellipse": "Ellipse",
+      "graph_node_shape.diamond": "Diamond",
+      "graph_node_shape.hexagon": "Hexagon",
+      "actor_type.shape": "Shape",
+      "graph_label_position.inside": "Inside",
+      "graph_label_position.above": "Above",
+      "graph_label_position.below": "Below",
+      "actor_type.label_position": "Label position"
     }
   },
   "views": [
@@ -216,6 +248,97 @@
             "title": "actor_type.domains",
             "editable": true,
             "order": 30
+          },
+          {
+            "key": "color",
+            "type": "text",
+            "title": "actor_type.color",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "icon",
+            "type": "text",
+            "title": "actor_type.icon",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "icon_variant",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ]
+            },
+            "title": "actor_type.icon_variant",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "shape",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ]
+            },
+            "title": "actor_type.shape",
+            "editable": true,
+            "order": 70
+          },
+          {
+            "key": "label_position",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
+                }
+              ]
+            },
+            "title": "actor_type.label_position",
+            "editable": true,
+            "order": 80
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -578,7 +701,9 @@
           "ref": "graphEdges"
         },
         "emptyText": "graph.empty",
-        "fitRequest": { "ref": "graphFit" },
+        "fitRequest": {
+          "ref": "graphFit"
+        },
         "positionsEvent": "scflow/graph.positions",
         "moveEvent": "scflow/graph.move",
         "removeEvent": "scflow/graph.remove",
@@ -597,14 +722,18 @@
       "id": "graphFitAll",
       "title": "graph.fitAll",
       "event": "scflow/graph.fitAll",
-      "payload": { "ref": "graphTarget" },
+      "payload": {
+        "ref": "graphTarget"
+      },
       "icon": "maximize"
     },
     {
       "id": "graphLayout",
       "title": "graph.layout",
       "event": "scflow/graph.layout",
-      "payload": { "ref": "graphTarget" },
+      "payload": {
+        "ref": "graphTarget"
+      },
       "icon": "sparkles"
     },
     {
@@ -727,6 +856,92 @@
                 {
                   "value": "service",
                   "label": "flow_domain.service"
+                }
+              ]
+            }
+          },
+          {
+            "key": "color",
+            "type": "text",
+            "label": "actor_type.color",
+            "order": 40
+          },
+          {
+            "key": "icon",
+            "type": "text",
+            "label": "actor_type.icon",
+            "order": 50
+          },
+          {
+            "key": "icon_variant",
+            "type": "enum",
+            "label": "actor_type.icon_variant",
+            "order": 60,
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ]
+            }
+          },
+          {
+            "key": "shape",
+            "type": "enum",
+            "label": "actor_type.shape",
+            "order": 70,
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ]
+            }
+          },
+          {
+            "key": "label_position",
+            "type": "enum",
+            "label": "actor_type.label_position",
+            "order": 80,
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
                 }
               ]
             }
