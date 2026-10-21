@@ -60,6 +60,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   };
 
   ctx.ui.define({
+    payloads: { graphTarget: (context: unknown) => context },
     values: {
       graphFit: {
         subscribe,

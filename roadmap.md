@@ -7,3 +7,4 @@
 - [ ] Multilingual column sorting not in the current language
 - [ ] Markdown fields not rendered
 - [ ] Inverse/multiple relations (counts, master-detail, graph views)
+- [x] Add Fit all and Automatic layout buttons to the SCFLOW graph, with an unlaned-node layout engine
