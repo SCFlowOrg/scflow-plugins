@@ -88,7 +88,10 @@
       "graph_label_position.inside": "Inside",
       "graph_label_position.above": "Above",
       "graph_label_position.below": "Below",
-      "actor_type.label_position": "Label position"
+      "actor_type.label_position": "Label position",
+      "palette.title": "Actor types",
+      "palette.empty": "No actor type yet. Create one in the actor types table.",
+      "palette.hint": "Alt+drag a type onto a graph to create an actor."
     },
     "fr": {
       "name": "SCFLOW",
@@ -177,7 +180,10 @@
       "graph_label_position.inside": "Inside",
       "graph_label_position.above": "Above",
       "graph_label_position.below": "Below",
-      "actor_type.label_position": "Label position"
+      "actor_type.label_position": "Label position",
+      "palette.title": "Types d'acteurs",
+      "palette.empty": "Aucun type d'acteur. Créez-en un dans la table des types d'acteurs.",
+      "palette.hint": "Alt+glisser un type vers un graphe pour créer un acteur."
     }
   },
   "views": [
@@ -772,6 +778,28 @@
     }
   ],
   "panels": [
+    {
+      "id": "actor_type_palette",
+      "surface": "leftSidebar",
+      "title": "palette.title",
+      "icon": "shapes",
+      "order": 30,
+      "graph": {
+        "nodes": {
+          "ref": "paletteNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
+        },
+        "readonly": true,
+        "emptyText": "palette.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/actor_type"
+          }
+        }
+      }
+    },
     {
       "id": "flow_network_properties",
       "surface": "rightPanel",

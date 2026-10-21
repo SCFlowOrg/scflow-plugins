@@ -165,3 +165,25 @@ export async function createActorsFromTypes(
   await placeActors(mcl, locator, graphId, actorIds, position);
   return actorIds;
 }
+
+export interface PaletteNodeView {
+  id: string;
+  label: string;
+  style: NodeStyle;
+  x: number;
+  y: number;
+}
+
+/** Actor types laid out on a fixed grid (not persisted), sorted by label. */
+export async function projectActorTypePalette(
+  mcl: MclAccess,
+  locator: string,
+  language: string,
+  grid: { columns: number; cell: number } = { columns: 2, cell: 110 },
+): Promise<PaletteNodeView[]> {
+  const types = await run(mcl, locator, { kind: "query", schema: "actor_type" });
+  return types
+    .map((t) => ({ id: String(t.id), label: pick(t.display_name, language) || String(t.name ?? t.id), style: toStyle(t) }))
+    .sort((a, b) => a.label.localeCompare(b.label, language))
+    .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
+}
