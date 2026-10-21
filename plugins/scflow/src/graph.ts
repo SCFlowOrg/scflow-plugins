@@ -23,7 +23,7 @@ type Payload = Record<string, unknown> & {
 };
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
-  const docs = ctx.useApi("documents" as never) as { model: { get(): { activeDocId?: string | null } } } | undefined;
+  const docs = ctx.useApi("documents" as never) as { model: { get(): { activeDocId?: string | null }; subscribe(l: () => void): () => void } } | undefined;
   const docOf = (src: Payload | Record<string, unknown> | undefined): string | null => {
     const p = src as Payload | undefined;
     const params = (p?.context?.params ?? p?.params) as Record<string, unknown> | undefined;
@@ -46,6 +46,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     listeners.forEach((l) => l());
   };
   core.onChange(null, (docId) => void refresh(docId).catch(console.error));
+  docs?.model.subscribe(() => listeners.forEach((l) => l()));
 
   const subscribe = (l: () => void) => {
     listeners.add(l);
