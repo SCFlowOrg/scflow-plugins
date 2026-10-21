@@ -92,3 +92,20 @@ test("palette lists actor types on a grid with their style, sorted by label", as
   expect(p.map((n) => [n.x, n.y])).toEqual([[0, 0], [100, 0], [0, 100]]);
   expect(p[2]!.style.color).toBe("#aa2244");
 });
+
+describe("graph edges", () => {
+  test("createEdge links two nodes once; removing a node removes its edges", async () => {
+    const { createEdge, projectEdges, removeNodes } = await import("scflow-graph-core");
+    const { mcl, locator } = await createTestDocument(ALL as never);
+    const [g] = await run(mcl, locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "G" } } });
+    const [a] = await run(mcl, locator, { kind: "create", schema: "graph_node", input: { graph: g.id } });
+    const [b] = await run(mcl, locator, { kind: "create", schema: "graph_node", input: { graph: g.id } });
+    expect(await createEdge(mcl, locator, g.id, a.id, b.id)).toBeTruthy();
+    expect(await createEdge(mcl, locator, g.id, a.id, b.id)).toBeNull();
+    expect(await createEdge(mcl, locator, g.id, a.id, a.id)).toBeNull();
+    const edges = await projectEdges(mcl, locator, g.id, "en");
+    expect(edges.map((e) => [e.source, e.target])).toEqual([[a.id, b.id]]);
+    await removeNodes(mcl, locator, [a.id]);
+    expect((await projectEdges(mcl, locator, g.id, "en")).length).toBe(0);
+  });
+});

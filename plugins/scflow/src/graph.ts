@@ -118,7 +118,38 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           })),
       },
     },
-    graphEdges: { graphEdges: { subscribe, get: () => [] } },
+    graphEdges: {
+      graphEdges: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return (edgeCache.get(docId) ?? []).map((e) => ({
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            kind: e.kind,
+            label: e.label || undefined,
+            routing: "straight",
+            payload: { flowId: e.flowId },
+          }));
+        },
+      },
+    },
+    selectedIds: {
+      graphSelectedIds: {
+        subscribe,
+        get: (context: unknown) => {
+          const selection = ctx.selection.get(context as never);
+          if (!selection) return [];
+          if (selection.kind === EDGE_SELECTION) return selection.ids;
+          if (selection.kind !== ACTOR_SELECTION) return [];
+          const actors = new Set(selection.ids);
+          return nodesOf(context).filter((n) => n.actorId && actors.has(n.actorId)).map((n) => n.id);
+        },
+      },
+    },
   } as never);
 
   // ---- handlers -------------------------------------------------------------
@@ -170,6 +201,33 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const docId = docOf(payload);
     if (!docId || !payload?.nodeId || !payload.position) return;
     await moveNode(core.mcl, core.locatorOf(docId), payload.nodeId, payload.position);
+  });
+
+  // Node tap: the actors of the tapped nodes become the selection, so the
+  // shared properties panel edits them. Empty canvas clears it.
+  ctx.registerHandler<Payload>("scflow/graph.select", ({ payload }) => {
+    const docId = docOf(payload);
+    const ids = payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []);
+    const byNode = new Map((docId ? cache.get(docId) ?? [] : []).map((n) => [n.id, n.actorId]));
+    const actorIds = ids.map((id) => byNode.get(id)).filter((a): a is string => !!a);
+    ctx.selection.set(
+      payload as never,
+      docId && actorIds.length ? { kind: ACTOR_SELECTION, ids: actorIds, context: { docId, schema: "actor" } } : null,
+    );
+  });
+
+  ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => {
+    const docId = docOf(payload);
+    const ids = payload?.edgeIds ?? (payload?.edgeId ? [payload.edgeId] : []);
+    ctx.selection.set(payload as never, docId && ids.length ? { kind: EDGE_SELECTION, ids, context: { docId } } : null);
+  });
+
+  ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.source || !payload.target) return;
+    const locator = core.locatorOf(docId);
+    const graphId = await findGraph(core.mcl, locator);
+    if (graphId) await createEdge(core.mcl, locator, graphId, payload.source, payload.target);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.remove", async ({ payload }) => {
