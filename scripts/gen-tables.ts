@@ -70,6 +70,11 @@ const BUILTIN_VALUE_TYPES: Record<string, string> = {
 
 /** Maps a core property type to a shell column `{ type, config? }`, following `extends` chains. */
 function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<string>): Json | null {
+  // Graph appearance stays ordinary MCL data; reuse the shell's Notes editors.
+  if (prop.__extension === "graph_node_style") {
+    if (prop.name === "color") return { type: "color" };
+    if (prop.name === "icon") return { type: "icon", config: { allowEmpty: false } };
+  }
   let t = String(prop.type ?? "string");
   if (prop.is_array || prop.is_set) {
     // Enum sets (and enum lists, for now) -> checkbox set editor.

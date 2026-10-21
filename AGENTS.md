@@ -69,3 +69,4 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Its graph_node_style is a native actor_type extension: query/edit flat style fields on actor_type, never address the extension directly; core owns its lifecycle.
 - Unlaned layout uses Dagre and persists via `ctx.graphs.applyPositions` / `positionsEvent`; framework layout only handles lanes.
+- The generator maps graph_node_style color/icon to shared shell pickers; shape stays enum, matching Notes without changing MCL storage.

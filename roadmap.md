@@ -11,3 +11,4 @@
 - [x] Native graph_node_style extension, actor_type style columns and generated property fields; table creation/edit and styled type-to-graph drop verified, shared styles tested across graphs
 - [ ] Property-panel selection/edit and undo remain unverified: form remains empty in the browser check; table edit/undo works
 - [ ] Existing saved-document extension upgrades and legacy style migration need upstream lifecycle support and migration coverage
+- [x] Use Notes-style color, icon, and shape value editors for actor-type appearance — browser verified creation/readback and type-to-graph drop with color, truck icon, ellipse shape and label above
