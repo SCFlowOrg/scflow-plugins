@@ -123,14 +123,13 @@ schemas:
         inverse_is_array: true
 
   # Shared look of the nodes of every actor of one actor type. One style per
-  # type; meant to become an extension of actor_type once core supports it.
+  # type; core creates and owns the extension alongside each actor_type.
   - name: graph_node_style
     description: Shared look of graph nodes for the actors of one actor type
     properties:
       - name: actor_type
         type: actor_type
-        mandatory: true
-        inverse_name: node_style
+        extension: true
       - name: color
         type: string
         default_value: "#3b82f6"

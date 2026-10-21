@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, createActorsFromTypes, ensureGraph, ensureNodeStyle, moveNode, placeActors, projectNodes, removeNodes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, createActorsFromTypes, ensureGraph, moveNode, placeActors, projectNodes, removeNodes } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -56,18 +56,27 @@ describe("scflow-graph-core", () => {
     expect(a.display_name).toMatchObject({ en: "Plant", fr: "Usine" });
     expect((await projectNodes(mcl, locator, g, "fr"))[0]).toMatchObject({ actorId, label: "Usine", x: 30, y: 40 });
   });
-  test("a node takes the style of its actor's type, one style per type", async () => {
+  test("actor type extension defaults and updates are shared by nodes in every graph", async () => {
     const { mcl, locator, actorId } = await withActor();
     const g = await ensureGraph(mcl, locator);
     await placeActors(mcl, locator, g, [actorId], { x: 0, y: 0 });
-    expect((await projectNodes(mcl, locator, g, "en"))[0]!.style.shape).toBe("round-rectangle");
+    expect((await projectNodes(mcl, locator, g, "en"))[0]?.style.shape).toBe("round-rectangle");
     const [actor] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
     const typeId = typeof actor.type === "string" ? actor.type : actor.type.id;
-    const s1 = await ensureNodeStyle(mcl, locator, typeId);
-    expect(await ensureNodeStyle(mcl, locator, typeId)).toBe(s1);
-    await run(mcl, locator, { kind: "update", schema: "graph_node_style", filters: { id: s1 }, input: { color: "#ff0000", shape: "ellipse" } });
+    const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
+    expect(type).toMatchObject({ color: "#3b82f6", icon: "factory", icon_variant: "outline", shape: "round-rectangle", label_position: "inside" });
+    const [otherGraph] = await run(mcl, locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "Information" } } });
+    await placeActors(mcl, locator, otherGraph.id, [actorId], { x: 10, y: 20 });
+    await run(mcl, locator, { kind: "update", schema: "actor_type", filters: { id: typeId }, input: { color: "#ff0000", shape: "ellipse", icon: "truck", icon_variant: "silhouette", label_position: "above" } });
     const [n] = await projectNodes(mcl, locator, g, "en");
-    expect(n!.style.color).toBe("#ff0000");
-    expect(n!.style.shape).toBe("ellipse");
+    expect(n?.style).toMatchObject({ color: "#ff0000", shape: "ellipse", icon: "truck", iconVariant: "silhouette", labelPosition: "above" });
+    expect((await projectNodes(mcl, locator, otherGraph.id, "en"))[0]?.style).toEqual(n?.style);
+  });
+
+  test("style properties can be supplied when creating an actor type; extensions cannot be created independently", async () => {
+    const { mcl, locator } = await createTestDocument(ALL as never);
+    const [type] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Warehouse" }, domains: ["physical"], shape: "hexagon", color: "#008800" } });
+    expect(type).toMatchObject({ shape: "hexagon", color: "#008800" });
+    await expect(run(mcl, locator, { kind: "create", schema: "graph_node_style", input: { actor_type: type.id } })).rejects.toMatchObject({ code: "extension_not_addressable" });
   });
 });

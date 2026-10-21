@@ -14,6 +14,7 @@
  */
 import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
 import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { effectiveSchemas } from "../../../scripts/schema-properties";
 
 type Runtime = ReturnType<typeof createCoreRuntime>;
 type Row = Record<string, unknown>;
@@ -27,6 +28,7 @@ interface Selection {
 interface SchemaDef {
   name: string;
   singleton?: boolean;
+  extends?: string;
   properties?: Row[];
 }
 
@@ -49,6 +51,7 @@ export function registerProperties(
   /** pluginId -> singleton schema names (from registerSchemas). */
   const singletonsByPlugin = new Map<string, string[]>();
   const schemaDefs = new Map<string, SchemaDef>();
+  const authoredDefs = new Map<string, SchemaDef>();
   const scalarExtends = new Map<string, string>();
   const scalarEnums = new Map<string, string[]>();
   let selection: Selection | null = null;
@@ -130,12 +133,17 @@ export function registerProperties(
     for (const s of schemas) {
       const name = String(s.name ?? "");
       if (!name) continue;
-      schemaDefs.set(name, s);
+      authoredDefs.set(name, s);
+      if (s.properties?.some((p) => p.extension === true)) continue;
       if (s.singleton === true) singles.push(name);
       defineFor(name, s.singleton === true);
       registerPropertyHandler(name, s.singleton === true);
     }
     singletonsByPlugin.set(pluginId, singles);
+    schemaDefs.clear();
+    for (const s of effectiveSchemas([...authoredDefs.values()])) {
+      if (!s.properties?.some((p) => p.extension === true)) schemaDefs.set(s.name, s);
+    }
     void refresh();
   }
 
@@ -184,11 +192,12 @@ export function registerProperties(
     }
   }
 
-  type SelectPayload = { rowId?: string; id?: string; schema?: string; context?: Row & { params?: Row } };
+  type SelectPayload = { docId?: string; viewKey?: string; rowId?: string; id?: string; schema?: string; context?: Row & { params?: Row } };
   ctx.registerHandler<SelectPayload>("core-plugin/row.select", ({ payload }) => {
     const c = payload?.context ?? {};
-    const docId = [c.params?.docId, c.docId, activeDocId()].find((d) => typeof d === "string" && runtime.isOpen(d)) as string | undefined;
-    const schema = payload?.schema ?? (typeof c.viewId === "string" ? c.viewId : undefined);
+    const docId = [payload?.docId, c.params?.docId, c.docId, activeDocId()].find((d) => typeof d === "string" && runtime.isOpen(d)) as string | undefined;
+    const viewSchema = typeof c.viewId === "string" ? c.viewId.split(":").pop() : undefined;
+    const schema = payload?.schema ?? payload?.viewKey?.split(":")[0] ?? (viewSchema && schemaDefs.has(viewSchema) ? viewSchema : undefined);
     const id = payload?.rowId ?? payload?.id;
     selection = docId && schema && id ? { docId, schema, id } : null;
     notify();

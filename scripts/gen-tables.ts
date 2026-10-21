@@ -7,7 +7,7 @@
  * instance, other schemas to the row selected in their table. Singletons get
  * no table view.
  *
- * Usage: bun run gen:tables <plugin> [--document <docType>]
+ * Usage: bun run gen:tables <plugin> [--document <docType>] [--include <schemas-file>]
  *
  * Non-destructive merge: existing views/columns keep their manual settings
  * (width, order, title, editable...); only missing keys are added. Columns
@@ -16,6 +16,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as yaml from "js-yaml";
+import { effectiveSchemas } from "./schema-properties";
 
 type Json = Record<string, any>;
 
@@ -123,9 +124,21 @@ function mergeMissing(target: Json, source: Json): Json {
 }
 
 const model = loadSchemas();
-const schemas: Json[] = model.schemas ?? [];
-const scalars = new Map<string, Json>((model.scalar_types ?? []).map((s: Json) => [s.name, s]));
-const schemaNames = new Set(schemas.map((s) => s.name));
+const included: Json[] = [];
+for (let i = 0; i < rest.length; i++) {
+  if (rest[i] !== "--include") continue;
+  const path = rest[i + 1];
+  if (!path) throw new Error("--include requires a schemas file");
+  const text = readFileSync(join(root, path), "utf8");
+  included.push((path.endsWith(".json") ? JSON.parse(text) : yaml.load(text)) as Json);
+  i += 1;
+}
+// Additional packages enrich primary tables, but do not introduce extra views.
+const all = effectiveSchemas([...(model.schemas ?? []), ...included.flatMap((pkg) => pkg.schemas ?? [])]);
+const primaryNames = new Set((model.schemas ?? []).map((s: Json) => s.name));
+const schemas: Json[] = all.filter((s) => primaryNames.has(s.name));
+const scalars = new Map<string, Json>([...(model.scalar_types ?? []), ...included.flatMap((pkg) => pkg.scalar_types ?? [])].map((s: Json) => [s.name, s]));
+const schemaNames = new Set(all.filter((s) => !s.properties?.some((p) => p.extension === true)).map((s) => s.name));
 
 const ui: Json = existsSync(uiPath) ? JSON.parse(readFileSync(uiPath, "utf8")) : { version: 1 };
 ui.views ??= [];
@@ -136,7 +149,7 @@ ui.messages.fr ??= {};
 
 const report: string[] = [];
 for (const schema of schemas) {
-  if (!schema.is_root || schema.embedded || schema.ui_access === "hidden") continue;
+  if (!schema.is_root || schema.embedded || schema.ui_access === "hidden" || schema.properties?.some((p: Json) => p.extension === true)) continue;
   const singleton = schema.singleton === true;
   const readOnly = schema.ui_access === "read_only";
   const name: string = schema.name;
