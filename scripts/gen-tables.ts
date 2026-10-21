@@ -153,7 +153,10 @@ for (const schema of schemas) {
       key: prop.name,
       ...ct,
       title: titleKey,
-      editable: !readOnly && prop.ui_access !== "read_only" && !prop.constant,
+      // `constant` properties are set at creation: editable in the table's input row
+      // (MCL refuses later changes), read-only in the properties panel.
+      editable: !readOnly && prop.ui_access !== "read_only",
+      ...(prop.constant ? { constant: true } : {}),
       order,
     });
     order += 10;
@@ -203,7 +206,8 @@ for (const schema of schemas) {
     report.push(`~ view ${name}`);
   }
   view.config.columns ??= [];
-  for (const col of columns) {
+  for (const full of columns) {
+    const { constant, ...col } = full;
     const existing = view.config.columns.find((c: Json) => c.key === col.key);
     if (!existing) {
       view.config.columns.push(col);
@@ -214,6 +218,7 @@ for (const schema of schemas) {
       if (col.config) existing.config = col.config;
       else delete existing.config;
       delete existing.options;
+      if (constant) existing.editable = col.editable;
       mergeMissing(existing, col);
     }
   }
@@ -231,7 +236,7 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
   const fields = columns.map((c) => {
     const f: Json = { key: c.key, type: c.type, label: c.title, order: c.order };
     if (c.config) f.config = c.config;
-    if (readOnly || !c.editable) f.readonly = true;
+    if (readOnly || !c.editable || c.constant) f.readonly = true;
     return f;
   });
   const generated: Json = {
