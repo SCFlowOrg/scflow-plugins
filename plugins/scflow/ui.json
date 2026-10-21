@@ -251,17 +251,20 @@
           },
           {
             "key": "color",
-            "type": "text",
+            "type": "color",
             "title": "actor_type.color",
             "editable": true,
             "order": 40
           },
           {
             "key": "icon",
-            "type": "text",
+            "type": "icon",
             "title": "actor_type.icon",
             "editable": true,
-            "order": 50
+            "order": 50,
+            "config": {
+              "allowEmpty": false
+            }
           },
           {
             "key": "icon_variant",
@@ -862,15 +865,18 @@
           },
           {
             "key": "color",
-            "type": "text",
+            "type": "color",
             "label": "actor_type.color",
             "order": 40
           },
           {
             "key": "icon",
-            "type": "text",
+            "type": "icon",
             "label": "actor_type.icon",
-            "order": 50
+            "order": 50,
+            "config": {
+              "allowEmpty": false
+            }
           },
           {
             "key": "icon_variant",
