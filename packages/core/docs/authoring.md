@@ -146,6 +146,7 @@ single-valued.
 | --- | --- |
 | `mandatory` | The relation cannot be null |
 | `owner` | The target owns this instance |
+| `extension` | The declaring schema extends the target, see [Extensions](#extensions); implies `mandatory` and `owner` |
 | `inverse_name` | Generates the inverse relation on the target schema |
 | `inverse_is_array` | The inverse relation holds several instances |
 
@@ -154,6 +155,52 @@ The only way to reach several instances is an inverse relation with
 relation to each side. An inverse relation is read, filtered and written like a
 declared one, and is never stored. The target of an inverse relation may be a
 schema created by the same command, before or after the declaring schema.
+
+### Extensions
+
+A relation declared `extension` makes its schema an *extension* of the relation's
+target: the properties of the extension are seen as properties of the target, in
+the schema of the target and in every command on it.
+
+```js
+{ name: "task", shared_by_name: true, properties: [{ name: "name", type: "identifier" }, { name: "title", type: "string" }] }
+{
+  name: "task_billing",
+  properties: [
+    { name: "task", type: "task", extension: true },
+    { name: "rate", type: "integer", default_value: 10 },
+  ],
+}
+```
+
+A task now has a `rate`: `create` takes it, `query` returns it, a filter and
+`result.properties` name it, and `update` changes it. Several extensions of the
+same target add their properties side by side.
+
+- `extension` implies `mandatory` and `owner`: the instance of the target owns its
+  instance of the extension, which is created with it, from the defaults and the
+  values of the `input`, and deleted with it. The instance of the extension is
+  stored under the extension schema, with the key of the instance it extends, and
+  is never reported in `cascade-deleted`.
+- An extension has one `extension` relation and no other `owner`. It has no `name`
+  and no key of its own, and is not `shared_by_name`, `embedded` or `is_root`.
+  Every other property is a relation that is not `mandatory`, an array, a map, or a
+  scalar with a `default_value`; none carries `inverse_name`, `owns` or `owner`.
+  The `extension` relation takes no `is_array` and no `inverse_*`.
+- The schema of the target, and every schema extending it, lists the properties of
+  its extensions, each tagged by the internal constraint `__extension`. A property
+  of an extension named like a property of the target, of a schema extending it or
+  of another extension of it, in either order of creation, fails with
+  `constraint_violation`.
+- An extension schema cannot be extended and no relation can target it; a command
+  whose `schema` is an extension schema fails with `extension_not_addressable`.
+- Adding an extension to a populated dataset is a compatible upgrade: the instances
+  that exist get their extension instance, from the defaults (see
+  [model-upgrade.md](model-upgrade.md)).
+
+Every breach of a rule on the extension schema is a `constraint_violation` raised
+when the schema is created or updated, except an unknown target, which is
+`unknown_extends_target`.
 
 ## Placeholders
 

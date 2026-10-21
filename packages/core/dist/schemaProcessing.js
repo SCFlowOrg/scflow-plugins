@@ -2,6 +2,7 @@ import { BUILTIN_SCALAR_TYPES, META_SCHEMAS, baseScalarDefault, baseScalarNull, 
 import { validateUiAccessConstraints } from "./uiAccess.js";
 import { parseMapType } from "./mapTypes.js";
 import { modelError } from "./errors.js";
+import { validateExtensionSchema } from "./extensions.js";
 /**
  * Turning an authored (sugared) schema / property / scalar_type description into
  * its normalized form, per document_part-feature-schema_processing.md.
@@ -106,6 +107,11 @@ export function processPropertyDescription(raw, inherited) {
     // a set is an array: the processed property carries both, so `min_length`, `max_length` and every reader of `is_array` apply unchanged
     if (constraints.is_set === true)
         constraints.is_array = true;
+    // an extension relation is mandatory and owner: the extended instance owns its extension instance
+    if (constraints.extension === true) {
+        constraints.mandatory = true;
+        constraints.owner = true;
+    }
     return {
         name: obj.name,
         type,
@@ -150,13 +156,20 @@ export function processSchemaDescription(raw, ctx) {
             throw modelError("unknown_extends_target", `schema "${obj.name}" extends unknown schema "${extendsName}"`);
         }
         checkExtendsCycle(obj.name, parent, ctx.resolveSchema);
+        if (parent.properties.some((p) => p.constraints.extension === true)) {
+            throw modelError("constraint_violation", `schema "${obj.name}" extends "${parent.name}", an extension schema — an extension schema cannot be extended`);
+        }
     }
     const inherited = new Map((parent?.properties ?? []).map((p) => [p.name, p]));
     const ownPropertiesRaw = Array.isArray(obj.properties) ? obj.properties : [];
     const seen = new Set();
     const ownProperties = ownPropertiesRaw.map((p) => {
         const declaredName = p !== null && typeof p === "object" && !Array.isArray(p) ? p.name : undefined;
-        const normalized = processPropertyDescription(p, typeof declaredName === "string" ? inherited.get(declaredName) : undefined);
+        const overridden = typeof declaredName === "string" ? inherited.get(declaredName) : undefined;
+        if (typeof overridden?.constraints.__extension === "string") {
+            throw modelError("constraint_violation", `schema "${obj.name}" declares "${overridden.name}", a property of the extension "${overridden.constraints.__extension}" of its parent "${parent?.name}"`);
+        }
+        const normalized = processPropertyDescription(p, overridden);
         if (seen.has(normalized.name)) {
             throw modelError("duplicate_property_name", `schema "${obj.name}" declares "${normalized.name}" twice`);
         }
@@ -184,6 +197,7 @@ export function processSchemaDescription(raw, ctx) {
     validateObservableConstraint(obj.name, constraints);
     validateObservablePropertyConstraints(obj.name, properties, constraints, ctx);
     validateUiAccessConstraints(obj.name, properties, constraints);
+    validateExtensionSchema(obj.name, properties, constraints, ctx);
     return {
         name: obj.name,
         description: typeof obj.description === "string" ? obj.description : "",

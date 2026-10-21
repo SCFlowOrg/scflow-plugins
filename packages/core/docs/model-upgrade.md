@@ -33,6 +33,11 @@ Rules:
 - `upgradeDataset` of an incompatible change fails with `incompatible_upgrade` and
   changes nothing. The host may migrate the data itself, then bump
   `model_major_version`.
+- Adding an extension schema (see [authoring.md](authoring.md), Extensions) is
+  compatible: `upgradeDataset` creates, for each stored instance of the schema it
+  extends and of the schemas extending that one, its extension instance from the
+  defaults, and bumps `data_minor_version`. The properties an extension adds are
+  not stored on the extended instances, so they are never backfilled there.
 - A scalar type is created and never updated or deleted.
 - The schemas of one `create` command may reference each other through
   `inverse_name`, in any order, and a schema may reference itself. A target found

@@ -1,4 +1,6 @@
 import { modelError } from "./errors.js";
+import { mergeExtensionValues } from "./extensionData.js";
+import { extensionNamesOf } from "./extensions.js";
 import { findProperty, isEmbedded } from "./schema.js";
 import { derivePropertyRoles, resolveType } from "./schemaProcessing.js";
 /**
@@ -115,7 +117,9 @@ async function getPathValue(instance, schema, path, ctx) {
         if (Array.isArray(value) || value === null)
             return null; // multi-valued/absent — not traversable further here
         const target = await ctx.impl.getInstance(ctx.rest, resolved.schema.name, value, derivePropertyRoles(resolved.schema));
-        current = target;
+        // the target's extension values live in other instances: read in, on a copy, so the path reaches them like its own properties
+        const reachesExtensions = target !== null && typeof target === "object" && !Array.isArray(target) && extensionNamesOf(resolved.schema).length > 0;
+        current = reachesExtensions ? await mergeExtensionValues(ctx.impl, ctx.rest, ctx, resolved.schema, value, { ...target }) : target;
         currentSchema = resolved.schema;
     }
     return current;

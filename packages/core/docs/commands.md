@@ -38,6 +38,11 @@ The error codes of a failing command are documented on `ErrorCode`.
 - **delete** removes the matched instances and everything they own. A relation
   pointing at a removed instance is cleared on the other side.
 - `update` and `delete` without `filters` act on every instance of the schema.
+- The properties of the **extensions** of a schema (see [authoring.md](authoring.md),
+  Extensions) are properties of that schema in every kind: `query` returns them,
+  filters, including a path across a relation, and `result.properties` name them,
+  and `create` and `update` take them. A command whose `schema` is an extension
+  schema fails with `extension_not_addressable`.
 
 ### Result
 

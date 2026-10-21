@@ -31,7 +31,8 @@ export declare const ErrorCode: {
      * for a constraint value a schema or property description cannot take (such
      * as a `ui_access` outside its three levels), for `create` and `delete` on
      * `dataset`, and for a text or map operation used where it does not apply, and
-     * for a map whose key, value or entry count breaks its type or constraints.
+     * for a map whose key, value or entry count breaks its type or constraints, and
+     * for a schema that breaks the rules of an `extension` relation (see `docs/authoring.md`, *Extensions*).
      */
     readonly constraint_violation: "constraint_violation";
     /**
@@ -59,6 +60,8 @@ export declare const ErrorCode: {
     readonly invalid_map_operation: "invalid_map_operation";
     /** A relation value is not the key of an instance of the relation's schema or of a schema extending it. */
     readonly unknown_relation_target: "unknown_relation_target";
+    /** `schema` of a command names an extension schema, whose instances are reached only through the schema it extends. */
+    readonly extension_not_addressable: "extension_not_addressable";
     /** A `schema` or `scalar_type` command runs against a locator that is not an upgrade locator. */
     readonly not_upgrade_locator: "not_upgrade_locator";
     /** A data command runs against an upgrade locator. */

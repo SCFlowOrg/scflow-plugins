@@ -2,6 +2,8 @@ import * as YAML from "js-yaml";
 import { assertDistinct, computePropertyValue, resolveCommandForm, runCommand as runCommandEngine, validateMapValue, validateScalarValue } from "./command.js";
 import { META_SCHEMAS } from "./builtins.js";
 import { modelError } from "./errors.js";
+import { isOwnProperty } from "./extensions.js";
+import { ensureExtensionInstances } from "./extensionUpgrade.js";
 import { computeModelDiff, clone as cloneUpgrade, getUpgradeMarker, isModelSchema, setUpgradeMarker, setUpgradeSnapshot, } from "./modelUpgrade.js";
 import { loadResolvers } from "./resolvers.js";
 import { isEmbedded, keyPropertyName } from "./schema.js";
@@ -184,7 +186,7 @@ function reconcileInstanceAgainstSchema(schema, instance, ctx, datasetValue, loc
         touched = true;
     }
     for (const [name, prop] of props) {
-        if (prop.constraints.__generated === true)
+        if (prop.constraints.__generated === true || !isOwnProperty(prop))
             continue;
         const hasProvided = Object.prototype.hasOwnProperty.call(instance, name) && instance[name] !== undefined;
         let resolved;
@@ -627,8 +629,9 @@ function widensRelation(oldType, newType, ctx) {
  * it needs no upgrade.
  */
 function classifySchemaInstances(oldSchema, newSchema, instances, ctx) {
-    const oldProps = new Map(oldSchema.properties.map((p) => [p.name, p]));
-    const newProps = new Map(newSchema.properties.map((p) => [p.name, p]));
+    // the properties an extension adds are stored in the instance of the extension, not in these instances
+    const oldProps = new Map(oldSchema.properties.filter(isOwnProperty).map((p) => [p.name, p]));
+    const newProps = new Map(newSchema.properties.filter(isOwnProperty).map((p) => [p.name, p]));
     const added = [...newProps.keys()].filter((n) => !oldProps.has(n));
     const removed = [...oldProps.keys()].filter((n) => !newProps.has(n));
     const common = [...newProps.keys()].filter((n) => oldProps.has(n) && JSON.stringify(oldProps.get(n)) !== JSON.stringify(newProps.get(n)));
@@ -766,8 +769,8 @@ export async function checkUpgrade(locator, upgradeLocator) {
     return { autoUpdate, modifiedSchema, lostSchema };
 }
 function backfillInstance(oldSchema, newSchema, instance, ctx, datasetValue) {
-    const oldProps = new Set(oldSchema.properties.map((p) => p.name));
-    const newProps = new Map(newSchema.properties.map((p) => [p.name, p]));
+    const oldProps = new Set(oldSchema.properties.filter(isOwnProperty).map((p) => p.name));
+    const newProps = new Map(newSchema.properties.filter(isOwnProperty).map((p) => [p.name, p]));
     const added = [...newProps.keys()].filter((n) => !oldProps.has(n));
     const removed = [...oldProps].filter((n) => !newProps.has(n));
     if (added.length === 0 && removed.length === 0)
@@ -852,10 +855,12 @@ export async function upgradeDataset(locator, upgradeLocator) {
     // Cascade-deleted entries (extending a modified/deleted schema) are only
     // ever "considered as deleted" for reporting — their own stored definition
     // didn't change, so nothing is written back for them here.
+    // an extension added to a populated dataset lacks an instance for each instance it extends
+    const createdExtensions = await ensureExtensionInstances(impl, rest, upgradeResolvers, datasetValue);
     const patch = { updated_at: new Date().toISOString() };
     const info = (await impl.getDataset(rest));
     patch.model_minor_version = (typeof info.model_minor_version === "number" ? info.model_minor_version : 0) + 1;
-    if (after.length > 0) {
+    if (after.length > 0 || createdExtensions > 0) {
         patch.data_minor_version = (typeof info.data_minor_version === "number" ? info.data_minor_version : 0) + 1;
     }
     await impl.updateDataset(rest, patch);

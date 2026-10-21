@@ -1,4 +1,6 @@
 import { modelError } from "./errors.js";
+import { deleteExtensionInstances, mergeExtensionValues, writeExtensionInstances } from "./extensionData.js";
+import { extensionRelationOf } from "./extensions.js";
 import { resolveCreateId } from "./ids.js";
 import { checkFilter, checkFilterOnCandidates, matchFilter } from "./filter.js";
 import { isModelSchema, getUpgradeMarker, runSchemaCommand } from "./modelUpgrade.js";
@@ -573,6 +575,13 @@ async function liveInverseKeys(impl, rest, resolvers, declaringSchema, prop, tar
  */
 async function resolveVirtualProperties(impl, rest, resolvers, schema, instance, cache) {
     const key = keyOf(schema, instance);
+    // the values the extensions of the schema hold for this instance are read in, so every reader sees them as its own
+    await mergeExtensionValues(impl, rest, resolvers.ctx, schema, key, instance);
+    return resolveInverseRelations(impl, rest, resolvers, schema, instance, cache);
+}
+/** The generated (inverse) relations of `instance`, computed by a live join. */
+async function resolveInverseRelations(impl, rest, resolvers, schema, instance, cache) {
+    const key = keyOf(schema, instance);
     for (const prop of schema.properties) {
         if (prop.constraints.__generated !== true)
             continue;
@@ -593,7 +602,7 @@ async function resolveVirtualProperties(impl, rest, resolvers, schema, instance,
 function withoutVirtualRelations(schema, instance) {
     const stripped = { ...instance };
     for (const prop of schema.properties) {
-        if (prop.constraints.__generated === true) {
+        if (prop.constraints.__generated === true || prop.constraints.__extension !== undefined) {
             delete stripped[prop.name];
         }
     }
@@ -718,7 +727,8 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
     // `owns` relation declared on `schema` itself, already handled above.
     for (const [, targetSchema] of resolvers.schemas) {
         for (const ownerProp of ownerProperties(targetSchema)) {
-            if (ownerProp.type !== schema.name || ownerProp.constraints.__generated === true)
+            // an extension relation is not scanned: the extension instance is deleted with its key below, and is no cascade-deleted instance to report
+            if (ownerProp.type !== schema.name || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
                 continue;
             const candidates = await impl.listInstances(rest, targetSchema.name, derivePropertyRoles(targetSchema));
             for (const candidate of candidates) {
@@ -730,6 +740,7 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
             }
         }
     }
+    await deleteExtensionInstances(impl, rest, resolvers.ctx, schema, key);
     await impl.deleteInstance(rest, schema.name, key);
 }
 /**
@@ -936,6 +947,9 @@ export async function runCommand(impl, rest, command, resolvers) {
     const schema = resolvers.schemas.get(command.schema);
     if (!schema)
         throw modelError("unknown_schema", `unknown schema "${command.schema}"`);
+    if (extensionRelationOf(schema)) {
+        throw modelError("extension_not_addressable", `"${command.schema}" is an extension schema — its instances are reached through "${extensionRelationOf(schema)?.type}"`);
+    }
     // `input` is typed as an array (types.ts), but nothing enforced that at the
     // MCP boundary or here — a caller passing a bare object reached create's
     // for-of or update's indexing and failed in kind-specific, sometimes
@@ -1110,6 +1124,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 // never stored — stripped before this instance ever reaches
                 // putInstance's `instance` argument.
                 await impl.putInstance(rest, schema.name, key, withoutVirtualRelations(schema, instance), roles);
+                await writeExtensionInstances(impl, rest, resolvers.ctx, schema, key, instance);
                 for (const prop of schema.properties) {
                     if (typeof prop.constraints.inverse_name === "string") {
                         const isArray = prop.constraints.is_array === true;
@@ -1232,6 +1247,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 // never stored — stripped before this instance ever reaches
                 // putInstance's `instance` argument.
                 await impl.putInstance(rest, instSchema.name, key, withoutVirtualRelations(instSchema, updated), instRoles);
+                await writeExtensionInstances(impl, rest, resolvers.ctx, instSchema, key, updated);
                 for (const { prop, oldValue } of relationChanges) {
                     await propagateInverseChange(impl, rest, resolvers, instSchema, key, prop, oldValue, updated[prop.name], acc, cache);
                 }

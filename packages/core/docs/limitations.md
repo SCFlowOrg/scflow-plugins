@@ -27,6 +27,11 @@
   has the `dataset`, `schemas`, `scalar_types` and `data` shape of `dumpDataset`; it
   does not run schema processing or instance validation again over the dumped
   entities.
+- **An extension instance is stored apart.** The instances of an extension schema
+  are stored under its name, so a persistent format lists them, a dump holds them
+  and a transaction delta records them; a command never returns them. An instance
+  written outside the engine with no extension instance reads without the
+  properties of its extensions: only an upgrade creates the missing ones.
 - **A model upgrade is classified conservatively.** A property whose `type` or
   array-ness changes is incompatible outright, even when every stored value would
   still fit, as in a relation retargeted so that every existing reference still
