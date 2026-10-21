@@ -701,6 +701,8 @@ export interface GraphProps {
 	edges: GraphEdge[];
 	lanes?: GraphLane[] | undefined;
 	selectedId?: string | null | undefined;
+	/** Several selected nodes or edges; wins over `selectedId`. */
+	selectedIds?: readonly string[] | undefined;
 	readonly?: boolean | undefined;
 	emptyText?: string | undefined;
 	className?: string | undefined;
@@ -756,9 +758,13 @@ export interface GraphProps {
 	onEdgeRouteChange?: ((edgeId: string, route: {
 		taxiTurn: number;
 	}) => void) | undefined;
-	onSelect?: ((id: string | null) => void) | undefined;
+	/**
+	 * Node tap (null = empty canvas). `ids` is the whole node selection after
+	 * Ctrl/Cmd-tap (toggle) or a Shift-drag box on the canvas.
+	 */
+	onSelect?: ((id: string | null, ids?: string[]) => void) | undefined;
 	/** Tap on an edge that has an id; without it edges are not selectable. */
-	onEdgeSelect?: ((edgeId: string) => void) | undefined;
+	onEdgeSelect?: ((edgeId: string, edgeIds?: string[]) => void) | undefined;
 	/** Shell internal: receives a reader of the rendered nodes (positions and sizes). */
 	renderedNodesRef?: {
 		current: (() => Array<{
@@ -786,6 +792,8 @@ export interface GraphDefinition {
 	edges: ValueSource<GraphEdge[]>;
 	lanes?: ValueSource<GraphLane[]> | undefined;
 	selectedId?: ValueSource<string | null | undefined> | undefined;
+	/** Several selected nodes / edges; wins over `selectedId`. */
+	selectedIds?: ValueSource<readonly string[] | null | undefined> | undefined;
 	/** Counter source: each change fits the whole graph. */
 	fitRequest?: ValueSource<number> | undefined;
 	readonly?: boolean | undefined;
@@ -829,6 +837,8 @@ export interface FormField<C = unknown> {
 	config?: C | undefined;
 	/** Shown, never edited. */
 	readonly?: boolean | undefined;
+	/** Editable when several records are selected (default true). */
+	multi?: boolean | undefined;
 	order?: number | undefined;
 }
 export interface FormProps {
@@ -855,6 +865,29 @@ export interface FormDefinition {
 	commitOn?: "enter" | "change" | undefined;
 	emptyText?: string | undefined;
 	className?: string | undefined;
+}
+/**
+ * A form contributed to the shell's properties panel for one selection kind.
+ * Several plugins may contribute to the same kind: each form is a section.
+ *
+ * `values` is evaluated with `{ selection: { kind, ids, context }, ...context }`
+ * and returns one record per selected id (an array), or a single record.
+ * A validation emits `event` with `{ key, value, ids, kind, context, ...context }`.
+ */
+export interface PropertyFormDefinition {
+	id: string;
+	pluginId: string;
+	/** Selection kind, e.g. "notes-tsx:task". */
+	selection: string;
+	/** Section title (i18n key); the panel title uses the first section's. */
+	title?: string | undefined;
+	/** Section title (i18n key) when several items are selected. */
+	titleMany?: string | undefined;
+	fields: FormField[];
+	values: ValueSource<ReadonlyArray<Record<string, unknown> | null | undefined> | Record<string, unknown> | null | undefined>;
+	event?: string | undefined;
+	commitOn?: "enter" | "change" | undefined;
+	order?: number | undefined;
 }
 /** A reactive typed value rendered by the shell in a declarative surface. */
 export interface DeclarativeValueDefinition {
@@ -1007,6 +1040,14 @@ export interface TableProps {
 	onRowClick?: ((rowId: string) => void) | undefined;
 	/** Identifier of the current row: highlighted, like a selection. */
 	activeId?: string | null | undefined;
+	/** Several current rows (multi-selection); wins over `activeId`. */
+	activeIds?: readonly string[] | undefined;
+	/**
+	 * Multi-selection: a click reports the next set of rows (Ctrl/Cmd-click
+	 * toggles one, Shift-click extends a range, Ctrl+A takes every row).
+	 * When given it replaces `onRowClick`.
+	 */
+	onSelectionChange?: ((rowIds: string[], clickedId: string) => void) | undefined;
 	/**
 	 * Show the input row on top: the editable columns are filled there and the
 	 * `+` button reports the collected values. The table creates nothing itself.
@@ -1055,6 +1096,8 @@ export interface TableDefinition {
 	rows: ValueSource<TableRow[] | TableDataProvider> | ValueSource<TableRow[]>;
 	idKey?: string | undefined;
 	activeId?: ValueSource<string | null | undefined> | undefined;
+	/** Current rows of a multi-selection; wins over `activeId`. */
+	activeIds?: ValueSource<readonly string[] | null | undefined> | undefined;
 	creatable?: boolean | undefined;
 	deletable?: boolean | undefined;
 	emptyText?: string | undefined;
@@ -1065,7 +1108,10 @@ export interface TableDefinition {
 	deleteEvent?: string | undefined;
 	/** Emitted with `{ ...params, rowId, key, value, context }`. */
 	commitEvent?: string | undefined;
-	/** Emitted with `{ ...params, rowId, context }`. */
+	/**
+	 * Emitted with `{ ...params, rowId, rowIds, context }`: `rowId` is the
+	 * clicked row, `rowIds` the whole selection after Ctrl / Shift / Ctrl+A.
+	 */
 	selectEvent?: string | undefined;
 	/** Drag & drop / copy-paste of rows. */
 	transfer?: TransferConfig | undefined;
@@ -1221,6 +1267,33 @@ export interface GraphViewsApi {
 	/** Notified when providers change. */
 	subscribeProviders(listener: () => void): () => void;
 }
+interface Selection$1 {
+	/** Namespaced kind, e.g. "notes-tsx:task". */
+	kind: string;
+	ids: string[];
+	/** Owner data travelling with the selection (docId…), merged in commits. */
+	context?: Record<string, unknown> | undefined;
+}
+export interface SelectionApi {
+	/** Publish (or clear with null / empty ids) the selection of a scope. */
+	set(scope: string | ScopeLike, selection: Selection$1 | null): void;
+	get(scope: string | ScopeLike): Selection$1 | null;
+	/** Selection of the active work-area tab. */
+	current: Readable<Selection$1 | null>;
+	/** Every scope, e.g. to highlight a view's own selection. */
+	subscribe(listener: () => void): () => void;
+	/** Drop ids of a kind from every scope (deleted entities). */
+	prune(kind: string, ids: string[]): void;
+	/** Scope key of a view context or of an event payload carrying one. */
+	scopeOf(value: unknown): string;
+}
+/** A view context (`{ tabId }`) or an event payload carrying `context`. */
+export type ScopeLike = {
+	tabId?: unknown;
+	context?: {
+		tabId?: unknown;
+	} | undefined;
+};
 declare const LOG_LEVELS: readonly [
 	"off",
 	"error",
@@ -1518,6 +1591,11 @@ export interface UiManifestApi {
 	 * own file and the plugin restarts. `null` drops the preview.
 	 */
 	preview(pluginId: string, manifest: unknown | null): Promise<void>;
+	/**
+	 * Contribute a form to the shell's properties panel for one selection kind
+	 * (also declarable in ui.json as `propertyForms`). Returns its remover.
+	 */
+	registerPropertyForm(form: Omit<PropertyFormDefinition, "pluginId">): () => void;
 }
 /**
  * Where a plugin's resources live. Derived from its source:
@@ -1665,6 +1743,13 @@ export interface PluginContext {
 	 */
 	graphs: GraphViewsApi;
 	/**
+	 * Selections, one per work-area tab. Publish what the user selected in a
+	 * view (`set(payload, { kind, ids, context })`, the event payload of a
+	 * view gesture carries its tab); the properties panel shows the active
+	 * tab's selection with the forms registered for its kind.
+	 */
+	selection: SelectionApi;
+	/**
 	 * Render into a surface of the chrome. Returns a function that removes the
 	 * contribution again, so a plugin can show or hide a panel at runtime.
 	 */
@@ -1798,5 +1883,9 @@ export interface PluginRecord {
 	status: "active" | "disabled" | "error";
 	error?: string | undefined;
 }
+
+export {
+	Selection$1 as Selection,
+};
 
 export {};
