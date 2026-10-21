@@ -70,7 +70,9 @@
       "actor_type.domains": "Domains",
       "graph.view": "Graph",
       "graph.empty": "Drag actors from the actor table to place them here.",
-      "graph.default": "Graph"
+      "graph.default": "Graph",
+      "graph.fitAll": "Fit all",
+      "graph.layout": "Automatic layout"
     },
     "fr": {
       "name": "SCFLOW",
@@ -141,7 +143,9 @@
       "actor_type.domains": "Domains",
       "graph.view": "Graphe",
       "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
-      "graph.default": "Graphe"
+      "graph.default": "Graphe",
+      "graph.fitAll": "Tout afficher",
+      "graph.layout": "Disposition automatique"
     }
   },
   "views": [
@@ -569,6 +573,8 @@
           "ref": "graphEdges"
         },
         "emptyText": "graph.empty",
+        "fitRequest": { "ref": "graphFit" },
+        "positionsEvent": "scflow/graph.positions",
         "moveEvent": "scflow/graph.move",
         "removeEvent": "scflow/graph.remove",
         "transfer": {
@@ -581,6 +587,19 @@
     }
   ],
   "commands": [
+    {
+      "id": "graphFitAll",
+      "title": "graph.fitAll",
+      "event": "scflow/graph.fitAll",
+      "icon": "maximize"
+    },
+    {
+      "id": "graphLayout",
+      "title": "graph.layout",
+      "event": "scflow/graph.layout",
+      "payload": { "ref": "graphTarget" },
+      "icon": "sparkles"
+    },
     {
       "id": "new",
       "title": "command.new",
@@ -595,6 +614,18 @@
     }
   ],
   "placements": [
+    {
+      "commandId": "graphFitAll",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 10
+    },
+    {
+      "commandId": "graphLayout",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 20
+    },
     {
       "commandId": "new",
       "menu": "menu",

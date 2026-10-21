@@ -6,6 +6,7 @@
 import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { ensureGraph, findGraph, moveNode, placeActors, projectNodes, removeNodes, type GraphNodeView } from "scflow-graph-core";
+import { automaticLayout } from "scflow-graph-core/layout";
 
 export const ACTOR_KIND = "scflow/actor";
 
@@ -15,6 +16,9 @@ type Payload = Record<string, unknown> & {
   nodeId?: string;
   nodeIds?: string[];
   position?: { x: number; y: number };
+  tabId?: string;
+  params?: Record<string, unknown>;
+  nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
 };
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
@@ -28,6 +32,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
 
   // ---- cache of projected nodes, per document, refreshed on every change ----
   const cache = new Map<string, GraphNodeView[]>();
+  const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
   const refresh = async (docId: string) => {
@@ -55,6 +60,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   };
 
   ctx.ui.define({
+    payloads: { graphTarget: (context: unknown) => context },
+    values: {
+      graphFit: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          return docId ? fitRequests.get(docId) ?? 0 : 0;
+        },
+      },
+    },
     graphNodes: {
       graphNodes: {
         subscribe,
@@ -74,6 +89,33 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   } as never);
 
   // ---- handlers -------------------------------------------------------------
+  ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId) return;
+    fitRequests.set(docId, (fitRequests.get(docId) ?? 0) + 1);
+    listeners.forEach((listener) => listener());
+  });
+
+  ctx.registerHandler<Payload>("scflow/graph.layout", ({ payload }) => {
+    const view = ctx.graphs.snapshot({ tabId: payload?.tabId, params: payload?.params });
+    if (!view || view.viewId !== "scflow:graph") return;
+    ctx.graphs.applyPositions({ tabId: view.tabId }, automaticLayout(view.nodes, view.edges));
+  });
+
+  ctx.registerHandler<Payload>("scflow/graph.positions", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.nodePositions?.length) return;
+    const locator = core.locatorOf(docId);
+    const graphId = await findGraph(core.mcl, locator);
+    if (!graphId) return;
+    const ids = new Set((await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).map((node) => node.id));
+    for (const node of payload.nodePositions) {
+      if (ids.has(node.id)) await moveNode(core.mcl, locator, node.id, node.position);
+    }
+    fitRequests.set(docId, (fitRequests.get(docId) ?? 0) + 1);
+    await refresh(docId);
+  });
+
   ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.items?.length) return;
