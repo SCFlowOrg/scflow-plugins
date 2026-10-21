@@ -70,8 +70,8 @@ const BUILTIN_VALUE_TYPES: Record<string, string> = {
 /** Maps a core property type to a shell column `{ type, config? }`, following `extends` chains. */
 function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<string>): Json | null {
   let t = String(prop.type ?? "string");
-  if (prop.is_array) {
-    // Enum lists/sets -> checkbox set editor (enum arrays treated as sets until core has `is_set`).
+  if (prop.is_array || prop.is_set) {
+    // Enum sets (and enum lists, for now) -> checkbox set editor.
     const options = enumOptions(t, scalars);
     return options ? { type: "core-plugin:enum_set", config: { options } } : null;
   }

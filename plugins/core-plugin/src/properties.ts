@@ -166,7 +166,7 @@ export function registerProperties(
       const type = String(p.type ?? "");
       if (isLocalizedType(type) && typeof p.min_length === "number") out[String(p.name)] = { [SEED_LANGUAGE]: "" };
       // Required enum list/set: seed the first value so the new instance is valid.
-      if (p.is_array && typeof p.min_length === "number" && p.min_length > 0) {
+      if ((p.is_array || p.is_set) && typeof p.min_length === "number" && p.min_length > 0) {
         const values = enumOf(type);
         if (values?.length) out[String(p.name)] = values.slice(0, p.min_length);
       }
