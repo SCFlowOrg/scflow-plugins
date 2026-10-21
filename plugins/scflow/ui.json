@@ -168,7 +168,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "title": "actor_type.description",
             "editable": true,
             "order": 30
@@ -212,7 +212,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "title": "flow_type.description",
             "editable": true,
             "order": 30
@@ -283,7 +283,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "title": "item_type.description",
             "editable": true,
             "order": 30
@@ -354,7 +354,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "title": "actor.description",
             "editable": true,
             "order": 30
@@ -419,7 +419,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "title": "flow.description",
             "editable": true,
             "order": 30
@@ -493,7 +493,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "title": "item.description",
             "editable": true,
             "order": 30
@@ -566,7 +566,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "label": "flow_network.description",
             "order": 30
           }
@@ -600,7 +600,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "label": "actor_type.description",
             "order": 30
           }
@@ -634,7 +634,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "label": "flow_type.description",
             "order": 30
           },
@@ -694,7 +694,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "label": "item_type.description",
             "order": 30
           },
@@ -754,7 +754,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "label": "actor.description",
             "order": 30
           },
@@ -808,7 +808,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "label": "flow.description",
             "order": 30
           },
@@ -870,7 +870,7 @@
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "text",
             "label": "item.description",
             "order": 30
           },
