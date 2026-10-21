@@ -10,6 +10,7 @@ import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
 import { registerLocalizedTypes } from "./localized";
+import { registerEnumSetType } from "./enumSet";
 import { registerProperties, type SchemaInput } from "./properties";
 
 /**
@@ -64,6 +65,7 @@ const plugin: PluginDefinition = {
     ctx.ui.define({ tables: { tableRows: createTableRows(runtime) } });
     registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
     registerLocalizedTypes(ctx);
+    registerEnumSetType(ctx);
     const properties = registerProperties(ctx, runtime, docs.model);
 
     // Universal CRUD handlers for tables bound to "core-plugin:tableRows".
