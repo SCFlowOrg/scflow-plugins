@@ -64,7 +64,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
-- `scripts/gen-tables.ts` generates tables and property panels; singletons have no tables, `generated:false` entries stay untouched. For SCFLOW use `bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/schemas.yaml`; included schemas enrich existing targets without extra views.
+- `scripts/gen-tables.ts` generates tables and `propertyForms` (shared shell properties panel; singletons keep a rightPanel form); singletons have no tables, `generated:false` entries stay untouched. For SCFLOW use `bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/schemas.yaml`; included schemas enrich existing targets without extra views.
 - Subdirectories may have their own `AGENTS.md` (`plugins/map`, `plugins/core-plugin`): read it before changing files there.
 - core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Its graph_node_style is a native actor_type extension: query/edit flat style fields on actor_type, never address the extension directly; core owns its lifecycle.
