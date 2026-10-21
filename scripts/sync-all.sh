@@ -4,10 +4,10 @@
 #
 # Steps:
 #   1. pull scflow-plugin (this repo) from GitHub
-#   2. pull scflow-app-framework and build it (bun)
+#   2. pull scflow-app-framework and export the studio shell + contracts (bun)
 #   3. build core (npm — its packages are built with npm, not bun)
 #   4. run `bun run sync:packages` here to copy packages + harness
-#   5. install dependencies if they changed, then commit and push
+#   5. check plugins against the exported contracts, then commit and push
 #
 # Layout expected (all repos side by side):
 #   <parent>/scflow-plugin        (this workspace)
@@ -46,10 +46,10 @@ fi
 step "1/5 pull scflow-plugin"
 git -C "$ROOT" pull --ff-only
 
-# 2. Update scflow-app-framework and build it
-step "2/5 pull + build scflow-app-framework"
+# 2. Export the studio template before copying its shell and contracts
+step "2/5 pull + studio:export scflow-app-framework"
 git -C "$PARENT/scflow-app-framework" pull --ff-only
-( cd "$PARENT/scflow-app-framework" && bun install && bun run build )
+( cd "$PARENT/scflow-app-framework" && bun install && bun run studio:export )
 
 # 3. Build core (npm)
 step "3/5 build core (npm)"
@@ -59,8 +59,9 @@ step "3/5 build core (npm)"
 step "4/5 sync:packages"
 ( cd "$ROOT" && bun run sync:packages && bun install )
 
-# 5. Commit and push
-step "5/5 commit + push scflow-plugin"
+# 5. Validate the plugins before committing and pushing
+step "5/5 check + commit + push scflow-plugin"
+( cd "$ROOT" && bun run check )
 git -C "$ROOT" add -A
 if git -C "$ROOT" diff --cached --quiet; then
   echo "nothing to commit: workspace already up to date"
