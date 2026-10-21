@@ -33,8 +33,10 @@ test("editing a restored pre-style file fills missing extension defaults and sup
   await runtime.history.commit("restored");
   expect(await read()).toMatchObject({ color: "#aa2244", icon: "factory", icon_variant: "outline", shape: "round-rectangle", label_position: "inside", display_name: { en: "Plant" }, domains: ["physical"] });
   if (!delta.delta) throw new Error("Style edit must produce an undo delta");
+  await runtime.history.begin("restored", "undo");
   await runtime.history.revert("restored", delta.delta);
-  expect((await read()).color).toBeUndefined();
+  await runtime.history.commit("restored");
+  expect((await read()).color).toBe(before.color);
   await properties.updateProperty(locator, "actor_type", id, "color", "#aa2244");
   await properties.updateProperty(locator, "actor_type", id, "shape", "ellipse");
   expect(await read()).toMatchObject({ color: "#aa2244", shape: "ellipse" });
