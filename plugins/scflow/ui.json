@@ -794,7 +794,7 @@
       "id": "actor_type_palette",
       "surface": "leftSidebar",
       "title": "palette.title",
-      "icon": "shapes",
+      "icon": "list",
       "order": 30,
       "graph": {
         "nodes": {
