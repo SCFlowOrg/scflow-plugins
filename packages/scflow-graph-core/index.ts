@@ -113,3 +113,23 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     };
   });
 }
+
+/** Creates one actor per type (named after the type) and places each in the graph. */
+export async function createActorsFromTypes(
+  mcl: MclAccess,
+  locator: string,
+  graphId: string,
+  typeIds: string[],
+  position: { x: number; y: number },
+): Promise<string[]> {
+  const actorIds: string[] = [];
+  for (const typeId of typeIds) {
+    const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
+    if (!type) continue;
+    const name = type.display_name && typeof type.display_name === "object" ? { ...(type.display_name as Row) } : { en: "Actor" };
+    const [actor] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: name, type: typeId } });
+    actorIds.push(String(actor!.id));
+  }
+  await placeActors(mcl, locator, graphId, actorIds, position);
+  return actorIds;
+}
