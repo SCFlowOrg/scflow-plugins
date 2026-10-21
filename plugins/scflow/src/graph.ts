@@ -5,7 +5,7 @@
  */
 import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { createActorsFromTypes, ensureGraph, findGraph, moveNode, placeActors, projectNodes, removeNodes, type GraphNodeView } from "scflow-graph-core";
+import { createActorsFromTypes, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectNodes, removeNodes, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { automaticLayout } from "scflow-graph-core/layout";
 
 export const ACTOR_KIND = "scflow/actor";
@@ -23,7 +23,7 @@ type Payload = Record<string, unknown> & {
 };
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
-  const docs = ctx.useApi("documents" as never) as { model: { get(): { activeDocId?: string | null } } } | undefined;
+  const docs = ctx.useApi("documents" as never) as { model: { get(): { activeDocId?: string | null }; subscribe(l: () => void): () => void } } | undefined;
   const docOf = (src: Payload | Record<string, unknown> | undefined): string | null => {
     const p = src as Payload | undefined;
     const params = (p?.context?.params ?? p?.params) as Record<string, unknown> | undefined;
@@ -33,6 +33,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
 
   // ---- cache of projected nodes, per document, refreshed on every change ----
   const cache = new Map<string, GraphNodeView[]>();
+  const palette = new Map<string, PaletteNodeView[]>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
@@ -41,9 +42,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const locator = core.locatorOf(docId);
     const graphId = await findGraph(core.mcl, locator);
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+    palette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
     listeners.forEach((l) => l());
   };
   core.onChange(null, (docId) => void refresh(docId).catch(console.error));
+  docs?.model.subscribe(() => listeners.forEach((l) => l()));
 
   const subscribe = (l: () => void) => {
     listeners.add(l);
@@ -72,6 +75,23 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       },
     },
     graphNodes: {
+      paletteNodes: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return (palette.get(docId) ?? []).map((n) => ({
+            id: n.id,
+            label: n.label,
+            color: n.style.color,
+            shape: n.style.shape,
+            icon: { name: n.style.icon, variant: n.style.iconVariant },
+            labelPosition: n.style.labelPosition,
+            position: { x: n.x, y: n.y },
+          }));
+        },
+      },
       graphNodes: {
         subscribe,
         get: (context: unknown) =>
