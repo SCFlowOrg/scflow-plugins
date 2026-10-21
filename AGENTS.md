@@ -68,3 +68,4 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Subdirectories may have their own `AGENTS.md` (`plugins/map`, `plugins/core-plugin`): read it before changing files there.
 - core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).
 - `packages/scflow-graph-core/` (graph schemas flow_graph/graph_node/graph_edge/graph_lane over scflow-core) is maintained in this repo, not synced; register it after scflow-core. scflow registers it merged with scflow-core schemas; graph view bindings/handlers in plugins/scflow/src/graph.ts cache MCL projections because shell bindings are read synchronously.
+- SCFLOW's unlaned automatic layout uses Dagre in the pure graph package and persists through the public `ctx.graphs.applyPositions` / `positionsEvent` contract; the framework's lane-only flow layout cannot arrange unlaned actor nodes.
