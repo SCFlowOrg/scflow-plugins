@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, createActorsFromTypes, ensureGraph, moveNode, placeActors, projectNodes, removeNodes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, moveNode, placeActors, projectEdges, projectNodes, removeNodes } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -94,18 +94,63 @@ test("palette lists actor types on a grid with their style, sorted by label", as
 });
 
 describe("graph edges", () => {
-  test("createEdge links two nodes once; removing a node removes its edges", async () => {
-    const { createEdge, projectEdges, removeNodes } = await import("scflow-graph-core");
+  async function pair(sourceDomains: string[], targetDomains: string[]) {
     const { mcl, locator } = await createTestDocument(ALL as never);
-    const [g] = await run(mcl, locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "G" } } });
-    const [a] = await run(mcl, locator, { kind: "create", schema: "graph_node", input: { graph: g.id } });
-    const [b] = await run(mcl, locator, { kind: "create", schema: "graph_node", input: { graph: g.id } });
-    expect(await createEdge(mcl, locator, g.id, a.id, b.id)).toBeTruthy();
-    expect(await createEdge(mcl, locator, g.id, a.id, b.id)).toBeNull();
-    expect(await createEdge(mcl, locator, g.id, a.id, a.id)).toBeNull();
-    const edges = await projectEdges(mcl, locator, g.id, "en");
-    expect(edges.map((e) => [e.source, e.target])).toEqual([[a.id, b.id]]);
-    await removeNodes(mcl, locator, [a.id]);
-    expect((await projectEdges(mcl, locator, g.id, "en")).length).toBe(0);
+    const graph = await ensureGraph(mcl, locator);
+    const [sourceType, targetType] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: [
+      { display_name: { en: "Source" }, domains: sourceDomains },
+      { display_name: { en: "Target" }, domains: targetDomains },
+    ] });
+    const [sourceActor, targetActor] = await run(mcl, locator, { kind: "create", schema: "actor", input: [
+      { display_name: { en: "A" }, type: sourceType.id },
+      { display_name: { en: "B" }, type: targetType.id },
+    ] });
+    const [source, target] = await placeActors(mcl, locator, graph, [sourceActor.id, targetActor.id], { x: 0, y: 0 });
+    if (!source || !target) throw new Error("Missing test nodes");
+    return { mcl, locator, graph, source, target, sourceActor, targetActor };
+  }
+
+  test("drop validation reads common domains without writing and rejects incompatible actors", async () => {
+    const { mcl, locator, graph, source, target } = await pair(["physical"], ["information"]);
+    expect(await getEdgeDomains(mcl, locator, graph, source, target)).toEqual([]);
+    expect(await createEdge(mcl, locator, graph, source, target)).toEqual([]);
+    expect(await run(mcl, locator, { kind: "query", schema: "flow" })).toEqual([]);
+    expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
+  });
+
+  test("a gesture creates one linked business flow per common domain", async () => {
+    const { mcl, locator, graph, source, target, sourceActor, targetActor } = await pair(["physical", "information", "service"], ["physical", "information", "financial"]);
+    expect(await getEdgeDomains(mcl, locator, graph, source, target)).toEqual(["physical", "information"]);
+    expect(await run(mcl, locator, { kind: "query", schema: "flow" })).toEqual([]);
+    expect(await createEdge(mcl, locator, graph, source, target)).toHaveLength(2);
+    const flows = await run(mcl, locator, { kind: "query", schema: "flow" });
+    expect(flows.map((flow) => flow.domain).sort()).toEqual(["information", "physical"]);
+    for (const flow of flows) expect(flow).toMatchObject({ source: sourceActor.id, destination: targetActor.id });
+    const edges = await projectEdges(mcl, locator, graph, "en");
+    expect(edges.map((edge) => edge.flowId).sort()).toEqual(flows.map((flow) => flow.id).sort());
+    for (const edge of edges) expect(edge).toMatchObject({ source, target, kind: "flow" });
+  });
+
+  test("repeated gestures allow multiple flows with the same actors and domain", async () => {
+    const { mcl, locator, graph, source, target } = await pair(["physical"], ["physical"]);
+    const first = await createEdge(mcl, locator, graph, source, target);
+    const second = await createEdge(mcl, locator, graph, source, target);
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect(second[0]).not.toBe(first[0]);
+    expect((await run(mcl, locator, { kind: "query", schema: "flow" })).map((flow) => flow.domain)).toEqual(["physical", "physical"]);
+    expect(await projectEdges(mcl, locator, graph, "en")).toHaveLength(2);
+    await removeNodes(mcl, locator, [source]);
+    expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
+    expect(await run(mcl, locator, { kind: "query", schema: "flow" })).toHaveLength(2);
+  });
+
+  test("invalid endpoints or nodes outside the graph create nothing", async () => {
+    const { mcl, locator, graph, source, target } = await pair(["physical"], ["physical"]);
+    expect(await createEdge(mcl, locator, graph, source, source)).toEqual([]);
+    expect(await createEdge(mcl, locator, graph, source, "missing")).toEqual([]);
+    const [other] = await run(mcl, locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "Other" } } });
+    expect(await createEdge(mcl, locator, other.id, source, target)).toEqual([]);
+    expect(await run(mcl, locator, { kind: "query", schema: "flow" })).toEqual([]);
   });
 });

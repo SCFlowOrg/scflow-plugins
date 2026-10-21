@@ -4,6 +4,7 @@
  * `@scfloworg/scflow-core`, whose schemas these reference.
  */
 import type { MclAccess } from "@scfloworg/core";
+import { createFlowsBetween, getCommonFlowDomains } from "@scfloworg/scflow-core";
 import schemasYaml from "./schemas.yaml";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
@@ -102,13 +103,34 @@ export interface GraphEdgeView {
   label: string;
 }
 
-/** Creates an edge between two nodes of a graph; null when invalid or already present. */
-export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string | null> {
+/** Resolve only actor nodes belonging to the requested graph. */
+async function edgeActors(mcl: MclAccess, locator: string, graphId: string, source: string, target: string) {
   if (!source || !target || source === target) return null;
-  const edges = await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } });
-  if (edges.some((e) => refId(e.source) === source && refId(e.target) === target)) return null;
-  const [edge] = await run(mcl, locator, { kind: "create", schema: "graph_edge", input: { graph: graphId, source, target } });
-  return String(edge!.id);
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
+  const from = nodes.find((node) => String(node.id) === source && node.kind === "actor");
+  const to = nodes.find((node) => String(node.id) === target && node.kind === "actor");
+  const sourceActor = refId(from?.actor);
+  const destinationActor = refId(to?.actor);
+  return sourceActor && destinationActor ? { source: sourceActor, destination: destinationActor } : null;
+}
+
+/** Read-only drop validation: no common domain means no possible flow. */
+export async function getEdgeDomains(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
+  const actors = await edgeActors(mcl, locator, graphId, source, target);
+  return actors ? getCommonFlowDomains(mcl, locator, actors) : [];
+}
+
+/** Every gesture creates fresh flows and one graph edge per common domain. */
+export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
+  const actors = await edgeActors(mcl, locator, graphId, source, target);
+  if (!actors || (await getCommonFlowDomains(mcl, locator, actors)).length === 0) return [];
+  const flows = await createFlowsBetween(mcl, locator, actors);
+  if (flows.length === 0) return [];
+  const edges = await run(mcl, locator, {
+    kind: "create", schema: "graph_edge",
+    input: flows.map((flow) => ({ graph: graphId, kind: "flow", source, target, flow: String(flow.id) })),
+  });
+  return edges.map((edge) => String(edge.id));
 }
 
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphEdgeView[]> {
@@ -126,7 +148,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       target: refId(e.target) ?? "",
       kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
       flowId,
-      label: flow ? pick(flow.display_name, language) : "",
+      label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : "",
     };
   });
 }
