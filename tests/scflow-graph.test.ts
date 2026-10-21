@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, createActorsFromTypes, ensureGraph, moveNode, placeActors, projectNodes, removeNodes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, createActorsFromTypes, ensureGraph, ensureNodeStyle, moveNode, placeActors, projectNodes, removeNodes } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -55,5 +55,19 @@ describe("scflow-graph-core", () => {
     const [a] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
     expect(a.display_name).toMatchObject({ en: "Plant", fr: "Usine" });
     expect((await projectNodes(mcl, locator, g, "fr"))[0]).toMatchObject({ actorId, label: "Usine", x: 30, y: 40 });
+  });
+  test("a node takes the style of its actor's type, one style per type", async () => {
+    const { mcl, locator, actorId } = await withActor();
+    const g = await ensureGraph(mcl, locator);
+    await placeActors(mcl, locator, g, [actorId], { x: 0, y: 0 });
+    expect((await projectNodes(mcl, locator, g, "en"))[0]!.style.shape).toBe("round-rectangle");
+    const [actor] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
+    const typeId = typeof actor.type === "string" ? actor.type : actor.type.id;
+    const s1 = await ensureNodeStyle(mcl, locator, typeId);
+    expect(await ensureNodeStyle(mcl, locator, typeId)).toBe(s1);
+    await run(mcl, locator, { kind: "update", schema: "graph_node_style", filters: { id: s1 }, input: { color: "#ff0000", shape: "ellipse" } });
+    const [n] = await projectNodes(mcl, locator, g, "en");
+    expect(n!.style.color).toBe("#ff0000");
+    expect(n!.style.shape).toBe("ellipse");
   });
 });
