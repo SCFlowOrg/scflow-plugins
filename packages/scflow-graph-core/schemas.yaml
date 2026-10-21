@@ -16,6 +16,18 @@ scalar_types:
     extends: string
     enum: [flow, containment]
 
+  - name: graph_node_shape
+    extends: string
+    enum: [none, round-rectangle, rectangle, ellipse, diamond, hexagon]
+
+  - name: graph_icon_variant
+    extends: string
+    enum: [outline, silhouette]
+
+  - name: graph_label_position
+    extends: string
+    enum: [inside, above, below]
+
 schemas:
   - name: flow_graph
     description: A graph view of the flow network, e.g. physical or information flows
@@ -109,3 +121,28 @@ schemas:
         type: flow
         inverse_name: graph_edges
         inverse_is_array: true
+
+  # Shared look of the nodes of every actor of one actor type. One style per
+  # type; meant to become an extension of actor_type once core supports it.
+  - name: graph_node_style
+    description: Shared look of graph nodes for the actors of one actor type
+    properties:
+      - name: actor_type
+        type: actor_type
+        mandatory: true
+        inverse_name: node_style
+      - name: color
+        type: string
+        default_value: "#3b82f6"
+      - name: icon
+        type: string
+        default_value: factory
+      - name: icon_variant
+        type: graph_icon_variant
+        default_value: outline
+      - name: shape
+        type: graph_node_shape
+        default_value: round-rectangle
+      - name: label_position
+        type: graph_label_position
+        default_value: inside
