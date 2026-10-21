@@ -206,7 +206,8 @@ for (const schema of schemas) {
     report.push(`~ view ${name}`);
   }
   view.config.columns ??= [];
-  for (const col of columns) {
+  for (const full of columns) {
+    const { constant, ...col } = full;
     const existing = view.config.columns.find((c: Json) => c.key === col.key);
     if (!existing) {
       view.config.columns.push(col);
@@ -217,6 +218,7 @@ for (const schema of schemas) {
       if (col.config) existing.config = col.config;
       else delete existing.config;
       delete existing.options;
+      if (constant) existing.editable = col.editable;
       mergeMissing(existing, col);
     }
   }
