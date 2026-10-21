@@ -60,7 +60,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Every business plugin declares `dependsOn: ["core-plugin"]` and gets `ctx.useApi("core-plugin")` (`CorePluginApi`, types in `@scfloworg/core-plugin-core`) — one place owns the engine, datasets and undo/redo.
 - One dataset per document at `js:app/<encoded docId>`; all plugin schemas live in the shared built-in `js:app`, registered with `registerSchemas` during setup — documents see them through the built-in overlay.
 - Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `@scfloworg/core-plugin-core/testing`.
-- `packages/core-plugin-core/` belongs to the `core` repository and is copied here by `sync:packages` (not published yet, installable later) — never edit it here; resolved like the other synced copies, through `tsconfig.json` paths to its `dist/`.
+- `packages/core-plugin-core/` is synced from `core`, not published yet — never edit it here; resolve through `tsconfig.json` paths to `dist/`.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
@@ -70,3 +70,4 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Its graph_node_style is a native actor_type extension: query/edit flat style fields on actor_type, never address the extension directly; core owns its lifecycle.
 - Unlaned layout uses Dagre and persists via `ctx.graphs.applyPositions` / `positionsEvent`; framework layout only handles lanes.
 - The generator maps graph_node_style color/icon to shared shell pickers; shape stays enum, matching Notes without changing MCL storage.
+- Generic edits fill absent extension defaults in the same MCL transaction; preserve saved values and undo when old files predate extensions.
