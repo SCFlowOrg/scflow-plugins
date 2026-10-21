@@ -14,7 +14,7 @@
  */
 import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
 import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
-import { effectiveSchemas } from "../../../scripts/schema-properties";
+import { effectiveSchemas, missingExtensionDefaults } from "../../../scripts/schema-properties";
 
 type Runtime = ReturnType<typeof createCoreRuntime>;
 type Row = Record<string, unknown>;
@@ -182,6 +182,15 @@ export function registerProperties(
     return out;
   }
 
+  /** Old files may predate an extension. Complete its missing defaults in the same edit transaction. */
+  async function updateProperty(locator: string, schema: string, id: string, key: string, value: unknown) {
+    const result = await runtime.mcl.runCommand(locator, { kind: "query", schema, filters: { id } } as never);
+    const row = result.after[0] as Row | undefined;
+    if (!row) return;
+    const defaults = missingExtensionDefaults(schemaDefs.get(schema), row);
+    await runtime.mcl.runCommand(locator, { kind: "update", schema, filters: { id }, input: { ...defaults, [key]: value } } as never);
+  }
+
   /** Seed the singletons of `pluginId` in a fresh document. */
   async function seedSingletons(pluginId: string | undefined, locator: string) {
     const names = pluginId ? singletonsByPlugin.get(pluginId) ?? [] : [];
@@ -216,10 +225,10 @@ export function registerProperties(
       let id: unknown;
       if (singleton) id = (await query(docId, schema))[0]?.id;
       else if (selection && selection.docId === docId && selection.schema === schema) id = selection.id;
-      if (!id) return;
-      await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "update", schema, filters: { id }, input: { [payload.key]: payload.value } } as never);
+      if (typeof id !== "string") return;
+      await updateProperty(runtime.locatorOf(docId), schema, id, payload.key, payload.value);
     });
   }
 
-  return { trackSchemas, seedSingletons, defaultsFor };
+  return { trackSchemas, seedSingletons, defaultsFor, updateProperty };
 }

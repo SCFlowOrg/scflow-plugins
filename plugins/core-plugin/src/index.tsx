@@ -96,7 +96,7 @@ const plugin: PluginDefinition = {
     ctx.registerHandler<RowPayload>("core-plugin/row.update", async ({ payload }) => {
       const t = resolve(payload);
       if (!t || !payload?.rowId || !payload.key) return;
-      await run(t.locator, { kind: "update", schema: t.schema, filters: { id: payload.rowId }, input: { [payload.key]: payload.value } });
+      await properties.updateProperty(t.locator, t.schema, payload.rowId, payload.key, payload.value);
     });
     ctx.registerHandler<RowPayload>("core-plugin/row.delete", async ({ payload }) => {
       const t = resolve(payload);
