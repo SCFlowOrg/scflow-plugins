@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import type { PluginContext, ValueDisplayProps, ValueEditorProps } from "@app/kernel/plugin-api";
 import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { resolveLocalized } from "./localizedValue";
 
 export interface RelationConfig {
   targetSchema: string;
@@ -19,7 +20,8 @@ export interface RelationConfig {
 
 interface Option {
   key: string;
-  label: string;
+  /** Raw display_name: a string or a localized map, resolved at render time. */
+  label: unknown;
 }
 
 type Runtime = ReturnType<typeof createCoreRuntime>;
@@ -31,12 +33,18 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
     const result = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: config.targetSchema } as never);
     return [...(result.after as Record<string, unknown>[])].map((row) => {
       const key = String(row[config.keyField ?? "name"] ?? row.id ?? "");
-      const label = typeof row.display_name === "string" && row.display_name ? row.display_name : key;
-      return { key, label };
+      return { key, label: row.display_name };
     });
   };
 
+  /** Option label in the current language (display_name may be localized), falling back to the key. */
+  const labelOf = (o: Option): string => {
+    const text = typeof o.label === "string" ? o.label : resolveLocalized(o.label, ctx.i18n.locale).text;
+    return text || o.key;
+  };
+
   const useOptions = (config: RelationConfig | undefined): Option[] => {
+    ctx.hooks.useT();
     const [options, setOptions] = useState<Option[]>([]);
     useEffect(() => {
       let alive = true;
@@ -54,7 +62,7 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
   const Display = ({ value, config }: ValueDisplayProps<string | null, RelationConfig>) => {
     const options = useOptions(config);
     if (value === null || value === undefined || value === "") return <span />;
-    return <span>{options.find((o) => o.key === value)?.label ?? String(value)}</span>;
+    return <span>{(() => { const o = options.find((x) => x.key === value); return o ? labelOf(o) : String(value); })()}</span>;
   };
 
   const Editor = ({ value, config, onChange, onCommit, disabled, autoFocus, label }: ValueEditorProps<string | null, RelationConfig>) => {
@@ -75,7 +83,7 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
         <option value="">{config?.optional === false ? "—" : ""}</option>
         {options.map((o) => (
           <option key={o.key} value={o.key}>
-            {o.label}
+            {labelOf(o)}
           </option>
         ))}
       </select>

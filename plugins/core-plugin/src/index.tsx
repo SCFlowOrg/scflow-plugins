@@ -10,7 +10,6 @@ import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
 import { registerLocalizedTypes } from "./localized";
-import { resolveLocalized } from "./localizedValue";
 import { registerProperties } from "./properties";
 
 /**
