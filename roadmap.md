@@ -2,10 +2,12 @@
 - [x] Multilingual value types (localized_string/markdown)
 - [x] Browser check of multilingual fields — done: shell assets complete after the framework push; flow model creation verified
 - [x] Framework update broke flow-model creation: `min_length: 1` localized properties now validated on create — core-plugin seeds a default `en` entry for singletons and merges the same defaults into generic `row.create`
-- [ ] Creating `actor_type` from the table fails on `domains` (array with min_length 1) — needs an array/multi-select value type for enum arrays (pre-existing)
+- [x] Actor type creation with domains enum-set — browser verified
 - [ ] Undo unverified after property-panel edits
 - [ ] Multilingual column sorting not in the current language
 - [ ] Markdown fields not rendered
 - [ ] Inverse/multiple relations (counts, master-detail, graph views)
 - [x] Add Fit all and Automatic layout buttons to the SCFLOW graph, with an unlaned-node layout engine
-- [ ] Adopt native graph_node_style extension and expose styles on actor_type tables/panels; verify shared graph styling
+- [x] Native graph_node_style extension, actor_type style columns and generated property fields; table creation/edit and styled type-to-graph drop verified, shared styles tested across graphs
+- [ ] Property-panel selection/edit and undo remain unverified: form remains empty in the browser check; table edit/undo works
+- [ ] Existing saved-document extension upgrades and legacy style migration need upstream lifecycle support and migration coverage
