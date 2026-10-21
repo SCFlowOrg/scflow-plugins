@@ -197,7 +197,7 @@ export function registerProperties(
     const c = payload?.context ?? {};
     const docId = [payload?.docId, c.params?.docId, c.docId, activeDocId()].find((d) => typeof d === "string" && runtime.isOpen(d)) as string | undefined;
     const viewSchema = typeof c.viewId === "string" ? c.viewId.split(":").pop() : undefined;
-    const schema = payload?.schema ?? (viewSchema && schemaDefs.has(viewSchema) ? viewSchema : payload?.viewKey?.split(":")[0]);
+    const schema = payload?.schema ?? payload?.viewKey?.split(":")[0] ?? (viewSchema && schemaDefs.has(viewSchema) ? viewSchema : undefined);
     const id = payload?.rowId ?? payload?.id;
     selection = docId && schema && id ? { docId, schema, id } : null;
     notify();
