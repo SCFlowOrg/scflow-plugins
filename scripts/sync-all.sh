@@ -32,6 +32,16 @@ done
 
 step() { echo; echo "==> $*"; }
 
+# 0. Lovable only syncs the default branch: refuse to run elsewhere
+SYNC_BRANCH="${SYNC_BRANCH:-main}"
+CURRENT_BRANCH="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)"
+if [ "$CURRENT_BRANCH" != "$SYNC_BRANCH" ]; then
+  echo "error: scflow-plugin is on branch '$CURRENT_BRANCH', not '$SYNC_BRANCH'." >&2
+  echo "Lovable only sees '$SYNC_BRANCH'. Run: git -C \"$ROOT\" checkout $SYNC_BRANCH" >&2
+  echo "(override with SYNC_BRANCH=<branch> if Lovable follows another branch)" >&2
+  exit 1
+fi
+
 # 1. Update scflow-plugin from GitHub
 step "1/5 pull scflow-plugin"
 git -C "$ROOT" pull --ff-only

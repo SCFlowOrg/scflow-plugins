@@ -62,6 +62,9 @@ const BUILTIN_VALUE_TYPES: Record<string, string> = {
   date: "date",
   date_time: "date",
   time: "text",
+  // Map types keyed by language: shown in the shell's current language by core-plugin.
+  localized_string: "core-plugin:localized_string",
+  localized_markdown: "core-plugin:localized_markdown",
 };
 
 /** Maps a core property type to a shell column `{ type, config? }`, following `extends` chains. */

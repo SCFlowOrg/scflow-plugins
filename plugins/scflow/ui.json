@@ -161,14 +161,14 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "title": "actor_type.display_name",
             "editable": true,
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "title": "actor_type.description",
             "editable": true,
             "order": 30
@@ -205,14 +205,14 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "title": "flow_type.display_name",
             "editable": true,
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "title": "flow_type.description",
             "editable": true,
             "order": 30
@@ -276,14 +276,14 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "title": "item_type.display_name",
             "editable": true,
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "title": "item_type.description",
             "editable": true,
             "order": 30
@@ -347,14 +347,14 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "title": "actor.display_name",
             "editable": true,
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "title": "actor.description",
             "editable": true,
             "order": 30
@@ -412,14 +412,14 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "title": "flow.display_name",
             "editable": true,
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "title": "flow.description",
             "editable": true,
             "order": 30
@@ -486,14 +486,14 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "title": "item.display_name",
             "editable": true,
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "title": "item.description",
             "editable": true,
             "order": 30
@@ -560,13 +560,13 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "label": "flow_network.display_name",
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "label": "flow_network.description",
             "order": 30
           }
@@ -594,13 +594,13 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "label": "actor_type.display_name",
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "label": "actor_type.description",
             "order": 30
           }
@@ -628,13 +628,13 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "label": "flow_type.display_name",
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "label": "flow_type.description",
             "order": 30
           },
@@ -688,13 +688,13 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "label": "item_type.display_name",
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "label": "item_type.description",
             "order": 30
           },
@@ -748,13 +748,13 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "label": "actor.display_name",
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "label": "actor.description",
             "order": 30
           },
@@ -802,13 +802,13 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "label": "flow.display_name",
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "label": "flow.description",
             "order": 30
           },
@@ -864,13 +864,13 @@
           },
           {
             "key": "display_name",
-            "type": "text",
+            "type": "core-plugin:localized_string",
             "label": "item.display_name",
             "order": 20
           },
           {
             "key": "description",
-            "type": "multiline",
+            "type": "core-plugin:localized_markdown",
             "label": "item.description",
             "order": 30
           },
