@@ -728,6 +728,12 @@
         "positionsEvent": "scflow/graph.positions",
         "moveEvent": "scflow/graph.move",
         "removeEvent": "scflow/graph.remove",
+        "selectEvent": "scflow/graph.select",
+        "createEdgeEvent": "scflow/graph.edge.create",
+        "edgeSelectEvent": "scflow/graph.edge.select",
+        "selectedIds": {
+          "ref": "graphSelectedIds"
+        },
         "transfer": {
           "accept": [
             "scflow/actor",
