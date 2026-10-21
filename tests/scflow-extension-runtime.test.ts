@@ -24,7 +24,7 @@ test("editing a restored pre-style file fills missing extension defaults and sup
   properties.trackSchemas("scflow", schemas);
   const read = async () => (await runtime.mcl.runCommand(locator, { kind: "query", schema: "actor_type" } as never)).after[0] as Record<string, unknown>;
   const before = await read();
-  expect(before.shape).toBeUndefined();
+  expect(before.shape).toBe("round-rectangle"); // core now fills extension defaults on restore
   const id = before.id;
   if (typeof id !== "string") throw new Error("Missing actor type id");
   await expect(runtime.mcl.runCommand(locator, { kind: "update", schema: "actor_type", filters: { id }, input: { color: "#aa2244" } } as never)).rejects.toThrow('got undefined');
