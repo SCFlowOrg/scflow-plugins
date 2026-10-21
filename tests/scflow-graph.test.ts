@@ -21,7 +21,7 @@ describe("scflow-graph-core", () => {
     const [b] = await run(mcl, locator, { kind: "create", schema: "graph_node", input: { graph: g.id } });
     await run(mcl, locator, { kind: "create", schema: "graph_edge", input: { graph: g.id, source: a.id, target: b.id } });
     expect((await run(mcl, locator, { kind: "query", schema: "graph_edge" })).length).toBe(1);
-    await run(mcl, locator, { kind: "delete", schema: "flow_graph", filter: { id: g.id } });
+    await run(mcl, locator, { kind: "delete", schema: "flow_graph", filters: { id: g.id } });
     expect((await run(mcl, locator, { kind: "query", schema: "graph_node" })).length).toBe(0);
     expect((await run(mcl, locator, { kind: "query", schema: "graph_edge" })).length).toBe(0);
   });
