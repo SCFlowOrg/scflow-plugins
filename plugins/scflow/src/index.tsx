@@ -1,11 +1,14 @@
 /**
  * scflow — business plugin of the supply chain flow model. Schemas come from
- * `@scfloworg/scflow-core`; tables are generated (`bun run gen:tables scflow
- * --document scflow-model`) and fed by core-plugin's generic tableRows and
- * row.create/update/delete — no handler code here.
+ * `@scfloworg/scflow-core` (+ graph schemas from scflow-graph-core); tables are
+ * generated (`bun run gen:tables scflow --document scflow-model`) and fed by
+ * core-plugin's generic tableRows and row.create/update/delete. The graph view
+ * is wired in graph.ts.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { SCHEMAS } from "@scfloworg/scflow-core";
+import { GRAPH_SCHEMAS } from "scflow-graph-core";
+import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
 
@@ -20,7 +23,11 @@ const plugin: PluginDefinition = {
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
 
-    await core.registerSchemas("scflow", SCHEMAS as never);
+    await core.registerSchemas("scflow", {
+      scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
+      schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
+    } as never);
+    registerGraph(ctx, core);
     await ctx.ui.load("ui.json");
 
     core.registerDocumentType({
