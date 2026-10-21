@@ -100,8 +100,8 @@ export function registerProperties(
   runtime.onChange(null, () => void refresh());
   docsModel.subscribe(() => void refresh());
 
-  const source = <V>(get: () => V): ValueSource<V> => ({
-    get,
+  const source = <V>(get: (context?: unknown) => V): ValueSource<V> => ({
+    get: get as never,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
