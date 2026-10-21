@@ -78,10 +78,57 @@ export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, 
   await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input: { x: position.x, y: position.y } });
 }
 
-/** Removes nodes from the graph only; the actors stay. */
+/** Removes nodes (and their edges) from the graph only; the actors stay. */
 export async function removeNodes(mcl: MclAccess, locator: string, nodeIds: string[]) {
   if (nodeIds.length === 0) return;
+  const ids = new Set(nodeIds);
+  const edges = await run(mcl, locator, { kind: "query", schema: "graph_edge" });
+  const doomed = edges.filter((e) => ids.has(refId(e.source) ?? "") || ids.has(refId(e.target) ?? ""));
+  if (doomed.length) await removeEdges(mcl, locator, doomed.map((e) => String(e.id)));
   await run(mcl, locator, { kind: "delete", schema: "graph_node", filters: { or: nodeIds.map((id) => ({ id })) } });
+}
+
+export async function removeEdges(mcl: MclAccess, locator: string, edgeIds: string[]) {
+  if (edgeIds.length === 0) return;
+  await run(mcl, locator, { kind: "delete", schema: "graph_edge", filters: { or: edgeIds.map((id) => ({ id })) } });
+}
+
+export interface GraphEdgeView {
+  id: string;
+  source: string;
+  target: string;
+  kind: "flow" | "containment";
+  flowId?: string;
+  label: string;
+}
+
+/** Creates an edge between two nodes of a graph; null when invalid or already present. */
+export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string | null> {
+  if (!source || !target || source === target) return null;
+  const edges = await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } });
+  if (edges.some((e) => refId(e.source) === source && refId(e.target) === target)) return null;
+  const [edge] = await run(mcl, locator, { kind: "create", schema: "graph_edge", input: { graph: graphId, source, target } });
+  return String(edge!.id);
+}
+
+export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphEdgeView[]> {
+  const [edges, flows] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } }),
+    run(mcl, locator, { kind: "query", schema: "flow" }),
+  ]);
+  const flowById = new Map(flows.map((f) => [String(f.id), f]));
+  return edges.map((e) => {
+    const flowId = refId(e.flow);
+    const flow = flowId ? flowById.get(flowId) : undefined;
+    return {
+      id: String(e.id),
+      source: refId(e.source) ?? "",
+      target: refId(e.target) ?? "",
+      kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
+      flowId,
+      label: flow ? pick(flow.display_name, language) : "",
+    };
+  });
 }
 
 export interface NodeStyle {
