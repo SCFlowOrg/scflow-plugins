@@ -66,7 +66,8 @@
       "flow.properties": "Flow",
       "flow.propertiesEmpty": "Select a row in the flow table.",
       "item.properties": "Item",
-      "item.propertiesEmpty": "Select a row in the item table."
+      "item.propertiesEmpty": "Select a row in the item table.",
+      "actor_type.domains": "Domains"
     },
     "fr": {
       "name": "SCFLOW",
@@ -133,7 +134,8 @@
       "flow.properties": "Flow",
       "flow.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "item.properties": "Item",
-      "item.propertiesEmpty": "Sélectionnez une ligne dans la table."
+      "item.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "actor_type.domains": "Domains"
     }
   },
   "views": [
@@ -170,6 +172,33 @@
             "key": "description",
             "type": "core-plugin:localized_markdown",
             "title": "actor_type.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "domains",
+            "type": "core-plugin:enum_set",
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            },
+            "title": "actor_type.domains",
             "editable": true,
             "order": 30
           }
@@ -603,6 +632,32 @@
             "type": "core-plugin:localized_markdown",
             "label": "actor_type.description",
             "order": 30
+          },
+          {
+            "key": "domains",
+            "type": "core-plugin:enum_set",
+            "label": "actor_type.domains",
+            "order": 30,
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            }
           }
         ]
       }

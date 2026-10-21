@@ -50,6 +50,7 @@ export function registerProperties(
   const singletonsByPlugin = new Map<string, string[]>();
   const schemaDefs = new Map<string, SchemaDef>();
   const scalarExtends = new Map<string, string>();
+  const scalarEnums = new Map<string, string[]>();
   let selection: Selection | null = null;
   const cache = new Map<string, Row | null>();
   const listeners = new Set<() => void>();
@@ -122,6 +123,7 @@ export function registerProperties(
     for (const s of pkg.scalar_types ?? []) {
       const name = String(s.name ?? "");
       if (name && typeof s.extends === "string") scalarExtends.set(name, s.extends);
+      if (name && Array.isArray(s.enum)) scalarEnums.set(name, (s.enum as unknown[]).map(String));
     }
     const schemas = (pkg.schemas ?? []) as unknown as SchemaDef[];
     const singles: string[] = [];
@@ -136,6 +138,16 @@ export function registerProperties(
     singletonsByPlugin.set(pluginId, singles);
     void refresh();
   }
+
+  const enumOf = (type: string): string[] | undefined => {
+    let current = type;
+    for (let i = 0; i < 16 && current; i++) {
+      const e = scalarEnums.get(current);
+      if (e) return e;
+      current = scalarExtends.get(current) ?? "";
+    }
+    return undefined;
+  };
 
   const isLocalizedType = (type: string): boolean => {
     let current = type;
@@ -153,6 +165,11 @@ export function registerProperties(
     for (const p of def?.properties ?? []) {
       const type = String(p.type ?? "");
       if (isLocalizedType(type) && typeof p.min_length === "number") out[String(p.name)] = { [SEED_LANGUAGE]: "" };
+      // Required enum list/set: seed the first value so the new instance is valid.
+      if (p.is_array && typeof p.min_length === "number" && p.min_length > 0) {
+        const values = enumOf(type);
+        if (values?.length) out[String(p.name)] = values.slice(0, p.min_length);
+      }
     }
     return out;
   }

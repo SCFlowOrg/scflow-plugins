@@ -69,30 +69,47 @@ const BUILTIN_VALUE_TYPES: Record<string, string> = {
 
 /** Maps a core property type to a shell column `{ type, config? }`, following `extends` chains. */
 function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<string>): Json | null {
-  if (prop.is_array) return null;
   let t = String(prop.type ?? "string");
+  if (prop.is_array) {
+    // Enum lists/sets -> checkbox set editor (enum arrays treated as sets until core has `is_set`).
+    const options = enumOptions(t, scalars);
+    return options ? { type: "core-plugin:enum_set", config: { options } } : null;
+  }
   if (schemaNames.has(t)) {
     // Single-valued relation: the value is the target key, edited by core-plugin's picker.
     const config: Json = { targetSchema: t };
     if (!prop.mandatory) config.optional = true;
     return { type: "core-plugin:relation", config };
   }
+  const options = enumOptions(t, scalars);
+  if (options) return { type: "enum", config: { options } };
+  const seen = new Set<string>();
+  while (scalars.has(t) && !seen.has(t)) {
+    seen.add(t);
+    const scalar = scalars.get(t)!;
+    t = String(scalar.extends ?? scalar.type ?? "string");
+  }
+  return { type: BUILTIN_VALUE_TYPES[t] ?? "text" };
+}
+
+/** Enum options of a scalar type (following `extends`), labels registered as i18n keys. */
+function enumOptions(type: string, scalars: Map<string, Json>): Json[] | null {
+  let t = type;
   const seen = new Set<string>();
   while (scalars.has(t) && !seen.has(t)) {
     seen.add(t);
     const scalar = scalars.get(t)!;
     if (Array.isArray(scalar.enum)) {
-      const options = (scalar.enum as unknown[]).map((v) => {
+      return (scalar.enum as unknown[]).map((v) => {
         const key = `${scalar.name}.${String(v)}`;
         ui.messages.en[key] ??= humanize(String(v));
         ui.messages.fr[key] ??= humanize(String(v));
         return { value: String(v), label: key };
       });
-      return { type: "enum", config: { options } };
     }
     t = String(scalar.extends ?? scalar.type ?? "string");
   }
-  return { type: BUILTIN_VALUE_TYPES[t] ?? "text" };
+  return null;
 }
 
 function mergeMissing(target: Json, source: Json): Json {
