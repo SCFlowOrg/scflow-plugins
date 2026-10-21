@@ -142,7 +142,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             target: e.target,
             kind: e.kind,
             label: e.label || undefined,
-            routing: "straight",
             payload: { flowId: e.flowId },
           }));
         },

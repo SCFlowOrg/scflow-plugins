@@ -1,5 +1,6 @@
 
-- [ ] Connect graph-edge validation and creation to common flow domains, allowing repeated flows
+- [x] Connect graph-edge validation and creation to common flow domains, allowing repeated flows — 12 graph tests pass
+- [ ] Browser verification of edge-creation gesture: synced framework shows no link control and attempted gesture emits no create event; requires framework gesture contract
 - [x] Multilingual value types (localized_string/markdown)
 - [x] Browser check of multilingual fields — done: shell assets complete after the framework push; flow model creation verified
 - [x] Framework update broke flow-model creation: `min_length: 1` localized properties now validated on create — core-plugin seeds a default `en` entry for singletons and merges the same defaults into generic `row.create`
