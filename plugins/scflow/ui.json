@@ -67,7 +67,10 @@
       "flow.propertiesEmpty": "Select a row in the flow table.",
       "item.properties": "Item",
       "item.propertiesEmpty": "Select a row in the item table.",
-      "actor_type.domains": "Domains"
+      "actor_type.domains": "Domains",
+      "graph.view": "Graph",
+      "graph.empty": "Drag actors from the actor table to place them here.",
+      "graph.default": "Graph"
     },
     "fr": {
       "name": "SCFLOW",
@@ -135,7 +138,10 @@
       "flow.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "item.properties": "Item",
       "item.propertiesEmpty": "Sélectionnez une ligne dans la table.",
-      "actor_type.domains": "Domains"
+      "actor_type.domains": "Domains",
+      "graph.view": "Graphe",
+      "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
+      "graph.default": "Graphe"
     }
   },
   "views": [
@@ -413,6 +419,11 @@
         "selectEvent": "core-plugin/row.select",
         "activeId": {
           "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/actor"
+          }
         }
       },
       "document": "scflow-model"
@@ -544,6 +555,29 @@
         }
       },
       "document": "scflow-model"
+    },
+    {
+      "id": "graph",
+      "type": "graph",
+      "document": "scflow-model",
+      "title": "graph.view",
+      "config": {
+        "nodes": {
+          "ref": "graphNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
+        },
+        "emptyText": "graph.empty",
+        "moveEvent": "scflow/graph.move",
+        "removeEvent": "scflow/graph.remove",
+        "transfer": {
+          "accept": [
+            "scflow/actor"
+          ],
+          "dropEvent": "scflow/graph.drop"
+        }
+      }
     }
   ],
   "commands": [
