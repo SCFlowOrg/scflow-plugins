@@ -89,7 +89,7 @@ const plugin: PluginDefinition = {
 
     ctx.registerHandler<RowPayload>("core-plugin/row.create", async ({ payload }) => {
       const t = resolve(payload);
-      if (t) await run(t.locator, { kind: "create", schema: t.schema, input: payload?.values ?? {} });
+      if (t) await run(t.locator, { kind: "create", schema: t.schema, input: { ...properties.defaultsFor(t.schema), ...(payload?.values ?? {}) } });
     });
     ctx.registerHandler<RowPayload>("core-plugin/row.update", async ({ payload }) => {
       const t = resolve(payload);
@@ -110,7 +110,7 @@ const plugin: PluginDefinition = {
       onChange: runtime.onChange,
       async registerSchemas(pluginId, schemas) {
         await runtime.registerSchemas(pluginId, schemas);
-        properties.trackSchemas(pluginId, (Array.isArray(schemas) ? schemas : schemas.schemas) as Record<string, unknown>[]);
+        properties.trackSchemas(pluginId, schemas as Row[] | { schemas?: Row[]; scalar_types?: Row[] });
       },
       registerDocumentType(type) {
         return docs.registerDocumentType({
