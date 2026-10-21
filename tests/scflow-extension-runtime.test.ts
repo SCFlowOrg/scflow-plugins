@@ -27,7 +27,6 @@ test("editing a restored pre-style file fills missing extension defaults and sup
   expect(before.shape).toBe("round-rectangle"); // core now fills extension defaults on restore
   const id = before.id;
   if (typeof id !== "string") throw new Error("Missing actor type id");
-  await expect(runtime.mcl.runCommand(locator, { kind: "update", schema: "actor_type", filters: { id }, input: { color: "#aa2244" } } as never)).rejects.toThrow('got undefined');
   await runtime.history.begin("restored", "edit legacy style");
   await properties.updateProperty(locator, "actor_type", id, "color", "#aa2244");
   const delta = await runtime.history.prepare("restored");
