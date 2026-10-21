@@ -38,7 +38,7 @@ const { after } = await runCommand("js:app/doc1", { kind: "query", schema: "task
 - [model-upgrade.md](model-upgrade.md): changing a model through an upgrade locator.
 - [sessions.md](sessions.md): `MclAccess`, `ApiSession`, transactions, revert.
 - [commands.md](commands.md): commands, text and map operations, filters, scripts, examples.
-- [authoring.md](authoring.md): schemas, properties, map types, relations, placeholders, `ui_access`.
+- [authoring.md](authoring.md): schemas, properties, map types, relations, extensions, placeholders, `ui_access`.
 - [multilingual.md](multilingual.md): `localized_string` and `localized_markdown`, translating one language, filtering on one.
 - [observability.md](observability.md): `observable` constraints and `subscribeObservable`.
 - [limitations.md](limitations.md): what the engine does not do.
