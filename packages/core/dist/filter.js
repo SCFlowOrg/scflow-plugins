@@ -31,12 +31,19 @@ function comparablePrimitive(value) {
     }
     return String(value);
 }
-function applyOperator(op, actual, expected) {
+/** Equality of two arrays without regard to order, for the value of an `is_set` property, which holds no duplicate; anything else compares as `deepEqual`. */
+function setEqual(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b))
+        return deepEqual(a, b);
+    return a.length === b.length && a.every((x) => b.some((y) => deepEqual(x, y))) && b.every((y) => a.some((x) => deepEqual(x, y)));
+}
+function applyOperator(op, actual, expected, isSet = false) {
+    const equal = isSet ? setEqual : deepEqual;
     switch (op) {
         case "eq":
-            return deepEqual(actual, expected);
+            return equal(actual, expected);
         case "ne":
-            return !deepEqual(actual, expected);
+            return !equal(actual, expected);
         case "lt":
             return comparablePrimitive(actual) < comparablePrimitive(expected);
         case "lte":
@@ -46,7 +53,7 @@ function applyOperator(op, actual, expected) {
         case "gte":
             return comparablePrimitive(actual) >= comparablePrimitive(expected);
         case "in":
-            return Array.isArray(expected) && expected.some((e) => deepEqual(actual, e));
+            return Array.isArray(expected) && expected.some((e) => equal(actual, e));
         case "contains":
             if (Array.isArray(actual))
                 return actual.some((e) => deepEqual(e, expected));
@@ -64,15 +71,15 @@ function applyOperator(op, actual, expected) {
             throw modelError("invalid_operator", `unknown filter operator "${op}"`);
     }
 }
-function matchPredicate(actual, predicateValue) {
+function matchPredicate(actual, predicateValue, isSet = false) {
     if (predicateValue !== null && typeof predicateValue === "object" && !Array.isArray(predicateValue)) {
         for (const [op, operand] of Object.entries(predicateValue)) {
-            if (!applyOperator(op, actual, operand))
+            if (!applyOperator(op, actual, operand, isSet))
                 return false;
         }
         return true;
     }
-    return applyOperator("eq", actual, predicateValue);
+    return applyOperator("eq", actual, predicateValue, isSet);
 }
 async function getPathValue(instance, schema, path, ctx) {
     let current = instance;
@@ -121,6 +128,11 @@ async function getPathValue(instance, schema, path, ctx) {
  * throws `unknown_property` when the path does not resolve.
  */
 function resolvePathIsArray(schema, path, ctx) {
+    return resolvePathKind(schema, path, ctx).isArray;
+}
+/** What `resolvePathIsArray` computes, and whether the property the path ends on is an `is_set` one. */
+function resolvePathKind(schema, path, ctx) {
+    const singleValued = { isArray: false, isSet: false };
     let currentSchema = schema;
     for (let i = 0; i < path.length; i++) {
         const segment = path[i];
@@ -128,25 +140,25 @@ function resolvePathIsArray(schema, path, ctx) {
         const prop = findProperty(currentSchema, segment);
         if (!prop) {
             if ((segment === "id" || segment === "name") && isLast)
-                return false;
+                return singleValued;
             throw modelError("unknown_property", `"${segment}" does not resolve on schema "${currentSchema.name}"`);
         }
         if (isLast)
-            return prop.constraints.is_array === true;
+            return { isArray: prop.constraints.is_array === true, isSet: prop.constraints.is_set === true };
         const resolved = resolveType(prop.type, ctx);
         if (resolved.kind === "map") {
             // the one segment after a map property is the key of an entry, a single value; a path that goes on does not resolve
             if (i + 2 !== path.length) {
                 throw modelError("unknown_property", `a path through the map "${segment}" ends with the key of an entry, cannot continue path "${path.join(".")}"`);
             }
-            return false;
+            return singleValued;
         }
         if (resolved.kind !== "relation") {
             throw modelError("unknown_property", `"${segment}" is not a relation, cannot continue path "${path.join(".")}"`);
         }
         currentSchema = resolved.schema;
     }
-    return false;
+    return singleValued;
 }
 function arrayValueMismatch(path, what) {
     return modelError("type_mismatch", `${what} on "${path}", which is not an array property — to match any of several values, write {"${path}": {"in": [...]}}`);
@@ -289,7 +301,10 @@ export async function matchFilter(instance, filter, schema, ctx) {
         if (COMBINATORS.has(key))
             continue;
         const actual = await getPathValue(instance, schema, key.split("."), ctx);
-        if (actual === NO_ENTRY || !matchPredicate(actual, predicateValue))
+        if (actual === NO_ENTRY)
+            return false;
+        const isSet = Array.isArray(actual) && resolvePathKind(schema, key.split("."), ctx).isSet;
+        if (!matchPredicate(actual, predicateValue, isSet))
             return false;
     }
     return true;

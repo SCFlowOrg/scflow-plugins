@@ -56,7 +56,7 @@ export const SCHEMA_LIST = [
             {
                 "name": "domains",
                 "type": "flow_domain",
-                "is_array": true,
+                "is_set": true,
                 "min_length": 1
             }
         ]

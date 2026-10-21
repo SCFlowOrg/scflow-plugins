@@ -58,6 +58,27 @@ describe("SCFLOW schemas", () => {
     ).rejects.toThrow();
   });
 
+  it("refuses an actor_type whose domains hold the same domain twice", async () => {
+    const { mcl, locator } = await setup();
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "actor_type",
+        input: { display_name: { en: "Warehouse" }, domains: ["physical", "physical"] },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("stores the domains of an actor_type in the declaration order of flow_domain", async () => {
+    const { mcl, locator } = await setup();
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Bank" }, domains: ["service", "information", "physical"] },
+    });
+    expect(after[0].domains).toEqual(["physical", "information", "service"]);
+  });
+
   it("refuses an instance without any display_name language", async () => {
     const { mcl, locator } = await setup();
     await expect(

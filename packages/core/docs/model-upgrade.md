@@ -28,7 +28,8 @@ Rules:
   stored value: a scalar property added with a default, a property removed, a
   constraint relaxed or changed while every stored value still passes. It is
   incompatible when a mandatory relation is added, or a property changes type or
-  array-ness.
+  array-ness. Setting `is_set` on an array is compatible only for the instances
+  whose stored value holds no duplicate; their stored order is not rewritten.
 - `upgradeDataset` of an incompatible change fails with `incompatible_upgrade` and
   changes nothing. The host may migrate the data itself, then bump
   `model_major_version`.

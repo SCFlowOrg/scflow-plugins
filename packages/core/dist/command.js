@@ -338,7 +338,8 @@ function computePropertyValue(prop, hasProvided, providedRaw, resolved, instance
             throw modelError("constraint_violation", `"${prop.name}" on "${schema.name}" is a scalar; a mapping value is a text operation, which only an update applies`);
         }
         if (isArray && Array.isArray(providedRaw)) {
-            return providedRaw.map((v) => coerceScalar(v, resolved.base));
+            const values = providedRaw.map((v) => coerceScalar(v, resolved.base));
+            return prop.constraints.is_set === true ? canonicalSet(prop.name, values, { ...resolved.constraints, ...prop.constraints }) : values;
         }
         return coerceScalar(providedRaw, resolved.base);
     }
@@ -349,6 +350,32 @@ function computePropertyValue(prop, hasProvided, providedRaw, resolved, instance
         return coerceScalar(resolvedVal, resolved.base);
     }
     return scalarDefaultValue(resolved);
+}
+/** Refuses a value of an `is_set` property that holds the same entry twice, with `constraint_violation`. */
+function assertDistinct(propName, values) {
+    const seen = new Set();
+    for (const v of values) {
+        const entry = String(v);
+        if (seen.has(entry)) {
+            throw modelError("constraint_violation", `"${propName}" is a set and holds ${JSON.stringify(v)} more than once`);
+        }
+        seen.add(entry);
+    }
+}
+/**
+ * The stored form of the value of an `is_set` property: free of duplicates
+ * (`constraint_violation` otherwise) and listed in the declaration order of the
+ * `enum` in `eff`, so that two equal sets are stored identically. An entry the
+ * `enum` does not hold goes last; `validateInstance` refuses it right after.
+ */
+function canonicalSet(propName, values, eff) {
+    assertDistinct(propName, values);
+    const order = Array.isArray(eff.enum) ? eff.enum.map((e) => String(e)) : [];
+    const rank = (v) => {
+        const index = order.indexOf(String(v));
+        return index < 0 ? order.length : index;
+    };
+    return [...values].sort((a, b) => rank(a) - rank(b));
 }
 function validateScalarValue(propName, base, value, eff) {
     if (value === null)
@@ -415,6 +442,8 @@ function validateInstance(schema, instance, resolvers, options) {
             if (typeof prop.constraints.max_length === "number" && Array.isArray(value) && value.length > prop.constraints.max_length) {
                 throw modelError("constraint_violation", `"${prop.name}" has more than ${prop.constraints.max_length} elements`);
             }
+            if (prop.constraints.is_set === true)
+                assertDistinct(prop.name, Array.isArray(value) ? value : []);
             for (const v of Array.isArray(value) ? value : [])
                 validateScalarValue(prop.name, resolved.base, v, eff);
         }
@@ -1381,5 +1410,5 @@ async function executeDatasetCommand(impl, rest, command, resolvers, schema) {
             throw modelError("constraint_violation", `unknown command kind "${command.kind}"`);
     }
 }
-export { emptyResult, keyOf, clone, validateScalarValue, validateMapValue, computePropertyValue };
+export { emptyResult, keyOf, clone, validateScalarValue, assertDistinct, validateMapValue, computePropertyValue };
 //# sourceMappingURL=command.js.map

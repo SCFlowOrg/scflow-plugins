@@ -148,6 +148,9 @@ filters: {
 - A bare array is not a set of alternatives: write `{ in: [...] }`. On a property
   that is not an array, a bare array is refused. On an array property it keeps its
   meaning: equality of the whole array.
+- On an `is_set` property (see [authoring.md](authoring.md), Sets), a bare array and
+  the operands of `eq`, `ne` and `in` compare without regard to order: `[b, a]`
+  equals `[a, b]`. `contains` and `exists` are unchanged.
 - `and: []` is true, `or: []` is false, `{}` matches every instance.
 - A filter that is an array or a string, or an `and` that is not an array, is
   refused before any instance is read.

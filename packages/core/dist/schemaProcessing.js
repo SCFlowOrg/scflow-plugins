@@ -103,6 +103,9 @@ export function processPropertyDescription(raw, inherited) {
     const constraints = collectConstraints(obj, PROPERTY_META_PROPS);
     if (isArray)
         constraints.is_array = true;
+    // a set is an array: the processed property carries both, so `min_length`, `max_length` and every reader of `is_array` apply unchanged
+    if (constraints.is_set === true)
+        constraints.is_array = true;
     return {
         name: obj.name,
         type,
@@ -175,6 +178,7 @@ export function processSchemaDescription(raw, ctx) {
     // can't add a second is_content/is_folder property just because its own
     // ownProperties list doesn't mention the parent's.
     validatePropertyRoles(obj.name, properties, ctx);
+    validateSetProperties(obj.name, properties, ctx);
     validateRelationsAreSingleValued(obj.name, properties, ctx);
     validateMapProperties(obj.name, properties, ctx);
     validateObservableConstraint(obj.name, constraints);
@@ -428,6 +432,27 @@ export const NO_ROLES = Object.freeze({});
  * `NO_ROLES`. Derived once from `META_SCHEMAS`, which is fixed at build time.
  */
 export const SCHEMA_ROLES = Object.freeze(derivePropertyRoles(META_SCHEMAS.schema));
+/**
+ * `is_set` marks a property holding distinct values in no meaningful order. It
+ * needs a scalar property whose constraints include `enum`, from its scalar type
+ * or from the property itself: the enum gives the admissible values and their
+ * canonical order. A relation, a map and a property without `enum` are refused
+ * with `constraint_violation`. `is_array` is implied, see
+ * `processPropertyDescription`.
+ */
+function validateSetProperties(schemaName, properties, ctx) {
+    for (const prop of properties) {
+        if (prop.constraints.is_set !== true || prop.constraints.__generated === true)
+            continue;
+        const resolved = resolveType(prop.type, ctx);
+        if (resolved.kind !== "scalar") {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "is_set" but is a ${resolved.kind} — a set holds values of an enum scalar type`);
+        }
+        if (!Array.isArray({ ...resolved.constraints, ...prop.constraints }.enum)) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "is_set" but its type ("${prop.type}") has no "enum" — a set holds values of an enum scalar type`);
+        }
+    }
+}
 /**
  * A property of a map type (see `mapTypes.ts`) resolves its key and value
  * types, which must be a string-based and a scalar type, and takes neither

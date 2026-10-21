@@ -76,12 +76,39 @@ its doc comment states the rules.
 | `mandatory` | A relation cannot be null |
 | `constant` | Fixed at creation |
 | `is_array`, `min_length`, `max_length` | Array of scalars, and its bounds |
+| `is_set` | Set of distinct values of an enum scalar type, in no meaningful order; implies `is_array` (see [Sets](#sets)) |
 | `observable` | On a relation of an `observable` schema: a change of the target notifies the instance (see [observability.md](observability.md)) |
 | `ui_access` | Level of this property, never above the schema's |
 
 A scalar type refines a base type: `enum`, `pattern`, `min_length`, `max_length`,
 `minimum`, `maximum`, `exclusive_minimum`, `exclusive_maximum`, `multiple_of`,
 `markdown`.
+
+### Sets
+
+A property declared `is_set` holds distinct values of an enum scalar type, and the
+order of the values carries no meaning.
+
+```ts
+{ name: "colors", type: "color", is_set: true, max_length: 2 }   // color: enum [red, green, blue]
+{ name: "kinds", type: "string", enum: ["a", "b"], is_set: true }
+```
+
+- `is_set` needs a scalar property whose constraints include `enum`, from its scalar
+  type or from the property itself. A relation, a map and a property without `enum`
+  are refused with `constraint_violation` when the schema is created or updated.
+- It implies `is_array`: the processed property carries both, so `min_length` and
+  `max_length` apply and count entries. The default is the empty set.
+- A `create` or `update` holding the same entry twice, or an entry outside the
+  `enum`, fails with `constraint_violation`.
+- The stored value lists its entries in the declaration order of the `enum`,
+  whatever the order of the input, so two equal sets are stored identically. A value
+  stored before `is_set` was set keeps its stored order until the instance is next
+  written.
+- A filter compares a set without regard to order (see [commands.md](commands.md),
+  Filters).
+- Setting `is_set` on a property whose stored values hold a duplicate is an
+  incompatible model change (see [model-upgrade.md](model-upgrade.md)).
 
 ### Map types
 
