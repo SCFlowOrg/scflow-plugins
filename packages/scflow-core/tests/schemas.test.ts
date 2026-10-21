@@ -133,10 +133,17 @@ describe("SCFLOW schemas", () => {
     const { after } = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { display_name: { en: "Wire" }, domain: "financial", source, destination },
+      input: { domain: "financial", source, destination },
     });
-    expect(after[0]).toMatchObject({ display_name: { en: "Wire" }, domain: "financial" });
+    expect(after[0]).toMatchObject({ domain: "financial" });
     expect(after[0]).not.toHaveProperty("type");
+  });
+
+  it("gives a flow a description but no display_name", () => {
+    const flow = SCHEMAS.schemas.find((s) => s.name === "flow") as { properties: { name: string }[] };
+    const names = flow.properties.map((p) => p.name);
+    expect(names).toContain("description");
+    expect(names).not.toContain("display_name");
   });
 
   it("refuses a flow domain outside the four flow domains", async () => {
@@ -146,7 +153,7 @@ describe("SCFLOW schemas", () => {
       mcl.runCommand(locator, {
         kind: "create",
         schema: "flow",
-        input: { display_name: { en: "Wire" }, domain: "magic", source, destination },
+        input: { domain: "magic", source, destination },
       }),
     ).rejects.toThrow();
   });
@@ -158,7 +165,7 @@ describe("SCFLOW schemas", () => {
       mcl.runCommand(locator, {
         kind: "create",
         schema: "flow",
-        input: { display_name: { en: "Wire" }, source, destination },
+        input: { source, destination },
       }),
     ).rejects.toThrow();
   });
@@ -169,7 +176,7 @@ describe("SCFLOW schemas", () => {
     const created = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { display_name: { en: "Wire" }, domain: "financial", source, destination },
+      input: { domain: "financial", source, destination },
     });
     await expect(
       mcl.runCommand(locator, {

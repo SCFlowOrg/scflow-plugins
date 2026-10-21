@@ -118,11 +118,6 @@ export const SCHEMA_LIST = [
         "is_root": true,
         "properties": [
             {
-                "name": "display_name",
-                "type": "localized_string",
-                "min_length": 1
-            },
-            {
                 "name": "description",
                 "type": "localized_markdown"
             },

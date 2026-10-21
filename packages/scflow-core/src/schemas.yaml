@@ -76,9 +76,6 @@ schemas:
     description: A connection moving items from a source actor to a destination actor
     is_root: true
     properties:
-      - name: display_name
-        type: localized_string
-        min_length: 1
       - name: description
         type: localized_markdown
       - name: domain
