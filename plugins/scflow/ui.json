@@ -177,7 +177,7 @@
           },
           {
             "key": "domains",
-            "type": "enum",
+            "type": "core-plugin:enum_set",
             "config": {
               "options": [
                 {
@@ -635,7 +635,7 @@
           },
           {
             "key": "domains",
-            "type": "enum",
+            "type": "core-plugin:enum_set",
             "label": "actor_type.domains",
             "order": 30,
             "config": {
