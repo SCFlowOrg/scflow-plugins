@@ -6,6 +6,17 @@ export interface AuthoredSchema {
   [key: string]: any;
 }
 
+/** Repair only absent extension fields with authored defaults, never existing values. */
+export function missingExtensionDefaults(schema: AuthoredSchema | undefined, row: Record<string, unknown>): Record<string, unknown> {
+  const input: Record<string, unknown> = {};
+  for (const property of schema?.properties ?? []) {
+    if (property.__extension && row[property.name] === undefined && property.default_value !== undefined) {
+      input[property.name] = structuredClone(property.default_value);
+    }
+  }
+  return input;
+}
+
 export function effectiveSchemas(schemas: AuthoredSchema[]): AuthoredSchema[] {
   const byName = new Map(schemas.map((schema) => [schema.name, schema]));
   const extensions = new Map<string, AuthoredSchema[]>();
