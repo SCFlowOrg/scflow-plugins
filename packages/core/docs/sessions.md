@@ -67,8 +67,8 @@ interface ApiSession {
   `beginTransaction` and holds it until the outermost commit or the rollback
   (including a rollback made by `invalidate` or the session's `deleteDataset`), so
   the commands inside it do not take it again. The lock is released in a `finally`,
-  and version bumps and `nextId` run under it. A format without `lock` supports one
-  caller at a time.
+  and version bumps and the uniqueness check of a supplied `id` run under it. A
+  format without `lock` supports one caller at a time.
 - **Transaction.** One transaction groups any number of commands, scripts and
   `revert` calls on one locator into one atomic step. A locator has at most one open
   transaction per session. A `beginTransaction` while one is open returns the same

@@ -27,8 +27,10 @@ The error codes of a failing command are documented on `ErrorCode`.
 - **query** never changes anything. `before` and `after` hold the same copies.
 - **create** takes one entry of `input` per instance. A property left out takes
   its `default_value`. The instance is validated as a whole before it is stored.
-  A `shared_by_name` schema requires `name`; any other shared schema gets a
-  generated `id`.
+  A `shared_by_name` schema requires `name` and refuses an `id`. Any other shared
+  schema takes the `id` of the entry, a canonical lowercase uuid that no instance of
+  the schema uses yet, or gets a generated uuid when the entry has none. A malformed
+  or already used `id` fails with `constraint_violation`.
 - **update** gives the i-th matched instance the patch `input[i mod n]` for n
   entries: one entry patches every match, several entries cycle over them. A
   patch changes only the properties it names. A key or a `constant` property
@@ -84,6 +86,33 @@ in place instead of replacing it:
   `input` entries the usual cycling applies. See [limitations.md](limitations.md)
   for a refusal on a later instance.
 
+### Map operations
+
+A patch value for a map property (see [authoring.md](authoring.md), "Map types")
+is either a literal map, which replaces the whole map, or a map operation:
+
+```ts
+{ kind: "update", schema: "actor_type", filters: { name: "plant" },
+  input: { display_name: { set: { fr: "Usine" } } } }
+{ kind: "update", schema: "actor_type", filters: { name: "plant" },
+  input: { display_name: { remove: ["de"] } } }
+```
+
+- `set` takes a mapping of entries: each replaces the entry of the same key, or is
+  added, and the other entries are kept.
+- `remove` takes an array of keys: each is removed, and a key with no entry is
+  ignored.
+- A mapping with the single key `set` or `remove` is an operation only when that
+  name is not a valid key of the map type; any other mapping is a literal map and
+  is validated as one. A map keyed by `identifier` takes `set` as an ordinary key.
+- A current value of `null` is `{}`. Each matched instance applies the operation
+  to its own map, with the usual cycling over several `input` entries.
+- Keys, values and the `min_length` and `max_length` of the property are checked on
+  the resulting map. An operand of the wrong shape fails with
+  `invalid_map_operation`; a map operation inside a `create`, or on a property that
+  is not a map, fails with `constraint_violation` (on a `string` property, a
+  mapping with another key fails with `unknown_text_operation`).
+
 ## Filters
 
 A filter is a mapping at every level. A key is a property path, `and`, `or` or
@@ -107,9 +136,14 @@ filters: {
 | `in` | scalar; relation | the value is one of an array |
 | `contains` | array property; string | the array has the element, the string has the substring |
 | `matches` | string | the value matches the regexp |
-| `exists` | relation; array | the relation is not null, the array is not empty |
+| `exists` | relation; array; map | the relation is not null, the array or the map is not empty |
 
 - A property path is dot-separated and crosses relations: `assignee.team.name`.
+- A path reaches the entry of a map property by its key: `display_name.fr`; a path
+  that goes on after the key fails with `unknown_property`. An
+  instance with no entry for the key satisfies no predicate on the path, `ne`
+  included; `not` matches it. On the whole map, `eq` and `ne` ignore the order of
+  the entries and `exists` tells whether the map has an entry.
 - A relation is compared with the **key** of its target, not the instance.
 - A bare array is not a set of alternatives: write `{ in: [...] }`. On a property
   that is not an array, a bare array is refused. On an array property it keeps its

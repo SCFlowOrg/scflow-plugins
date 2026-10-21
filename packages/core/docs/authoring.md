@@ -49,8 +49,10 @@ Create a scalar type before the schemas that name it.
 | `extends: "schema"` | Inherits the properties and constraints of another schema |
 | `ui_access` | `hidden`, `read_only` (default) or `editable`: how a user interface may expose the instances |
 
-- A schema that is shared but not `shared_by_name` gets a generated `id`; `id`
-  and `key` are reserved property names. The key of an instance cannot change.
+- A schema that is shared but not `shared_by_name` has an `id`, a generated uuid or
+  the uuid a `create` supplies; `id` and `key` are reserved property names. The key
+  of an instance cannot change. An instance created before uuid ids keeps its
+  `<schema>_<n>` id, which stays valid.
 - A schema that is neither `is_root` nor `embedded` is owned: each instance has
   exactly one owner, through a relation marked `owner`. An instance left with no
   owner is deleted.
@@ -80,6 +82,32 @@ its doc comment states the rules.
 A scalar type refines a base type: `enum`, `pattern`, `min_length`, `max_length`,
 `minimum`, `maximum`, `exclusive_minimum`, `exclusive_maximum`, `multiple_of`,
 `markdown`.
+
+### Map types
+
+A property typed `{K: V}` holds a map: unordered entries, each key of the
+string-based scalar type `K` unique, each value of the scalar type `V`. In YAML
+the type is a quoted string, so it is not read as a mapping.
+
+```ts
+{ name: "synonyms", type: "{language_code: string}" }
+{ name: "display_name", type: "localized_string", min_length: 1 }
+```
+
+`localized_string` is `{language_code: string}`, `localized_markdown` is
+`{language_code: markdown}`, and `language_code` is a built-in scalar type
+(`xx` or `xx-XX`). The dataset holds every language and a query returns the whole
+map: the reader chooses the language to show.
+
+- The default and the null value are `{}`.
+- `default_value`, `null_value`, `is_array`, `is_content` and `is_folder` on a map,
+  and a relation, an array or another map as `K` or `V`, are refused with
+  `constraint_violation`.
+- `min_length` and `max_length` count entries.
+- A key is validated against `K` and a value against `V`, without coercion: the
+  number `5` is not the string `"5"`.
+- An `update` edits one entry with `set` or `remove` (see
+  [commands.md](commands.md)), and a filter reaches an entry as `display_name.fr`.
 
 ## Relations
 

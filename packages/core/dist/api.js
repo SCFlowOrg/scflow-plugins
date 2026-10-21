@@ -1,5 +1,5 @@
 import * as YAML from "js-yaml";
-import { computePropertyValue, resolveCommandForm, runCommand as runCommandEngine, validateScalarValue } from "./command.js";
+import { computePropertyValue, resolveCommandForm, runCommand as runCommandEngine, validateMapValue, validateScalarValue } from "./command.js";
 import { META_SCHEMAS } from "./builtins.js";
 import { modelError } from "./errors.js";
 import { computeModelDiff, clone as cloneUpgrade, getUpgradeMarker, isModelSchema, setUpgradeMarker, setUpgradeSnapshot, } from "./modelUpgrade.js";
@@ -681,6 +681,17 @@ function classifySchemaInstances(oldSchema, newSchema, instances, ctx) {
                 }
                 continue;
             }
+            if (resolvedOld.kind === "map" && resolvedNew.kind === "map" && oldProp.type === newProp.type) {
+                // the same map type: the stored maps keep their shape, only the new constraints can reject them
+                touched = true;
+                try {
+                    validateMapValue(name, resolvedNew, newProp.constraints, currentValue);
+                }
+                catch {
+                    incompatible = true;
+                }
+                continue;
+            }
             if (oldProp.type !== newProp.type || resolvedNew.kind !== "scalar") {
                 incompatible = true;
                 continue;
@@ -1129,7 +1140,6 @@ function wrapForDeltaCapture(impl, locator, openTx, getResolversFor) {
         deleteDataset: (rest) => impl.deleteDataset(rest),
         getInstance: (rest, schema, key, propertyRoles) => impl.getInstance(rest, schema, key, propertyRoles),
         listInstances: (rest, schema, propertyRoles) => impl.listInstances(rest, schema, propertyRoles),
-        nextId: (rest, schema) => impl.nextId(rest, schema),
         async updateDataset(rest, patch) {
             const state = openTx.get(locator);
             if (!state) {

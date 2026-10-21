@@ -25,14 +25,26 @@ describe("SCFLOW schemas", () => {
     ]);
   });
 
-  it("creates an actor_type with one or more domains", async () => {
+  it("keys no schema by name and gives none a name property", () => {
+    for (const schema of SCHEMAS.schemas) {
+      expect(schema.shared_by_name).toBeUndefined();
+      expect(schema.properties.map((p) => p.name)).not.toContain("name");
+    }
+  });
+
+  it("creates an actor_type with one or more domains and a generated id", async () => {
     const { mcl, locator } = await setup();
     const { after } = await mcl.runCommand(locator, {
       kind: "create",
       schema: "actor_type",
-      input: { name: "warehouse", domains: ["physical", "information"] },
+      input: { display_name: { en: "Warehouse", fr: "Entrepôt" }, domains: ["physical", "information"] },
     });
-    expect(after[0]).toMatchObject({ name: "warehouse", domains: ["physical", "information"] });
+    expect(after[0]).toMatchObject({
+      display_name: { en: "Warehouse", fr: "Entrepôt" },
+      domains: ["physical", "information"],
+    });
+    expect(typeof after[0].id).toBe("string");
+    expect(after[0].id).not.toBe("");
   });
 
   it("refuses an actor_type without any domain", async () => {
@@ -41,7 +53,18 @@ describe("SCFLOW schemas", () => {
       mcl.runCommand(locator, {
         kind: "create",
         schema: "actor_type",
-        input: { name: "warehouse", domains: [] },
+        input: { display_name: { en: "Warehouse" }, domains: [] },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("refuses an instance without any display_name language", async () => {
+    const { mcl, locator } = await setup();
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "actor_type",
+        input: { display_name: {}, domains: ["physical"] },
       }),
     ).rejects.toThrow();
   });
@@ -52,7 +75,7 @@ describe("SCFLOW schemas", () => {
       mcl.runCommand(locator, {
         kind: "create",
         schema: "flow_type",
-        input: { name: "shipment", domain: "magic" },
+        input: { display_name: { en: "Shipment" }, domain: "magic" },
       }),
     ).rejects.toThrow();
   });
@@ -62,15 +85,32 @@ describe("SCFLOW schemas", () => {
     const flowType = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow_type",
-      input: { name: "shipment", domain: "physical" },
+      input: { display_name: { en: "Shipment" }, domain: "physical" },
     });
     const itemType = await mcl.runCommand(locator, {
       kind: "create",
       schema: "item_type",
-      input: { name: "pallet", domain: "physical" },
+      input: { display_name: { en: "Pallet" }, domain: "physical" },
     });
-    expect(flowType.after[0]).toMatchObject({ name: "shipment", domain: "physical" });
-    expect(itemType.after[0]).toMatchObject({ name: "pallet", domain: "physical" });
+    expect(flowType.after[0]).toMatchObject({ display_name: { en: "Shipment" }, domain: "physical" });
+    expect(itemType.after[0]).toMatchObject({ display_name: { en: "Pallet" }, domain: "physical" });
+  });
+
+  it("adds a translation without touching the other languages", async () => {
+    const { mcl, locator } = await setup();
+    const created = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_type",
+      input: { display_name: { en: "Pallet" }, description: { en: "A wooden pallet" }, domain: "physical" },
+    });
+    const id = created.after[0].id;
+    const updated = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "item_type",
+      filters: { id },
+      input: { display_name: { set: { fr: "Palette" } } },
+    });
+    expect(updated.after[0].display_name).toEqual({ en: "Pallet", fr: "Palette" });
   });
 
   it("holds a single flow_network per dataset", async () => {
@@ -78,13 +118,13 @@ describe("SCFLOW schemas", () => {
     await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow_network",
-      input: { name: "main" },
+      input: { display_name: { en: "Main" } },
     });
     await expect(
       mcl.runCommand(locator, {
         kind: "create",
         schema: "flow_network",
-        input: { name: "second" },
+        input: { display_name: { en: "Second" } },
       }),
     ).rejects.toThrow();
   });

@@ -1,5 +1,6 @@
 import { BUILTIN_SCALAR_TYPES, META_SCHEMAS, baseScalarDefault, baseScalarNull, isBaseScalarType } from "./builtins.js";
 import { validateUiAccessConstraints } from "./uiAccess.js";
+import { parseMapType } from "./mapTypes.js";
 import { modelError } from "./errors.js";
 /**
  * Turning an authored (sugared) schema / property / scalar_type description into
@@ -175,6 +176,7 @@ export function processSchemaDescription(raw, ctx) {
     // ownProperties list doesn't mention the parent's.
     validatePropertyRoles(obj.name, properties, ctx);
     validateRelationsAreSingleValued(obj.name, properties, ctx);
+    validateMapProperties(obj.name, properties, ctx);
     validateObservableConstraint(obj.name, constraints);
     validateObservablePropertyConstraints(obj.name, properties, constraints, ctx);
     validateUiAccessConstraints(obj.name, properties, constraints);
@@ -215,7 +217,9 @@ export function processScalarTypeDescription(raw, resolveScalarType) {
     return { name: obj.name, extends: extendsName, constraints };
 }
 /**
- * Resolves a property `type` to a base scalar type with its merged
+ * Resolves a property `type` to a map of two scalar types when it is a map type
+ * (`{K: V}`, `localized_string`, `localized_markdown`, see `mapTypes.ts`), else to a
+ * base scalar type with its merged
  * constraints, or to a relation target. A scalar type declared by the dataset
  * or by its format's built-in overlay (`ctx.resolveScalarType`) takes
  * precedence over the placeholder of `BUILTIN_SCALAR_TYPES`, which serves only
@@ -224,6 +228,18 @@ export function processScalarTypeDescription(raw, resolveScalarType) {
  * schema throws `unknown_scalar_type`.
  */
 export function resolveType(typeName, ctx) {
+    const mapParts = parseMapType(typeName);
+    if (mapParts) {
+        const key = resolveType(mapParts.key, ctx);
+        const value = resolveType(mapParts.value, ctx);
+        if (key.kind !== "scalar" || key.base !== "string") {
+            throw modelError("constraint_violation", `the key type "${mapParts.key}" of map type "${typeName}" must be a string-based scalar type`);
+        }
+        if (value.kind !== "scalar") {
+            throw modelError("constraint_violation", `the value type "${mapParts.value}" of map type "${typeName}" must be a scalar type`);
+        }
+        return { kind: "map", key, value };
+    }
     if (isBaseScalarType(typeName)) {
         return { kind: "scalar", base: typeName, constraints: {} };
     }
@@ -412,4 +428,24 @@ export const NO_ROLES = Object.freeze({});
  * `NO_ROLES`. Derived once from `META_SCHEMAS`, which is fixed at build time.
  */
 export const SCHEMA_ROLES = Object.freeze(derivePropertyRoles(META_SCHEMAS.schema));
+/**
+ * A property of a map type (see `mapTypes.ts`) resolves its key and value
+ * types, which must be a string-based and a scalar type, and takes neither
+ * `is_array`, `default_value` nor `null_value`: a map is single-valued and
+ * its default and null value are always `{}`. `is_content` and `is_folder`
+ * are refused by `validatePropertyRoles`, which accepts only a scalar.
+ */
+function validateMapProperties(schemaName, properties, ctx) {
+    for (const prop of properties) {
+        if (parseMapType(prop.type) === null)
+            continue;
+        resolveType(prop.type, ctx);
+        if (prop.constraints.is_array === true) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is a map but has "is_array" — a map is single-valued`);
+        }
+        if (prop.default_value !== null || prop.null_value !== null) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is a map and takes neither "default_value" nor "null_value" — its default and null value are {}`);
+        }
+    }
+}
 //# sourceMappingURL=schemaProcessing.js.map

@@ -25,20 +25,16 @@ export const SCHEMA_LIST = [
         "description": "The flow network a dataset describes, holding its root scopes",
         "singleton": true,
         "is_root": true,
-        "shared_by_name": true,
         "has_description": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             }
         ]
     },
@@ -46,20 +42,16 @@ export const SCHEMA_LIST = [
         "name": "actor_type",
         "description": "A type of actor, with the flow domains it belongs to",
         "is_root": true,
-        "shared_by_name": true,
         "has_description": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "domains",
@@ -73,20 +65,16 @@ export const SCHEMA_LIST = [
         "name": "flow_type",
         "description": "A type of flow, with the one flow domain it belongs to",
         "is_root": true,
-        "shared_by_name": true,
         "has_description": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "domain",
@@ -98,20 +86,16 @@ export const SCHEMA_LIST = [
         "name": "item_type",
         "description": "A type of item, with the one flow domain it belongs to",
         "is_root": true,
-        "shared_by_name": true,
         "has_description": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "domain",
@@ -123,19 +107,15 @@ export const SCHEMA_LIST = [
         "name": "actor",
         "description": "A place in the network where items are held, consumed, produced or queued",
         "is_root": true,
-        "shared_by_name": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "type",
@@ -157,19 +137,15 @@ export const SCHEMA_LIST = [
         "name": "flow",
         "description": "A connection moving items from a source actor to a destination actor",
         "is_root": true,
-        "shared_by_name": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "type",
@@ -199,19 +175,15 @@ export const SCHEMA_LIST = [
         "name": "item",
         "description": "A family of things the network moves and holds",
         "is_root": true,
-        "shared_by_name": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "type",
@@ -268,19 +240,15 @@ export const SCHEMA_LIST = [
     {
         "name": "transformation",
         "description": "A transformation of consumed items into produced items at an actor",
-        "shared_by_name": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "actor",
@@ -318,19 +286,15 @@ export const SCHEMA_LIST = [
     {
         "name": "scope",
         "description": "A nestable grouping of actors, owned by the network, a parent scope or an actor",
-        "shared_by_name": true,
         "properties": [
             {
-                "name": "name",
-                "type": "identifier"
-            },
-            {
                 "name": "display_name",
-                "type": "string"
+                "type": "localized_string",
+                "min_length": 1
             },
             {
                 "name": "description",
-                "type": "markdown"
+                "type": "localized_markdown"
             },
             {
                 "name": "network",

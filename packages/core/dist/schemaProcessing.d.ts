@@ -25,10 +25,16 @@ export declare function processSchemaDescription(raw: TransientValue, ctx: TypeR
  * unknown parent and `extends_cycle` for a cycle.
  */
 export declare function processScalarTypeDescription(raw: TransientValue, resolveScalarType: (name: string) => NormalizedScalarType | undefined): NormalizedScalarType;
-export type ResolvedType = {
+/** A scalar type resolved to its base scalar type and its merged constraints. */
+export interface ResolvedScalar {
     kind: "scalar";
     base: (typeof BASE_SCALAR_TYPES)[number];
     constraints: Record<string, TransientValue>;
+}
+export type ResolvedType = ResolvedScalar | {
+    kind: "map";
+    key: ResolvedScalar;
+    value: ResolvedScalar;
 } | {
     kind: "relation";
     schema: NormalizedSchema;
@@ -38,7 +44,9 @@ export interface TypeResolutionContext {
     resolveScalarType(name: string): NormalizedScalarType | undefined;
 }
 /**
- * Resolves a property `type` to a base scalar type with its merged
+ * Resolves a property `type` to a map of two scalar types when it is a map type
+ * (`{K: V}`, `localized_string`, `localized_markdown`, see `mapTypes.ts`), else to a
+ * base scalar type with its merged
  * constraints, or to a relation target. A scalar type declared by the dataset
  * or by its format's built-in overlay (`ctx.resolveScalarType`) takes
  * precedence over the placeholder of `BUILTIN_SCALAR_TYPES`, which serves only

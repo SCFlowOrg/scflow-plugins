@@ -36,6 +36,8 @@ export function baseScalarNull(base) {
  * `markdown: true` is the natural reading and is called out here so it's easy to revisit.
  */
 export const BUILTIN_SCALAR_TYPES = {
+    // `uuid` below keeps its placeholder pattern, so existing `uuid` properties are not
+    // re-validated; UUID_PATTERN (ids.ts) checks only the `id` a `create` supplies.
     date: { name: "date", extends: "string", constraints: { pattern: "" } },
     date_time: { name: "date_time", extends: "string", constraints: { pattern: "" } },
     time: { name: "time", extends: "string", constraints: { pattern: "" } },
@@ -43,6 +45,9 @@ export const BUILTIN_SCALAR_TYPES = {
     email: { name: "email", extends: "string", constraints: { pattern: "" } },
     uuid: { name: "uuid", extends: "string", constraints: { pattern: "" } },
     markdown: { name: "markdown", extends: "string", constraints: { markdown: true } },
+    // The key type of `localized_string` and `localized_markdown`: a language, optionally with a region (en, fr, pt-BR).
+    // Unlike the placeholders above it carries its real pattern, so a map keyed by it is checked whatever the format.
+    language_code: { name: "language_code", extends: "string", constraints: { pattern: "^[a-z]{2}(-[A-Z]{2})?$" } },
 };
 /**
  * Meta-schemas for `schema`, `scalar_type`, and `dataset` themselves, hard-coded rather

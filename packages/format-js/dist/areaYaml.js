@@ -61,7 +61,6 @@ function stateFromAreaDump(dump) {
             ["schema", schemaStore],
             ["scalar_type", scalarTypeStore],
         ]),
-        idCounters: new Map(),
     };
 }
 /**

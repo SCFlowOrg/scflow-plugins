@@ -254,16 +254,11 @@ export interface PersistenceInterface {
      */
     deleteInstance(rest: string, schema: string, key: Key): Promise<void>;
     /**
-     * Returns a new id for a `shared` (not `shared_by_name`) schema, not yet used
-     * by an instance of `schema`. Never reuses the id of a deleted instance.
-     */
-    nextId(rest: string, schema: string): Promise<string>;
-    /**
      * Takes `rest`'s exclusive write lock and resolves to the function that
      * releases it. A format that provides it serializes its writers: the
      * generic layer takes the lock around each `runCommand`/`runScript`/
      * `ScriptSession.run` and from `beginTransaction` to the commit or rollback
-     * of a transaction, so version bumps and `nextId` never interleave between
+     * of a transaction, so version bumps and the uniqueness check of a supplied `id` never interleave between
      * callers. Not re-entrant: the generic layer never takes it twice for one
      * piece of work. A format without it supports one caller at a time.
      */

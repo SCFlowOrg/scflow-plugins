@@ -704,44 +704,65 @@ Edges with an `id` are selectable: a tap emits `edgeSelectEvent` with `{ edgeId 
   (`serializeNoteFile` / `parseNoteFile`). Opening a plain `.txt`/`.md` file
   still works: anything that is not a valid note document is read as text.
 
-### Property panels
+### Selections and the properties panel
 
-A panel can edit the properties of whatever is currently selected. The plugin
-declares the fields; the shell renders one widget per field using the registered
-[value types](#value-types) and emits one event per committed field.
+The shell owns **one** properties panel on the right. Plugins never declare
+it: they publish what the user selected, and contribute forms per
+*selection kind*. Several plugins may contribute to the same kind (a plugin
+depending on Notes can add a "Planning" section to tasks); each form becomes a
+collapsible section, ordered by `order`.
 
-```json
-{
-  "id": "task",
-  "surface": "rightPanel",
-  "title": "panel.task",
-  "form": {
-    "values": { "ref": "selectedTask" },
-    "event": "notes-tsx/task.property.set",
-    "emptyText": "panel.taskEmpty",
-    "fields": [
-      { "key": "name", "type": "text", "label": "tasks.name", "order": 10 },
-      { "key": "due", "type": "date", "label": "tasks.due", "order": 30 },
-      { "key": "color", "type": "color", "label": "tasks.color", "order": 40 },
-      { "key": "done", "type": "boolean", "label": "tasks.done", "order": 50 }
-    ]
-  }
-}
+**1. Publish the selection** (one per work-area tab; the panel follows the
+active tab, a closed tab loses its selection):
+
+```ts
+ctx.registerHandler("my-plugin/item.select", ({ payload }) => {
+  // Table: { rowId, rowIds }, graph: { nodeId, nodeIds } / { edgeId, edgeIds }.
+  const ids = payload.rowIds ?? payload.nodeIds ?? [];
+  ctx.selection.set(payload, ids.length ? {
+    kind: "my-plugin:item",
+    ids,
+    context: { docId: payload.docId },    // merged into every commit payload
+  } : null);
+});
+// Deleted entities leave every selection:
+ctx.selection.prune("my-plugin:item", removedIds);
 ```
 
-- `values` is a slice path or a named binding registered with
-  `ctx.ui.define({ values: { selectedTask } })`; `null` shows `emptyText`.
-- A field commits on Enter or when it loses focus (`commitOn`), and Escape
-  restores the current value. The event payload is `{ key, value, context }`.
-- Fields accept `label`, `description`, `readonly`, `order` and `className`.
-- The selection itself is plugin data, not hidden shell state: in Notes the
-  table (`activeId` / row click) and the graph (`selectedId` / `onSelect`) emit
-  `notes-tsx/task.select`, the handler stores `selectedTaskId` on the note, and
-  the panel reads it back. Because every commit goes through a handler, undo /
-  redo covers the panel edits without extra code.
-- Try it: install `/plugins/notes-tsx/index.js`, open **Tasks** under a note,
-  click a row, then open **Task properties** in the right panel (View → Right
-  panel).
+`ctx.selection.get(viewContext)` gives the selection of a view's tab, so the
+view can highlight it: tables take `activeIds`, graphs `selectedIds`.
+Tables report Ctrl/Cmd-click (toggle), Shift-click (range) and Ctrl+A in
+`rowIds`; graphs report Ctrl/Cmd-tap and Shift-drag boxes in `nodeIds` /
+`edgeIds`. Single-item payload fields (`rowId`, `nodeId`, `edgeId`) remain.
+
+**2. Contribute a form** in `ui.json` (or `ctx.ui.registerPropertyForm`):
+
+```json
+"propertyForms": [{
+  "id": "task",
+  "selection": "task",                  // bare name => "<pluginId>:task"
+  "title": "panel.task",
+  "titleMany": "panel.taskMany",
+  "order": 10,
+  "values": { "ref": "selectedTasks" },
+  "event": "notes-tsx/task.property.set",
+  "fields": [
+    { "key": "name",  "type": "text",  "label": "tasks.name", "multi": false },
+    { "key": "color", "type": "color", "label": "tasks.color" }
+  ]
+}]
+```
+
+- `values` is evaluated with `{ selection: { kind, ids, context }, ...context }`
+  and returns one record per selected id (or a single record).
+- With several records, a field showing the same value everywhere displays it;
+  a differing one shows **Multiple values** until the user clicks to set them
+  all. `multi: false` keeps a field out of bulk editing.
+- A commit emits `event` with `{ ...context, key, value, ids, kind, context }`.
+  Apply every id in that one handler: it is one transaction, so one undo step.
+  Committing an unchanged value emits nothing.
+- `panel.form` / `panel.forms` still work for plugin-owned panels, but new
+  plugins should use `propertyForms`.
 
 ### Toolbar widgets
 

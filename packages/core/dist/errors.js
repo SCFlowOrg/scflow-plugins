@@ -32,7 +32,8 @@ export const ErrorCode = {
      * An `input` is malformed or breaks a constraint of its schema. Also raised
      * for a constraint value a schema or property description cannot take (such
      * as a `ui_access` outside its three levels), for `create` and `delete` on
-     * `dataset`, and for a text operation used where it does not apply.
+     * `dataset`, and for a text or map operation used where it does not apply, and
+     * for a map whose key, value or entry count breaks its type or constraints.
      */
     constraint_violation: "constraint_violation",
     /**
@@ -51,6 +52,13 @@ export const ErrorCode = {
     text_not_found: "text_not_found",
     /** A `replace` without `all: true` finds several occurrences of `find`. */
     text_not_unique: "text_not_unique",
+    /**
+     * A map operation (an `update` patch value that is a mapping with the single
+     * key `set` or `remove`, where that name is not a valid key of the map type)
+     * whose operand has the wrong shape: not a mapping for `set`, not an array of
+     * keys for `remove`.
+     */
+    invalid_map_operation: "invalid_map_operation",
     /** A relation value is not the key of an instance of the relation's schema or of a schema extending it. */
     unknown_relation_target: "unknown_relation_target",
     // Model upgrade

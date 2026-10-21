@@ -19,11 +19,10 @@ export interface DatasetRecord {
     updated_at: string;
     [key: string]: TransientValue;
 }
-/** One dataset's storage: its own properties, one `Map` per schema, and the id counter of each schema. */
+/** One dataset's storage: its own properties and one `Map` per schema. */
 export interface DatasetState {
     info: DatasetRecord;
     stores: Map<string, Map<Key, TransientValue>>;
-    idCounters: Map<string, number>;
 }
 /** Deep copy through a JSON round-trip, so no two callers share an object. */
 export declare function cloneValue<T extends TransientValue>(value: T): T;
@@ -38,15 +37,15 @@ export declare function areaOf(rest: string): string;
  *
  * Every read and write deep-copies through `cloneValue`, so callers may
  * mutate what they receive and two calls never return aliased objects.
- * `nextId` returns `"<schema>_<n>"` from a per-schema counter and never
- * reuses an id. `lock` serializes the callers of one `rest` in arrival order.
+ * It generates no id: the engine supplies every key. `lock` serializes the
+ * callers of one `rest` in arrival order.
  * `getInstance` returns `null` for a missing key, while `deleteInstance`
  * throws `key_not_found`.
  *
  * `diskFallback`, when given, supplies the dataset of a `rest` that has no
  * in-memory dataset. The read primitives and the existence check of
  * `createDataset` consult it; `updateDataset`, `putInstance`,
- * `deleteInstance`, `deleteDataset` and `nextId` do not, so a dataset
+ * `deleteInstance` and `deleteDataset` do not, so a dataset
  * resolved only through the fallback is read-only and those calls throw
  * `dataset_not_found` for it.
  *

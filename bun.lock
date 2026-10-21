@@ -49,7 +49,7 @@
     },
     "packages/plugin-api": {
       "name": "@scfloworg/plugin-api",
-      "version": "0.2.7",
+      "version": "0.2.8",
       "peerDependencies": {
         "react": ">=18",
       },

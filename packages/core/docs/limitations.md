@@ -13,6 +13,10 @@
   only: no array and no regular expression. An `update` writes each matched
   instance before it processes the next, so a refusal on a later instance leaves
   the earlier ones written.
+- **Map types are narrow.** A map holds scalar values under string-based keys: no
+  relation, array or nested map, no `default_value`. The engine has no current
+  language, no source language and no detection of a translation made stale by a
+  change of the source; the reader chooses the language.
 - **A script session from `createScriptSession` loads the model once**, when it
   opens. A schema added later through an upgrade locator is not visible to it. A
   script session opened from an `ApiSession` revalidates the model on each `run`.

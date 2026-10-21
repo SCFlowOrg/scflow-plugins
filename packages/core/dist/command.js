@@ -1,4 +1,5 @@
 import { modelError } from "./errors.js";
+import { resolveCreateId } from "./ids.js";
 import { checkFilter, checkFilterOnCandidates, matchFilter } from "./filter.js";
 import { isModelSchema, getUpgradeMarker, runSchemaCommand } from "./modelUpgrade.js";
 import { substitutePlaceholders } from "./placeholders.js";
@@ -186,8 +187,126 @@ function coerceScalar(value, base) {
             return typeof value === "string" ? value : String(value);
     }
 }
+/**
+ * The value a map entry must have for the value type's base: a string, a
+ * boolean, a number, or an integer. Nothing is coerced — `5` is not the string
+ * `"5"` — because a map is validated entry by entry as given.
+ */
+function checkMapEntry(where, key, value, base) {
+    const ok = base === "string"
+        ? typeof value === "string"
+        : base === "boolean"
+            ? typeof value === "boolean"
+            : base === "integer"
+                ? Number.isInteger(value)
+                : typeof value === "number";
+    if (!ok)
+        throw modelError("constraint_violation", `entry "${key}" of ${where} must be a ${base}, got ${JSON.stringify(value)}`);
+    return value;
+}
+/**
+ * Whether a mapping patch value for a map property is a map operation rather
+ * than a literal map: it has the single key `set` or `remove`, and that name is
+ * not a valid key of the map type (a map keyed by any identifier takes `set`
+ * as an ordinary key).
+ */
+function isMapOperation(resolved, mapping) {
+    const keys = Object.keys(mapping);
+    if (keys.length !== 1 || (keys[0] !== "set" && keys[0] !== "remove"))
+        return false;
+    try {
+        validateScalarValue("key", resolved.key.base, keys[0], { ...resolved.key.constraints });
+        return false;
+    }
+    catch {
+        return true;
+    }
+}
+/**
+ * Resolves the map operation `operation` on the property `prop` of an instance
+ * whose current map is `current`, and returns the map the patch sets: `set`
+ * merges its entries over the current ones, `remove` drops the entries of its
+ * keys. A current value of `null` is `{}`. The result is validated like any
+ * patch value afterwards. Throws `invalid_map_operation` for an operand of the
+ * wrong shape.
+ */
+function resolveMapOperation(prop, schemaName, current, operation) {
+    const where = `"${prop.name}" on "${schemaName}"`;
+    const entries = isPlainObject(current) ? { ...current } : {};
+    if ("set" in operation) {
+        const operand = operation.set;
+        if (!isPlainObject(operand))
+            throw modelError("invalid_map_operation", `"set" on ${where} takes a mapping of entries`);
+        return { ...entries, ...operand };
+    }
+    const operand = operation.remove;
+    if (!Array.isArray(operand) || operand.some((key) => typeof key !== "string")) {
+        throw modelError("invalid_map_operation", `"remove" on ${where} takes an array of keys`);
+    }
+    for (const key of operand)
+        delete entries[key];
+    return entries;
+}
+/**
+ * What a mapping patch value stands for: on a map property, a map operation
+ * resolved against the current map, or else a literal map; on any other
+ * property, a text operation resolved against the current text.
+ */
+function resolvePatchMapping(prop, resolved, schemaName, current, mapping) {
+    if (resolved.kind !== "map")
+        return resolveTextOperation(prop, resolved, schemaName, current, mapping);
+    return isMapOperation(resolved, mapping) ? resolveMapOperation(prop, schemaName, current, mapping) : mapping;
+}
+/**
+ * The value of a map property: `{}` when the property is absent or null,
+ * otherwise the mapping given, each entry checked to hold a value of the value
+ * type. Keys, constraints and entry counts are validated by `validateMapValue`.
+ */
+function computeMapValue(prop, hasProvided, providedRaw, resolved, schemaName) {
+    if (!hasProvided || providedRaw === null || providedRaw === undefined)
+        return {};
+    const where = `"${prop.name}" on "${schemaName}"`;
+    if (!isPlainObject(providedRaw)) {
+        throw modelError("constraint_violation", `${where} is a map and takes a mapping of entries`);
+    }
+    if (isMapOperation(resolved, providedRaw)) {
+        throw modelError("constraint_violation", `${where} is a map; a map operation ("set", "remove") only an update applies`);
+    }
+    const map = {};
+    for (const [key, value] of Object.entries(providedRaw)) {
+        map[key] = checkMapEntry(where, key, value, resolved.value.base);
+    }
+    return map;
+}
+/**
+ * Validates the value of a map property: a mapping, whose number of entries
+ * respects the property's `min_length` and `max_length`, each key valid for the
+ * key type and each value for the value type. `null` and an absent value are
+ * the empty map.
+ */
+function validateMapValue(propName, resolved, propConstraints, value) {
+    const current = value === null || value === undefined ? {} : value;
+    if (!isPlainObject(current)) {
+        throw modelError("constraint_violation", `"${propName}" is a map and must be a mapping of entries`);
+    }
+    const entries = Object.entries(current);
+    if (typeof propConstraints.min_length === "number" && entries.length < propConstraints.min_length) {
+        throw modelError("constraint_violation", `"${propName}" has fewer than ${propConstraints.min_length} entries`);
+    }
+    if (typeof propConstraints.max_length === "number" && entries.length > propConstraints.max_length) {
+        throw modelError("constraint_violation", `"${propName}" has more than ${propConstraints.max_length} entries`);
+    }
+    for (const [key, entry] of entries) {
+        validateScalarValue(`${propName} key "${key}"`, resolved.key.base, key, { ...resolved.key.constraints });
+        checkMapEntry(`"${propName}"`, key, entry, resolved.value.base);
+        validateScalarValue(`${propName}.${key}`, resolved.value.base, entry, { ...resolved.value.constraints });
+    }
+}
 function computePropertyValue(prop, hasProvided, providedRaw, resolved, instanceSoFar, schema, datasetValue) {
     const isArray = prop.constraints.is_array === true;
+    if (resolved.kind === "map") {
+        return computeMapValue(prop, hasProvided, providedRaw, resolved, schema.name);
+    }
     // `this.schema` is the root document_part-definition-placeholders.md names
     // for the schema of the instance under construction — layered over the
     // instance rather than kept beside it, so `${this.schema.name}` reaches the
@@ -282,6 +401,10 @@ function validateInstance(schema, instance, resolvers, options) {
                 if (empty)
                     throw modelError("constraint_violation", `"${prop.name}" is mandatory on "${schema.name}"`);
             }
+            continue;
+        }
+        if (resolved.kind === "map") {
+            validateMapValue(prop.name, resolved, prop.constraints, value);
             continue;
         }
         const eff = { ...resolved.constraints, ...prop.constraints };
@@ -938,10 +1061,13 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                     if (typeof instance.name !== "string" || !instance.name) {
                         throw modelError("constraint_violation", `schema "${schema.name}" requires "name" to create an instance`);
                     }
+                    if (Object.prototype.hasOwnProperty.call(itemObj, "id") && itemObj.id !== undefined && itemObj.id !== null) {
+                        throw modelError("constraint_violation", `schema "${schema.name}" is shared_by_name and takes no "id"`);
+                    }
                     key = instance.name;
                 }
                 else {
-                    key = await impl.nextId(rest, schema.name);
+                    key = await resolveCreateId(impl, rest, schema.name, itemObj, roles);
                     instance.id = key;
                 }
                 // `singleton`: the schema holds at most one instance in the dataset,
@@ -1051,7 +1177,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                     // value, so what reaches computePropertyValue, validateInstance
                     // and putInstance is an ordinary string value.
                     const providedValue = isPlainObject(rawValue)
-                        ? resolveTextOperation(prop, resolved, instSchema.name, instance[propName], rawValue)
+                        ? resolvePatchMapping(prop, resolved, instSchema.name, instance[propName], rawValue)
                         : rawValue;
                     updated[propName] = computePropertyValue(prop, true, providedValue, resolved, updated, instSchema, datasetValue);
                 }
@@ -1255,5 +1381,5 @@ async function executeDatasetCommand(impl, rest, command, resolvers, schema) {
             throw modelError("constraint_violation", `unknown command kind "${command.kind}"`);
     }
 }
-export { emptyResult, keyOf, clone, validateScalarValue, computePropertyValue };
+export { emptyResult, keyOf, clone, validateScalarValue, validateMapValue, computePropertyValue };
 //# sourceMappingURL=command.js.map

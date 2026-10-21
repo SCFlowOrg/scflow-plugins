@@ -30,7 +30,8 @@ export declare const ErrorCode: {
      * An `input` is malformed or breaks a constraint of its schema. Also raised
      * for a constraint value a schema or property description cannot take (such
      * as a `ui_access` outside its three levels), for `create` and `delete` on
-     * `dataset`, and for a text operation used where it does not apply.
+     * `dataset`, and for a text or map operation used where it does not apply, and
+     * for a map whose key, value or entry count breaks its type or constraints.
      */
     readonly constraint_violation: "constraint_violation";
     /**
@@ -49,6 +50,13 @@ export declare const ErrorCode: {
     readonly text_not_found: "text_not_found";
     /** A `replace` without `all: true` finds several occurrences of `find`. */
     readonly text_not_unique: "text_not_unique";
+    /**
+     * A map operation (an `update` patch value that is a mapping with the single
+     * key `set` or `remove`, where that name is not a valid key of the map type)
+     * whose operand has the wrong shape: not a mapping for `set`, not an array of
+     * keys for `remove`.
+     */
+    readonly invalid_map_operation: "invalid_map_operation";
     /** A relation value is not the key of an instance of the relation's schema or of a schema extending it. */
     readonly unknown_relation_target: "unknown_relation_target";
     /** A `schema` or `scalar_type` command runs against a locator that is not an upgrade locator. */

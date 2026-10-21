@@ -26,6 +26,15 @@ declare function emptyResult(): CommandResult;
  * used to silently target the whole schema instead of throwing.
  */
 export declare function resolveCommandForm(raw: unknown): Record<string, unknown>;
+/**
+ * Validates the value of a map property: a mapping, whose number of entries
+ * respects the property's `min_length` and `max_length`, each key valid for the
+ * key type and each value for the value type. `null` and an absent value are
+ * the empty map.
+ */
+declare function validateMapValue(propName: string, resolved: Extract<ResolvedType, {
+    kind: "map";
+}>, propConstraints: Record<string, TransientValue>, value: TransientValue | undefined): void;
 declare function computePropertyValue(prop: NormalizedProperty, hasProvided: boolean, providedRaw: TransientValue | undefined, resolved: ResolvedType, instanceSoFar: TransientObject, schema: NormalizedSchema, datasetValue: TransientValue): TransientValue;
 declare function validateScalarValue(propName: string, base: string, value: TransientValue, eff: Record<string, TransientValue>): void;
 /**
@@ -35,4 +44,4 @@ declare function validateScalarValue(propName: string, base: string, value: Tran
  * on to runSchemaCommand.
  */
 export declare function runCommand(impl: PersistenceInterface, rest: string, command: Command, resolvers: Resolvers): Promise<CommandResult>;
-export { emptyResult, keyOf, clone, validateScalarValue, computePropertyValue };
+export { emptyResult, keyOf, clone, validateScalarValue, validateMapValue, computePropertyValue };

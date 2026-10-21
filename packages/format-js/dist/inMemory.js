@@ -17,15 +17,15 @@ export function areaOf(rest) {
  *
  * Every read and write deep-copies through `cloneValue`, so callers may
  * mutate what they receive and two calls never return aliased objects.
- * `nextId` returns `"<schema>_<n>"` from a per-schema counter and never
- * reuses an id. `lock` serializes the callers of one `rest` in arrival order.
+ * It generates no id: the engine supplies every key. `lock` serializes the
+ * callers of one `rest` in arrival order.
  * `getInstance` returns `null` for a missing key, while `deleteInstance`
  * throws `key_not_found`.
  *
  * `diskFallback`, when given, supplies the dataset of a `rest` that has no
  * in-memory dataset. The read primitives and the existence check of
  * `createDataset` consult it; `updateDataset`, `putInstance`,
- * `deleteInstance`, `deleteDataset` and `nextId` do not, so a dataset
+ * `deleteInstance` and `deleteDataset` do not, so a dataset
  * resolved only through the fallback is read-only and those calls throw
  * `dataset_not_found` for it.
  *
@@ -95,7 +95,7 @@ export function createJsPersistenceInterfaceCore(name, diskFallback) {
                 created_at: now,
                 updated_at: now,
             };
-            datasets.set(rest, { info, stores: new Map(), idCounters: new Map() });
+            datasets.set(rest, { info, stores: new Map() });
             return cloneValue(info);
         },
         async getDataset(rest) {
@@ -134,12 +134,6 @@ export function createJsPersistenceInterfaceCore(name, diskFallback) {
                 throw modelError("key_not_found", `no "${schema}" instance "${key}"`);
             }
             store.delete(key);
-        },
-        async nextId(rest, schema) {
-            const state = getState(rest);
-            const next = (state.idCounters.get(schema) ?? 0) + 1;
-            state.idCounters.set(schema, next);
-            return `${schema}_${next}`;
         },
         // One process holds every dataset of this format, so a promise queue per
         // `rest` is the whole mechanism. `release` is idempotent, so a caller that

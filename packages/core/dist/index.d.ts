@@ -5,6 +5,7 @@ export type { RestoreResult, CheckUpgradeResult, ApiSession, TransactionId, Data
 export { resolveCommandForm } from "./command.js";
 export type { ScriptSession } from "./script.js";
 export { BASE_SCALAR_TYPES, BUILTIN_SCALAR_TYPES, META_SCHEMAS, isBaseScalarType } from "./builtins.js";
+export { UUID_PATTERN, isUuid } from "./ids.js";
 export { uiAccessOf } from "./uiAccess.js";
 export type { UiAccess } from "./uiAccess.js";
 export { isEmbedded, isRoot, isShared, isSharedByName, keyPropertyName, findProperty, ownerProperties } from "./schema.js";

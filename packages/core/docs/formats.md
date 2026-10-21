@@ -15,6 +15,14 @@ format decides (a file path, a connection string, an in-memory name).
   [datasets.md](datasets.md), Schemas and the built-in dataset).
 - `core` depends on no format. A format implements `PersistenceInterface`, and
   `core` runs the whole command language on top of it.
+- A format stores an instance under the key `core` gives it and generates no key
+  itself: the `id` of an instance of a schema that is not `shared_by_name` is a uuid
+  that `core` generates, or that the `create` supplies.
+
+A property of a map type (see [multilingual.md](multilingual.md)) reaches a format
+as an ordinary object, and a format that does not interpret it stores it as such.
+The `js` format keeps it as is; the README of each format states what it does with a
+localized `display_name`.
 
 ## The `js` format
 

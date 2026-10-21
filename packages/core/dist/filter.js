@@ -5,8 +5,20 @@ import { derivePropertyRoles, resolveType } from "./schemaProcessing.js";
  * Filter matching, per document_part-definition-filter.md.
  */
 const COMBINATORS = new Set(["and", "or", "not"]);
+/**
+ * What a path through a map yields when the instance has no entry for the key:
+ * no value, which is not the same as a `null` one — an instance without the
+ * entry satisfies no predicate on the path, `ne` included.
+ */
+const NO_ENTRY = Symbol("no map entry");
+/** The JSON text of `value` with the entries of every mapping in key order: a map is unordered, so two maps with the same entries are equal. */
+function canonicalJson(value) {
+    return JSON.stringify(value, (_key, v) => v !== null && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : v);
+}
 function deepEqual(a, b) {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return canonicalJson(a) === canonicalJson(b);
 }
 function comparablePrimitive(value) {
     if (typeof value === "number")
@@ -44,7 +56,8 @@ function applyOperator(op, actual, expected) {
         case "matches":
             return typeof actual === "string" && new RegExp(String(expected)).test(actual);
         case "exists": {
-            const present = actual !== null && (!Array.isArray(actual) || actual.length > 0);
+            const isMap = actual !== null && typeof actual === "object" && !Array.isArray(actual);
+            const present = actual !== null && (Array.isArray(actual) ? actual.length > 0 : isMap ? Object.keys(actual).length > 0 : true);
             return expected === false ? !present : present;
         }
         default:
@@ -82,6 +95,13 @@ async function getPathValue(instance, schema, path, ctx) {
         if (!prop)
             return null;
         const resolved = resolveType(prop.type, ctx);
+        if (resolved.kind === "map") {
+            // the next segment is the key of an entry: `display_name.fr`; `resolvePathIsArray` has refused a path that goes on
+            const entryKey = path[i + 1];
+            if (value === null || typeof value !== "object" || Array.isArray(value))
+                return NO_ENTRY;
+            return Object.prototype.hasOwnProperty.call(value, entryKey) ? value[entryKey] : NO_ENTRY;
+        }
         if (resolved.kind !== "relation") {
             throw modelError("unknown_property", `"${segment}" is not a relation, cannot continue path "${path.join(".")}"`);
         }
@@ -114,6 +134,13 @@ function resolvePathIsArray(schema, path, ctx) {
         if (isLast)
             return prop.constraints.is_array === true;
         const resolved = resolveType(prop.type, ctx);
+        if (resolved.kind === "map") {
+            // the one segment after a map property is the key of an entry, a single value; a path that goes on does not resolve
+            if (i + 2 !== path.length) {
+                throw modelError("unknown_property", `a path through the map "${segment}" ends with the key of an entry, cannot continue path "${path.join(".")}"`);
+            }
+            return false;
+        }
         if (resolved.kind !== "relation") {
             throw modelError("unknown_property", `"${segment}" is not a relation, cannot continue path "${path.join(".")}"`);
         }
@@ -262,7 +289,7 @@ export async function matchFilter(instance, filter, schema, ctx) {
         if (COMBINATORS.has(key))
             continue;
         const actual = await getPathValue(instance, schema, key.split("."), ctx);
-        if (!matchPredicate(actual, predicateValue))
+        if (actual === NO_ENTRY || !matchPredicate(actual, predicateValue))
             return false;
     }
     return true;
