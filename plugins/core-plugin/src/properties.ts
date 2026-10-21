@@ -24,6 +24,16 @@ interface Selection {
   id: string;
 }
 
+interface SchemaDef {
+  name: string;
+  singleton?: boolean;
+  properties?: Row[];
+}
+
+const LOCALIZED_TYPES = new Set(["localized_string", "localized_markdown"]);
+/** Seed language for required localized properties (`min_length` on the map = at least one entry). */
+const SEED_LANGUAGE = "en";
+
 interface Readable<T> {
   get(): T;
   subscribe(listener: () => void): () => void;
