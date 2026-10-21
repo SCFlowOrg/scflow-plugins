@@ -1,11 +1,115 @@
 /**
- * Graph views of an SCFLOW model: schemas only for now. Projection and
- * editing functions (taking an injected MclAccess) come with the scflow UI.
- * Register after `@scfloworg/scflow-core`, whose schemas these reference.
+ * Graph views of an SCFLOW model. Pure functions over an injected MclAccess +
+ * locator (no kernel, no React). Register the schemas after
+ * `@scfloworg/scflow-core`, whose schemas these reference.
  */
+import type { MclAccess } from "@scfloworg/core";
 import schemasYaml from "./schemas.yaml";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
   scalar_types: Record<string, unknown>[];
   schemas: Record<string, unknown>[];
 };
+
+type Row = Record<string, unknown>;
+
+async function run(mcl: MclAccess, locator: string, command: unknown): Promise<Row[]> {
+  const { after } = await mcl.runCommand(locator, command as never);
+  return [...(after as Row[])];
+}
+
+/** Relation values may come back as a key or as `{ id }`. */
+export function refId(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && typeof (value as Row).id === "string") return (value as Row).id as string;
+  return undefined;
+}
+
+function pick(map: unknown, language: string): string {
+  if (!map || typeof map !== "object") return "";
+  const m = map as Record<string, string>;
+  return m[language] || m.en || Object.values(m).find((v) => typeof v === "string" && v) || "";
+}
+
+/** The graph shown by default: the first flow_graph, created when none exists. */
+export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph"): Promise<string> {
+  const existing = await run(mcl, locator, { kind: "query", schema: "flow_graph" });
+  if (existing[0]) return String(existing[0].id);
+  const [created] = await run(mcl, locator, {
+    kind: "create",
+    schema: "flow_graph",
+    input: { display_name: { en: defaultName } },
+  });
+  return String(created!.id);
+}
+
+export async function findGraph(mcl: MclAccess, locator: string): Promise<string | null> {
+  const existing = await run(mcl, locator, { kind: "query", schema: "flow_graph" });
+  return existing[0] ? String(existing[0].id) : null;
+}
+
+/** Places actors in a graph (once each); returns the ids of created nodes. */
+export async function placeActors(
+  mcl: MclAccess,
+  locator: string,
+  graphId: string,
+  actorIds: string[],
+  position: { x: number; y: number },
+): Promise<string[]> {
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
+  const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
+  const created: string[] = [];
+  let i = 0;
+  for (const actorId of actorIds) {
+    if (placed.has(actorId)) continue;
+    const [node] = await run(mcl, locator, {
+      kind: "create",
+      schema: "graph_node",
+      input: { graph: graphId, kind: "actor", actor: actorId, x: position.x + i * 24, y: position.y + i * 24 },
+    });
+    created.push(String(node!.id));
+    placed.add(actorId);
+    i += 1;
+  }
+  return created;
+}
+
+export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }) {
+  await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input: { x: position.x, y: position.y } });
+}
+
+/** Removes nodes from the graph only; the actors stay. */
+export async function removeNodes(mcl: MclAccess, locator: string, nodeIds: string[]) {
+  if (nodeIds.length === 0) return;
+  await run(mcl, locator, { kind: "delete", schema: "graph_node", filters: { or: nodeIds.map((id) => ({ id })) } });
+}
+
+export interface GraphNodeView {
+  id: string;
+  kind: "actor" | "item_at_actor";
+  actorId?: string;
+  label: string;
+  x: number;
+  y: number;
+}
+
+/** Nodes of a graph with labels resolved in `language`. */
+export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
+  const [nodes, actors] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
+    run(mcl, locator, { kind: "query", schema: "actor" }),
+  ]);
+  const byId = new Map(actors.map((a) => [String(a.id), a]));
+  return nodes.map((n) => {
+    const actorId = refId(n.actor);
+    const actor = actorId ? byId.get(actorId) : undefined;
+    return {
+      id: String(n.id),
+      kind: (n.kind as GraphNodeView["kind"]) ?? "actor",
+      actorId,
+      label: actor ? pick(actor.display_name, language) : "",
+      x: Number(n.x ?? 0),
+      y: Number(n.y ?? 0),
+    };
+  });
+}
