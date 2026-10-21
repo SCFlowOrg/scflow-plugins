@@ -83,6 +83,17 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           return docId ? fitRequests.get(docId) ?? 0 : 0;
         },
       },
+      graphSelectedIds: {
+        subscribe,
+        get: (context: unknown) => {
+          const selection = ctx.selection.get(context as never);
+          if (!selection) return [];
+          if (selection.kind === EDGE_SELECTION) return selection.ids;
+          if (selection.kind !== ACTOR_SELECTION) return [];
+          const actors = new Set(selection.ids);
+          return nodesOf(context).filter((n) => n.actorId && actors.has(n.actorId)).map((n) => n.id);
+        },
+      },
     },
     graphNodes: {
       paletteNodes: {
@@ -134,19 +145,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             routing: "straight",
             payload: { flowId: e.flowId },
           }));
-        },
-      },
-    },
-    selectedIds: {
-      graphSelectedIds: {
-        subscribe,
-        get: (context: unknown) => {
-          const selection = ctx.selection.get(context as never);
-          if (!selection) return [];
-          if (selection.kind === EDGE_SELECTION) return selection.ids;
-          if (selection.kind !== ACTOR_SELECTION) return [];
-          const actors = new Set(selection.ids);
-          return nodesOf(context).filter((n) => n.actorId && actors.has(n.actorId)).map((n) => n.id);
         },
       },
     },
