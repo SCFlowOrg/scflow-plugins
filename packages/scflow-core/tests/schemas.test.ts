@@ -12,7 +12,6 @@ describe("SCFLOW schemas", () => {
     expect(SCHEMAS.schemas.map((s) => s.name)).toEqual([
       "flow_network",
       "actor_type",
-      "flow_type",
       "item_type",
       "actor",
       "flow",
@@ -90,31 +89,96 @@ describe("SCFLOW schemas", () => {
     ).rejects.toThrow();
   });
 
-  it("refuses a domain outside the four flow domains", async () => {
+  it("refuses an item_type domain outside the four flow domains", async () => {
     const { mcl, locator } = await setup();
     await expect(
       mcl.runCommand(locator, {
         kind: "create",
-        schema: "flow_type",
-        input: { display_name: { en: "Shipment" }, domain: "magic" },
+        schema: "item_type",
+        input: { display_name: { en: "Pallet" }, domain: "magic" },
       }),
     ).rejects.toThrow();
   });
 
-  it("creates a flow_type and an item_type with one domain each", async () => {
+  it("creates an item_type with one domain", async () => {
     const { mcl, locator } = await setup();
-    const flowType = await mcl.runCommand(locator, {
-      kind: "create",
-      schema: "flow_type",
-      input: { display_name: { en: "Shipment" }, domain: "physical" },
-    });
     const itemType = await mcl.runCommand(locator, {
       kind: "create",
       schema: "item_type",
       input: { display_name: { en: "Pallet" }, domain: "physical" },
     });
-    expect(flowType.after[0]).toMatchObject({ display_name: { en: "Shipment" }, domain: "physical" });
     expect(itemType.after[0]).toMatchObject({ display_name: { en: "Pallet" }, domain: "physical" });
+  });
+
+  async function createActors(mcl: any, locator: any) {
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Site" }, domains: ["physical", "financial"] },
+    });
+    const actors = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: [
+        { display_name: { en: "A" }, type: actorType.after[0].id },
+        { display_name: { en: "B" }, type: actorType.after[0].id },
+      ],
+    });
+    return { source: actors.after[0].id, destination: actors.after[1].id };
+  }
+
+  it("creates a flow with its own domain and no type", async () => {
+    const { mcl, locator } = await setup();
+    const { source, destination } = await createActors(mcl, locator);
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { display_name: { en: "Wire" }, domain: "financial", source, destination },
+    });
+    expect(after[0]).toMatchObject({ display_name: { en: "Wire" }, domain: "financial" });
+    expect(after[0]).not.toHaveProperty("type");
+  });
+
+  it("refuses a flow domain outside the four flow domains", async () => {
+    const { mcl, locator } = await setup();
+    const { source, destination } = await createActors(mcl, locator);
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "flow",
+        input: { display_name: { en: "Wire" }, domain: "magic", source, destination },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("refuses a flow without domain", async () => {
+    const { mcl, locator } = await setup();
+    const { source, destination } = await createActors(mcl, locator);
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "flow",
+        input: { display_name: { en: "Wire" }, source, destination },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("refuses to change the domain of a flow", async () => {
+    const { mcl, locator } = await setup();
+    const { source, destination } = await createActors(mcl, locator);
+    const created = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { display_name: { en: "Wire" }, domain: "financial", source, destination },
+    });
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "update",
+        schema: "flow",
+        filters: { id: created.after[0].id },
+        input: { domain: "physical" },
+      }),
+    ).rejects.toThrow();
   });
 
   it("adds a translation without touching the other languages", async () => {

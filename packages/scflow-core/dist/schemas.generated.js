@@ -62,27 +62,6 @@ export const SCHEMA_LIST = [
         ]
     },
     {
-        "name": "flow_type",
-        "description": "A type of flow, with the one flow domain it belongs to",
-        "is_root": true,
-        "has_description": true,
-        "properties": [
-            {
-                "name": "display_name",
-                "type": "localized_string",
-                "min_length": 1
-            },
-            {
-                "name": "description",
-                "type": "localized_markdown"
-            },
-            {
-                "name": "domain",
-                "type": "flow_domain"
-            }
-        ]
-    },
-    {
         "name": "item_type",
         "description": "A type of item, with the one flow domain it belongs to",
         "is_root": true,
@@ -148,12 +127,10 @@ export const SCHEMA_LIST = [
                 "type": "localized_markdown"
             },
             {
-                "name": "type",
-                "type": "flow_type",
+                "name": "domain",
+                "type": "flow_domain",
                 "mandatory": true,
-                "constant": true,
-                "inverse_name": "flows",
-                "inverse_is_array": true
+                "constant": true
             },
             {
                 "name": "source",
