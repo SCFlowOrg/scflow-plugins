@@ -100,8 +100,8 @@ export function registerProperties(
   runtime.onChange(null, () => void refresh());
   docsModel.subscribe(() => void refresh());
 
-  const source = <V>(get: () => V): ValueSource<V> => ({
-    get,
+  const source = <V>(get: (context?: unknown) => V): ValueSource<V> => ({
+    get: get as never,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -201,7 +201,7 @@ export function registerProperties(
     }
   }
 
-  type SelectPayload = { docId?: string; viewKey?: string; rowId?: string; id?: string; schema?: string; context?: Row & { params?: Row } };
+  type SelectPayload = { docId?: string; viewKey?: string; rowId?: string; rowIds?: string[]; id?: string; schema?: string; context?: Row & { params?: Row } };
   ctx.registerHandler<SelectPayload>("core-plugin/row.select", ({ payload }) => {
     const c = payload?.context ?? {};
     const docId = [payload?.docId, c.params?.docId, c.docId, activeDocId()].find((d) => typeof d === "string" && runtime.isOpen(d)) as string | undefined;
@@ -209,8 +209,55 @@ export function registerProperties(
     const schema = payload?.schema ?? payload?.viewKey?.split(":")[0] ?? (viewSchema && schemaDefs.has(viewSchema) ? viewSchema : undefined);
     const id = payload?.rowId ?? payload?.id;
     selection = docId && schema && id ? { docId, schema, id } : null;
+    // Shared properties panel: one selection per tab, kind `core-plugin:<schema>`.
+    const ids = payload?.rowIds?.length ? payload.rowIds : id ? [id] : [];
+    ctx.selection.set(payload as never, docId && schema && ids.length ? { kind: `core-plugin:${schema}`, ids, context: { docId, schema } } : null);
     notify();
     void refresh();
+  });
+
+  // ---- shared properties panel (propertyForms) ------------------------------
+  /** `${docId}|${schema}|${id}` -> row (null = deleted); cleared on every dataset change. */
+  const rowCache = new Map<string, Row | null>();
+  const pending = new Set<string>();
+  runtime.onChange(null, (docId: string) => {
+    for (const k of [...rowCache.keys()]) if (k.startsWith(`${docId}|`)) rowCache.delete(k);
+    notify();
+  });
+  const selectedRows = source((context?: unknown) => {
+    const sel = (context as { selection?: { ids?: string[]; context?: Row } } | undefined)?.selection;
+    const docId = sel?.context?.docId;
+    const schema = sel?.context?.schema;
+    if (typeof docId !== "string" || typeof schema !== "string" || !runtime.isOpen(docId)) return [];
+    const out: Row[] = [];
+    for (const id of sel?.ids ?? []) {
+      const k = `${docId}|${schema}|${id}`;
+      if (rowCache.has(k)) {
+        const row = rowCache.get(k);
+        if (row) out.push(row);
+      } else if (!pending.has(k)) {
+        pending.add(k);
+        void query(docId, schema, { id })
+          .then((rows) => rowCache.set(k, rows[0] ?? null))
+          .catch(() => rowCache.set(k, null))
+          .finally(() => {
+            pending.delete(k);
+            notify();
+          });
+      }
+    }
+    return out;
+  });
+  values.selectedRows = selectedRows as ValueSource<unknown>;
+  ctx.ui.define({ values: { ...values } });
+
+  type SharedPropertyPayload = { key?: string; value?: unknown; ids?: string[]; context?: Row; docId?: string; schema?: string };
+  ctx.registerHandler<SharedPropertyPayload>("core-plugin/property.set", async ({ payload }) => {
+    const docId = payload?.context?.docId ?? payload?.docId;
+    const schema = payload?.context?.schema ?? payload?.schema;
+    if (typeof docId !== "string" || typeof schema !== "string" || !runtime.isOpen(docId) || !payload?.key) return;
+    const locator = runtime.locatorOf(docId);
+    for (const id of payload.ids ?? []) await updateProperty(locator, schema, id, payload.key, payload.value);
   });
 
   type PropertyPayload = { key?: string; value?: unknown };

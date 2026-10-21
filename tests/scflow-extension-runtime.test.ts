@@ -24,18 +24,19 @@ test("editing a restored pre-style file fills missing extension defaults and sup
   properties.trackSchemas("scflow", schemas);
   const read = async () => (await runtime.mcl.runCommand(locator, { kind: "query", schema: "actor_type" } as never)).after[0] as Record<string, unknown>;
   const before = await read();
-  expect(before.shape).toBeUndefined();
+  expect(before.shape).toBe("round-rectangle"); // core now fills extension defaults on restore
   const id = before.id;
   if (typeof id !== "string") throw new Error("Missing actor type id");
-  await expect(runtime.mcl.runCommand(locator, { kind: "update", schema: "actor_type", filters: { id }, input: { color: "#aa2244" } } as never)).rejects.toThrow('got undefined');
   await runtime.history.begin("restored", "edit legacy style");
   await properties.updateProperty(locator, "actor_type", id, "color", "#aa2244");
   const delta = await runtime.history.prepare("restored");
   await runtime.history.commit("restored");
   expect(await read()).toMatchObject({ color: "#aa2244", icon: "factory", icon_variant: "outline", shape: "round-rectangle", label_position: "inside", display_name: { en: "Plant" }, domains: ["physical"] });
   if (!delta.delta) throw new Error("Style edit must produce an undo delta");
+  await runtime.history.begin("restored", "undo");
   await runtime.history.revert("restored", delta.delta);
-  expect((await read()).color).toBeUndefined();
+  await runtime.history.commit("restored");
+  expect((await read()).color).toBe(before.color);
   await properties.updateProperty(locator, "actor_type", id, "color", "#aa2244");
   await properties.updateProperty(locator, "actor_type", id, "shape", "ellipse");
   expect(await read()).toMatchObject({ color: "#aa2244", shape: "ellipse" });

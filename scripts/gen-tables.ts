@@ -2,7 +2,9 @@
  * gen:tables — generate table views in plugins/<name>/ui.json from the MCL
  * schemas of packages/<name>-core/schemas.yaml (or .json).
  *
- * Also generates one right-panel property form per root schema
+ * Also generates property forms: one `propertyForms` section per root schema
+ * (shell-owned shared properties panel, selection kind `core-plugin:<schema>`);
+ * singletons keep a right-panel form
  * (`<schema>_properties`): singletons are bound to the document's unique
  * instance, other schemas to the row selected in their table. Singletons get
  * no table view.
@@ -257,14 +259,52 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
     if (readOnly || !c.editable || c.constant) f.readonly = true;
     return f;
   });
+  if (!singleton) {
+    // Shell-owned properties panel: one section per selected schema, all in one panel.
+    const old = ui.panels.findIndex((p: Json) => p.id === id && p.generated !== false);
+    if (old >= 0) {
+      ui.panels.splice(old, 1);
+      report.push(`- panel ${id} (now propertyForms)`);
+    }
+    ui.messages.en[`${name}.propertiesMany`] ??= `${humanize(name)} (multiple)`;
+    ui.messages.fr[`${name}.propertiesMany`] ??= `${humanize(name)} (plusieurs)`;
+    ui.propertyForms ??= [];
+    const genForm: Json = {
+      id: name,
+      selection: `core-plugin:${name}`,
+      title: titleKey,
+      titleMany: `${name}.propertiesMany`,
+      order: 20,
+      values: { ref: "core-plugin:selectedRows" },
+      event: "core-plugin/property.set",
+      fields: [],
+    };
+    let form = ui.propertyForms.find((f: Json) => f.id === name);
+    if (!form) {
+      form = genForm;
+      ui.propertyForms.push(form);
+      report.push(`+ propertyForm ${name}`);
+    } else mergeMissing(form, genForm);
+    for (const f of fields) {
+      const existing = form.fields.find((x: Json) => x.key === f.key);
+      if (!existing) form.fields.push(f);
+      else if (existing.generated !== false) {
+        existing.type = f.type;
+        if (f.config) existing.config = f.config;
+        else delete existing.config;
+        mergeMissing(existing, f);
+      }
+    }
+    return;
+  }
   const generated: Json = {
     id,
     surface: "rightPanel",
     title: titleKey,
     icon: "pencil",
-    order: singleton ? 10 : 20,
+    order: 10,
     form: {
-      values: { ref: singleton ? `core-plugin:singleton_${name}` : `core-plugin:selected_${name}` },
+      values: { ref: `core-plugin:singleton_${name}` },
       event: `core-plugin/${name}.property.set`,
       emptyText: emptyKey,
       fields: [],

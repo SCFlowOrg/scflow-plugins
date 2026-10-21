@@ -17,7 +17,7 @@ const plugin: PluginDefinition = {
   name: "SCFLOW model",
   version: "0.1.0",
   description: "Supply chain flow model stored as an MCL document.",
-  dependsOn: ["core-plugin"],
+  dependsOn: ["core-plugin", "documents"],
 
   async setup(ctx: PluginContext) {
     const core = ctx.useApi("core-plugin");
