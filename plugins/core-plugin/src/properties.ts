@@ -24,6 +24,18 @@ interface Selection {
   id: string;
 }
 
+interface SchemaDef {
+  name: string;
+  singleton?: boolean;
+  properties?: Row[];
+}
+
+const LOCALIZED_TYPES = new Set(["localized_string", "localized_markdown"]);
+/** Seed language for required localized properties (`min_length` on the map = at least one entry). */
+const SEED_LANGUAGE = "en";
+
+export type SchemaInput = Row[] | { schemas?: Row[]; scalar_types?: Row[] };
+
 interface Readable<T> {
   get(): T;
   subscribe(listener: () => void): () => void;
@@ -36,6 +48,8 @@ export function registerProperties(
 ) {
   /** pluginId -> singleton schema names (from registerSchemas). */
   const singletonsByPlugin = new Map<string, string[]>();
+  const schemaDefs = new Map<string, SchemaDef>();
+  const scalarExtends = new Map<string, string>();
   let selection: Selection | null = null;
   const cache = new Map<string, Row | null>();
   const listeners = new Set<() => void>();
@@ -103,11 +117,18 @@ export function registerProperties(
   ctx.ui.define({ values: { selectedId } });
 
   /** Track schemas so their bindings exist before the declaring plugin loads its ui.json. */
-  function trackSchemas(pluginId: string, schemas: Row[]) {
+  function trackSchemas(pluginId: string, input: SchemaInput) {
+    const pkg = Array.isArray(input) ? { schemas: input } : input;
+    for (const s of pkg.scalar_types ?? []) {
+      const name = String(s.name ?? "");
+      if (name && typeof s.extends === "string") scalarExtends.set(name, s.extends);
+    }
+    const schemas = (pkg.schemas ?? []) as unknown as SchemaDef[];
     const singles: string[] = [];
     for (const s of schemas) {
       const name = String(s.name ?? "");
       if (!name) continue;
+      schemaDefs.set(name, s);
       if (s.singleton === true) singles.push(name);
       defineFor(name, s.singleton === true);
       registerPropertyHandler(name, s.singleton === true);
@@ -116,13 +137,33 @@ export function registerProperties(
     void refresh();
   }
 
+  const isLocalizedType = (type: string): boolean => {
+    let current = type;
+    for (let i = 0; i < 16 && current; i++) {
+      if (LOCALIZED_TYPES.has(current)) return true;
+      current = scalarExtends.get(current) ?? "";
+    }
+    return false;
+  };
+
+  /** Creation defaults for a schema: a seed entry for every required localized property. */
+  function defaultsFor(schema: string): Row {
+    const def = schemaDefs.get(schema);
+    const out: Row = {};
+    for (const p of def?.properties ?? []) {
+      const type = String(p.type ?? "");
+      if (isLocalizedType(type) && typeof p.min_length === "number") out[String(p.name)] = { [SEED_LANGUAGE]: "" };
+    }
+    return out;
+  }
+
   /** Seed the singletons of `pluginId` in a fresh document. */
   async function seedSingletons(pluginId: string | undefined, locator: string) {
     const names = pluginId ? singletonsByPlugin.get(pluginId) ?? [] : [];
     for (const schema of names) {
       const existing = await runtime.mcl.runCommand(locator, { kind: "query", schema } as never);
       if ((existing.after as Row[]).length > 0) continue;
-      await runtime.mcl.runCommand(locator, { kind: "create", schema, input: { name: "main" } } as never);
+      await runtime.mcl.runCommand(locator, { kind: "create", schema, input: { name: "main", ...defaultsFor(schema) } } as never);
     }
   }
 
@@ -154,5 +195,5 @@ export function registerProperties(
     });
   }
 
-  return { trackSchemas, seedSingletons };
+  return { trackSchemas, seedSingletons, defaultsFor };
 }
