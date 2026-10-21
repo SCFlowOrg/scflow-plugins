@@ -80,3 +80,15 @@ describe("scflow-graph-core", () => {
     await expect(run(mcl, locator, { kind: "create", schema: "graph_node_style", input: { actor_type: type.id } })).rejects.toMatchObject({ code: "extension_not_addressable" });
   });
 });
+
+import { projectActorTypePalette } from "scflow-graph-core";
+test("palette lists actor types on a grid with their style, sorted by label", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Warehouse" }, domains: ["physical"], color: "#aa2244" } });
+  await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Customer" }, domains: ["physical"] } });
+  const p = await projectActorTypePalette(mcl, locator, "en", { columns: 2, cell: 100 });
+  expect(p.map((n) => n.label)).toEqual(["Customer", "Plant", "Warehouse"]);
+  expect(p.map((n) => [n.x, n.y])).toEqual([[0, 0], [100, 0], [0, 100]]);
+  expect(p[2]!.style.color).toBe("#aa2244");
+});
