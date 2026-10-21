@@ -597,6 +597,7 @@
       "id": "graphFitAll",
       "title": "graph.fitAll",
       "event": "scflow/graph.fitAll",
+      "payload": { "ref": "graphTarget" },
       "icon": "maximize"
     },
     {
