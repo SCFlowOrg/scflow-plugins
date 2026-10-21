@@ -160,6 +160,11 @@
         "creatable": true,
         "deletable": true,
         "emptyText": "actor_type.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/actor_type"
+          }
+        },
         "createEvent": "core-plugin/row.create",
         "commitEvent": "core-plugin/row.update",
         "deleteEvent": "core-plugin/row.delete",
@@ -579,7 +584,8 @@
         "removeEvent": "scflow/graph.remove",
         "transfer": {
           "accept": [
-            "scflow/actor"
+            "scflow/actor",
+            "scflow/actor_type"
           ],
           "dropEvent": "scflow/graph.drop"
         }

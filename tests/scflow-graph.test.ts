@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, ensureGraph, moveNode, placeActors, projectNodes, removeNodes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, createActorsFromTypes, ensureGraph, moveNode, placeActors, projectNodes, removeNodes } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -45,5 +45,15 @@ describe("scflow-graph-core", () => {
     await removeNodes(mcl, locator, [n!.id]);
     expect(await projectNodes(mcl, locator, g, "en")).toEqual([]);
     expect((await run(mcl, locator, { kind: "query", schema: "actor" })).length).toBe(1);
+  });
+
+  test("dropping an actor type creates an actor named after the type, with a node", async () => {
+    const { mcl, locator } = await createTestDocument(ALL as never);
+    const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant", fr: "Usine" }, domains: ["physical"] } });
+    const g = await ensureGraph(mcl, locator);
+    const [actorId] = await createActorsFromTypes(mcl, locator, g, [String(t.id)], { x: 30, y: 40 });
+    const [a] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
+    expect(a.display_name).toMatchObject({ en: "Plant", fr: "Usine" });
+    expect((await projectNodes(mcl, locator, g, "fr"))[0]).toMatchObject({ actorId, label: "Usine", x: 30, y: 40 });
   });
 });

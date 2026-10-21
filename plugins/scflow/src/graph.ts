@@ -5,10 +5,11 @@
  */
 import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { ensureGraph, findGraph, moveNode, placeActors, projectNodes, removeNodes, type GraphNodeView } from "scflow-graph-core";
+import { createActorsFromTypes, ensureGraph, findGraph, moveNode, placeActors, projectNodes, removeNodes, type GraphNodeView } from "scflow-graph-core";
 import { automaticLayout } from "scflow-graph-core/layout";
 
 export const ACTOR_KIND = "scflow/actor";
+export const ACTOR_TYPE_KIND = "scflow/actor_type";
 
 type Payload = Record<string, unknown> & {
   docId?: string;
@@ -119,17 +120,18 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.items?.length) return;
-    const actorIds = payload.items
-      .filter((i) => i.kind === ACTOR_KIND)
-      .filter((i) => {
-        const from = i.source.params?.["docId"];
-        return typeof from !== "string" || from === docId;
-      })
-      .map((i) => i.id);
-    if (actorIds.length === 0) return;
+    const sameDoc = payload.items.filter((i) => {
+      const from = i.source.params?.["docId"];
+      return typeof from !== "string" || from === docId;
+    });
+    const actorIds = sameDoc.filter((i) => i.kind === ACTOR_KIND).map((i) => i.id);
+    const typeIds = sameDoc.filter((i) => i.kind === ACTOR_TYPE_KIND).map((i) => i.id);
+    if (actorIds.length === 0 && typeIds.length === 0) return;
     const locator = core.locatorOf(docId);
     const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
-    await placeActors(core.mcl, locator, graphId, actorIds, payload.position ?? { x: 120, y: 120 });
+    const at = payload.position ?? { x: 120, y: 120 };
+    if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at);
+    if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload }) => {
