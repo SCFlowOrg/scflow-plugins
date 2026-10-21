@@ -177,7 +177,7 @@
           },
           {
             "key": "domains",
-            "type": "core-plugin:enum_set",
+            "type": "enum",
             "config": {
               "options": [
                 {
@@ -395,7 +395,7 @@
               "targetSchema": "actor_type"
             },
             "title": "actor.type",
-            "editable": false,
+            "editable": true,
             "order": 40
           },
           {
@@ -460,7 +460,7 @@
               "targetSchema": "flow_type"
             },
             "title": "flow.type",
-            "editable": false,
+            "editable": true,
             "order": 40
           },
           {
@@ -534,7 +534,7 @@
               "targetSchema": "item_type"
             },
             "title": "item.type",
-            "editable": false,
+            "editable": true,
             "order": 40
           }
         ],
@@ -635,7 +635,7 @@
           },
           {
             "key": "domains",
-            "type": "core-plugin:enum_set",
+            "type": "enum",
             "label": "actor_type.domains",
             "order": 30,
             "config": {
