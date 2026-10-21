@@ -49,8 +49,12 @@ export declare function dumpDataset(locator: string, format: DumpFormat): Promis
  * `builtinImportRecord`), is never installed as a standing import: every
  * restored instance of a built-in schema is checked against its current
  * definition instead (see `reconcileRestoredBuiltinData`). An instance whose
- * schema is missing everywhere is kept dormant. A restore that fails once the
- * dataset is created deletes it again, so it creates nothing.
+ * schema is missing everywhere is kept dormant. An instance of a schema that is
+ * an extension target, in the dataset or in its built-in, and that has no
+ * extension instance in the dump (a dump written before the schema became an
+ * extension) gets it, from the defaults, as `upgradeDataset` does; the dump's
+ * versions are kept. A restore that fails once the dataset is created deletes
+ * it again, so it creates nothing.
  * `pendingRealignment` lists every import restored with a `none` caching
  * policy still needing manual realignment; the built-in never appears in it,
  * and no other kind of import is implemented yet (see scaffoldplan.md), so

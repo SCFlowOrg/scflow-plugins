@@ -80,6 +80,12 @@ restoreDataset(locator, dump: string, format: "json" | "yaml"): Promise<RestoreR
   any other. `restoreDataset` creates a new dataset like `initDataset` does.
 - A dump holds every schema the dataset defines. A dump that does not parse is
   refused with `invalid_dump`.
+- `restoreDataset` creates the extension instance (see [authoring.md](authoring.md),
+  Extensions) that a restored instance lacks, from the defaults, as an upgrade
+  does. It applies to a dump written before a schema became an extension of the
+  schema of its instances, in the dataset or in its built-in. The extension
+  instances the dump holds are left as they are, and the versions of the dump are
+  kept.
 - Everything else (a missing dataset, a missing format) fails with
   `dataset_not_found` or `unknown_persistent_format`.
 
