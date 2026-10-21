@@ -121,7 +121,7 @@ export function registerProperties(
       const name = String(s.name ?? "");
       if (name && typeof s.extends === "string") scalarExtends.set(name, s.extends);
     }
-    const schemas = (pkg.schemas ?? []) as SchemaDef[];
+    const schemas = (pkg.schemas ?? []) as unknown as SchemaDef[];
     const singles: string[] = [];
     for (const s of schemas) {
       const name = String(s.name ?? "");

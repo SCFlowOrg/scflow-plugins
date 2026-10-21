@@ -110,7 +110,7 @@ const plugin: PluginDefinition = {
       onChange: runtime.onChange,
       async registerSchemas(pluginId, schemas) {
         await runtime.registerSchemas(pluginId, schemas);
-        properties.trackSchemas(pluginId, schemas as Row[] | { schemas?: Row[]; scalar_types?: Row[] });
+        properties.trackSchemas(pluginId, schemas as unknown as Record<string, unknown>[] | { schemas?: unknown[]; scalar_types?: unknown[] });
       },
       registerDocumentType(type) {
         return docs.registerDocumentType({
