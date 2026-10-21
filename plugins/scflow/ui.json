@@ -91,7 +91,13 @@
       "actor_type.label_position": "Label position",
       "palette.title": "Actor types",
       "palette.empty": "No actor type yet. Create one in the actor types table.",
-      "palette.hint": "Alt+drag a type onto a graph to create an actor."
+      "palette.hint": "Alt+drag a type onto a graph to create an actor.",
+      "actor_type.propertiesMany": "Actor type (multiple)",
+      "flow_type.propertiesMany": "Flow type (multiple)",
+      "item_type.propertiesMany": "Item type (multiple)",
+      "actor.propertiesMany": "Actor (multiple)",
+      "flow.propertiesMany": "Flow (multiple)",
+      "item.propertiesMany": "Item (multiple)"
     },
     "fr": {
       "name": "SCFLOW",
@@ -183,7 +189,13 @@
       "actor_type.label_position": "Label position",
       "palette.title": "Types d'acteurs",
       "palette.empty": "Aucun type d'acteur. Créez-en un dans la table des types d'acteurs.",
-      "palette.hint": "Alt+glisser un type vers un graphe pour créer un acteur."
+      "palette.hint": "Alt+glisser un type vers un graphe pour créer un acteur.",
+      "actor_type.propertiesMany": "Actor type (plusieurs)",
+      "flow_type.propertiesMany": "Flow type (plusieurs)",
+      "item_type.propertiesMany": "Item type (plusieurs)",
+      "actor.propertiesMany": "Actor (plusieurs)",
+      "flow.propertiesMany": "Flow (plusieurs)",
+      "item.propertiesMany": "Item (plusieurs)"
     }
   },
   "views": [
@@ -833,435 +845,383 @@
           }
         ]
       }
-    },
+    }
+  ],
+  "propertyForms": [
     {
-      "id": "actor_type_properties",
-      "surface": "rightPanel",
+      "id": "actor_type",
+      "selection": "core-plugin:actor_type",
       "title": "actor_type.properties",
-      "icon": "pencil",
+      "titleMany": "actor_type.propertiesMany",
       "order": 20,
-      "form": {
-        "values": {
-          "ref": "core-plugin:selected_actor_type"
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "actor_type.display_name",
+          "order": 10
         },
-        "event": "core-plugin/actor_type.property.set",
-        "emptyText": "actor_type.propertiesEmpty",
-        "fields": [
-          {
-            "key": "name",
-            "type": "text",
-            "label": "actor_type.name",
-            "order": 10
-          },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "label": "actor_type.display_name",
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "label": "actor_type.description",
-            "order": 30
-          },
-          {
-            "key": "domains",
-            "type": "core-plugin:enum_set",
-            "label": "actor_type.domains",
-            "order": 30,
-            "config": {
-              "options": [
-                {
-                  "value": "physical",
-                  "label": "flow_domain.physical"
-                },
-                {
-                  "value": "information",
-                  "label": "flow_domain.information"
-                },
-                {
-                  "value": "financial",
-                  "label": "flow_domain.financial"
-                },
-                {
-                  "value": "service",
-                  "label": "flow_domain.service"
-                }
-              ]
-            }
-          },
-          {
-            "key": "color",
-            "type": "color",
-            "label": "actor_type.color",
-            "order": 40
-          },
-          {
-            "key": "icon",
-            "type": "icon",
-            "label": "actor_type.icon",
-            "order": 50,
-            "config": {
-              "allowEmpty": false
-            }
-          },
-          {
-            "key": "icon_variant",
-            "type": "enum",
-            "label": "actor_type.icon_variant",
-            "order": 60,
-            "config": {
-              "options": [
-                {
-                  "value": "outline",
-                  "label": "graph_icon_variant.outline"
-                },
-                {
-                  "value": "silhouette",
-                  "label": "graph_icon_variant.silhouette"
-                }
-              ]
-            }
-          },
-          {
-            "key": "shape",
-            "type": "enum",
-            "label": "actor_type.shape",
-            "order": 70,
-            "config": {
-              "options": [
-                {
-                  "value": "none",
-                  "label": "graph_node_shape.none"
-                },
-                {
-                  "value": "round-rectangle",
-                  "label": "graph_node_shape.round-rectangle"
-                },
-                {
-                  "value": "rectangle",
-                  "label": "graph_node_shape.rectangle"
-                },
-                {
-                  "value": "ellipse",
-                  "label": "graph_node_shape.ellipse"
-                },
-                {
-                  "value": "diamond",
-                  "label": "graph_node_shape.diamond"
-                },
-                {
-                  "value": "hexagon",
-                  "label": "graph_node_shape.hexagon"
-                }
-              ]
-            }
-          },
-          {
-            "key": "label_position",
-            "type": "enum",
-            "label": "actor_type.label_position",
-            "order": 80,
-            "config": {
-              "options": [
-                {
-                  "value": "inside",
-                  "label": "graph_label_position.inside"
-                },
-                {
-                  "value": "above",
-                  "label": "graph_label_position.above"
-                },
-                {
-                  "value": "below",
-                  "label": "graph_label_position.below"
-                }
-              ]
-            }
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "actor_type.description",
+          "order": 20
+        },
+        {
+          "key": "domains",
+          "type": "core-plugin:enum_set",
+          "label": "actor_type.domains",
+          "order": 30,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
           }
-        ]
-      }
+        },
+        {
+          "key": "color",
+          "type": "color",
+          "label": "actor_type.color",
+          "order": 40
+        },
+        {
+          "key": "icon",
+          "type": "icon",
+          "label": "actor_type.icon",
+          "order": 50,
+          "config": {
+            "allowEmpty": false
+          }
+        },
+        {
+          "key": "icon_variant",
+          "type": "enum",
+          "label": "actor_type.icon_variant",
+          "order": 60,
+          "config": {
+            "options": [
+              {
+                "value": "outline",
+                "label": "graph_icon_variant.outline"
+              },
+              {
+                "value": "silhouette",
+                "label": "graph_icon_variant.silhouette"
+              }
+            ]
+          }
+        },
+        {
+          "key": "shape",
+          "type": "enum",
+          "label": "actor_type.shape",
+          "order": 70,
+          "config": {
+            "options": [
+              {
+                "value": "none",
+                "label": "graph_node_shape.none"
+              },
+              {
+                "value": "round-rectangle",
+                "label": "graph_node_shape.round-rectangle"
+              },
+              {
+                "value": "rectangle",
+                "label": "graph_node_shape.rectangle"
+              },
+              {
+                "value": "ellipse",
+                "label": "graph_node_shape.ellipse"
+              },
+              {
+                "value": "diamond",
+                "label": "graph_node_shape.diamond"
+              },
+              {
+                "value": "hexagon",
+                "label": "graph_node_shape.hexagon"
+              }
+            ]
+          }
+        },
+        {
+          "key": "label_position",
+          "type": "enum",
+          "label": "actor_type.label_position",
+          "order": 80,
+          "config": {
+            "options": [
+              {
+                "value": "inside",
+                "label": "graph_label_position.inside"
+              },
+              {
+                "value": "above",
+                "label": "graph_label_position.above"
+              },
+              {
+                "value": "below",
+                "label": "graph_label_position.below"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
-      "id": "flow_type_properties",
-      "surface": "rightPanel",
+      "id": "flow_type",
+      "selection": "core-plugin:flow_type",
       "title": "flow_type.properties",
-      "icon": "pencil",
+      "titleMany": "flow_type.propertiesMany",
       "order": 20,
-      "form": {
-        "values": {
-          "ref": "core-plugin:selected_flow_type"
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "flow_type.display_name",
+          "order": 10
         },
-        "event": "core-plugin/flow_type.property.set",
-        "emptyText": "flow_type.propertiesEmpty",
-        "fields": [
-          {
-            "key": "name",
-            "type": "text",
-            "label": "flow_type.name",
-            "order": 10
-          },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "label": "flow_type.display_name",
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "label": "flow_type.description",
-            "order": 30
-          },
-          {
-            "key": "domain",
-            "type": "enum",
-            "label": "flow_type.domain",
-            "order": 40,
-            "config": {
-              "options": [
-                {
-                  "value": "physical",
-                  "label": "flow_domain.physical"
-                },
-                {
-                  "value": "information",
-                  "label": "flow_domain.information"
-                },
-                {
-                  "value": "financial",
-                  "label": "flow_domain.financial"
-                },
-                {
-                  "value": "service",
-                  "label": "flow_domain.service"
-                }
-              ]
-            }
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "flow_type.description",
+          "order": 20
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "flow_type.domain",
+          "order": 30,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
           }
-        ]
-      }
+        }
+      ]
     },
     {
-      "id": "item_type_properties",
-      "surface": "rightPanel",
+      "id": "item_type",
+      "selection": "core-plugin:item_type",
       "title": "item_type.properties",
-      "icon": "pencil",
+      "titleMany": "item_type.propertiesMany",
       "order": 20,
-      "form": {
-        "values": {
-          "ref": "core-plugin:selected_item_type"
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "item_type.display_name",
+          "order": 10
         },
-        "event": "core-plugin/item_type.property.set",
-        "emptyText": "item_type.propertiesEmpty",
-        "fields": [
-          {
-            "key": "name",
-            "type": "text",
-            "label": "item_type.name",
-            "order": 10
-          },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "label": "item_type.display_name",
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "label": "item_type.description",
-            "order": 30
-          },
-          {
-            "key": "domain",
-            "type": "enum",
-            "label": "item_type.domain",
-            "order": 40,
-            "config": {
-              "options": [
-                {
-                  "value": "physical",
-                  "label": "flow_domain.physical"
-                },
-                {
-                  "value": "information",
-                  "label": "flow_domain.information"
-                },
-                {
-                  "value": "financial",
-                  "label": "flow_domain.financial"
-                },
-                {
-                  "value": "service",
-                  "label": "flow_domain.service"
-                }
-              ]
-            }
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "item_type.description",
+          "order": 20
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "item_type.domain",
+          "order": 30,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
           }
-        ]
-      }
+        }
+      ]
     },
     {
-      "id": "actor_properties",
-      "surface": "rightPanel",
+      "id": "actor",
+      "selection": "core-plugin:actor",
       "title": "actor.properties",
-      "icon": "pencil",
+      "titleMany": "actor.propertiesMany",
       "order": 20,
-      "form": {
-        "values": {
-          "ref": "core-plugin:selected_actor"
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "actor.display_name",
+          "order": 10
         },
-        "event": "core-plugin/actor.property.set",
-        "emptyText": "actor.propertiesEmpty",
-        "fields": [
-          {
-            "key": "name",
-            "type": "text",
-            "label": "actor.name",
-            "order": 10
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "actor.description",
+          "order": 20
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "actor.type",
+          "order": 30,
+          "config": {
+            "targetSchema": "actor_type"
           },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "label": "actor.display_name",
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "label": "actor.description",
-            "order": 30
-          },
-          {
-            "key": "type",
-            "type": "core-plugin:relation",
-            "label": "actor.type",
-            "order": 40,
-            "config": {
-              "targetSchema": "actor_type"
-            },
-            "readonly": true
-          },
-          {
-            "key": "scope",
-            "type": "core-plugin:relation",
-            "label": "actor.scope",
-            "order": 50,
-            "config": {
-              "targetSchema": "scope",
-              "optional": true
-            }
+          "readonly": true
+        },
+        {
+          "key": "scope",
+          "type": "core-plugin:relation",
+          "label": "actor.scope",
+          "order": 40,
+          "config": {
+            "targetSchema": "scope",
+            "optional": true
           }
-        ]
-      }
+        }
+      ]
     },
     {
-      "id": "flow_properties",
-      "surface": "rightPanel",
+      "id": "flow",
+      "selection": "core-plugin:flow",
       "title": "flow.properties",
-      "icon": "pencil",
+      "titleMany": "flow.propertiesMany",
       "order": 20,
-      "form": {
-        "values": {
-          "ref": "core-plugin:selected_flow"
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "flow.display_name",
+          "order": 10
         },
-        "event": "core-plugin/flow.property.set",
-        "emptyText": "flow.propertiesEmpty",
-        "fields": [
-          {
-            "key": "name",
-            "type": "text",
-            "label": "flow.name",
-            "order": 10
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "flow.description",
+          "order": 20
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "flow.type",
+          "order": 30,
+          "config": {
+            "targetSchema": "flow_type"
           },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "label": "flow.display_name",
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "label": "flow.description",
-            "order": 30
-          },
-          {
-            "key": "type",
-            "type": "core-plugin:relation",
-            "label": "flow.type",
-            "order": 40,
-            "config": {
-              "targetSchema": "flow_type"
-            },
-            "readonly": true
-          },
-          {
-            "key": "source",
-            "type": "core-plugin:relation",
-            "label": "flow.source",
-            "order": 50,
-            "config": {
-              "targetSchema": "actor"
-            }
-          },
-          {
-            "key": "destination",
-            "type": "core-plugin:relation",
-            "label": "flow.destination",
-            "order": 60,
-            "config": {
-              "targetSchema": "actor"
-            }
+          "readonly": true
+        },
+        {
+          "key": "source",
+          "type": "core-plugin:relation",
+          "label": "flow.source",
+          "order": 40,
+          "config": {
+            "targetSchema": "actor"
           }
-        ]
-      }
+        },
+        {
+          "key": "destination",
+          "type": "core-plugin:relation",
+          "label": "flow.destination",
+          "order": 50,
+          "config": {
+            "targetSchema": "actor"
+          }
+        }
+      ]
     },
     {
-      "id": "item_properties",
-      "surface": "rightPanel",
+      "id": "item",
+      "selection": "core-plugin:item",
       "title": "item.properties",
-      "icon": "pencil",
+      "titleMany": "item.propertiesMany",
       "order": 20,
-      "form": {
-        "values": {
-          "ref": "core-plugin:selected_item"
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "item.display_name",
+          "order": 10
         },
-        "event": "core-plugin/item.property.set",
-        "emptyText": "item.propertiesEmpty",
-        "fields": [
-          {
-            "key": "name",
-            "type": "text",
-            "label": "item.name",
-            "order": 10
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "item.description",
+          "order": 20
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "item.type",
+          "order": 30,
+          "config": {
+            "targetSchema": "item_type"
           },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "label": "item.display_name",
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "label": "item.description",
-            "order": 30
-          },
-          {
-            "key": "type",
-            "type": "core-plugin:relation",
-            "label": "item.type",
-            "order": 40,
-            "config": {
-              "targetSchema": "item_type"
-            },
-            "readonly": true
-          }
-        ]
-      }
+          "readonly": true
+        }
+      ]
     }
   ]
 }

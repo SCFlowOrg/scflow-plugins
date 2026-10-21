@@ -2,7 +2,9 @@
  * gen:tables — generate table views in plugins/<name>/ui.json from the MCL
  * schemas of packages/<name>-core/schemas.yaml (or .json).
  *
- * Also generates one right-panel property form per root schema
+ * Also generates property forms: one `propertyForms` section per root schema
+ * (shell-owned shared properties panel, selection kind `core-plugin:<schema>`);
+ * singletons keep a right-panel form
  * (`<schema>_properties`): singletons are bound to the document's unique
  * instance, other schemas to the row selected in their table. Singletons get
  * no table view.
