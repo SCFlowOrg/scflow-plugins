@@ -70,7 +70,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
-  core.onChange(null, (docId) => void refresh(docId).catch(console.error));
+  // A refresh can race a shell transaction (reads refused while it is
+  // prepared); retry so new nodes reach the cache and stay selectable.
+  const refreshWithRetry = (docId: string, attempt = 0): void =>
+    void refresh(docId).catch((e) => {
+      if (attempt < 10) setTimeout(() => refreshWithRetry(docId, attempt + 1), 50 * (attempt + 1));
+      else console.error(e);
+    });
+  core.onChange(null, (docId) => refreshWithRetry(docId));
   docs?.model.subscribe(() => listeners.forEach((l) => l()));
 
   const subscribe = (l: () => void) => {
