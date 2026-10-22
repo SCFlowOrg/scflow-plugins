@@ -3,7 +3,7 @@
  * shell reads bindings synchronously) and handlers (drop of actors from the
  * actor table, move, remove). Model logic lives in scflow-graph-core.
  */
-import type { GraphViewSnapshot, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
+import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
