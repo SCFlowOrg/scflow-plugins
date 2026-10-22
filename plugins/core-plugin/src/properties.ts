@@ -220,8 +220,14 @@ export function registerProperties(
   /** `${docId}|${schema}|${id}` -> row (null = deleted); cleared on every dataset change. */
   const rowCache = new Map<string, Row | null>();
   const pending = new Set<string>();
+  /** Dataset change counter per document: a read started before a change is stale. */
+  const changeGen = new Map<string, number>();
+  /** Consecutive "not found" reads per key: a just-created row can be missed while its transaction commits. */
+  const misses = new Map<string, number>();
   runtime.onChange(null, (docId: string) => {
+    changeGen.set(docId, (changeGen.get(docId) ?? 0) + 1);
     for (const k of [...rowCache.keys()]) if (k.startsWith(`${docId}|`)) rowCache.delete(k);
+    for (const k of [...pending]) if (k.startsWith(`${docId}|`)) pending.delete(k);
     notify();
   });
   const selectedRows = source((context?: unknown) => {
@@ -237,21 +243,30 @@ export function registerProperties(
         if (row) out.push(row);
       } else if (!pending.has(k)) {
         pending.add(k);
-        // A read can race the shell transaction of the selecting event (refused
-        // while it is prepared): leave the row uncached and retry shortly,
-        // instead of caching "deleted" and showing an empty panel.
-        void query(docId, schema, { id })
-          .then(
-            (rows) => {
-              rowCache.set(k, rows[0] ?? null);
-              pending.delete(k);
-              notify();
-            },
-            () => {
-              pending.delete(k);
-              setTimeout(notify, 50);
-            },
-          );
+        const gen = changeGen.get(docId) ?? 0;
+        const retry = () => {
+          pending.delete(k);
+          setTimeout(notify, 50);
+        };
+        // A read can race the shell transaction of the selecting event or of
+        // the edit that created the row (refused, or answered before commit):
+        // never cache a stale or transient answer, read again shortly instead.
+        void query(docId, schema, { id }).then(
+          (rows) => {
+            if (!pending.has(k) || (changeGen.get(docId) ?? 0) !== gen) return retry();
+            const row = rows[0] ?? null;
+            const missed = row ? 0 : (misses.get(k) ?? 0) + 1;
+            if (!row && missed < 10) {
+              misses.set(k, missed);
+              return retry();
+            }
+            misses.delete(k);
+            rowCache.set(k, row);
+            pending.delete(k);
+            notify();
+          },
+          retry,
+        );
       }
     }
     return out;
