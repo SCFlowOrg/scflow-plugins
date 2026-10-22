@@ -7,7 +7,7 @@
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS } from "scflow-graph-core";
+import { addCreatedToGraph, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
 import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
@@ -16,7 +16,7 @@ const AI_GUIDELINES = [
   "An actor always has a type (actor_type); by default its display_name is the display_name of its type. Create the actor_type first when it does not exist.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
   "When the user asks for flows between actors without a domain, create one flow per domain their types have in common.",
-  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: only touch them when the user talks about a graph or a diagram.",
+  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new actors and flows are added to the graph automatically, so never create graph_node or graph_edge yourself unless the user asks for a specific layout.",
   "Write display_name in English and French when you can ({ en, fr }).",
 ];
 
