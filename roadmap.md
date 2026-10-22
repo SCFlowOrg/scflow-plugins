@@ -1,4 +1,5 @@
 
+- [ ] Replace SCFLOW Dagre layout with integrated flow-layout, add a persisted orientation toggle, and expose edge depth in flow properties; verify layout and editing
 - [x] Connect graph-edge validation and creation to common flow domains, allowing repeated flows — 12 graph tests pass
 - [ ] Browser verification of edge-creation gesture: synced framework shows no link control and attempted gesture emits no create event; requires framework gesture contract
 - [x] Multilingual value types (localized_string/markdown)
