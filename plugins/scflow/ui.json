@@ -622,12 +622,19 @@
         "edges": {
           "ref": "graphEdges"
         },
+        "lanes": {
+          "ref": "graphLanes"
+        },
         "emptyText": "graph.empty",
         "fitRequest": {
           "ref": "graphFit"
         },
         "positionsEvent": "scflow/graph.positions",
         "moveEvent": "scflow/graph.move",
+        "laneMoveEvent": "scflow/graph.lane.move",
+        "laneResizeEvent": "scflow/graph.lane.resize",
+        "laneGroupMoveEvent": "scflow/graph.lane.groupMove",
+        "laneGroupEvent": "scflow/graph.lane.group",
         "removeEvent": "scflow/graph.remove",
         "selectEvent": "scflow/graph.select",
         "createEdgeEvent": "scflow/graph.edge.create",
