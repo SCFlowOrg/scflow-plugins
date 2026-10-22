@@ -5,7 +5,7 @@
  */
 import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectNodes, removeNodes, type GraphEdgeView, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "scflow:graph_edge";
 export const ACTOR_SELECTION = "core-plugin:actor";
@@ -23,6 +23,15 @@ type Payload = Record<string, unknown> & {
   tabId?: string;
   params?: Record<string, unknown>;
   nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
+  laneId?: string | null;
+  layout?: {
+    lanes?: Array<LaneGeometry & { groupId?: string | null }>;
+    nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
+  };
+  move?: {
+    lanePositions?: Array<{ id: string; x: number; y: number }>;
+    nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
+  };
 };
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
@@ -37,6 +46,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   // ---- cache of projected nodes, per document, refreshed on every change ----
   const cache = new Map<string, GraphNodeView[]>();
   const edgeCache = new Map<string, GraphEdgeView[]>();
+  const laneCache = new Map<string, GraphLaneView[]>();
   const palette = new Map<string, PaletteNodeView[]>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
@@ -45,12 +55,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (!core.isOpen(docId)) {
       cache.delete(docId);
       edgeCache.delete(docId);
+      laneCache.delete(docId);
       return;
     }
     const locator = core.locatorOf(docId);
     const graphId = await findGraph(core.mcl, locator);
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+    laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     palette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
     listeners.forEach((l) => l());
   };
