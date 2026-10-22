@@ -94,7 +94,17 @@
       "scope.color": "Color",
       "scope.group": "Group",
       "graph.orientation": "Toggle flow direction",
-      "flow.layout_depth": "Layout depth"
+      "flow.layout_depth": "Layout depth",
+      "item_at_actor.item": "Item",
+      "actor.held_items": "Held items",
+      "item_at_actor.empty": "No row.",
+      "item_on_flow.item": "Item",
+      "flow.carried_items": "Carried items",
+      "item_on_flow.empty": "No row.",
+      "transformation.display_name": "Display name",
+      "transformation.description": "Description",
+      "actor.transformations": "Transformations",
+      "transformation.empty": "No row."
     },
     "fr": {
       "name": "SCFLOW",
@@ -189,7 +199,17 @@
       "scope.color": "Color",
       "scope.group": "Group",
       "graph.orientation": "Inverser le sens du flot",
-      "flow.layout_depth": "Profondeur de disposition"
+      "flow.layout_depth": "Profondeur de disposition",
+      "item_at_actor.item": "Item",
+      "actor.held_items": "Held items",
+      "item_at_actor.empty": "Aucune ligne.",
+      "item_on_flow.item": "Item",
+      "flow.carried_items": "Carried items",
+      "item_on_flow.empty": "Aucune ligne.",
+      "transformation.display_name": "Display name",
+      "transformation.description": "Description",
+      "actor.transformations": "Transformations",
+      "transformation.empty": "Aucune ligne."
     }
   },
   "views": [
@@ -1046,6 +1066,70 @@
             "targetSchema": "scope",
             "optional": true
           }
+        },
+        {
+          "key": "held_items",
+          "type": "table",
+          "label": "actor.held_items",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__item_at_actor__actor"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "item_at_actor.empty",
+            "createEvent": "core-plugin/children.item_at_actor.actor.create",
+            "commitEvent": "core-plugin/children.item_at_actor.actor.update",
+            "deleteEvent": "core-plugin/children.item_at_actor.actor.delete",
+            "columns": [
+              {
+                "key": "item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "item_at_actor.item",
+                "editable": true,
+                "order": 10
+              }
+            ]
+          }
+        },
+        {
+          "key": "transformations",
+          "type": "table",
+          "label": "actor.transformations",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__transformation__actor"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "transformation.empty",
+            "createEvent": "core-plugin/children.transformation.actor.create",
+            "commitEvent": "core-plugin/children.transformation.actor.update",
+            "deleteEvent": "core-plugin/children.transformation.actor.delete",
+            "columns": [
+              {
+                "key": "display_name",
+                "type": "core-plugin:localized_string",
+                "title": "transformation.display_name",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "description",
+                "type": "core-plugin:localized_markdown",
+                "title": "transformation.description",
+                "editable": true,
+                "order": 20
+              }
+            ]
+          }
         }
       ]
     },
@@ -1116,6 +1200,36 @@
           "type": "number",
           "label": "flow.layout_depth",
           "order": 50
+        },
+        {
+          "key": "carried_items",
+          "type": "table",
+          "label": "flow.carried_items",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__item_on_flow__flow"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "item_on_flow.empty",
+            "createEvent": "core-plugin/children.item_on_flow.flow.create",
+            "commitEvent": "core-plugin/children.item_on_flow.flow.update",
+            "deleteEvent": "core-plugin/children.item_on_flow.flow.delete",
+            "columns": [
+              {
+                "key": "item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "item_on_flow.item",
+                "editable": true,
+                "order": 10
+              }
+            ]
+          }
         }
       ]
     },
