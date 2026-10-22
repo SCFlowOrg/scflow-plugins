@@ -356,5 +356,37 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
   }
 }
 
+// Prune entries of schemas that no longer exist. `generated: false` survives.
+const known = new Set(schemas.map((s) => s.name));
+const pruned = new Set<string>();
+ui.views = ui.views.filter((v: Json) => {
+  if (v.config?.rows?.ref !== "core-plugin:tableRows" || known.has(v.id) || v.generated === false) return true;
+  pruned.add(v.id);
+  report.push(`- view ${v.id} (schema removed)`);
+  return false;
+});
+ui.propertyForms = (ui.propertyForms ?? []).filter((f: Json) => {
+  if (typeof f.selection !== "string" || !f.selection.startsWith("core-plugin:") || known.has(f.id) || f.generated === false) return true;
+  pruned.add(f.id);
+  report.push(`- propertyForm ${f.id} (schema removed)`);
+  return false;
+});
+ui.panels = ui.panels.filter((p: Json) => {
+  const m = /^(.+)_properties$/.exec(String(p.id ?? ""));
+  if (!m || known.has(m[1]) || p.generated === false) return true;
+  pruned.add(m[1]);
+  report.push(`- panel ${p.id} (schema removed)`);
+  return false;
+});
+for (const lang of [ui.messages.en, ui.messages.fr]) {
+  for (const key of Object.keys(lang ?? {})) {
+    const schema = key.slice(0, key.indexOf("."));
+    if (pruned.has(schema)) {
+      delete lang[key];
+      report.push(`- message ${key}`);
+    }
+  }
+}
+
 writeFileSync(uiPath, JSON.stringify(ui, null, 2) + "\n");
 console.log(`gen:tables ${plugin} -> ${uiPath}\n${report.join("\n") || "(no root schema)"}`);
