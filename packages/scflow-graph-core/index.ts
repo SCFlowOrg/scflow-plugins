@@ -49,24 +49,45 @@ export async function findGraph(mcl: MclAccess, locator: string): Promise<string
   return existing[0] ? String(existing[0].id) : null;
 }
 
-/** Places actors in a graph (once each); returns the ids of created nodes. */
+/**
+ * Places actors in a graph (once each); returns the ids of created nodes.
+ * `laneId` forces the lane of the new nodes (`null` = no lane); when omitted,
+ * each node joins the lane of its actor's scope when the graph has one.
+ */
 export async function placeActors(
   mcl: MclAccess,
   locator: string,
   graphId: string,
   actorIds: string[],
   position: { x: number; y: number },
+  laneId?: string | null,
 ): Promise<string[]> {
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
+  let laneOf = new Map<string, string>();
+  if (laneId === undefined) {
+    const [actors, lanes] = await Promise.all([
+      run(mcl, locator, { kind: "query", schema: "actor" }),
+      run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } }),
+    ]);
+    const scopeOf = new Map(actors.map((a) => [String(a.id), refId(a.scope)]));
+    const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), String(l.id)]));
+    laneOf = new Map(
+      actorIds.flatMap((id) => {
+        const lane = laneOfScope.get(scopeOf.get(id) ?? "");
+        return lane ? [[id, lane] as [string, string]] : [];
+      }),
+    );
+  }
   const created: string[] = [];
   let i = 0;
   for (const actorId of actorIds) {
     if (placed.has(actorId)) continue;
+    const lane = laneId ?? laneOf.get(actorId);
     const [node] = await run(mcl, locator, {
       kind: "create",
       schema: "graph_node",
-      input: { graph: graphId, kind: "actor", actor: actorId, x: position.x + i * 24, y: position.y + i * 24 },
+      input: { graph: graphId, kind: "actor", actor: actorId, x: position.x + i * 24, y: position.y + i * 24, ...(lane ? { lane } : {}) },
     });
     created.push(String(node!.id));
     placed.add(actorId);
@@ -75,8 +96,11 @@ export async function placeActors(
   return created;
 }
 
-export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }) {
-  await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input: { x: position.x, y: position.y } });
+/** Moves a node; `laneId` (when passed) also changes its lane, `null` leaves every lane. */
+export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }, laneId?: string | null) {
+  const input: Row = { x: position.x, y: position.y };
+  if (laneId !== undefined) input.lane = laneId;
+  await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input });
 }
 
 /** Removes nodes (and their edges) from the graph only; the actors stay. */
@@ -222,6 +246,7 @@ export async function createActorsFromTypes(
   graphId: string,
   typeIds: string[],
   position: { x: number; y: number },
+  laneId?: string | null,
 ): Promise<string[]> {
   const actorIds: string[] = [];
   for (const typeId of typeIds) {
