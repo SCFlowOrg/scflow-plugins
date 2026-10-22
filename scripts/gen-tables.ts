@@ -14,6 +14,11 @@
  * Non-destructive merge: existing views/columns keep their manual settings
  * (width, order, title, editable...); only missing keys are added. Columns
  * marked `"generated": false` and extra columns are left untouched.
+ *
+ * Pruning: entries of schemas that no longer exist are removed — generated
+ * table views, property forms, singleton panels, `<schema>.*` i18n keys and
+ * columns/fields whose property disappeared. Entries or columns marked
+ * `"generated": false` survive.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -226,6 +231,13 @@ for (const schema of schemas) {
     report.push(`~ view ${name}`);
   }
   view.config.columns ??= [];
+  // Drop columns whose property disappeared from the schema (unless hand-kept).
+  const colKeys = new Set(columns.map((c) => c.key));
+  view.config.columns = view.config.columns.filter((c: Json) => {
+    if (colKeys.has(c.key) || c.generated === false) return true;
+    report.push(`  - column ${c.key} (removed from schema)`);
+    return false;
+  });
   for (const full of columns) {
     const { constant, ...col } = full;
     const existing = view.config.columns.find((c: Json) => c.key === col.key);
@@ -285,6 +297,12 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
       ui.propertyForms.push(form);
       report.push(`+ propertyForm ${name}`);
     } else mergeMissing(form, genForm);
+    const formKeys = new Set(fields.map((f) => f.key));
+    form.fields = form.fields.filter((x: Json) => {
+      if (formKeys.has(x.key) || x.generated === false) return true;
+      report.push(`  - field ${x.key} (removed from schema)`);
+      return false;
+    });
     for (const f of fields) {
       const existing = form.fields.find((x: Json) => x.key === f.key);
       if (!existing) form.fields.push(f);
@@ -320,6 +338,12 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
     report.push(`~ panel ${id}`);
   }
   panel.form.fields ??= [];
+  const panelKeys = new Set(fields.map((f) => f.key));
+  panel.form.fields = panel.form.fields.filter((x: Json) => {
+    if (panelKeys.has(x.key) || x.generated === false) return true;
+    report.push(`  - field ${x.key} (removed from schema)`);
+    return false;
+  });
   for (const f of fields) {
     const existing = panel.form.fields.find((x: Json) => x.key === f.key);
     if (!existing) panel.form.fields.push(f);
@@ -328,6 +352,38 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
       if (f.config) existing.config = f.config;
       else delete existing.config;
       mergeMissing(existing, f);
+    }
+  }
+}
+
+// Prune entries of schemas that no longer exist. `generated: false` survives.
+const known = new Set(schemas.map((s) => s.name));
+const pruned = new Set<string>();
+ui.views = ui.views.filter((v: Json) => {
+  if (v.config?.rows?.ref !== "core-plugin:tableRows" || known.has(v.id) || v.generated === false) return true;
+  pruned.add(v.id);
+  report.push(`- view ${v.id} (schema removed)`);
+  return false;
+});
+ui.propertyForms = (ui.propertyForms ?? []).filter((f: Json) => {
+  if (typeof f.selection !== "string" || !f.selection.startsWith("core-plugin:") || known.has(f.id) || f.generated === false) return true;
+  pruned.add(f.id);
+  report.push(`- propertyForm ${f.id} (schema removed)`);
+  return false;
+});
+ui.panels = ui.panels.filter((p: Json) => {
+  const m = /^(.+)_properties$/.exec(String(p.id ?? ""));
+  if (!m || known.has(m[1]) || p.generated === false) return true;
+  pruned.add(m[1]);
+  report.push(`- panel ${p.id} (schema removed)`);
+  return false;
+});
+for (const lang of [ui.messages.en, ui.messages.fr]) {
+  for (const key of Object.keys(lang ?? {})) {
+    const schema = key.slice(0, key.indexOf("."));
+    if (pruned.has(schema)) {
+      delete lang[key];
+      report.push(`- message ${key}`);
     }
   }
 }
