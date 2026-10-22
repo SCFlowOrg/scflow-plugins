@@ -14,6 +14,11 @@
  * Non-destructive merge: existing views/columns keep their manual settings
  * (width, order, title, editable...); only missing keys are added. Columns
  * marked `"generated": false` and extra columns are left untouched.
+ *
+ * Pruning: entries of schemas that no longer exist are removed — generated
+ * table views, property forms, singleton panels, `<schema>.*` i18n keys and
+ * columns/fields whose property disappeared. Entries or columns marked
+ * `"generated": false` survive.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
