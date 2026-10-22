@@ -14,12 +14,6 @@
       "actor_type.description": "Description",
       "actor_type.view": "Actor type",
       "actor_type.empty": "No row.",
-      "flow_type.name": "Name",
-      "flow_type.display_name": "Display name",
-      "flow_type.description": "Description",
-      "flow_type.domain": "Domain",
-      "flow_type.view": "Flow type",
-      "flow_type.empty": "No row.",
       "item_type.name": "Name",
       "item_type.display_name": "Display name",
       "item_type.description": "Description",
@@ -57,8 +51,6 @@
       "flow_network.propertiesEmpty": "Open a document.",
       "actor_type.properties": "Actor type",
       "actor_type.propertiesEmpty": "Select a row in the actor type table.",
-      "flow_type.properties": "Flow type",
-      "flow_type.propertiesEmpty": "Select a row in the flow type table.",
       "item_type.properties": "Item type",
       "item_type.propertiesEmpty": "Select a row in the item type table.",
       "actor.properties": "Actor",
@@ -93,11 +85,11 @@
       "palette.empty": "No actor type yet. Create one in the actor types table.",
       "palette.hint": "Alt+drag a type onto a graph to create an actor.",
       "actor_type.propertiesMany": "Actor type (multiple)",
-      "flow_type.propertiesMany": "Flow type (multiple)",
       "item_type.propertiesMany": "Item type (multiple)",
       "actor.propertiesMany": "Actor (multiple)",
       "flow.propertiesMany": "Flow (multiple)",
-      "item.propertiesMany": "Item (multiple)"
+      "item.propertiesMany": "Item (multiple)",
+      "flow.domain": "Domain"
     },
     "fr": {
       "name": "SCFLOW",
@@ -112,12 +104,6 @@
       "actor_type.description": "Description",
       "actor_type.view": "Actor type",
       "actor_type.empty": "Aucune ligne.",
-      "flow_type.name": "Name",
-      "flow_type.display_name": "Display name",
-      "flow_type.description": "Description",
-      "flow_type.domain": "Domain",
-      "flow_type.view": "Flow type",
-      "flow_type.empty": "Aucune ligne.",
       "item_type.name": "Name",
       "item_type.display_name": "Display name",
       "item_type.description": "Description",
@@ -155,8 +141,6 @@
       "flow_network.propertiesEmpty": "Ouvrez un document.",
       "actor_type.properties": "Actor type",
       "actor_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
-      "flow_type.properties": "Flow type",
-      "flow_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "item_type.properties": "Item type",
       "item_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "actor.properties": "Actor",
@@ -191,11 +175,11 @@
       "palette.empty": "Aucun type d'acteur. Créez-en un dans la table des types d'acteurs.",
       "palette.hint": "Alt+glisser un type vers un graphe pour créer un acteur.",
       "actor_type.propertiesMany": "Actor type (plusieurs)",
-      "flow_type.propertiesMany": "Flow type (plusieurs)",
       "item_type.propertiesMany": "Item type (plusieurs)",
       "actor.propertiesMany": "Actor (plusieurs)",
       "flow.propertiesMany": "Flow (plusieurs)",
-      "item.propertiesMany": "Item (plusieurs)"
+      "item.propertiesMany": "Item (plusieurs)",
+      "flow.domain": "Domain"
     }
   },
   "views": [
@@ -219,13 +203,6 @@
         "commitEvent": "core-plugin/row.update",
         "deleteEvent": "core-plugin/row.delete",
         "columns": [
-          {
-            "key": "name",
-            "type": "text",
-            "title": "actor_type.name",
-            "editable": true,
-            "order": 10
-          },
           {
             "key": "display_name",
             "type": "core-plugin:localized_string",
@@ -370,77 +347,6 @@
       "document": "scflow-model"
     },
     {
-      "id": "flow_type",
-      "title": "flow_type.view",
-      "type": "table",
-      "config": {
-        "rows": {
-          "ref": "core-plugin:tableRows"
-        },
-        "creatable": true,
-        "deletable": true,
-        "emptyText": "flow_type.empty",
-        "createEvent": "core-plugin/row.create",
-        "commitEvent": "core-plugin/row.update",
-        "deleteEvent": "core-plugin/row.delete",
-        "columns": [
-          {
-            "key": "name",
-            "type": "text",
-            "title": "flow_type.name",
-            "editable": true,
-            "order": 10
-          },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "title": "flow_type.display_name",
-            "editable": true,
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "title": "flow_type.description",
-            "editable": true,
-            "order": 30
-          },
-          {
-            "key": "domain",
-            "type": "enum",
-            "title": "flow_type.domain",
-            "editable": true,
-            "order": 40,
-            "config": {
-              "options": [
-                {
-                  "value": "physical",
-                  "label": "flow_domain.physical"
-                },
-                {
-                  "value": "information",
-                  "label": "flow_domain.information"
-                },
-                {
-                  "value": "financial",
-                  "label": "flow_domain.financial"
-                },
-                {
-                  "value": "service",
-                  "label": "flow_domain.service"
-                }
-              ]
-            }
-          }
-        ],
-        "selectEvent": "core-plugin/row.select",
-        "activeId": {
-          "ref": "core-plugin:selectedId"
-        }
-      },
-      "document": "scflow-model"
-    },
-    {
       "id": "item_type",
       "title": "item_type.view",
       "type": "table",
@@ -455,13 +361,6 @@
         "commitEvent": "core-plugin/row.update",
         "deleteEvent": "core-plugin/row.delete",
         "columns": [
-          {
-            "key": "name",
-            "type": "text",
-            "title": "item_type.name",
-            "editable": true,
-            "order": 10
-          },
           {
             "key": "display_name",
             "type": "core-plugin:localized_string",
@@ -527,13 +426,6 @@
         "deleteEvent": "core-plugin/row.delete",
         "columns": [
           {
-            "key": "name",
-            "type": "text",
-            "title": "actor.name",
-            "editable": true,
-            "order": 10
-          },
-          {
             "key": "display_name",
             "type": "core-plugin:localized_string",
             "title": "actor.display_name",
@@ -597,35 +489,11 @@
         "deleteEvent": "core-plugin/row.delete",
         "columns": [
           {
-            "key": "name",
-            "type": "text",
-            "title": "flow.name",
-            "editable": true,
-            "order": 10
-          },
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "title": "flow.display_name",
-            "editable": true,
-            "order": 20
-          },
-          {
             "key": "description",
             "type": "core-plugin:localized_markdown",
             "title": "flow.description",
             "editable": true,
             "order": 30
-          },
-          {
-            "key": "type",
-            "type": "core-plugin:relation",
-            "config": {
-              "targetSchema": "flow_type"
-            },
-            "title": "flow.type",
-            "editable": true,
-            "order": 40
           },
           {
             "key": "source",
@@ -646,6 +514,33 @@
             "title": "flow.destination",
             "editable": true,
             "order": 60
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            },
+            "title": "flow.domain",
+            "editable": true,
+            "order": 20
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -670,13 +565,6 @@
         "commitEvent": "core-plugin/row.update",
         "deleteEvent": "core-plugin/row.delete",
         "columns": [
-          {
-            "key": "name",
-            "type": "text",
-            "title": "item.name",
-            "editable": true,
-            "order": 10
-          },
           {
             "key": "display_name",
             "type": "core-plugin:localized_string",
@@ -831,12 +719,6 @@
         "event": "core-plugin/flow_network.property.set",
         "emptyText": "flow_network.propertiesEmpty",
         "fields": [
-          {
-            "key": "name",
-            "type": "text",
-            "label": "flow_network.name",
-            "order": 10
-          },
           {
             "key": "display_name",
             "type": "core-plugin:localized_string",
@@ -995,57 +877,6 @@
       ]
     },
     {
-      "id": "flow_type",
-      "selection": "core-plugin:flow_type",
-      "title": "flow_type.properties",
-      "titleMany": "flow_type.propertiesMany",
-      "order": 20,
-      "values": {
-        "ref": "core-plugin:selectedRows"
-      },
-      "event": "core-plugin/property.set",
-      "fields": [
-        {
-          "key": "display_name",
-          "type": "core-plugin:localized_string",
-          "label": "flow_type.display_name",
-          "order": 10
-        },
-        {
-          "key": "description",
-          "type": "core-plugin:localized_markdown",
-          "label": "flow_type.description",
-          "order": 20
-        },
-        {
-          "key": "domain",
-          "type": "enum",
-          "label": "flow_type.domain",
-          "order": 30,
-          "config": {
-            "options": [
-              {
-                "value": "physical",
-                "label": "flow_domain.physical"
-              },
-              {
-                "value": "information",
-                "label": "flow_domain.information"
-              },
-              {
-                "value": "financial",
-                "label": "flow_domain.financial"
-              },
-              {
-                "value": "service",
-                "label": "flow_domain.service"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
       "id": "item_type",
       "selection": "core-plugin:item_type",
       "title": "item_type.properties",
@@ -1153,26 +984,10 @@
       "event": "core-plugin/property.set",
       "fields": [
         {
-          "key": "display_name",
-          "type": "core-plugin:localized_string",
-          "label": "flow.display_name",
-          "order": 10
-        },
-        {
           "key": "description",
           "type": "core-plugin:localized_markdown",
           "label": "flow.description",
           "order": 20
-        },
-        {
-          "key": "type",
-          "type": "core-plugin:relation",
-          "label": "flow.type",
-          "order": 30,
-          "config": {
-            "targetSchema": "flow_type"
-          },
-          "readonly": true
         },
         {
           "key": "source",
@@ -1191,6 +1006,33 @@
           "config": {
             "targetSchema": "actor"
           }
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "flow.domain",
+          "order": 20,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
+          },
+          "readonly": true
         }
       ]
     },
