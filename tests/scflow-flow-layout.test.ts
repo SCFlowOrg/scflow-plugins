@@ -12,7 +12,7 @@ test("graph direction toggles left-to-right/right-to-left independently for each
   const { mcl, locator } = await createTestDocument(ALL as never);
   const graph = await ensureGraph(mcl, locator);
   const result = await mcl.runCommand(locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "Other" }, orientation: "horizontal" } } as never);
-  const other = result.after[0];
+  const other = (result.after as Record<string, unknown>[])[0];
   if (!other) throw new Error("Missing second graph");
   expect(await graphDirection(mcl, locator, graph)).toBe("left-to-right");
   expect(await toggleGraphDirection(mcl, locator, graph)).toBe("right-to-left");

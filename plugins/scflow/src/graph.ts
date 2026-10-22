@@ -192,11 +192,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
 
   const offLayout = ctx.graphs.provide("flow-layout", "scflow:graph", {
     direction: (view: GraphViewSnapshot) => {
-      const docId = docOf(view);
+      const docId = docOf({ params: view.params });
       return docId ? directions.get(docId) ?? "left-to-right" : "left-to-right";
     },
     edgeDepth: (view: GraphViewSnapshot, edgeId: string) => {
-      const docId = docOf(view);
+      const docId = docOf({ params: view.params });
       return docId ? edgeCache.get(docId)?.find((edge) => edge.id === edgeId)?.depth : undefined;
     },
   });
