@@ -17,3 +17,4 @@
 - [ ] Fix edits of missing extension defaults in restored files; cover table and property edit paths with a legacy-file regression
 
 - [ ] AI assistant: verify a real conversation once the AI Support settings (model connection) are filled in
+- [x] Scopes as graph lanes: graph_lane_style extension on scope (color, group), one lane per scope (auto-created/pruned), lane move/resize/group events persisted, nodes join the lane of their actor's scope — 13 graph tests pass; browser verification pending
