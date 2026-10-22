@@ -16,7 +16,7 @@ export const SCOPE_KIND = "scflow/scope";
 
 type Payload = Record<string, unknown> & {
   docId?: string;
-  context?: { params?: Record<string, unknown> };
+  context?: { tabId?: string; params?: Record<string, unknown> };
   nodeId?: string;
   nodeIds?: string[];
   position?: { x: number; y: number };
@@ -285,6 +285,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (scopeIds.length) await addScopeLanes(core.mcl, locator, graphId, scopeIds, at);
     if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
     if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
   });
 
   ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload }) => {
@@ -342,6 +344,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   // Node tap: the actors of the tapped nodes become the selection, so the
   // shared properties panel edits them. Empty canvas clears it.
   ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload }) => {
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const docId = docOf(payload);
     const ids = payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []);
     const actorsOf = () => {
@@ -361,6 +365,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   });
 
   ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => {
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const docId = docOf(payload);
     const ids = payload?.edgeIds ?? (payload?.edgeId ? [payload.edgeId] : []);
     const selected = new Set(ids);

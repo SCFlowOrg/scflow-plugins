@@ -173,12 +173,14 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
 }
 
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphEdgeView[]> {
-  const [edges, flows] = await Promise.all([
+  const [edges, flows, nodes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "flow" }),
+    projectNodes(mcl, locator, graphId, language),
   ]);
   const flowById = new Map(flows.map((f) => [String(f.id), f]));
-  return edges.map((e) => {
+  const visibleNodes = new Set(nodes.map((n) => n.id));
+  return edges.filter((e) => visibleNodes.has(refId(e.source) ?? "") && visibleNodes.has(refId(e.target) ?? "") && (e.kind !== "flow" || flowById.has(refId(e.flow) ?? ""))).map((e) => {
     const flowId = refId(e.flow);
     const flow = flowId ? flowById.get(flowId) : undefined;
     return {
@@ -240,7 +242,10 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   ]);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   const styleByType = new Map(types.map((t) => [String(t.id), t]));
-  return nodes.map((n) => {
+  // Core clears optional references when an actor is deleted. Hide these
+  // orphan presentation records without writing during a background read,
+  // so undo restores the original node and its position in every graph.
+  return nodes.filter((n) => n.kind !== "actor" || byId.has(refId(n.actor) ?? "")).map((n) => {
     const actorId = refId(n.actor);
     const actor = actorId ? byId.get(actorId) : undefined;
     const typeId = actor ? refId(actor.type) : undefined;
