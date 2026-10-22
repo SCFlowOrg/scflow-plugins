@@ -338,6 +338,12 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
     report.push(`~ panel ${id}`);
   }
   panel.form.fields ??= [];
+  const panelKeys = new Set(fields.map((f) => f.key));
+  panel.form.fields = panel.form.fields.filter((x: Json) => {
+    if (panelKeys.has(x.key) || x.generated === false) return true;
+    report.push(`  - field ${x.key} (removed from schema)`);
+    return false;
+  });
   for (const f of fields) {
     const existing = panel.form.fields.find((x: Json) => x.key === f.key);
     if (!existing) panel.form.fields.push(f);
