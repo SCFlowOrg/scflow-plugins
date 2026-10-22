@@ -1,0 +1,7 @@
+{
+  "name": "ai-assistant-core",
+  "description": "Pure helpers turning MCL schemas and datasets into LLM context, and checking proposed MCL scripts.",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}
