@@ -134,6 +134,13 @@ const plugin: PluginDefinition = {
           },
           required: ["summary", "commands"],
         },
+        // Numbered, human-readable list on the approval card instead of raw JSON.
+        formatSummary: (args) => {
+          const commands = Array.isArray(args.commands) ? (args.commands as ScriptStep[]) : [];
+          return summariseScript(commands, ctx.i18n.locale)
+            .map((line, i) => `${i + 1}. ${line}`)
+            .join("\n");
+        },
         execute: async ({ commands }) => {
           const doc = activeDoc();
           if (!doc) return noDoc;
