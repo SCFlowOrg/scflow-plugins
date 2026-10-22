@@ -356,6 +356,69 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
   }
 }
 
+// Owned sub-items: each owner relation with an array inverse becomes a
+// `type: "table"` field (named after the inverse) in the parent's propertyForm,
+// fed by core-plugin's `children__<child>__<key>` source and events.
+for (const child of all) {
+  if (child.properties?.some((p: Json) => p.extension === true) || child.singleton) continue;
+  for (const rel of child.properties ?? []) {
+    if (rel.owner !== true || !rel.inverse_is_array || typeof rel.inverse_name !== "string") continue;
+    const form = (ui.propertyForms ?? []).find((f: Json) => f.id === rel.type && f.selection === `core-plugin:${rel.type}`);
+    if (!form) continue;
+    const columns: Json[] = [];
+    let order = 10;
+    for (const prop of child.properties ?? []) {
+      if (prop === rel || SYSTEM_HIDDEN.has(prop.name) || prop.ui_access === "hidden") continue;
+      const ct = columnType(prop, scalars, schemaNames);
+      if (!ct) continue;
+      const titleKey = `${child.name}.${prop.name}`;
+      ui.messages.en[titleKey] ??= humanize(prop.name);
+      ui.messages.fr[titleKey] ??= humanize(prop.name);
+      columns.push({ key: prop.name, ...ct, title: titleKey, editable: child.ui_access !== "read_only" && prop.ui_access !== "read_only", order });
+      order += 10;
+    }
+    const label = `${rel.type}.${rel.inverse_name}`;
+    ui.messages.en[label] ??= humanize(rel.inverse_name);
+    ui.messages.fr[label] ??= humanize(rel.inverse_name);
+    const emptyKey = `${child.name}.empty`;
+    ui.messages.en[emptyKey] ??= "No row.";
+    ui.messages.fr[emptyKey] ??= "Aucune ligne.";
+    const ev = (op: string) => `core-plugin/children.${child.name}.${rel.name}.${op}`;
+    const field: Json = {
+      key: rel.inverse_name,
+      type: "table",
+      label,
+      multi: false,
+      order: 1000,
+      config: {
+        rows: { ref: `core-plugin:children__${child.name}__${rel.name}` },
+        creatable: child.ui_access !== "read_only",
+        deletable: child.ui_access !== "read_only",
+        emptyText: emptyKey,
+        createEvent: ev("create"),
+        commitEvent: ev("update"),
+        deleteEvent: ev("delete"),
+        columns,
+      },
+    };
+    const existing = form.fields.find((x: Json) => x.key === field.key);
+    if (!existing) {
+      form.fields.push(field);
+      report.push(`  + sub-table ${rel.type}.${rel.inverse_name}`);
+    } else if (existing.generated !== false) {
+      const keep = existing.config?.columns ?? [];
+      existing.type = "table";
+      existing.config = field.config;
+      // Keep hand-tuned column settings (width, order...) on regeneration.
+      for (const col of field.config.columns) {
+        const old = keep.find((c: Json) => c.key === col.key);
+        if (old) Object.assign(col, { ...old, type: col.type, config: col.config });
+      }
+      mergeMissing(existing, field);
+    }
+  }
+}
+
 // Prune entries of schemas that no longer exist. `generated: false` survives.
 const known = new Set(schemas.map((s) => s.name));
 const pruned = new Set<string>();
