@@ -90,7 +90,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const cached = cache.get(docId);
     if (!cached && !loading.has(docId)) {
       loading.add(docId);
-      void refresh(docId).finally(() => loading.delete(docId));
+      void refresh(docId).catch(() => refreshWithRetry(docId)).finally(() => loading.delete(docId));
     }
     return cached ?? [];
   };
