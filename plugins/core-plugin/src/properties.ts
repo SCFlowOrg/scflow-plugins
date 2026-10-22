@@ -245,6 +245,7 @@ export function registerProperties(
         pending.add(k);
         const gen = changeGen.get(docId) ?? 0;
         const retry = () => {
+          if ((changeGen.get(docId) ?? 0) !== gen) return;
           pending.delete(k);
           setTimeout(notify, 50);
         };
@@ -253,7 +254,8 @@ export function registerProperties(
         // never cache a stale or transient answer, read again shortly instead.
         void query(docId, schema, { id }).then(
           (rows) => {
-            if (!pending.has(k) || (changeGen.get(docId) ?? 0) !== gen) return retry();
+            // A dataset change since the read started already re-notified: drop the answer.
+            if ((changeGen.get(docId) ?? 0) !== gen) return;
             const row = rows[0] ?? null;
             const missed = row ? 0 : (misses.get(k) ?? 0) + 1;
             if (!row && missed < 10) {
