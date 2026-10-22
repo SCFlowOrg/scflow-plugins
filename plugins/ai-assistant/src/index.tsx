@@ -1,0 +1,164 @@
+/**
+ * ai-assistant — build and modify MCL instances in natural language.
+ *
+ * Generic over every schema registered with core-plugin. The conversation,
+ * LLM connection and approval UI come from the framework's `ai` plugin; this
+ * plugin only contributes tools (describe the model and the active document,
+ * check a script, apply it after approval) and one assistant panel. Business
+ * plugins add domain guidelines per document type through `addGuidelines`.
+ */
+import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
+import {
+  buildSystemPrompt,
+  checkScript,
+  describeDataset,
+  describeModel,
+  normaliseStep,
+  summariseScript,
+  type ScriptStep,
+} from "ai-assistant-core";
+import "../../core-plugin/src/api";
+import type { AiApi, AiAssistantApi } from "./ai";
+
+/** Built-in dataset holding every registered schema (core-plugin area `app`). */
+const BUILTIN = "js:app";
+
+const TOOLS = ["describe_model", "describe_dataset", "check_script", "apply_script"];
+
+const commandsParam = {
+  type: "array",
+  description: "MCL script commands: { kind, schema, input?, filters?, as? }",
+  items: { type: "object" },
+};
+
+type ApplyPayload = { docId: string; commands: ScriptStep[]; done: (result: unknown) => void };
+
+const plugin: PluginDefinition = {
+  id: "ai-assistant",
+  name: "AI model assistant",
+  version: "0.1.0",
+  description: "Natural-language creation and editing of MCL instances, on top of AI Support.",
+  dependsOn: ["ai", "core-plugin", "documents"],
+
+  async setup(ctx: PluginContext) {
+    const core = ctx.useApi("core-plugin");
+    const docs = ctx.useApi("documents");
+    if (!core || !docs) throw new Error("ai-assistant needs core-plugin and documents");
+    await ctx.ui.load("ui.json");
+
+    const guidelines = new Map<string, Set<string>>();
+    const api: AiAssistantApi = {
+      addGuidelines(docTypeId, lines) {
+        const set = guidelines.get(docTypeId) ?? new Set<string>();
+        lines.forEach((l) => set.add(l));
+        guidelines.set(docTypeId, set);
+        return () => lines.forEach((l) => set.delete(l));
+      },
+    };
+    ctx.provideApi(api);
+
+    const activeDoc = () => {
+      const model = docs.model.get();
+      const id = model.activeDocId;
+      const meta = model.documents.find((d) => d.id === id);
+      if (!id || !meta || !core.isOpen(id)) return null;
+      return { id, typeId: meta.typeId, locator: core.locatorOf(id) };
+    };
+    const noDoc = { error: "No MCL document is active: open or create one first." };
+
+    // Apply inside a handler so the whole script is one undoable step.
+    ctx.registerHandler<ApplyPayload>("ai-assistant/apply", async ({ payload }) => {
+      try {
+        const commands = payload.commands.map(normaliseStep);
+        await core.mcl.runScript(core.locatorOf(payload.docId), { commands } as never);
+        payload.done({ ok: true, applied: summariseScript(commands, ctx.i18n.locale) });
+      } catch (error) {
+        payload.done({ ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    });
+
+    const ai = ctx.useApi<AiApi>("ai");
+    if (!ai) return;
+
+    const disposeTools = ai.registerTools("ai-assistant", [
+      {
+        name: "describe_model",
+        description: "Schemas (properties, types, constraints), enum types and domain guidelines of the active document.",
+        kind: "read",
+        parameters: { type: "object", properties: {} },
+        execute: async () => {
+          const doc = activeDoc();
+          const model = await describeModel(core.mcl, BUILTIN);
+          return { ...model, guidelines: doc ? [...(guidelines.get(doc.typeId) ?? [])] : [] };
+        },
+      },
+      {
+        name: "describe_dataset",
+        description: "Instances of the active document (ids and values), at most 50 per schema.",
+        kind: "read",
+        parameters: {
+          type: "object",
+          properties: { schemas: { type: "array", items: { type: "string" }, description: "Only these schemas; omit for all" } },
+        },
+        execute: async ({ schemas }) => {
+          const doc = activeDoc();
+          if (!doc) return noDoc;
+          const names = Array.isArray(schemas) && schemas.length
+            ? schemas.map(String)
+            : (await describeModel(core.mcl, BUILTIN)).schemas.map((s) => s.name);
+          return describeDataset(core.mcl, doc.locator, names);
+        },
+      },
+      {
+        name: "check_script",
+        description: "Check a proposed MCL script against the schemas without running it. Returns the errors to fix.",
+        kind: "read",
+        parameters: { type: "object", properties: { commands: commandsParam }, required: ["commands"] },
+        execute: async ({ commands }) => {
+          const errors = checkScript(commands, await describeModel(core.mcl, BUILTIN));
+          return errors.length ? { ok: false, errors } : { ok: true, summary: summariseScript(commands as ScriptStep[], ctx.i18n.locale) };
+        },
+      },
+      {
+        name: "apply_script",
+        description: "Apply an MCL script to the active document, as one undoable step, after the user approves it.",
+        kind: "action",
+        parameters: {
+          type: "object",
+          properties: {
+            summary: { type: "string", description: "One line per change, for the user" },
+            commands: commandsParam,
+          },
+          required: ["summary", "commands"],
+        },
+        execute: async ({ commands }) => {
+          const doc = activeDoc();
+          if (!doc) return noDoc;
+          const errors = checkScript(commands, await describeModel(core.mcl, BUILTIN));
+          if (errors.length) return { ok: false, errors };
+          return new Promise((done) =>
+            ctx.emit("ai-assistant/apply", { docId: doc.id, commands: commands as ScriptStep[], done } satisfies ApplyPayload),
+          );
+        },
+      },
+    ]);
+
+    const assistant = ai.createAssistant(ctx, {
+      assistantId: "model",
+      title: ctx.i18n.key("panel.title"),
+      icon: "sparkles",
+      surface: "rightPanel",
+      order: 50,
+      systemPrompt: buildSystemPrompt(),
+      toolNames: TOOLS,
+    });
+
+    ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
+      if (event.payload?.id !== "ai-assistant") return;
+      disposeTools();
+      assistant.dispose();
+    });
+  },
+};
+
+export default plugin;
