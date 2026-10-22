@@ -219,10 +219,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     });
     const actorIds = sameDoc.filter((i) => i.kind === ACTOR_KIND).map((i) => i.id);
     const typeIds = sameDoc.filter((i) => i.kind === ACTOR_TYPE_KIND).map((i) => i.id);
-    if (actorIds.length === 0 && typeIds.length === 0) return;
+    const scopeIds = sameDoc.filter((i) => i.kind === SCOPE_KIND).map((i) => i.id);
+    if (actorIds.length === 0 && typeIds.length === 0 && scopeIds.length === 0) return;
     const locator = core.locatorOf(docId);
     const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
     const at = payload.position ?? { x: 120, y: 120 };
+    if (scopeIds.length) await addScopeLanes(core.mcl, locator, graphId, scopeIds, at);
     if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
     if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
   });

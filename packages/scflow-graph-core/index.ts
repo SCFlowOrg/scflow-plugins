@@ -314,9 +314,59 @@ export async function ensureLanes(mcl: MclAccess, locator: string, graphId: stri
   return [...kept, ...created];
 }
 
-/** Lanes of a graph, titled and styled from their scope. */
+/** Deletes the lanes of a graph whose scope is gone; returns the kept lanes. */
+export async function pruneLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
+  const [scopes, lanes] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scope" }),
+    run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } }),
+  ]);
+  const scopeIds = new Set(scopes.map((s) => String(s.id)));
+  const orphans = lanes.filter((l) => !refId(l.scope) || !scopeIds.has(refId(l.scope)!));
+  if (orphans.length) {
+    await run(mcl, locator, { kind: "delete", schema: "graph_lane", filters: { or: orphans.map((l) => ({ id: String(l.id) })) } });
+  }
+  return lanes.filter((l) => !orphans.includes(l));
+}
+
+/**
+ * Adds a lane for each dropped scope not yet in the graph (stacked from
+ * `position`), then puts the lane-less nodes of that scope's actors into it.
+ * Returns the ids of the created lanes.
+ */
+export async function addScopeLanes(
+  mcl: MclAccess,
+  locator: string,
+  graphId: string,
+  scopeIds: string[],
+  position: { x: number; y: number },
+): Promise<string[]> {
+  const lanes = await pruneLanes(mcl, locator, graphId);
+  const laned = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
+  const scopes = new Set((await run(mcl, locator, { kind: "query", schema: "scope" })).map((s) => String(s.id)));
+  const missing = [...new Set(scopeIds)].filter((id) => scopes.has(id) && !laned.has(id));
+  if (!missing.length) return [];
+  const created = await run(mcl, locator, {
+    kind: "create",
+    schema: "graph_lane",
+    input: missing.map((scope, i) => ({ graph: graphId, scope, x: position.x, y: position.y + i * 220, width: 800, height: 200 })),
+  });
+  const laneOfScope = new Map(created.map((l) => [refId(l.scope)!, String(l.id)]));
+  const [actors, nodes] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "actor" }),
+    run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
+  ]);
+  const scopeOf = new Map(actors.map((a) => [String(a.id), refId(a.scope)]));
+  for (const n of nodes) {
+    if (refId(n.lane)) continue;
+    const lane = laneOfScope.get(scopeOf.get(refId(n.actor) ?? "") ?? "");
+    if (lane) await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: String(n.id) }, input: { lane } });
+  }
+  return created.map((l) => String(l.id));
+}
+
+/** Lanes of a graph (only the scopes dropped into it), titled and styled from their scope. */
 export async function projectLanes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphLaneView[]> {
-  const lanes = await ensureLanes(mcl, locator, graphId);
+  const lanes = await pruneLanes(mcl, locator, graphId);
   const scopes = await run(mcl, locator, { kind: "query", schema: "scope" });
   const byId = new Map(scopes.map((s) => [String(s.id), s]));
   return lanes.map((l) => {
