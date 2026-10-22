@@ -165,3 +165,4 @@ schemas:
         default_value: "#64748b"
       - name: group
         type: string
+        default_value: ""

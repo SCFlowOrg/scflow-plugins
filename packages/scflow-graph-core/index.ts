@@ -362,7 +362,7 @@ export async function setLaneGroup(mcl: MclAccess, locator: string, laneId: stri
   const [lane] = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { id: laneId } });
   const scopeId = refId(lane?.scope);
   if (!scopeId) return;
-  await run(mcl, locator, { kind: "update", schema: "scope", filters: { id: scopeId }, input: { group: groupId } });
+  await run(mcl, locator, { kind: "update", schema: "scope", filters: { id: scopeId }, input: { group: groupId ?? "" } });
 }
 
 export interface PaletteNodeView {
