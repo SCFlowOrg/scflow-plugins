@@ -92,7 +92,9 @@
       "scope.view": "Scope",
       "scope.empty": "No row.",
       "scope.color": "Color",
-      "scope.group": "Group"
+      "scope.group": "Group",
+      "graph.orientation": "Toggle flow direction",
+      "flow.layout_depth": "Layout depth"
     },
     "fr": {
       "name": "SCFLOW",
@@ -185,7 +187,9 @@
       "scope.view": "Scope",
       "scope.empty": "Aucune ligne.",
       "scope.color": "Color",
-      "scope.group": "Group"
+      "scope.group": "Group",
+      "graph.orientation": "Inverser le sens du flot",
+      "flow.layout_depth": "Profondeur de disposition"
     }
   },
   "views": [
@@ -558,6 +562,13 @@
             "title": "flow.domain",
             "editable": true,
             "order": 20
+          },
+          {
+            "key": "layout_depth",
+            "type": "number",
+            "title": "flow.layout_depth",
+            "editable": true,
+            "order": 50
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -724,18 +735,18 @@
       "icon": "maximize"
     },
     {
-      "id": "graphLayout",
-      "title": "graph.layout",
-      "event": "scflow/graph.layout",
-      "payload": {
-        "ref": "graphTarget"
-      },
-      "icon": "sparkles"
-    },
-    {
       "id": "new",
       "title": "command.new",
       "event": "scflow/new"
+    },
+    {
+      "id": "graphOrientation",
+      "title": "graph.orientation",
+      "event": "scflow/graph.orientation",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "refresh"
     }
   ],
   "menus": [
@@ -753,15 +764,15 @@
       "order": 10
     },
     {
-      "commandId": "graphLayout",
-      "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 20
-    },
-    {
       "commandId": "new",
       "menu": "menu",
       "order": 10
+    },
+    {
+      "commandId": "graphOrientation",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 30
     }
   ],
   "panels": [
@@ -1096,6 +1107,12 @@
             ]
           },
           "readonly": true
+        },
+        {
+          "key": "layout_depth",
+          "type": "number",
+          "label": "flow.layout_depth",
+          "order": 50
         }
       ]
     },

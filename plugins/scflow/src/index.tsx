@@ -11,6 +11,7 @@ import { addCreatedToGraph, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelS
 import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
+let disposeGraph: (() => void) | undefined;
 
 const AI_GUIDELINES = [
   "An actor always has a type (actor_type); by default its display_name is the display_name of its type. Create the actor_type first when it does not exist.",
@@ -35,7 +36,7 @@ const plugin: PluginDefinition = {
       scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
       schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
     } as never);
-    registerGraph(ctx, core);
+    disposeGraph = registerGraph(ctx, core);
     await ctx.ui.load("ui.json");
 
     core.registerDocumentType({
@@ -66,6 +67,10 @@ const plugin: PluginDefinition = {
     ctx.on<{ id?: string }>("plugins/activated", (event) => {
       if (event.payload?.id === "ai-assistant") addGuidelines();
     });
+  },
+  dispose() {
+    disposeGraph?.();
+    disposeGraph = undefined;
   },
 };
 

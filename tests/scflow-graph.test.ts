@@ -23,7 +23,7 @@ describe("scflow-graph-core", () => {
   test("graph owns nodes and edges; deleting the graph deletes them", async () => {
     const { mcl, locator } = await createTestDocument(ALL as never);
     const [g] = await run(mcl, locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "Physical" } } });
-    expect(g.orientation).toBe("horizontal");
+    expect(g.orientation).toBe("left-to-right");
     const [a] = await run(mcl, locator, { kind: "create", schema: "graph_node", input: { graph: g.id, x: 10, y: 20 } });
     const [b] = await run(mcl, locator, { kind: "create", schema: "graph_node", input: { graph: g.id } });
     await run(mcl, locator, { kind: "create", schema: "graph_edge", input: { graph: g.id, source: a.id, target: b.id } });
