@@ -297,6 +297,12 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
       ui.propertyForms.push(form);
       report.push(`+ propertyForm ${name}`);
     } else mergeMissing(form, genForm);
+    const formKeys = new Set(fields.map((f) => f.key));
+    form.fields = form.fields.filter((x: Json) => {
+      if (formKeys.has(x.key) || x.generated === false) return true;
+      report.push(`  - field ${x.key} (removed from schema)`);
+      return false;
+    });
     for (const f of fields) {
       const existing = form.fields.find((x: Json) => x.key === f.key);
       if (!existing) form.fields.push(f);
