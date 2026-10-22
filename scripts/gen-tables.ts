@@ -231,6 +231,13 @@ for (const schema of schemas) {
     report.push(`~ view ${name}`);
   }
   view.config.columns ??= [];
+  // Drop columns whose property disappeared from the schema (unless hand-kept).
+  const colKeys = new Set(columns.map((c) => c.key));
+  view.config.columns = view.config.columns.filter((c: Json) => {
+    if (colKeys.has(c.key) || c.generated === false) return true;
+    report.push(`  - column ${c.key} (removed from schema)`);
+    return false;
+  });
   for (const full of columns) {
     const { constant, ...col } = full;
     const existing = view.config.columns.find((c: Json) => c.key === col.key);
