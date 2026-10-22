@@ -746,7 +746,10 @@
       "payload": {
         "ref": "graphTarget"
       },
-      "icon": "refresh"
+      "icon": "arrowRight",
+      "state": {
+        "ref": "orientationState"
+      }
     }
   ],
   "menus": [
