@@ -341,15 +341,22 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
 
   // Node tap: the actors of the tapped nodes become the selection, so the
   // shared properties panel edits them. Empty canvas clears it.
-  ctx.registerHandler<Payload>("scflow/graph.select", ({ payload }) => {
+  ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload }) => {
     const docId = docOf(payload);
     const ids = payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []);
-    const byNode = new Map((docId ? cache.get(docId) ?? [] : []).map((n) => [n.id, n.actorId]));
-    const actorIds = ids.map((id) => byNode.get(id)).filter((a): a is string => !!a);
-    console.warn("DBG select", docId, JSON.stringify(ids), JSON.stringify([...byNode]), JSON.stringify(actorIds));
+    const actorsOf = () => {
+      const byNode = new Map((docId ? cache.get(docId) ?? [] : []).map((n) => [n.id, n.actorId]));
+      return { known: ids.every((id) => byNode.has(id)), actorIds: ids.map((id) => byNode.get(id)).filter((a): a is string => !!a) };
+    };
+    let mapped = actorsOf();
+    // A node created moments ago may not be in the cache yet: refresh once.
+    if (docId && !mapped.known) {
+      await refresh(docId).catch(() => undefined);
+      mapped = actorsOf();
+    }
     ctx.selection.set(
       payload as never,
-      docId && actorIds.length ? { kind: ACTOR_SELECTION, ids: actorIds, context: { docId, schema: "actor" } } : null,
+      docId && mapped.actorIds.length ? { kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "actor" } } : null,
     );
   });
 
