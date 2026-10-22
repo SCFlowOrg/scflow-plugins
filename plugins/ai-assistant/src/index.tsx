@@ -56,6 +56,9 @@ const plugin: PluginDefinition = {
       },
     };
     ctx.provideApi(api);
+    ctx.registerHandler<{ docTypeId: string; guidelines: string[] }>("ai-assistant/guidelines.add", ({ payload }) => {
+      if (payload?.docTypeId && Array.isArray(payload.guidelines)) api.addGuidelines(payload.docTypeId, payload.guidelines);
+    });
 
     const activeDoc = () => {
       const model = docs.model.get();

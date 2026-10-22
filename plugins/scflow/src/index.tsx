@@ -49,8 +49,8 @@ const plugin: PluginDefinition = {
     });
 
     // Domain guidelines for the optional AI model assistant (loaded before or after us).
-    const addGuidelines = () =>
-      ctx.useApi<{ addGuidelines(docType: string, lines: string[]): void }>("ai-assistant")?.addGuidelines(DOC_TYPE, AI_GUIDELINES);
+    // An event, not useApi: scflow must not depend on the assistant.
+    const addGuidelines = () => ctx.emit("ai-assistant/guidelines.add", { docTypeId: DOC_TYPE, guidelines: AI_GUIDELINES });
     addGuidelines();
     ctx.on<{ id?: string }>("plugins/activated", (event) => {
       if (event.payload?.id === "ai-assistant") addGuidelines();
