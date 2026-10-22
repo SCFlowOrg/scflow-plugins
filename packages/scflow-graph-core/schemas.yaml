@@ -59,10 +59,16 @@ schemas:
         inverse_is_array: true
       - name: label
         type: localized_string
-      - name: order
-        type: integer
+      - name: x
+        type: number
         default_value: 0
-      - name: size
+      - name: y
+        type: number
+        default_value: 0
+      - name: width
+        type: number
+        default_value: 800
+      - name: height
         type: number
         default_value: 200
 
@@ -145,3 +151,17 @@ schemas:
       - name: label_position
         type: graph_label_position
         default_value: inside
+
+  # Shared look of the lanes showing one scope in every graph. One style per
+  # scope; core creates and owns the extension alongside each scope.
+  - name: graph_lane_style
+    description: Shared look of the graph lanes of one scope
+    properties:
+      - name: scope
+        type: scope
+        extension: true
+      - name: color
+        type: string
+        default_value: "#64748b"
+      - name: group
+        type: string
