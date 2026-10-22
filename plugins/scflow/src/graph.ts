@@ -3,7 +3,7 @@
  * shell reads bindings synchronously) and handlers (drop of actors from the
  * actor table, move, remove). Model logic lives in scflow-graph-core.
  */
-import type { GraphViewSnapshot, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
+import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
@@ -88,7 +88,36 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     return cached ?? [];
   };
 
+  // Arrow icons for the direction toggle: the button shows the current flow
+  // direction (right-pointing arrows for left-to-right, left-pointing for
+  // right-to-left), registered so the shell can name them.
+  const arrowIcon = (line: string, head: string) => {
+    const Icon: IconComponent = ({ className }) =>
+      ctx.h(
+        "svg",
+        { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", className },
+        ctx.h("path", { d: line }),
+        ctx.h("path", { d: head }),
+      );
+    return Icon;
+  };
+  const icons = {
+    arrowRight: arrowIcon("M5 12h14", "m13 6 6 6-6 6"),
+    arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
+  };
+
   ctx.ui.define({
+    icons,
+    states: {
+      orientationState: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          const direction = docId ? directions.get(docId) ?? "left-to-right" : "left-to-right";
+          return { icon: direction === "right-to-left" ? icons.arrowLeft : icons.arrowRight };
+        },
+      },
+    },
     payloads: { graphTarget: (context: unknown) => context },
     values: {
       graphFit: {
