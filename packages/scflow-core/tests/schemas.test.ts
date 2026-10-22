@@ -10,7 +10,6 @@ describe("SCFLOW schemas", () => {
   it("exports the scalar types and the schemas of the model", () => {
     expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual(["flow_domain", "transformation_role"]);
     expect(SCHEMAS.schemas.map((s) => s.name)).toEqual([
-      "flow_network",
       "actor_type",
       "item_type",
       "actor",
@@ -205,19 +204,90 @@ describe("SCFLOW schemas", () => {
     expect(updated.after[0].display_name).toEqual({ en: "Pallet", fr: "Palette" });
   });
 
-  it("holds a single flow_network per dataset", async () => {
+  it("has no flow_network schema: the dataset is the network", () => {
+    expect(SCHEMAS.schemas.map((s) => s.name)).not.toContain("flow_network");
+  });
+
+  it("keeps a scope flat, with a display_name and a description only", () => {
+    const scope = SCHEMAS.schemas.find((s) => s.name === "scope") as { properties: { name: string }[] };
+    expect(scope.properties.map((p) => p.name)).toEqual(["display_name", "description"]);
+  });
+
+  it("creates a scope with no owner", async () => {
     const { mcl, locator } = await setup();
-    await mcl.runCommand(locator, {
+    const { after } = await mcl.runCommand(locator, {
       kind: "create",
-      schema: "flow_network",
-      input: { display_name: { en: "Main" } },
+      schema: "scope",
+      input: { display_name: { en: "Make" } },
     });
+    expect(after[0]).toMatchObject({ display_name: { en: "Make" } });
+    expect(typeof after[0].id).toBe("string");
+  });
+
+  it("refuses a scope without any display_name language", async () => {
+    const { mcl, locator } = await setup();
     await expect(
       mcl.runCommand(locator, {
         kind: "create",
-        schema: "flow_network",
-        input: { display_name: { en: "Second" } },
+        schema: "scope",
+        input: { display_name: {} },
       }),
     ).rejects.toThrow();
+  });
+
+  it("creates an actor_type without a default_scope", async () => {
+    const { mcl, locator } = await setup();
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Warehouse" }, domains: ["physical"] },
+    });
+    expect(after[0].default_scope ?? null).toBeNull();
+  });
+
+  it("gives an actor_type a default_scope", async () => {
+    const { mcl, locator } = await setup();
+    const scope = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "scope",
+      input: { display_name: { en: "Deliver" } },
+    });
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Warehouse" }, domains: ["physical"], default_scope: scope.after[0].id },
+    });
+    expect(after[0].default_scope).toBe(scope.after[0].id);
+  });
+
+  it("refuses a default_scope that is not an existing scope", async () => {
+    const { mcl, locator } = await setup();
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "actor_type",
+        input: { display_name: { en: "Warehouse" }, domains: ["physical"], default_scope: "missing" },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("places an actor in a scope", async () => {
+    const { mcl, locator } = await setup();
+    const scope = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "scope",
+      input: { display_name: { en: "Source" } },
+    });
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Supplier" }, domains: ["physical"] },
+    });
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "A" }, type: actorType.after[0].id, scope: scope.after[0].id },
+    });
+    expect(after[0].scope).toBe(scope.after[0].id);
   });
 });

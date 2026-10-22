@@ -21,24 +21,6 @@ export const SCALAR_TYPES = [
 ];
 export const SCHEMA_LIST = [
     {
-        "name": "flow_network",
-        "description": "The flow network a dataset describes, holding its root scopes",
-        "singleton": true,
-        "is_root": true,
-        "has_description": true,
-        "properties": [
-            {
-                "name": "display_name",
-                "type": "localized_string",
-                "min_length": 1
-            },
-            {
-                "name": "description",
-                "type": "localized_markdown"
-            }
-        ]
-    },
-    {
         "name": "actor_type",
         "description": "A type of actor, with the flow domains it belongs to",
         "is_root": true,
@@ -58,6 +40,10 @@ export const SCHEMA_LIST = [
                 "type": "flow_domain",
                 "is_set": true,
                 "min_length": 1
+            },
+            {
+                "name": "default_scope",
+                "type": "scope"
             }
         ]
     },
@@ -257,7 +243,8 @@ export const SCHEMA_LIST = [
     },
     {
         "name": "scope",
-        "description": "A nestable grouping of actors, owned by the network, a parent scope or an actor",
+        "description": "A flat grouping of actors, a swim lane of the graph",
+        "is_root": true,
         "properties": [
             {
                 "name": "display_name",
@@ -267,26 +254,6 @@ export const SCHEMA_LIST = [
             {
                 "name": "description",
                 "type": "localized_markdown"
-            },
-            {
-                "name": "network",
-                "type": "flow_network",
-                "owner": true,
-                "inverse_name": "root_scopes",
-                "inverse_is_array": true
-            },
-            {
-                "name": "parent_scope",
-                "type": "scope",
-                "owner": true,
-                "inverse_name": "sub_scopes",
-                "inverse_is_array": true
-            },
-            {
-                "name": "owning_actor",
-                "type": "actor",
-                "owner": true,
-                "inverse_name": "inner_scope"
             }
         ]
     }

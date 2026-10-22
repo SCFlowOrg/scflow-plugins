@@ -1,4 +1,5 @@
 import { SCALAR_TYPES, SCHEMA_LIST } from "./schemas.generated.js";
+export { createActor } from "./actors.js";
 export { createFlowsBetween, getCommonFlowDomains } from "./flows.js";
 /**
  * The SCFLOW scalar types and schemas, compiled from `schemas.yaml`.
