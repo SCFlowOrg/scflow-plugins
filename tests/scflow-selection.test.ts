@@ -12,7 +12,9 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   const locator = await core.createDocument("doc");
   const query = async (command: unknown) => (await core.mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
   const [type] = await query({ kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  if (!type) throw new Error("Missing type");
   const [actor] = await query({ kind: "create", schema: "actor", input: { display_name: { en: "Existing" }, type: type.id } });
+  if (!actor) throw new Error("Missing actor");
   const graph = await ensureGraph(core.mcl, locator);
   await placeActors(core.mcl, locator, graph, [String(actor.id)], { x: 10, y: 20 });
   const dump = await core.saveDocument("doc");
@@ -49,5 +51,15 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   }
   await invoke("scflow/graph.edge.select", { ...target, edgeIds: [] });
   expect(emitted.at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
+  await core.history.begin("doc", "delete actor");
+  await query({ kind: "delete", schema: "actor", filters: { id: actor.id } });
+  const deletion = await core.history.prepare("doc");
+  await core.history.commit("doc");
+  expect((await projectNodes(core.mcl, locator, graph, "en")).map((n) => n.actorId)).not.toContain(String(actor.id));
+  if (!deletion.delta) throw new Error("Missing deletion delta");
+  await core.history.begin("doc", "undo deletion");
+  await core.history.revert("doc", deletion.delta);
+  await core.history.commit("doc");
+  expect((await projectNodes(core.mcl, locator, graph, "en")).find((n) => n.actorId === actor.id)).toMatchObject({ x: 10, y: 20 });
   await core.disposeDocument("doc");
 });

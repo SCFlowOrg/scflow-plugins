@@ -38,7 +38,9 @@ test("flow depth defaults to 1 and projects zero, long and reversed depths in ev
   expect(edge.depth).toBe(1);
   const [other] = await run({ kind: "create", schema: "flow_graph", input: { display_name: { en: "Other" } } });
   if (!other) throw new Error("Missing graph");
-  await run({ kind: "create", schema: "graph_edge", input: { graph: other.id, source, target, flow: edge.flowId } });
+  const [otherSource, otherTarget] = await placeActors(mcl, locator, String(other.id), actors.map((a) => String(a.id)), { x: 0, y: 0 });
+  if (!otherSource || !otherTarget) throw new Error("Missing second graph nodes");
+  await run({ kind: "create", schema: "graph_edge", input: { graph: other.id, source: otherSource, target: otherTarget, flow: edge.flowId } });
   for (const depth of [0, 3, -2]) {
     await run({ kind: "update", schema: "flow", filters: { id: edge.flowId }, input: { layout_depth: depth } });
     expect((await projectEdges(mcl, locator, graph, "en"))[0]?.depth).toBe(depth);
