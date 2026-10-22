@@ -241,12 +241,17 @@ export function registerProperties(
         // while it is prepared): leave the row uncached and retry shortly,
         // instead of caching "deleted" and showing an empty panel.
         void query(docId, schema, { id })
-          .then((rows) => rowCache.set(k, rows[0] ?? null))
-          .catch(() => setTimeout(notify, 50))
-          .finally(() => {
-            pending.delete(k);
-            notify();
-          });
+          .then(
+            (rows) => {
+              rowCache.set(k, rows[0] ?? null);
+              pending.delete(k);
+              notify();
+            },
+            () => {
+              pending.delete(k);
+              setTimeout(notify, 50);
+            },
+          );
       }
     }
     return out;
