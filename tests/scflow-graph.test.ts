@@ -73,7 +73,7 @@ describe("scflow-graph-core", () => {
     expect((await projectNodes(mcl, locator, otherGraph.id, "en"))[0]?.style).toEqual(n?.style);
   });
 
-  test("deleted actors disappear from every graph along with their connected edges", async () => {
+  test("refuses to delete an actor still connected by a flow; deleting the flow first frees the actor", async () => {
     const { mcl, locator, actorId } = await withActor();
     const graph = await ensureGraph(mcl, locator);
     const [actor] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
@@ -85,6 +85,11 @@ describe("scflow-graph-core", () => {
     await placeActors(mcl, locator, String(secondGraph.id), [actorId], { x: 90, y: 100 });
     expect(await projectNodes(mcl, locator, graph, "en")).toHaveLength(2);
     expect(await projectEdges(mcl, locator, graph, "en")).toHaveLength(1);
+    await expect(
+      mcl.runCommand(locator, { kind: "delete", schema: "actor", filters: { id: actorId } }),
+    ).rejects.toMatchObject({ code: "constraint_violation" });
+    const [flow] = await run(mcl, locator, { kind: "query", schema: "flow" });
+    await run(mcl, locator, { kind: "delete", schema: "flow", filters: { id: flow.id } });
     await run(mcl, locator, { kind: "delete", schema: "actor", filters: { id: actorId } });
     expect((await projectNodes(mcl, locator, graph, "en")).map((n) => n.actorId)).toEqual([String(other.id)]);
     expect(await projectNodes(mcl, locator, String(secondGraph.id), "en")).toEqual([]);
