@@ -614,6 +614,33 @@ editable — including in the input row.
   the Notes panel and open **Tasks** — name, description, due date and a done
   checkbox, with creation and deletion enabled.
 
+### Sub-rows (hierarchical tables)
+
+Add `children` to a table declaration to fold sub-items under each row:
+
+```json
+"children": {
+  "rows": { "ref": "subtaskRows" },
+  "hasChildren": "subtaskCount",
+  "createKey": "name",
+  "createEvent": "my-plugin/sub.add",
+  "commitEvent": "my-plugin/sub.update",
+  "deleteEvent": "my-plugin/sub.remove",
+  "selectEvent": "my-plugin/sub.select"
+}
+```
+
+- A chevron unfolds a row; unfolded rows are kept in per-view state (`expanded`).
+- `rows` is a `tables` binding evaluated with the view context plus `parentId`,
+  only for unfolded parents. Children use the parent's columns, by key.
+- `hasChildren` names a row field (number > 0 or true). With `createKey` and a
+  create event, an unfolded parent shows a "+ sub-item" input that emits
+  `{ parentId, values: { [createKey]: text } }`.
+- Commit / delete events default to the parent's and always carry `parentId`.
+  A child click emits `children.selectEvent` (one level per selection).
+- Sorting applies within each level; children stay under their parent.
+  Paged providers are not unfolded (in-memory rows only).
+
 ## Graphs
 
 A graph is a shell-rendered view of positioned nodes, directed edges and
@@ -763,6 +790,24 @@ Tables report Ctrl/Cmd-click (toggle), Shift-click (range) and Ctrl+A in
   Committing an unchanged value emits nothing.
 - `panel.form` / `panel.forms` still work for plugin-owned panels, but new
   plugins should use `propertyForms`.
+
+#### A table of sub-items in a form
+
+A form field of type `table` embeds a table; its `config` is a whole table
+declaration (rows, columns, create / commit / delete events). Its `rows`
+binding receives the form context (the selection, `docId`…), and every event
+carries that context too, so the handler finds the parent in
+`context.selection.ids[0]`. With several items selected the field shows a hint
+instead of the table.
+
+```json
+{ "key": "subtasks", "type": "table", "label": "tasks.subtasks", "multi": false,
+  "config": { "rows": { "ref": "subtaskRows" }, "creatable": true, "deletable": true,
+    "createEvent": "notes-tsx/subtask.add", "commitEvent": "notes-tsx/subtask.update",
+    "deleteEvent": "notes-tsx/subtask.remove",
+    "columns": [{ "key": "done", "type": "boolean", "title": "tasks.done", "editable": true },
+                { "key": "name", "type": "text", "title": "tasks.name", "editable": true }] } }
+```
 
 ### Toolbar widgets
 

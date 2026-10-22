@@ -35,8 +35,11 @@ The error codes of a failing command are documented on `ErrorCode`.
   entries: one entry patches every match, several entries cycle over them. A
   patch changes only the properties it names. A key or a `constant` property
   cannot be patched. An `update` without `input` is refused.
-- **delete** removes the matched instances and everything they own. A relation
-  pointing at a removed instance is cleared on the other side.
+- **delete** removes the matched instances and everything they own. What happens to
+  an instance whose relation points at a removed instance follows the `on_delete`
+  of that relation (see [authoring.md](authoring.md), Deleting the target): a
+  `mandatory` relation refuses the delete unless it says otherwise, nothing being
+  removed, and any other relation is cleared.
 - `update` and `delete` without `filters` act on every instance of the schema.
 - The properties of the **extensions** of a schema (see [authoring.md](authoring.md),
   Extensions) are properties of that schema in every kind: `query` returns them,
@@ -52,7 +55,7 @@ A command answers with five lists of instances:
 | --- | --- |
 | `before` | The matched instances as they were; empty for a `create` |
 | `after` | The instances as they are; empty for a `delete` |
-| `cascade-deleted` | Instances removed because their owner was removed |
+| `cascade-deleted` | Instances removed because their owner was removed, or through a `cascade` relation |
 | `updated-before` | Instances of other schemas changed as a side effect, as they were |
 | `updated-after` | The same instances, as they are |
 

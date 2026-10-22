@@ -271,6 +271,78 @@ describe("SCFLOW schemas", () => {
     ).rejects.toThrow();
   });
 
+  it("refuses to delete an item that an actor holds, and deletes it once released", async () => {
+    const { mcl, locator } = await setup();
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Warehouse" }, domains: ["physical"] },
+    });
+    const itemType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_type",
+      input: { display_name: { en: "Pallet" }, domain: "physical" },
+    });
+    const actor = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "A" }, type: actorType.after[0].id },
+    });
+    const item = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item",
+      input: { display_name: { en: "Pallet" }, type: itemType.after[0].id },
+    });
+    const held = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_at_actor",
+      input: { actor: actor.after[0].id, item: item.after[0].id },
+    });
+
+    await expect(
+      mcl.runCommand(locator, { kind: "delete", schema: "item", filters: { id: item.after[0].id } }),
+    ).rejects.toMatchObject({ code: "constraint_violation" });
+    expect((await mcl.runCommand(locator, { kind: "query", schema: "item" })).after).toHaveLength(1);
+
+    await mcl.runCommand(locator, { kind: "delete", schema: "item_at_actor", filters: { id: held.after[0].id } });
+    await mcl.runCommand(locator, { kind: "delete", schema: "item", filters: { id: item.after[0].id } });
+    expect((await mcl.runCommand(locator, { kind: "query", schema: "item" })).after).toEqual([]);
+  });
+
+  it("deletes the items an actor holds with the actor", async () => {
+    const { mcl, locator } = await setup();
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Warehouse" }, domains: ["physical"] },
+    });
+    const itemType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_type",
+      input: { display_name: { en: "Pallet" }, domain: "physical" },
+    });
+    const actor = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "A" }, type: actorType.after[0].id },
+    });
+    const item = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item",
+      input: { display_name: { en: "Pallet" }, type: itemType.after[0].id },
+    });
+    await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_at_actor",
+      input: { actor: actor.after[0].id, item: item.after[0].id },
+    });
+
+    const deleted = await mcl.runCommand(locator, { kind: "delete", schema: "actor", filters: { id: actor.after[0].id } });
+    expect(deleted["cascade-deleted"]).toHaveLength(1);
+    expect((await mcl.runCommand(locator, { kind: "query", schema: "item_at_actor" })).after).toEqual([]);
+    expect((await mcl.runCommand(locator, { kind: "query", schema: "item" })).after).toHaveLength(1);
+  });
+
   it("places an actor in a scope", async () => {
     const { mcl, locator } = await setup();
     const scope = await mcl.runCommand(locator, {

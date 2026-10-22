@@ -149,12 +149,42 @@ single-valued.
 | `extension` | The declaring schema extends the target, see [Extensions](#extensions); implies `mandatory` and `owner` |
 | `inverse_name` | Generates the inverse relation on the target schema |
 | `inverse_is_array` | The inverse relation holds several instances |
+| `on_delete` | What the deletion of the target does to this instance: `restrict`, `cascade` or `set_null`, see [Deleting the target](#deleting-the-target) |
 
 The only way to reach several instances is an inverse relation with
 `inverse_is_array`. A many-to-many link is a schema of its own, holding one
 relation to each side. An inverse relation is read, filtered and written like a
 declared one, and is never stored. The target of an inverse relation may be a
 schema created by the same command, before or after the declaring schema.
+
+### Deleting the target
+
+`on_delete` says what happens to an instance when the target of its relation is
+deleted.
+
+| Value | Effect |
+| --- | --- |
+| `restrict` | The `delete` fails with `constraint_violation` and removes nothing |
+| `cascade` | The instance is deleted too, and reported in `cascade-deleted` |
+| `set_null` | The relation is cleared; the instance comes back in `updated-before` and `updated-after` |
+
+```ts
+{ name: "member", properties: [{ name: "team", type: "team", mandatory: true }] }                       // restrict
+{ name: "badge", properties: [{ name: "team", type: "team", mandatory: true, on_delete: "cascade" }] }  // cascade
+{ name: "note", properties: [{ name: "team", type: "team" }] }                                          // set_null
+```
+
+- Without `on_delete`, a `mandatory` relation is `restrict` and any other relation
+  is `set_null`.
+- `set_null` on a `mandatory` relation, `on_delete` on an `owner` or `extension`
+  relation (its owner already removes the instance), `on_delete` on a property that
+  is not a relation and a value other than the three are refused with
+  `constraint_violation` when the schema is created or updated.
+- A `restrict` is checked before anything is written, over everything the `delete`
+  removes. An instance the same `delete` removes, an owned one or one reached by
+  `cascade`, does not block it.
+- An instance deleted by `cascade` applies the same rules to what it owns and to
+  what references it.
 
 ### Extensions
 

@@ -684,6 +684,137 @@ async function detachFromOwner(impl, rest, resolvers, schema, key, resolved) {
         await impl.putInstance(rest, found.schema.name, ownerKey, { ...ownerObj, [inv.sourceProp.name]: newValue }, found.roles);
     }
 }
+/** The identity of an instance within one delete: its schema and its key. */
+function removalId(schema, key) {
+    return `${schema.name}\u0000${key}`;
+}
+/**
+ * What the deletion of the target does to the instance declaring `prop`: its
+ * `on_delete`, else `restrict` when the relation is `mandatory` and `set_null`
+ * when it is not (see the part `on_delete` of the document `model`).
+ */
+function onDeleteOf(prop) {
+    const declared = prop.constraints.on_delete;
+    if (declared === "restrict" || declared === "cascade" || declared === "set_null")
+        return declared;
+    return prop.constraints.mandatory === true ? "restrict" : "set_null";
+}
+/**
+ * The instances holding a relation to the instance `key` of `schema`. A
+ * relation that is `owner`, `owns`, `extension` or generated is not listed:
+ * ownership removes the owned instance with its owner (see `performDelete`).
+ */
+async function findReferrers(impl, rest, resolvers, schema, key) {
+    const found = [];
+    for (const [, refSchema] of resolvers.schemas) {
+        if (!keyPropertyName(refSchema))
+            continue;
+        const refProps = refSchema.properties.filter((p) => p.constraints.__generated !== true &&
+            p.constraints.owner !== true &&
+            p.constraints.owns !== true &&
+            p.constraints.extension !== true &&
+            resolvers.schemas.has(p.type) &&
+            isSchemaOrDescendant(schema, p.type, resolvers));
+        if (refProps.length === 0)
+            continue;
+        const readsExtension = refProps.some((p) => p.constraints.__extension !== undefined);
+        const candidates = await impl.listInstances(rest, refSchema.name, derivePropertyRoles(refSchema));
+        for (const candidate of candidates) {
+            const candKey = keyOf(refSchema, candidate);
+            const values = readsExtension
+                ? await mergeExtensionValues(impl, rest, resolvers.ctx, refSchema, candKey, { ...candidate })
+                : candidate;
+            for (const prop of refProps) {
+                if (values[prop.name] === key)
+                    found.push({ schema: refSchema, key: candKey, prop, mode: onDeleteOf(prop) });
+            }
+        }
+    }
+    return found;
+}
+/**
+ * Everything one delete removes, from `roots`: the instances they own, the
+ * instances an `owner` relation ties to them and the instances referencing
+ * them through a `cascade` relation, transitively. Each entry carries its
+ * referrers, which `assertDeletable` checks.
+ */
+async function planRemoval(impl, rest, resolvers, roots) {
+    const plan = new Map();
+    const pending = [...roots];
+    while (pending.length > 0) {
+        const { schema, key } = pending.pop();
+        if (plan.has(removalId(schema, key)))
+            continue;
+        const instance = await impl.getInstance(rest, schema.name, key, derivePropertyRoles(schema));
+        if (!instance)
+            continue;
+        const obj = instance;
+        const referrers = await findReferrers(impl, rest, resolvers, schema, key);
+        plan.set(removalId(schema, key), { schema, key, referrers });
+        for (const prop of schema.properties) {
+            if (prop.constraints.owns !== true || typeof prop.constraints.inverse_name !== "string")
+                continue;
+            const targetSchema = resolvers.schemas.get(prop.type);
+            for (const ownedKey of toKeyArray(obj[prop.name])) {
+                const found = targetSchema ? await findInstanceByKey(impl, rest, resolvers, targetSchema, ownedKey) : null;
+                const ownedSchema = found ? found.schema : targetSchema;
+                if (ownedSchema)
+                    pending.push({ schema: ownedSchema, key: ownedKey });
+            }
+        }
+        for (const [, targetSchema] of resolvers.schemas) {
+            for (const ownerProp of ownerProperties(targetSchema)) {
+                if (ownerProp.type !== schema.name || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
+                    continue;
+                const candidates = await impl.listInstances(rest, targetSchema.name, derivePropertyRoles(targetSchema));
+                for (const candidate of candidates) {
+                    if (candidate[ownerProp.name] === key)
+                        pending.push({ schema: targetSchema, key: keyOf(targetSchema, candidate) });
+                }
+            }
+        }
+        for (const referrer of referrers) {
+            if (referrer.mode === "cascade")
+                pending.push({ schema: referrer.schema, key: referrer.key });
+        }
+    }
+    return plan;
+}
+/**
+ * Refuses a delete, before anything is written, when an instance that stays
+ * references one it removes through a `restrict` relation. An instance the
+ * same delete removes does not block it.
+ */
+async function assertDeletable(impl, rest, resolvers, roots) {
+    const plan = await planRemoval(impl, rest, resolvers, roots);
+    for (const { schema, key, referrers } of plan.values()) {
+        for (const referrer of referrers) {
+            if (referrer.mode !== "restrict" || plan.has(removalId(referrer.schema, referrer.key)))
+                continue;
+            throw modelError("constraint_violation", `cannot delete "${key}" of "${schema.name}": "${referrer.key}" of "${referrer.schema.name}" references it through "${referrer.prop.name}", which restricts its deletion`);
+        }
+    }
+}
+/**
+ * Applies `set_null` to one referrer: its relation is cleared. The instance is
+ * read again, since an earlier step of the same delete may have removed or
+ * changed it; the instance as it was and as it is are reported in
+ * `updated-before` and `updated-after`.
+ */
+async function clearReference(impl, rest, resolvers, referrer, acc, cache) {
+    const roles = derivePropertyRoles(referrer.schema);
+    const stored = await impl.getInstance(rest, referrer.schema.name, referrer.key, roles);
+    if (!stored)
+        return;
+    const current = await mergeExtensionValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, { ...stored });
+    if (current[referrer.prop.name] === null || current[referrer.prop.name] === undefined)
+        return;
+    const updated = { ...current, [referrer.prop.name]: null };
+    acc.updatedBefore.push(clone(await resolveVirtualProperties(impl, rest, resolvers, referrer.schema, clone(current), cache)));
+    await impl.putInstance(rest, referrer.schema.name, referrer.key, withoutVirtualRelations(referrer.schema, updated), roles);
+    await writeExtensionInstances(impl, rest, resolvers.ctx, referrer.schema, referrer.key, updated);
+    acc.updatedAfter.push(clone(await resolveVirtualProperties(impl, rest, resolvers, referrer.schema, clone(updated), cache)));
+}
 async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade, cache) {
     const roles = derivePropertyRoles(schema);
     const instance = await impl.getInstance(rest, schema.name, key, roles);
@@ -691,6 +822,10 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
         return;
     const obj = instance;
     const resolved = await resolveVirtualProperties(impl, rest, resolvers, schema, clone(obj), cache);
+    const deleting = (acc.deleting ??= new Set());
+    if (deleting.has(removalId(schema, key)))
+        return;
+    deleting.add(removalId(schema, key));
     if (isCascade) {
         acc.cascadeDeleted.push(clone(resolved));
     }
@@ -738,6 +873,18 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
                     await performDelete(impl, rest, resolvers, targetSchema, candKey, acc, true, cache);
                 }
             }
+        }
+    }
+    // The instances referencing this one through a relation that is neither owner nor owns: `cascade` removes
+    // them, `set_null` clears the relation, and `restrict` has been checked by `assertDeletable` before any write.
+    for (const referrer of await findReferrers(impl, rest, resolvers, schema, key)) {
+        if (referrer.schema.name === schema.name && referrer.key === key)
+            continue;
+        if (referrer.mode === "cascade") {
+            await performDelete(impl, rest, resolvers, referrer.schema, referrer.key, acc, true, cache);
+        }
+        else if (referrer.mode === "set_null") {
+            await clearReference(impl, rest, resolvers, referrer, acc, cache);
         }
     }
     await deleteExtensionInstances(impl, rest, resolvers.ctx, schema, key);
@@ -1240,6 +1387,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                     // No `after` entry — matches the "delete" case, which doesn't
                     // populate `after` either, and for the same reason: the instance
                     // no longer exists to report.
+                    await assertDeletable(impl, rest, resolvers, [{ schema: instSchema, key }]);
                     await performDelete(impl, rest, resolvers, instSchema, key, acc, true, cache);
                     continue;
                 }
@@ -1273,6 +1421,8 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
         case "delete": {
             const acc = { updatedBefore: [], updatedAfter: [], cascadeDeleted: [] };
             const before = matched.map((m) => clone(m.instance));
+            // refused as a whole, before anything is written, when an instance that stays restricts it
+            await assertDeletable(impl, rest, resolvers, matched.map((m) => ({ schema: m.schema, key: m.key })));
             for (const m of matched) {
                 // Delete against the matched instance's own schema — it may be
                 // `schema` itself or one extending it (see collectExtendingSchemas).

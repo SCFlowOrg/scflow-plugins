@@ -997,6 +997,8 @@ export interface TableViewState {
 	createRowVisible?: boolean | undefined;
 	/** Column the user sorted by clicking its header. */
 	sort?: TableSort | undefined;
+	/** Parent rows the user unfolded (hierarchical tables). */
+	expanded?: string[] | undefined;
 }
 /** Sort order requested by a header click. */
 export interface TableSort {
@@ -1115,6 +1117,26 @@ export interface TableDefinition {
 	selectEvent?: string | undefined;
 	/** Drag & drop / copy-paste of rows. */
 	transfer?: TransferConfig | undefined;
+	/** Sub-rows unfolded under each parent row. */
+	children?: TableChildren | undefined;
+}
+/**
+ * Sub-rows of a hierarchical table. `rows` is evaluated with the placement
+ * context plus `parentId`, only for unfolded parents. Child rows use the
+ * parent's columns (by key). Events default to the parent's, and always
+ * carry `parentId`.
+ */
+export interface TableChildren {
+	rows: ValueSource<TableRow[]>;
+	/** Row field telling a parent has children (number > 0 or true). */
+	hasChildren?: string | undefined;
+	/** Column key filled by the "+ sub-item" input of an unfolded parent. */
+	createKey?: string | undefined;
+	createEvent?: string | undefined;
+	commitEvent?: string | undefined;
+	deleteEvent?: string | undefined;
+	/** Emitted with `{ ...params, parentId, rowId, rowIds }` for child clicks. */
+	selectEvent?: string | undefined;
 }
 export interface TableDeclarativeProps extends TableDefinition {
 	context?: PlacementContext | undefined;

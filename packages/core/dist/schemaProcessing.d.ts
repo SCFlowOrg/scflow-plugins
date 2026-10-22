@@ -88,3 +88,7 @@ export declare const NO_ROLES: Record<string, string>;
  * `NO_ROLES`. Derived once from `META_SCHEMAS`, which is fixed at build time.
  */
 export declare const SCHEMA_ROLES: Record<string, string>;
+/** The values of the `on_delete` relation constraint. */
+export declare const ON_DELETE_VALUES: readonly ["restrict", "cascade", "set_null"];
+/** What the deletion of the target of a relation does to the declaring instance. */
+export type OnDelete = (typeof ON_DELETE_VALUES)[number];
