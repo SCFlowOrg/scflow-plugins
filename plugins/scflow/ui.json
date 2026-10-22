@@ -649,7 +649,8 @@
         "transfer": {
           "accept": [
             "scflow/actor",
-            "scflow/actor_type"
+            "scflow/actor_type",
+            "scflow/scope"
           ],
           "dropEvent": "scflow/graph.drop"
         }
@@ -702,7 +703,12 @@
             "editable": true,
             "order": 40
           }
-        ]
+        ],
+        "transfer": {
+          "export": {
+            "kind": "scflow/scope"
+          }
+        }
       },
       "document": "scflow-model"
     }
