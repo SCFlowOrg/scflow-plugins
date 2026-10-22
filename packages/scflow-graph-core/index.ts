@@ -256,8 +256,113 @@ export async function createActorsFromTypes(
     const [actor] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: name, type: typeId } });
     actorIds.push(String(actor!.id));
   }
-  await placeActors(mcl, locator, graphId, actorIds, position);
+  await placeActors(mcl, locator, graphId, actorIds, position, laneId);
   return actorIds;
+}
+
+export interface LaneStyle {
+  color: string;
+  group?: string;
+}
+
+export const DEFAULT_LANE_STYLE: LaneStyle = { color: "#64748b" };
+
+function toLaneStyle(row: Row | undefined): LaneStyle {
+  if (!row) return DEFAULT_LANE_STYLE;
+  return {
+    color: (row.color as string) || DEFAULT_LANE_STYLE.color,
+    group: (row.group as string) || undefined,
+  };
+}
+
+export interface GraphLaneView {
+  id: string;
+  scopeId?: string;
+  title: string;
+  color: string;
+  group?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * One lane per scope in the graph: creates the missing lanes (stacked under
+ * the existing ones) and prunes the lanes whose scope is gone.
+ */
+export async function ensureLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
+  const [scopes, lanes] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scope" }),
+    run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } }),
+  ]);
+  const scopeIds = new Set(scopes.map((s) => String(s.id)));
+  const orphans = lanes.filter((l) => !refId(l.scope) || !scopeIds.has(refId(l.scope)!));
+  if (orphans.length) {
+    await run(mcl, locator, { kind: "delete", schema: "graph_lane", filters: { or: orphans.map((l) => ({ id: String(l.id) })) } });
+  }
+  const kept = lanes.filter((l) => !orphans.includes(l));
+  const laned = new Set(kept.map((l) => refId(l.scope)).filter(Boolean));
+  const missing = scopes.filter((s) => !laned.has(String(s.id)));
+  if (!missing.length) return kept;
+  const bottom = kept.length ? Math.max(...kept.map((l) => (Number(l.y) || 0) + (Number(l.height) || 200))) : 0;
+  const created = await run(mcl, locator, {
+    kind: "create",
+    schema: "graph_lane",
+    input: missing.map((s, i) => ({ graph: graphId, scope: String(s.id), x: 0, y: bottom + (bottom ? 20 : 0) + i * 220, width: 800, height: 200 })),
+  });
+  return [...kept, ...created];
+}
+
+/** Lanes of a graph, titled and styled from their scope. */
+export async function projectLanes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphLaneView[]> {
+  const lanes = await ensureLanes(mcl, locator, graphId);
+  const scopes = await run(mcl, locator, { kind: "query", schema: "scope" });
+  const byId = new Map(scopes.map((s) => [String(s.id), s]));
+  return lanes.map((l) => {
+    const scopeId = refId(l.scope);
+    const scope = scopeId ? byId.get(scopeId) : undefined;
+    const style = toLaneStyle(scope);
+    return {
+      id: String(l.id),
+      scopeId,
+      title: pick(l.label, language) || (scope ? pick(scope.display_name, language) : ""),
+      color: style.color,
+      group: style.group,
+      x: Number(l.x ?? 0),
+      y: Number(l.y ?? 0),
+      width: Number(l.width ?? 800),
+      height: Number(l.height ?? 200),
+    };
+  });
+}
+
+export interface LaneGeometry {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Persists lane geometries coming from the shell's lane move/resize layouts. */
+export async function applyLaneGeometries(mcl: MclAccess, locator: string, lanes: LaneGeometry[]) {
+  for (const l of lanes) {
+    await run(mcl, locator, {
+      kind: "update",
+      schema: "graph_lane",
+      filters: { id: l.id },
+      input: { x: l.x, y: l.y, width: l.width, height: l.height },
+    });
+  }
+}
+
+/** Writes the group of a lane's scope (shared by every lane of that scope). */
+export async function setLaneGroup(mcl: MclAccess, locator: string, laneId: string, groupId: string | null) {
+  const [lane] = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { id: laneId } });
+  const scopeId = refId(lane?.scope);
+  if (!scopeId) return;
+  await run(mcl, locator, { kind: "update", schema: "scope", filters: { id: scopeId }, input: { group: groupId } });
 }
 
 export interface PaletteNodeView {
