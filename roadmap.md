@@ -1,4 +1,5 @@
-
+- [x] Fix graph properties after dragging an actor type from its table into a loaded graph — target tab activation; browser verified existing and newly created actors.
+- [x] Remove deleted actors' nodes and connected edges from graph projections; verify undo — read-only filtering, browser deletion/undo verified; 81 tests pass.
 - [x] Replace SCFLOW Dagre layout with integrated flow-layout, add a persisted orientation toggle, and expose edge depth in flow properties — browser verified left-to-right/right-to-left placement and right-panel depth edit with table readback; 20 regression tests pass
 - [x] Connect graph-edge validation and creation to common flow domains, allowing repeated flows — 12 graph tests pass
 - [ ] Browser verification of edge-creation gesture: synced framework shows no link control and attempted gesture emits no create event; requires framework gesture contract
