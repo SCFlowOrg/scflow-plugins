@@ -150,7 +150,7 @@ const plugin: PluginDefinition = {
       assistantId: "model",
       title: ctx.i18n.key("panel.title"),
       icon: "sparkles",
-      surface: "rightPanel",
+      surface: "leftSidebar",
       order: 50,
       systemPrompt: buildSystemPrompt(),
       toolNames: TOOLS,
