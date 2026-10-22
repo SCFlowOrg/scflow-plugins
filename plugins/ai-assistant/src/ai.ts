@@ -12,6 +12,8 @@ export interface AiTool {
   /** `read` runs immediately; `action` waits for the user's approval. */
   kind: "read" | "action";
   execute: (args: Record<string, unknown>) => unknown | Promise<unknown>;
+  /** Optional: human-readable summary shown on the approval card instead of the raw arguments. */
+  formatSummary?: (args: Record<string, unknown>) => string;
 }
 
 export interface AssistantOptions {
