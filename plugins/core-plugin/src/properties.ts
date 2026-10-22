@@ -318,5 +318,5 @@ export function registerProperties(
     });
   }
 
-  return { trackSchemas, seedSingletons, defaultsFor, updateProperty };
+  return { trackSchemas, seedSingletons, defaultsFor, createInput, updateProperty };
 }
