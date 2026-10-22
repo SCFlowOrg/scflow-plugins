@@ -33,6 +33,16 @@ const commandsParam = {
 
 type ApplyPayload = { docId: string; commands: ScriptStep[]; done: (result: unknown) => void };
 
+/**
+ * Business follow-up of an applied script, run in the same undo step.
+ * `before` runs ahead of the script, `after` receives its result.
+ */
+export interface ApplyHook<S = unknown> {
+  docTypeId: string;
+  before(locator: string, docId: string): Promise<S>;
+  after(locator: string, docId: string, state: S): Promise<void>;
+}
+
 const plugin: PluginDefinition = {
   id: "ai-assistant",
   name: "AI model assistant",
@@ -56,6 +66,12 @@ const plugin: PluginDefinition = {
       },
     };
     ctx.provideApi(api);
+    const hooks = new Set<ApplyHook>();
+    ctx.registerHandler<ApplyHook>("ai-assistant/hook.add", ({ payload }) => {
+      if (payload?.docTypeId && typeof payload.before === "function" && typeof payload.after === "function") hooks.add(payload);
+    });
+    const typeOf = (docId: string) => docs.model.get().documents.find((d) => d.id === docId)?.typeId;
+
     ctx.registerHandler<{ docTypeId: string; guidelines: string[] }>("ai-assistant/guidelines.add", ({ payload }) => {
       if (payload?.docTypeId && Array.isArray(payload.guidelines)) api.addGuidelines(payload.docTypeId, payload.guidelines);
     });
@@ -73,7 +89,11 @@ const plugin: PluginDefinition = {
     ctx.registerHandler<ApplyPayload>("ai-assistant/apply", async ({ payload }) => {
       try {
         const commands = payload.commands.map(normaliseStep);
-        await core.mcl.runScript(core.locatorOf(payload.docId), { commands } as never);
+        const locator = core.locatorOf(payload.docId);
+        const mine = [...hooks].filter((h) => h.docTypeId === typeOf(payload.docId));
+        const states = await Promise.all(mine.map((h) => h.before(locator, payload.docId)));
+        await core.mcl.runScript(locator, { commands } as never);
+        for (const [i, h] of mine.entries()) await h.after(locator, payload.docId, states[i]);
         payload.done({ ok: true, applied: summariseScript(commands, ctx.i18n.locale) });
       } catch (error) {
         payload.done({ ok: false, error: error instanceof Error ? error.message : String(error) });

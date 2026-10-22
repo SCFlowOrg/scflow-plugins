@@ -50,7 +50,18 @@ const plugin: PluginDefinition = {
 
     // Domain guidelines for the optional AI model assistant (loaded before or after us).
     // An event, not useApi: scflow must not depend on the assistant.
-    const addGuidelines = () => ctx.emit("ai-assistant/guidelines.add", { docTypeId: DOC_TYPE, guidelines: AI_GUIDELINES });
+    const addGuidelines = () => {
+      ctx.emit("ai-assistant/guidelines.add", { docTypeId: DOC_TYPE, guidelines: AI_GUIDELINES });
+      // Actors and flows the assistant creates also appear in the active graph.
+      ctx.emit("ai-assistant/hook.add", {
+        docTypeId: DOC_TYPE,
+        before: (locator: string) => snapshotModel(core.mcl, locator),
+        after: async (locator: string, _docId: string, before: ModelSnapshot) => {
+          const graphId = await findGraph(core.mcl, locator);
+          if (graphId) await addCreatedToGraph(core.mcl, locator, graphId, before);
+        },
+      });
+    };
     addGuidelines();
     ctx.on<{ id?: string }>("plugins/activated", (event) => {
       if (event.payload?.id === "ai-assistant") addGuidelines();
