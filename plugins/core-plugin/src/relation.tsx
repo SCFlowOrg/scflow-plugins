@@ -48,7 +48,12 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
     const [options, setOptions] = useState<Option[]>([]);
     useEffect(() => {
       let alive = true;
-      const refresh = () => void load(config).then((o) => alive && setOptions(o));
+      // Reads are refused while a shell transaction is prepared: retry shortly.
+      const refresh = (attempt = 0): void =>
+        void load(config).then(
+          (o) => alive && setOptions(o),
+          () => alive && attempt < 10 && setTimeout(() => refresh(attempt + 1), 50 * (attempt + 1)),
+        );
       refresh();
       const off = runtime.onChange(null, refresh);
       return () => {
