@@ -49,6 +49,20 @@ export async function findGraph(mcl: MclAccess, locator: string): Promise<string
   return existing[0] ? String(existing[0].id) : null;
 }
 
+export type FlowDirection = "left-to-right" | "right-to-left";
+
+/** Old horizontal/vertical values remain readable, using the forward direction. */
+export async function graphDirection(mcl: MclAccess, locator: string, graphId: string): Promise<FlowDirection> {
+  const [graph] = await run(mcl, locator, { kind: "query", schema: "flow_graph", filters: { id: graphId } });
+  return graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right";
+}
+
+export async function toggleGraphDirection(mcl: MclAccess, locator: string, graphId: string): Promise<FlowDirection> {
+  const direction = await graphDirection(mcl, locator, graphId) === "left-to-right" ? "right-to-left" : "left-to-right";
+  await run(mcl, locator, { kind: "update", schema: "flow_graph", filters: { id: graphId }, input: { orientation: direction } });
+  return direction;
+}
+
 /**
  * Places actors in a graph (once each); returns the ids of created nodes.
  * `laneId` forces the lane of the new nodes (`null` = no lane); when omitted,
@@ -125,6 +139,7 @@ export interface GraphEdgeView {
   kind: "flow" | "containment";
   flowId?: string;
   label: string;
+  depth: number;
 }
 
 /** Resolve only actor nodes belonging to the requested graph. */
@@ -173,6 +188,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
       flowId,
       label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : "",
+      depth: typeof flow?.layout_depth === "number" ? flow.layout_depth : 1,
     };
   });
 }
@@ -212,6 +228,7 @@ export interface GraphNodeView {
   style: NodeStyle;
   x: number;
   y: number;
+  laneId?: string;
 }
 
 /** Nodes of a graph with labels resolved in `language`. */
@@ -235,6 +252,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       style: toStyle(typeId ? styleByType.get(typeId) : undefined),
       x: Number(n.x ?? 0),
       y: Number(n.y ?? 0),
+      laneId: refId(n.lane),
     };
   });
 }

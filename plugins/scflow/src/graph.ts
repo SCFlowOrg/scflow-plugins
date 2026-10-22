@@ -3,13 +3,12 @@
  * shell reads bindings synchronously) and handlers (drop of actors from the
  * actor table, move, remove). Model logic lives in scflow-graph-core.
  */
-import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
+import type { GraphViewSnapshot, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
-export const EDGE_SELECTION = "scflow:graph_edge";
+export const EDGE_SELECTION = "core-plugin:flow";
 export const ACTOR_SELECTION = "core-plugin:actor";
-import { automaticLayout } from "scflow-graph-core/layout";
 
 export const ACTOR_KIND = "scflow/actor";
 export const ACTOR_TYPE_KIND = "scflow/actor_type";
@@ -49,6 +48,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const edgeCache = new Map<string, GraphEdgeView[]>();
   const laneCache = new Map<string, GraphLaneView[]>();
   const palette = new Map<string, PaletteNodeView[]>();
+  const directions = new Map<string, FlowDirection>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
@@ -57,10 +57,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       cache.delete(docId);
       edgeCache.delete(docId);
       laneCache.delete(docId);
+      directions.delete(docId);
       return;
     }
     const locator = core.locatorOf(docId);
     const graphId = await findGraph(core.mcl, locator);
+    directions.set(docId, graphId ? await graphDirection(core.mcl, locator, graphId) : "left-to-right");
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
@@ -101,7 +103,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
         get: (context: unknown) => {
           const selection = ctx.selection.get(context as never);
           if (!selection) return [];
-          if (selection.kind === EDGE_SELECTION) return selection.ids;
+          if (selection.kind === EDGE_SELECTION) {
+            const docId = docOf(context as Record<string, unknown>);
+            const flows = new Set(selection.ids);
+            return (docId ? edgeCache.get(docId) ?? [] : []).filter((edge) => edge.flowId && flows.has(edge.flowId)).map((edge) => edge.id);
+          }
           if (selection.kind !== ACTOR_SELECTION) return [];
           const actors = new Set(selection.ids);
           return nodesOf(context).filter((n) => n.actorId && actors.has(n.actorId)).map((n) => n.id);
@@ -138,6 +144,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             icon: { name: n.style.icon, variant: n.style.iconVariant },
             labelPosition: n.style.labelPosition,
             position: { x: n.x, y: n.y },
+            laneId: n.laneId,
             payload: { actorId: n.actorId },
           })),
       },
@@ -183,6 +190,17 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     },
   } as never);
 
+  const offLayout = ctx.graphs.provide("flow-layout", "scflow:graph", {
+    direction: (view: GraphViewSnapshot) => {
+      const docId = docOf(view);
+      return docId ? directions.get(docId) ?? "left-to-right" : "left-to-right";
+    },
+    edgeDepth: (view: GraphViewSnapshot, edgeId: string) => {
+      const docId = docOf(view);
+      return docId ? edgeCache.get(docId)?.find((edge) => edge.id === edgeId)?.depth : undefined;
+    },
+  });
+
   // ---- handlers -------------------------------------------------------------
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
     const docId = docOf(payload);
@@ -191,10 +209,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     listeners.forEach((listener) => listener());
   });
 
-  ctx.registerHandler<Payload>("scflow/graph.layout", ({ payload }) => {
-    const view = ctx.graphs.snapshot({ tabId: payload?.tabId, params: payload?.params });
-    if (!view || view.viewId !== "scflow:graph") return;
-    ctx.graphs.applyPositions({ tabId: view.tabId }, automaticLayout(view.nodes, view.edges));
+  ctx.registerHandler<Payload>("scflow/graph.orientation", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId) return;
+    const locator = core.locatorOf(docId);
+    const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
+    await toggleGraphDirection(core.mcl, locator, graphId);
+    await refresh(docId);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.positions", async ({ payload }) => {
@@ -298,7 +319,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => {
     const docId = docOf(payload);
     const ids = payload?.edgeIds ?? (payload?.edgeId ? [payload.edgeId] : []);
-    ctx.selection.set(payload as never, docId && ids.length ? { kind: EDGE_SELECTION, ids, context: { docId } } : null);
+    const selected = new Set(ids);
+    const flowIds = [...new Set((docId ? edgeCache.get(docId) ?? [] : []).filter((edge) => selected.has(edge.id)).flatMap((edge) => edge.flowId ? [edge.flowId] : []))];
+    ctx.selection.set(payload as never, docId && flowIds.length ? { kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "flow" } } : null);
   });
 
   ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload }) => {
@@ -314,4 +337,5 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (!docId) return;
     await removeNodes(core.mcl, core.locatorOf(docId), payload?.nodeIds ?? []);
   });
+  return offLayout;
 }

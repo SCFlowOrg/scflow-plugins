@@ -6,7 +6,8 @@
 scalar_types:
   - name: graph_orientation
     extends: string
-    enum: [horizontal, vertical]
+    # Retain legacy values for saved documents; new graphs use flow direction.
+    enum: [left-to-right, right-to-left, horizontal, vertical]
 
   - name: graph_node_kind
     extends: string
@@ -43,7 +44,7 @@ schemas:
         is_set: true
       - name: orientation
         type: graph_orientation
-        default_value: horizontal
+        default_value: left-to-right
 
   - name: graph_lane
     description: A lane of a graph, usually showing one scope
@@ -127,6 +128,16 @@ schemas:
         type: flow
         inverse_name: graph_edges
         inverse_is_array: true
+
+  - name: graph_flow_style
+    description: Layout constraints shared by every graph edge showing one flow
+    properties:
+      - name: flow
+        type: flow
+        extension: true
+      - name: layout_depth
+        type: integer
+        default_value: 1
 
   # Shared look of the nodes of every actor of one actor type. One style per
   # type; core creates and owns the extension alongside each actor_type.
