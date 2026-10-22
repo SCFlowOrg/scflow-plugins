@@ -55,7 +55,7 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
           () => alive && attempt < 10 && setTimeout(() => refresh(attempt + 1), 50 * (attempt + 1)),
         );
       refresh();
-      const off = runtime.onChange(null, refresh);
+      const off = runtime.onChange(null, () => refresh());
       return () => {
         alive = false;
         off();
