@@ -746,7 +746,7 @@
       "payload": {
         "ref": "graphTarget"
       },
-      "icon": "arrow-left-right"
+      "icon": "refresh"
     }
   ],
   "menus": [
