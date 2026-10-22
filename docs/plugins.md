@@ -1478,6 +1478,30 @@ panels and settings of the running app as read tools plus a `run_command`
 action, creates its own **Help** panel, and adds a command
 (`View › Help: how do I…?`) that opens it.
 
+### Declaring assistants in `ui.json`
+
+The same assistant can be declared instead of coded; keys are the plugin's own
+i18n keys. `actions` become buttons of the assistant panel that open it and
+send their prompt:
+
+```json
+"assistants": [{
+  "id": "help", "title": "panel.title", "icon": "help",
+  "surface": "leftSidebar", "order": 40,
+  "systemPrompt": "prompt",
+  "tools": ["list_commands", "run_command"],
+  "actions": [{ "id": "tour", "title": "action.tour", "prompt": "action.tourPrompt", "icon": "help", "order": 5 }]
+}]
+```
+
+```ts
+const assistants = ai.registerManifestAssistants(ctx, manifest); // dispose() each on deactivation
+```
+
+Any other plugin command can be put in the same panel toolbar with a normal
+placement: `{ "commandId": "myCommand", "toolbar": "panel:help" }`. Its handler
+may call `ai.ask("<pluginId>:help", text)` to send a computed prompt.
+
 ### Graph: fit all
 
 `Graph` accepts `fitRequest?: number` (declaratively `fitRequest: ValueSource<number>`). Each time the value changes, the shell frames every node and swimlane. The shell adds no command: the plugin owns it. Example in Notes: command `notes-tsx/graph.fitAll` (Shift+1, graph toolbar) increments a per-note counter (`graphFit` in `host.ts`) that `TaskGraph` passes to `fitRequest`.
