@@ -4,11 +4,6 @@
     "en": {
       "name": "SCFLOW",
       "document.model": "Flow model (SCFLOW)",
-      "flow_network.name": "Name",
-      "flow_network.display_name": "Display name",
-      "flow_network.description": "Description",
-      "flow_network.view": "Flow network",
-      "flow_network.empty": "No row.",
       "actor_type.name": "Name",
       "actor_type.display_name": "Display name",
       "actor_type.description": "Description",
@@ -47,8 +42,6 @@
       "flow.source": "Source",
       "flow.destination": "Destination",
       "item.type": "Type",
-      "flow_network.properties": "Flow network",
-      "flow_network.propertiesEmpty": "Open a document.",
       "actor_type.properties": "Actor type",
       "actor_type.propertiesEmpty": "Select a row in the actor type table.",
       "item_type.properties": "Item type",
@@ -89,16 +82,19 @@
       "actor.propertiesMany": "Actor (multiple)",
       "flow.propertiesMany": "Flow (multiple)",
       "item.propertiesMany": "Item (multiple)",
-      "flow.domain": "Domain"
+      "flow.domain": "Domain",
+      "actor_type.default_scope": "Default scope",
+      "scope.display_name": "Display name",
+      "scope.description": "Description",
+      "scope.properties": "Scope",
+      "scope.propertiesEmpty": "Select a row in the scope table.",
+      "scope.propertiesMany": "Scope (multiple)",
+      "scope.view": "Scope",
+      "scope.empty": "No row."
     },
     "fr": {
       "name": "SCFLOW",
       "document.model": "Modèle de flux (SCFLOW)",
-      "flow_network.name": "Name",
-      "flow_network.display_name": "Display name",
-      "flow_network.description": "Description",
-      "flow_network.view": "Flow network",
-      "flow_network.empty": "Aucune ligne.",
       "actor_type.name": "Name",
       "actor_type.display_name": "Display name",
       "actor_type.description": "Description",
@@ -137,8 +133,6 @@
       "flow.source": "Source",
       "flow.destination": "Destination",
       "item.type": "Type",
-      "flow_network.properties": "Flow network",
-      "flow_network.propertiesEmpty": "Ouvrez un document.",
       "actor_type.properties": "Actor type",
       "actor_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "item_type.properties": "Item type",
@@ -179,7 +173,15 @@
       "actor.propertiesMany": "Actor (plusieurs)",
       "flow.propertiesMany": "Flow (plusieurs)",
       "item.propertiesMany": "Item (plusieurs)",
-      "flow.domain": "Domain"
+      "flow.domain": "Domain",
+      "actor_type.default_scope": "Default scope",
+      "scope.display_name": "Display name",
+      "scope.description": "Description",
+      "scope.properties": "Scope",
+      "scope.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "scope.propertiesMany": "Scope (plusieurs)",
+      "scope.view": "Scope",
+      "scope.empty": "Aucune ligne."
     }
   },
   "views": [
@@ -337,6 +339,17 @@
             "title": "actor_type.label_position",
             "editable": true,
             "order": 80
+          },
+          {
+            "key": "default_scope",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "scope",
+              "optional": true
+            },
+            "title": "actor_type.default_scope",
+            "editable": true,
+            "order": 40
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -630,6 +643,43 @@
           "dropEvent": "scflow/graph.drop"
         }
       }
+    },
+    {
+      "id": "scope",
+      "title": "scope.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "scope.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "display_name",
+            "type": "core-plugin:localized_string",
+            "title": "scope.display_name",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "scope.description",
+            "editable": true,
+            "order": 20
+          }
+        ]
+      },
+      "document": "scflow-model"
     }
   ],
   "commands": [
@@ -704,34 +754,6 @@
             "kind": "scflow/actor_type"
           }
         }
-      }
-    },
-    {
-      "id": "flow_network_properties",
-      "surface": "rightPanel",
-      "title": "flow_network.properties",
-      "icon": "pencil",
-      "order": 10,
-      "form": {
-        "values": {
-          "ref": "core-plugin:singleton_flow_network"
-        },
-        "event": "core-plugin/flow_network.property.set",
-        "emptyText": "flow_network.propertiesEmpty",
-        "fields": [
-          {
-            "key": "display_name",
-            "type": "core-plugin:localized_string",
-            "label": "flow_network.display_name",
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "label": "flow_network.description",
-            "order": 30
-          }
-        ]
       }
     }
   ],
@@ -872,6 +894,16 @@
                 "label": "graph_label_position.below"
               }
             ]
+          }
+        },
+        {
+          "key": "default_scope",
+          "type": "core-plugin:relation",
+          "label": "actor_type.default_scope",
+          "order": 40,
+          "config": {
+            "targetSchema": "scope",
+            "optional": true
           }
         }
       ]
@@ -1068,6 +1100,31 @@
             "targetSchema": "item_type"
           },
           "readonly": true
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "selection": "core-plugin:scope",
+      "title": "scope.properties",
+      "titleMany": "scope.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "scope.display_name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "scope.description",
+          "order": 20
         }
       ]
     }
