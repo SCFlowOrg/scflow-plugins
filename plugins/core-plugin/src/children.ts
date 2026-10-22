@@ -37,7 +37,7 @@ export function registerChildTables(
     const docId = sel?.context?.docId;
     const ids = sel?.ids ?? [];
     if (typeof docId !== "string" || !runtime.isOpen(docId) || ids.length !== 1) return null;
-    return { docId, parentId: ids[0] };
+    return { docId, parentId: ids[0]! };
   };
   const run = (docId: string, command: unknown) => runtime.mcl.runCommand(runtime.locatorOf(docId), command as never);
 
