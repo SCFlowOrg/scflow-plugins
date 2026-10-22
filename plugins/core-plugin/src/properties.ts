@@ -237,13 +237,21 @@ export function registerProperties(
         if (row) out.push(row);
       } else if (!pending.has(k)) {
         pending.add(k);
+        // A read can race the shell transaction of the selecting event (refused
+        // while it is prepared): leave the row uncached and retry shortly,
+        // instead of caching "deleted" and showing an empty panel.
         void query(docId, schema, { id })
-          .then((rows) => rowCache.set(k, rows[0] ?? null))
-          .catch(() => rowCache.set(k, null))
-          .finally(() => {
-            pending.delete(k);
-            notify();
-          });
+          .then(
+            (rows) => {
+              rowCache.set(k, rows[0] ?? null);
+              pending.delete(k);
+              notify();
+            },
+            () => {
+              pending.delete(k);
+              setTimeout(notify, 50);
+            },
+          );
       }
     }
     return out;
