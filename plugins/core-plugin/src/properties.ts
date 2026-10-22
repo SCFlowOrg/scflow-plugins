@@ -177,7 +177,23 @@ export function registerProperties(
       if ((p.is_array || p.is_set) && typeof p.min_length === "number" && p.min_length > 0) {
         const values = enumOf(type);
         if (values?.length) out[String(p.name)] = values.slice(0, p.min_length);
+      } else if (!p.is_array && !p.is_set) {
+        // Single enum: the editor shows the first option, so store it.
+        const values = enumOf(type);
+        if (values?.length) out[String(p.name)] = values[0];
       }
+    }
+    return out;
+  }
+
+  /** Creation input: defaults, then provided values minus blank enum entries (an empty select sends ""). */
+  function createInput(schema: string, values: Row | undefined): Row {
+    const def = schemaDefs.get(schema);
+    const out: Row = { ...defaultsFor(schema) };
+    for (const [k, v] of Object.entries(values ?? {})) {
+      const p = def?.properties?.find((q) => q.name === k);
+      if ((v === "" || v === null) && p && enumOf(String(p.type ?? ""))) continue;
+      out[k] = v;
     }
     return out;
   }

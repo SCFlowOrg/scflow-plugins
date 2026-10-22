@@ -23,6 +23,7 @@ export function registerChildTables(
   baseTables: Record<string, TableDataProvider>,
   helpers: {
     defaultsFor(schema: string): Row;
+    createInput(schema: string, values: Row | undefined): Row;
     updateProperty(locator: string, schema: string, id: string, key: string, value: unknown): Promise<void>;
   },
 ) {
@@ -67,7 +68,7 @@ export function registerChildTables(
     ctx.registerHandler<P>(childEvent(child, key, "create"), async ({ payload }) => {
       const p = parentOf(payload?.context ?? payload);
       if (!p) return;
-      await run(p.docId, { kind: "create", schema: child, input: { ...helpers.defaultsFor(child), ...(payload?.values ?? {}), [key]: p.parentId } });
+      await run(p.docId, { kind: "create", schema: child, input: { ...helpers.createInput(child, payload?.values as never), [key]: p.parentId } });
     });
     ctx.registerHandler<P>(childEvent(child, key, "update"), async ({ payload }) => {
       const p = parentOf(payload?.context ?? payload);

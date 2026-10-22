@@ -92,7 +92,7 @@ const plugin: PluginDefinition = {
 
     ctx.registerHandler<RowPayload>("core-plugin/row.create", async ({ payload }) => {
       const t = resolve(payload);
-      if (t) await run(t.locator, { kind: "create", schema: t.schema, input: { ...properties.defaultsFor(t.schema), ...(payload?.values ?? {}) } });
+      if (t) await run(t.locator, { kind: "create", schema: t.schema, input: properties.createInput(t.schema, payload?.values as never) });
     });
     ctx.registerHandler<RowPayload>("core-plugin/row.update", async ({ payload }) => {
       const t = resolve(payload);
