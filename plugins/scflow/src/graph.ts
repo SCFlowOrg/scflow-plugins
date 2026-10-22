@@ -5,7 +5,7 @@
  */
 import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "scflow:graph_edge";
 export const ACTOR_SELECTION = "core-plugin:actor";
@@ -13,6 +13,7 @@ import { automaticLayout } from "scflow-graph-core/layout";
 
 export const ACTOR_KIND = "scflow/actor";
 export const ACTOR_TYPE_KIND = "scflow/actor_type";
+export const SCOPE_KIND = "scflow/scope";
 
 type Payload = Record<string, unknown> & {
   docId?: string;

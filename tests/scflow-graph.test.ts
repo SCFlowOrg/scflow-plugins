@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, applyLaneGeometries, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, ensureLanes, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, applyLaneGeometries, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, addScopeLanes, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -166,11 +166,14 @@ describe("scflow-graph-core lanes", () => {
 
   test("one lane per scope, titled and styled from the scope, orphans pruned", async () => {
     const { mcl, locator, graph, scopeIds } = await withScopes();
+    expect(await projectLanes(mcl, locator, graph, "en")).toHaveLength(0);
+    await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     let lanes = await projectLanes(mcl, locator, graph, "fr");
     expect(lanes).toHaveLength(2);
     expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: 800, height: 200 });
     expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", y: 220 });
-    // Idempotent: no duplicate lanes on a second projection.
+    // Idempotent: dropping again adds no duplicate lane.
+    expect(await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 })).toEqual([]);
     expect(await projectLanes(mcl, locator, graph, "en")).toHaveLength(2);
     // Style comes from the scope's flattened extension fields.
     await run(mcl, locator, { kind: "update", schema: "scope", filters: { id: scopeIds[0] }, input: { color: "#dc2626", group: "coast" } });
@@ -184,7 +187,7 @@ describe("scflow-graph-core lanes", () => {
 
   test("new nodes join the lane of their actor's scope unless a lane is forced", async () => {
     const { mcl, locator, graph, scopeIds } = await withScopes();
-    await ensureLanes(mcl, locator, graph);
+    await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
     const [a] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Lyon" }, type: t.id, scope: scopeIds[0] } });
     const [b] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Nice" }, type: t.id } });
@@ -201,8 +204,20 @@ describe("scflow-graph-core lanes", () => {
     expect(nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(c.id))!.lane ?? null).toBeNull();
   });
 
+  test("dropping a scope puts the lane-less nodes of its actors into the new lane", async () => {
+    const { mcl, locator, graph, scopeIds } = await withScopes();
+    const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+    const [a] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Lyon" }, type: t.id, scope: scopeIds[1] } });
+    const [nodeId] = await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 });
+    const [laneId] = await addScopeLanes(mcl, locator, graph, [scopeIds[1]!], { x: 30, y: 40 });
+    const [n] = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { id: nodeId } });
+    expect(String(n.lane?.id ?? n.lane)).toBe(laneId);
+    expect((await projectLanes(mcl, locator, graph, "en"))[0]).toMatchObject({ scopeId: scopeIds[1], x: 30, y: 40 });
+  });
+
   test("lane geometry, node lane moves and scope grouping persist", async () => {
     const { mcl, locator, graph, scopeIds } = await withScopes();
+    await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     const lanes = await projectLanes(mcl, locator, graph, "en");
     await applyLaneGeometries(mcl, locator, [{ id: lanes[0]!.id, x: 40, y: 50, width: 1000, height: 300 }]);
     expect((await projectLanes(mcl, locator, graph, "en"))[0]).toMatchObject({ x: 40, y: 50, width: 1000, height: 300 });
