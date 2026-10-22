@@ -73,6 +73,24 @@ describe("scflow-graph-core", () => {
     expect((await projectNodes(mcl, locator, otherGraph.id, "en"))[0]?.style).toEqual(n?.style);
   });
 
+  test("deleted actors disappear from every graph along with their connected edges", async () => {
+    const { mcl, locator, actorId } = await withActor();
+    const graph = await ensureGraph(mcl, locator);
+    const [actor] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
+    const [other] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Other" }, type: actor.type } });
+    const [source, target] = await placeActors(mcl, locator, graph, [actorId, String(other.id)], { x: 30, y: 40 });
+    if (!source || !target) throw new Error("Missing test nodes");
+    await createEdge(mcl, locator, graph, source, target);
+    const [secondGraph] = await run(mcl, locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "Second" } } });
+    await placeActors(mcl, locator, String(secondGraph.id), [actorId], { x: 90, y: 100 });
+    expect(await projectNodes(mcl, locator, graph, "en")).toHaveLength(2);
+    expect(await projectEdges(mcl, locator, graph, "en")).toHaveLength(1);
+    await run(mcl, locator, { kind: "delete", schema: "actor", filters: { id: actorId } });
+    expect((await projectNodes(mcl, locator, graph, "en")).map((n) => n.actorId)).toEqual([String(other.id)]);
+    expect(await projectNodes(mcl, locator, String(secondGraph.id), "en")).toEqual([]);
+    expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
+  });
+
   test("style properties can be supplied when creating an actor type; extensions cannot be created independently", async () => {
     const { mcl, locator } = await createTestDocument(ALL as never);
     const [type] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Warehouse" }, domains: ["physical"], shape: "hexagon", color: "#008800" } });
