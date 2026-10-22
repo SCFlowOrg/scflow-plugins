@@ -7,7 +7,7 @@
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS } from "scflow-graph-core";
+import { addCreatedToGraph, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
 import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
@@ -16,7 +16,7 @@ const AI_GUIDELINES = [
   "An actor always has a type (actor_type); by default its display_name is the display_name of its type. Create the actor_type first when it does not exist.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
   "When the user asks for flows between actors without a domain, create one flow per domain their types have in common.",
-  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: only touch them when the user talks about a graph or a diagram.",
+  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new actors and flows are added to the graph automatically, so never create graph_node or graph_edge yourself unless the user asks for a specific layout.",
   "Write display_name in English and French when you can ({ en, fr }).",
 ];
 
@@ -50,7 +50,18 @@ const plugin: PluginDefinition = {
 
     // Domain guidelines for the optional AI model assistant (loaded before or after us).
     // An event, not useApi: scflow must not depend on the assistant.
-    const addGuidelines = () => ctx.emit("ai-assistant/guidelines.add", { docTypeId: DOC_TYPE, guidelines: AI_GUIDELINES });
+    const addGuidelines = () => {
+      ctx.emit("ai-assistant/guidelines.add", { docTypeId: DOC_TYPE, guidelines: AI_GUIDELINES });
+      // Actors and flows the assistant creates also appear in the active graph.
+      ctx.emit("ai-assistant/hook.add", {
+        docTypeId: DOC_TYPE,
+        before: (locator: string) => snapshotModel(core.mcl, locator),
+        after: async (locator: string, _docId: string, before: ModelSnapshot) => {
+          const graphId = await findGraph(core.mcl, locator);
+          if (graphId) await addCreatedToGraph(core.mcl, locator, graphId, before);
+        },
+      });
+    };
     addGuidelines();
     ctx.on<{ id?: string }>("plugins/activated", (event) => {
       if (event.payload?.id === "ai-assistant") addGuidelines();

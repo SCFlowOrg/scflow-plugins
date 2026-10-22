@@ -256,3 +256,58 @@ export async function projectActorTypePalette(
     .sort((a, b) => a.label.localeCompare(b.label, language))
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
+
+/** Ids of actors and flows, taken before a batch edit (e.g. an AI script). */
+export interface ModelSnapshot {
+  actors: Set<string>;
+  flows: Set<string>;
+}
+
+export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
+  const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema })).map((r) => String(r.id)));
+  return { actors: await ids("actor"), flows: await ids("flow") };
+}
+
+/**
+ * Shows in a graph what was created since `before`: one node per new actor
+ * (on a grid right of the existing nodes) and one edge per new flow whose
+ * two actors have a node in that graph.
+ */
+export async function addCreatedToGraph(
+  mcl: MclAccess,
+  locator: string,
+  graphId: string,
+  before: ModelSnapshot,
+  grid = { columns: 4, cell: 140 },
+): Promise<{ nodes: string[]; edges: string[] }> {
+  const actors = (await run(mcl, locator, { kind: "query", schema: "actor" })).filter((a) => !before.actors.has(String(a.id)));
+  const flows = (await run(mcl, locator, { kind: "query", schema: "flow" })).filter((f) => !before.flows.has(String(f.id)));
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
+  const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
+  const fresh = actors.filter((a) => !placed.has(String(a.id)));
+  const originX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x) || 0)) + grid.cell : 0;
+  const originY = nodes.length ? Math.min(...nodes.map((n) => Number(n.y) || 0)) : 0;
+  const createdNodes = fresh.length
+    ? await run(mcl, locator, {
+        kind: "create",
+        schema: "graph_node",
+        input: fresh.map((a, i) => ({
+          graph: graphId,
+          kind: "actor",
+          actor: String(a.id),
+          x: originX + (i % grid.columns) * grid.cell,
+          y: originY + Math.floor(i / grid.columns) * grid.cell,
+        })),
+      })
+    : [];
+  const nodeOf = new Map<string, string>();
+  for (const n of [...nodes, ...createdNodes]) if (n.kind === "actor" && refId(n.actor)) nodeOf.set(refId(n.actor)!, String(n.id));
+  const edged = new Set((await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } })).map((e) => refId(e.flow)));
+  const edgeInputs = flows.flatMap((f) => {
+    const source = nodeOf.get(refId(f.source) ?? "");
+    const target = nodeOf.get(refId(f.destination) ?? "");
+    return source && target && !edged.has(String(f.id)) ? [{ graph: graphId, kind: "flow", source, target, flow: String(f.id) }] : [];
+  });
+  const edges = edgeInputs.length ? await run(mcl, locator, { kind: "create", schema: "graph_edge", input: edgeInputs }) : [];
+  return { nodes: createdNodes.map((n) => String(n.id)), edges: edges.map((e) => String(e.id)) };
+}
