@@ -12,6 +12,7 @@ import { registerRelationType } from "./relation";
 import { registerLocalizedTypes } from "./localized";
 import { registerEnumSetType } from "./enumSet";
 import { registerProperties, type SchemaInput } from "./properties";
+import { registerChildTables } from "./children";
 
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
@@ -62,11 +63,11 @@ const plugin: PluginDefinition = {
     const runtime = createCoreRuntime();
     await runtime.init();
 
-    ctx.ui.define({ tables: { tableRows: createTableRows(runtime) } });
     registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
     registerLocalizedTypes(ctx);
     registerEnumSetType(ctx);
     const properties = registerProperties(ctx, runtime, docs.model);
+    const children = registerChildTables(ctx, runtime, { tableRows: createTableRows(runtime) }, properties);
 
     // Universal CRUD handlers for tables bound to "core-plugin:tableRows".
     // The schema is `payload.schema` or the view id carried by the context.
@@ -113,6 +114,8 @@ const plugin: PluginDefinition = {
       async registerSchemas(pluginId, schemas) {
         await runtime.registerSchemas(pluginId, schemas);
         properties.trackSchemas(pluginId, schemas as unknown as SchemaInput);
+        const input = schemas as unknown as SchemaInput;
+        children.track(((Array.isArray(input) ? input : input.schemas) ?? []) as Record<string, unknown>[]);
       },
       registerDocumentType(type) {
         return docs.registerDocumentType({
