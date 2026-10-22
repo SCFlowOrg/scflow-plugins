@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, moveNode, placeActors, projectEdges, projectNodes, removeNodes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, applyLaneGeometries, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, ensureLanes, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -152,5 +152,73 @@ describe("graph edges", () => {
     const [other] = await run(mcl, locator, { kind: "create", schema: "flow_graph", input: { display_name: { en: "Other" } } });
     expect(await createEdge(mcl, locator, other.id, source, target)).toEqual([]);
     expect(await run(mcl, locator, { kind: "query", schema: "flow" })).toEqual([]);
+  });
+});
+
+describe("scflow-graph-core lanes", () => {
+  async function withScopes() {
+    const doc = await createTestDocument(ALL as never);
+    const [s1] = await run(doc.mcl, doc.locator, { kind: "create", schema: "scope", input: { display_name: { en: "North", fr: "Nord" } } });
+    const [s2] = await run(doc.mcl, doc.locator, { kind: "create", schema: "scope", input: { display_name: { en: "South" } } });
+    const g = await ensureGraph(doc.mcl, doc.locator);
+    return { ...doc, graph: g, scopeIds: [String(s1.id), String(s2.id)] };
+  }
+
+  test("one lane per scope, titled and styled from the scope, orphans pruned", async () => {
+    const { mcl, locator, graph, scopeIds } = await withScopes();
+    let lanes = await projectLanes(mcl, locator, graph, "fr");
+    expect(lanes).toHaveLength(2);
+    expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: 800, height: 200 });
+    expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", y: 220 });
+    // Idempotent: no duplicate lanes on a second projection.
+    expect(await projectLanes(mcl, locator, graph, "en")).toHaveLength(2);
+    // Style comes from the scope's flattened extension fields.
+    await run(mcl, locator, { kind: "update", schema: "scope", filters: { id: scopeIds[0] }, input: { color: "#dc2626", group: "coast" } });
+    lanes = await projectLanes(mcl, locator, graph, "en");
+    expect(lanes[0]).toMatchObject({ title: "North", color: "#dc2626", group: "coast" });
+    // Deleting a scope prunes its lane.
+    await run(mcl, locator, { kind: "delete", schema: "scope", filters: { id: scopeIds[1] } });
+    lanes = await projectLanes(mcl, locator, graph, "en");
+    expect(lanes.map((l) => l.scopeId)).toEqual([scopeIds[0]]);
+  });
+
+  test("new nodes join the lane of their actor's scope unless a lane is forced", async () => {
+    const { mcl, locator, graph, scopeIds } = await withScopes();
+    await ensureLanes(mcl, locator, graph);
+    const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+    const [a] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Lyon" }, type: t.id, scope: scopeIds[0] } });
+    const [b] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Nice" }, type: t.id } });
+    await placeActors(mcl, locator, graph, [String(a.id), String(b.id)], { x: 10, y: 10 });
+    let nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graph } });
+    const lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graph } });
+    const northLane = String(lanes.find((l: any) => String(l.scope?.id ?? l.scope) === scopeIds[0])!.id);
+    expect(String(nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(a.id))!.lane?.id ?? nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(a.id))!.lane)).toBe(northLane);
+    expect(nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(b.id))!.lane ?? null).toBeNull();
+    // A forced lane wins over the actor's scope; null forces no lane.
+    const [c] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Gap" }, type: t.id, scope: scopeIds[0] } });
+    await placeActors(mcl, locator, graph, [String(c.id)], { x: 0, y: 0 }, null);
+    nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graph } });
+    expect(nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(c.id))!.lane ?? null).toBeNull();
+  });
+
+  test("lane geometry, node lane moves and scope grouping persist", async () => {
+    const { mcl, locator, graph, scopeIds } = await withScopes();
+    const lanes = await projectLanes(mcl, locator, graph, "en");
+    await applyLaneGeometries(mcl, locator, [{ id: lanes[0]!.id, x: 40, y: 50, width: 1000, height: 300 }]);
+    expect((await projectLanes(mcl, locator, graph, "en"))[0]).toMatchObject({ x: 40, y: 50, width: 1000, height: 300 });
+    // Moving a node with a laneId changes its lane.
+    const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+    const [a] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Lyon" }, type: t.id } });
+    const [nodeId] = await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 }, null);
+    await moveNode(mcl, locator, nodeId!, { x: 5, y: 5 }, lanes[1]!.id);
+    const [n] = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { id: nodeId } });
+    expect(String(n.lane?.id ?? n.lane)).toBe(lanes[1]!.id);
+    // Grouping a lane writes the group on its scope, shared by every graph.
+    await setLaneGroup(mcl, locator, lanes[1]!.id, "coast");
+    const [scope] = await run(mcl, locator, { kind: "query", schema: "scope", filters: { id: scopeIds[1] } });
+    expect(scope.group).toBe("coast");
+    expect((await projectLanes(mcl, locator, graph, "en"))[1]).toMatchObject({ group: "coast" });
+    await setLaneGroup(mcl, locator, lanes[1]!.id, null);
+    expect((await projectLanes(mcl, locator, graph, "en"))[1]!.group).toBeUndefined();
   });
 });

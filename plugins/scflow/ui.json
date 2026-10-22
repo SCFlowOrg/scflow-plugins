@@ -90,7 +90,9 @@
       "scope.propertiesEmpty": "Select a row in the scope table.",
       "scope.propertiesMany": "Scope (multiple)",
       "scope.view": "Scope",
-      "scope.empty": "No row."
+      "scope.empty": "No row.",
+      "scope.color": "Color",
+      "scope.group": "Group"
     },
     "fr": {
       "name": "SCFLOW",
@@ -181,7 +183,9 @@
       "scope.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "scope.propertiesMany": "Scope (plusieurs)",
       "scope.view": "Scope",
-      "scope.empty": "Aucune ligne."
+      "scope.empty": "Aucune ligne.",
+      "scope.color": "Color",
+      "scope.group": "Group"
     }
   },
   "views": [
@@ -622,12 +626,19 @@
         "edges": {
           "ref": "graphEdges"
         },
+        "lanes": {
+          "ref": "graphLanes"
+        },
         "emptyText": "graph.empty",
         "fitRequest": {
           "ref": "graphFit"
         },
         "positionsEvent": "scflow/graph.positions",
         "moveEvent": "scflow/graph.move",
+        "laneMoveEvent": "scflow/graph.lane.move",
+        "laneResizeEvent": "scflow/graph.lane.resize",
+        "laneGroupMoveEvent": "scflow/graph.lane.groupMove",
+        "laneGroupEvent": "scflow/graph.lane.group",
         "removeEvent": "scflow/graph.remove",
         "selectEvent": "scflow/graph.select",
         "createEdgeEvent": "scflow/graph.edge.create",
@@ -676,6 +687,20 @@
             "title": "scope.description",
             "editable": true,
             "order": 20
+          },
+          {
+            "key": "color",
+            "type": "color",
+            "title": "scope.color",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "group",
+            "type": "text",
+            "title": "scope.group",
+            "editable": true,
+            "order": 40
           }
         ]
       },
@@ -1125,6 +1150,18 @@
           "type": "core-plugin:localized_markdown",
           "label": "scope.description",
           "order": 20
+        },
+        {
+          "key": "color",
+          "type": "color",
+          "label": "scope.color",
+          "order": 30
+        },
+        {
+          "key": "group",
+          "type": "text",
+          "label": "scope.group",
+          "order": 40
         }
       ]
     }

@@ -5,7 +5,7 @@
  */
 import type { PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectNodes, removeNodes, type GraphEdgeView, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "scflow:graph_edge";
 export const ACTOR_SELECTION = "core-plugin:actor";
@@ -23,6 +23,15 @@ type Payload = Record<string, unknown> & {
   tabId?: string;
   params?: Record<string, unknown>;
   nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
+  laneId?: string | null;
+  layout?: {
+    lanes?: Array<LaneGeometry & { groupId?: string | null }>;
+    nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
+  };
+  move?: {
+    lanePositions?: Array<{ id: string; x: number; y: number }>;
+    nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
+  };
 };
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
@@ -37,6 +46,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   // ---- cache of projected nodes, per document, refreshed on every change ----
   const cache = new Map<string, GraphNodeView[]>();
   const edgeCache = new Map<string, GraphEdgeView[]>();
+  const laneCache = new Map<string, GraphLaneView[]>();
   const palette = new Map<string, PaletteNodeView[]>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
@@ -45,12 +55,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (!core.isOpen(docId)) {
       cache.delete(docId);
       edgeCache.delete(docId);
+      laneCache.delete(docId);
       return;
     }
     const locator = core.locatorOf(docId);
     const graphId = await findGraph(core.mcl, locator);
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+    laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     palette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
     listeners.forEach((l) => l());
   };
@@ -129,6 +141,27 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           })),
       },
     },
+    graphLanes: {
+      graphLanes: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return (laneCache.get(docId) ?? []).map((l) => ({
+            id: l.id,
+            title: l.title,
+            x: l.x,
+            y: l.y,
+            width: l.width,
+            height: l.height,
+            color: l.color,
+            group: l.group ? { id: l.group } : undefined,
+            payload: { scopeId: l.scopeId },
+          }));
+        },
+      },
+    },
     graphEdges: {
       graphEdges: {
         subscribe,
@@ -190,14 +223,60 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const locator = core.locatorOf(docId);
     const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
     const at = payload.position ?? { x: 120, y: 120 };
-    if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at);
-    if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at);
+    if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
+    if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.nodeId || !payload.position) return;
-    await moveNode(core.mcl, core.locatorOf(docId), payload.nodeId, payload.position);
+    await moveNode(core.mcl, core.locatorOf(docId), payload.nodeId, payload.position, payload.laneId ?? undefined);
+  });
+
+  // ---- lanes: the shell emits full geometries, we persist them as is -------
+  const applyNodePositions = async (docId: string, positions?: Array<{ id: string; position: { x: number; y: number } }>) => {
+    if (!positions?.length) return;
+    const locator = core.locatorOf(docId);
+    for (const n of positions) await moveNode(core.mcl, locator, n.id, n.position);
+  };
+  const laneGeometry = (docId: string, id: string, at: { x: number; y: number }): LaneGeometry => {
+    const lane = (laneCache.get(docId) ?? []).find((l) => l.id === id);
+    return { id, x: at.x, y: at.y, width: lane?.width ?? 800, height: lane?.height ?? 200 };
+  };
+
+  ctx.registerHandler<Payload>("scflow/graph.lane.move", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.laneId || !payload.position) return;
+    await applyLaneGeometries(core.mcl, core.locatorOf(docId), [laneGeometry(docId, payload.laneId, payload.position)]);
+    await applyNodePositions(docId, payload.move?.nodePositions);
+  });
+
+  ctx.registerHandler<Payload>("scflow/graph.lane.resize", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.layout?.lanes?.length) return;
+    await applyLaneGeometries(core.mcl, core.locatorOf(docId), payload.layout.lanes);
+    await applyNodePositions(docId, payload.layout.nodePositions);
+  });
+
+  ctx.registerHandler<Payload>("scflow/graph.lane.groupMove", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.move) return;
+    const positions = payload.move.lanePositions ?? [];
+    if (positions.length) {
+      await applyLaneGeometries(core.mcl, core.locatorOf(docId), positions.map((p) => laneGeometry(docId, p.id, p)));
+    }
+    await applyNodePositions(docId, payload.move.nodePositions);
+  });
+
+  // Shift-drag of a lane: the shell computed the new groups; the group of a
+  // lane is stored on its scope, shared by every lane showing that scope.
+  ctx.registerHandler<Payload>("scflow/graph.lane.group", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.layout?.lanes?.length) return;
+    const locator = core.locatorOf(docId);
+    await applyLaneGeometries(core.mcl, locator, payload.layout.lanes);
+    for (const lane of payload.layout.lanes) await setLaneGroup(core.mcl, locator, lane.id, lane.groupId ?? null);
+    await applyNodePositions(docId, payload.layout.nodePositions);
   });
 
   // Node tap: the actors of the tapped nodes become the selection, so the

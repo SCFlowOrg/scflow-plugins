@@ -49,24 +49,45 @@ export async function findGraph(mcl: MclAccess, locator: string): Promise<string
   return existing[0] ? String(existing[0].id) : null;
 }
 
-/** Places actors in a graph (once each); returns the ids of created nodes. */
+/**
+ * Places actors in a graph (once each); returns the ids of created nodes.
+ * `laneId` forces the lane of the new nodes (`null` = no lane); when omitted,
+ * each node joins the lane of its actor's scope when the graph has one.
+ */
 export async function placeActors(
   mcl: MclAccess,
   locator: string,
   graphId: string,
   actorIds: string[],
   position: { x: number; y: number },
+  laneId?: string | null,
 ): Promise<string[]> {
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
+  let laneOf = new Map<string, string>();
+  if (laneId === undefined) {
+    const [actors, lanes] = await Promise.all([
+      run(mcl, locator, { kind: "query", schema: "actor" }),
+      run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } }),
+    ]);
+    const scopeOf = new Map(actors.map((a) => [String(a.id), refId(a.scope)]));
+    const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), String(l.id)]));
+    laneOf = new Map(
+      actorIds.flatMap((id) => {
+        const lane = laneOfScope.get(scopeOf.get(id) ?? "");
+        return lane ? [[id, lane] as [string, string]] : [];
+      }),
+    );
+  }
   const created: string[] = [];
   let i = 0;
   for (const actorId of actorIds) {
     if (placed.has(actorId)) continue;
+    const lane = laneId ?? laneOf.get(actorId);
     const [node] = await run(mcl, locator, {
       kind: "create",
       schema: "graph_node",
-      input: { graph: graphId, kind: "actor", actor: actorId, x: position.x + i * 24, y: position.y + i * 24 },
+      input: { graph: graphId, kind: "actor", actor: actorId, x: position.x + i * 24, y: position.y + i * 24, ...(lane ? { lane } : {}) },
     });
     created.push(String(node!.id));
     placed.add(actorId);
@@ -75,8 +96,11 @@ export async function placeActors(
   return created;
 }
 
-export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }) {
-  await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input: { x: position.x, y: position.y } });
+/** Moves a node; `laneId` (when passed) also changes its lane, `null` leaves every lane. */
+export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }, laneId?: string | null) {
+  const input: Row = { x: position.x, y: position.y };
+  if (laneId !== undefined) input.lane = laneId;
+  await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input });
 }
 
 /** Removes nodes (and their edges) from the graph only; the actors stay. */
@@ -222,6 +246,7 @@ export async function createActorsFromTypes(
   graphId: string,
   typeIds: string[],
   position: { x: number; y: number },
+  laneId?: string | null,
 ): Promise<string[]> {
   const actorIds: string[] = [];
   for (const typeId of typeIds) {
@@ -231,8 +256,113 @@ export async function createActorsFromTypes(
     const [actor] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: name, type: typeId } });
     actorIds.push(String(actor!.id));
   }
-  await placeActors(mcl, locator, graphId, actorIds, position);
+  await placeActors(mcl, locator, graphId, actorIds, position, laneId);
   return actorIds;
+}
+
+export interface LaneStyle {
+  color: string;
+  group?: string;
+}
+
+export const DEFAULT_LANE_STYLE: LaneStyle = { color: "#64748b" };
+
+function toLaneStyle(row: Row | undefined): LaneStyle {
+  if (!row) return DEFAULT_LANE_STYLE;
+  return {
+    color: (row.color as string) || DEFAULT_LANE_STYLE.color,
+    group: (row.group as string) || undefined,
+  };
+}
+
+export interface GraphLaneView {
+  id: string;
+  scopeId?: string;
+  title: string;
+  color: string;
+  group?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * One lane per scope in the graph: creates the missing lanes (stacked under
+ * the existing ones) and prunes the lanes whose scope is gone.
+ */
+export async function ensureLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
+  const [scopes, lanes] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scope" }),
+    run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } }),
+  ]);
+  const scopeIds = new Set(scopes.map((s) => String(s.id)));
+  const orphans = lanes.filter((l) => !refId(l.scope) || !scopeIds.has(refId(l.scope)!));
+  if (orphans.length) {
+    await run(mcl, locator, { kind: "delete", schema: "graph_lane", filters: { or: orphans.map((l) => ({ id: String(l.id) })) } });
+  }
+  const kept = lanes.filter((l) => !orphans.includes(l));
+  const laned = new Set(kept.map((l) => refId(l.scope)).filter(Boolean));
+  const missing = scopes.filter((s) => !laned.has(String(s.id)));
+  if (!missing.length) return kept;
+  const bottom = kept.length ? Math.max(...kept.map((l) => (Number(l.y) || 0) + (Number(l.height) || 200))) : 0;
+  const created = await run(mcl, locator, {
+    kind: "create",
+    schema: "graph_lane",
+    input: missing.map((s, i) => ({ graph: graphId, scope: String(s.id), x: 0, y: bottom + (bottom ? 20 : 0) + i * 220, width: 800, height: 200 })),
+  });
+  return [...kept, ...created];
+}
+
+/** Lanes of a graph, titled and styled from their scope. */
+export async function projectLanes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphLaneView[]> {
+  const lanes = await ensureLanes(mcl, locator, graphId);
+  const scopes = await run(mcl, locator, { kind: "query", schema: "scope" });
+  const byId = new Map(scopes.map((s) => [String(s.id), s]));
+  return lanes.map((l) => {
+    const scopeId = refId(l.scope);
+    const scope = scopeId ? byId.get(scopeId) : undefined;
+    const style = toLaneStyle(scope);
+    return {
+      id: String(l.id),
+      scopeId,
+      title: pick(l.label, language) || (scope ? pick(scope.display_name, language) : ""),
+      color: style.color,
+      group: style.group,
+      x: Number(l.x ?? 0),
+      y: Number(l.y ?? 0),
+      width: Number(l.width ?? 800),
+      height: Number(l.height ?? 200),
+    };
+  });
+}
+
+export interface LaneGeometry {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Persists lane geometries coming from the shell's lane move/resize layouts. */
+export async function applyLaneGeometries(mcl: MclAccess, locator: string, lanes: LaneGeometry[]) {
+  for (const l of lanes) {
+    await run(mcl, locator, {
+      kind: "update",
+      schema: "graph_lane",
+      filters: { id: l.id },
+      input: { x: l.x, y: l.y, width: l.width, height: l.height },
+    });
+  }
+}
+
+/** Writes the group of a lane's scope (shared by every lane of that scope). */
+export async function setLaneGroup(mcl: MclAccess, locator: string, laneId: string, groupId: string | null) {
+  const [lane] = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { id: laneId } });
+  const scopeId = refId(lane?.scope);
+  if (!scopeId) return;
+  await run(mcl, locator, { kind: "update", schema: "scope", filters: { id: scopeId }, input: { group: groupId ?? "" } });
 }
 
 export interface PaletteNodeView {
