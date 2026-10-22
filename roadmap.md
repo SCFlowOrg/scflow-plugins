@@ -15,3 +15,5 @@
 - [ ] Existing saved-document extension upgrades and legacy style migration need upstream lifecycle support and migration coverage
 - [x] Use Notes-style color, icon, and shape value editors for actor-type appearance — browser verified creation/readback and type-to-graph drop with color, truck icon, ellipse shape and label above
 - [ ] Fix edits of missing extension defaults in restored files; cover table and property edit paths with a legacy-file regression
+
+- [ ] AI assistant: verify a real conversation once the AI Support settings (model connection) are filled in

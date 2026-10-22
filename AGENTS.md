@@ -71,3 +71,4 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - The generator maps graph_node_style color/icon to shared shell pickers; shape stays enum, matching Notes without changing MCL storage.
 - Graph edges use scflow-core domain helpers; each new flow has an edge, and endpoints must belong to the graph.
 - Generic edits fill absent extension defaults in the same MCL transaction; preserve saved values and undo when old files predate extensions.
+- `ai-assistant` builds on the framework `ai` plugin (LLM, chat, approval): it only adds tools (describe_model/dataset, check_script, apply_script as an approved action run in a handler = one undo step); pure helpers in `packages/ai-assistant-core`. Business plugins send domain guidelines with the `ai-assistant/guidelines.add` event, never a dependency.

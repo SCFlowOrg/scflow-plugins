@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "messages": {
+    "en": {
+      "name": "AI model assistant",
+      "panel.title": "Model assistant"
+    },
+    "fr": {
+      "name": "Assistant IA du modèle",
+      "panel.title": "Assistant du modèle"
+    }
+  }
+}
