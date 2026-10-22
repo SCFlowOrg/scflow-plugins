@@ -346,6 +346,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const ids = payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []);
     const byNode = new Map((docId ? cache.get(docId) ?? [] : []).map((n) => [n.id, n.actorId]));
     const actorIds = ids.map((id) => byNode.get(id)).filter((a): a is string => !!a);
+    console.warn("DBG select", docId, JSON.stringify(ids), JSON.stringify([...byNode]), JSON.stringify(actorIds));
     ctx.selection.set(
       payload as never,
       docId && actorIds.length ? { kind: ACTOR_SELECTION, ids: actorIds, context: { docId, schema: "actor" } } : null,
