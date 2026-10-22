@@ -1460,7 +1460,7 @@ conversation, so the plugin writes no UI:
 const assistant = ai.createAssistant(ctx, {
   assistantId: "help",             // panel id becomes "<pluginId>:help"
   title: "my-plugin.panel.title",  // i18n key
-  icon: "sparkles",
+  icon: "help",
   surface: "leftSidebar",
   systemPrompt: ctx.i18n.t("prompt"),
   toolNames: ["list_commands"],    // omit for every registered tool
