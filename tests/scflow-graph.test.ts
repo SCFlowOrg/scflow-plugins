@@ -211,7 +211,7 @@ describe("scflow-graph-core lanes", () => {
     const [nodeId] = await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 });
     const [laneId] = await addScopeLanes(mcl, locator, graph, [scopeIds[1]!], { x: 30, y: 40 });
     const [n] = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { id: nodeId } });
-    expect(String(n.lane?.id ?? n.lane)).toBe(laneId);
+    expect(String(n.lane?.id ?? n.lane)).toBe(laneId!);
     expect((await projectLanes(mcl, locator, graph, "en"))[0]).toMatchObject({ scopeId: scopeIds[1], x: 30, y: 40 });
   });
 
