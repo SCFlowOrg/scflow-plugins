@@ -12,6 +12,14 @@ import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
 
+const AI_GUIDELINES = [
+  "An actor always has a type (actor_type); by default its display_name is the display_name of its type. Create the actor_type first when it does not exist.",
+  "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
+  "When the user asks for flows between actors without a domain, create one flow per domain their types have in common.",
+  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: only touch them when the user talks about a graph or a diagram.",
+  "Write display_name in English and French when you can ({ en, fr }).",
+];
+
 const plugin: PluginDefinition = {
   id: "scflow",
   name: "SCFLOW model",
@@ -38,6 +46,14 @@ const plugin: PluginDefinition = {
 
     ctx.registerHandler("scflow/new", () => {
       ctx.emit("documents/document.new", { typeId: DOC_TYPE });
+    });
+
+    // Domain guidelines for the optional AI model assistant (loaded before or after us).
+    const addGuidelines = () =>
+      ctx.useApi<{ addGuidelines(docType: string, lines: string[]): void }>("ai-assistant")?.addGuidelines(DOC_TYPE, AI_GUIDELINES);
+    addGuidelines();
+    ctx.on<{ id?: string }>("plugins/activated", (event) => {
+      if (event.payload?.id === "ai-assistant") addGuidelines();
     });
   },
 };
