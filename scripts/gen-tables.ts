@@ -75,6 +75,20 @@ const BUILTIN_VALUE_TYPES: Record<string, string> = {
   localized_markdown: "core-plugin:localized_markdown",
 };
 
+/** True when `type` is the scalar `tag` or extends it. */
+function isTagType(type: string, scalars: Map<string, Json>): boolean {
+  let t = type;
+  const seen = new Set<string>();
+  while (!seen.has(t)) {
+    if (t === "tag") return true;
+    seen.add(t);
+    const s = scalars.get(t);
+    if (!s) return false;
+    t = String(s.extends ?? s.type ?? "");
+  }
+  return false;
+}
+
 /** Maps a core property type to a shell column `{ type, config? }`, following `extends` chains. */
 function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<string>): Json | null {
   // Graph appearance stays ordinary MCL data; reuse the shell's Notes editors.
@@ -84,6 +98,8 @@ function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<str
   }
   let t = String(prop.type ?? "string");
   if (prop.is_array || prop.is_set) {
+    // Scalars extending `tag` -> free tag editor with document-wide suggestions.
+    if (isTagType(t, scalars)) return { type: "core-plugin:tag_set", config: { sources: tagSources } };
     // Enum sets (and enum lists, for now) -> checkbox set editor.
     const options = enumOptions(t, scalars);
     return options ? { type: "core-plugin:enum_set", config: { options } } : null;
@@ -151,6 +167,10 @@ const primaryNames = new Set((model.schemas ?? []).map((s: Json) => s.name));
 const schemas: Json[] = all.filter((s) => primaryNames.has(s.name));
 const scalars = new Map<string, Json>([...(model.scalar_types ?? []), ...included.flatMap((pkg) => pkg.scalar_types ?? [])].map((s: Json) => [s.name, s]));
 const schemaNames = new Set(all.filter((s) => !s.properties?.some((p) => p.extension === true)).map((s) => s.name));
+// Every property typed with a scalar extending `tag`: suggestion sources of the tag editor.
+const tagSources: Json[] = all.flatMap((s) =>
+  (s.properties ?? []).filter((p: Json) => (p.is_array || p.is_set) && isTagType(String(p.type ?? ""), scalars)).map((p: Json) => ({ schema: s.name, key: p.name })),
+);
 
 const ui: Json = existsSync(uiPath) ? JSON.parse(readFileSync(uiPath, "utf8")) : { version: 1 };
 ui.views ??= [];
