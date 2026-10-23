@@ -1297,11 +1297,20 @@ interface Selection$1 {
 	context?: Record<string, unknown> | undefined;
 }
 export interface SelectionApi {
-	/** Publish (or clear with null / empty ids) the selection of a scope. */
-	set(scope: string | ScopeLike, selection: Selection$1 | null): void;
+	/**
+	 * Publish the selection of a scope: one entry, or several (compound
+	 * selection, e.g. an edge and the flow it represents). null, an empty array
+	 * or entries without ids clear it.
+	 */
+	set(scope: string | ScopeLike, selection: Selection$1 | readonly Selection$1[] | null): void;
+	/** Primary (first) entry of a scope. */
 	get(scope: string | ScopeLike): Selection$1 | null;
-	/** Selection of the active work-area tab. */
+	/** Every entry of a scope. */
+	getAll(scope: string | ScopeLike): Selection$1[];
+	/** Primary entry of the active work-area tab. */
 	current: Readable<Selection$1 | null>;
+	/** Every entry of the active work-area tab. */
+	currentAll: Readable<Selection$1[]>;
 	/** Every scope, e.g. to highlight a view's own selection. */
 	subscribe(listener: () => void): () => void;
 	/** Drop ids of a kind from every scope (deleted entities). */

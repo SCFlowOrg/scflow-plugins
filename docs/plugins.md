@@ -756,6 +756,13 @@ ctx.registerHandler("my-plugin/item.select", ({ payload }) => {
 ctx.selection.prune("my-plugin:item", removedIds);
 ```
 
+A compound selection publishes several entries at once, e.g. an edge and the
+flow it represents: `ctx.selection.set(payload, [{ kind: "graph:edge", ids },
+{ kind: "my-plugin:flow", ids: [flowId], context }])`. The properties panel
+renders the forms of every entry as separate sections; each section reads and
+commits only its own entry's `ids`, `kind` and `context`. `get` / `current`
+return the first entry, `getAll(scope)` / `currentAll` every entry.
+
 `ctx.selection.get(viewContext)` gives the selection of a view's tab, so the
 view can highlight it: tables take `activeIds`, graphs `selectedIds`.
 Tables report Ctrl/Cmd-click (toggle), Shift-click (range) and Ctrl+A in
