@@ -40,3 +40,8 @@ test("a proposed script chaining placeholders runs and is summarised per instanc
   expect(data.instances.actor?.length).toBe(2);
   expect(summariseScript(commands)).toEqual(['create actor_type "Customer"', 'create actor "C1"', 'create actor "C2"']);
 });
+
+test("the system prompt gives project specific instructions priority", async () => {
+  const { buildSystemPrompt } = await import("ai-assistant-core");
+  expect(buildSystemPrompt()).toContain("Project specific instructions");
+});

@@ -181,6 +181,8 @@ const plugin: PluginDefinition = {
       order: 50,
       systemPrompt: buildSystemPrompt(),
       toolNames: TOOLS,
+      instructions: true,
+      scripts: true,
     });
 
     ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
