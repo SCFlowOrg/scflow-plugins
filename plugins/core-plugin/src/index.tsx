@@ -11,6 +11,7 @@ import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
 import { registerLocalizedTypes } from "./localized";
 import { registerEnumSetType } from "./enumSet";
+import { registerTagSetType } from "./tagSet";
 import { registerProperties, type SchemaInput } from "./properties";
 import { registerChildTables } from "./children";
 
@@ -66,6 +67,7 @@ const plugin: PluginDefinition = {
     registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
     registerLocalizedTypes(ctx);
     registerEnumSetType(ctx);
+    registerTagSetType(ctx, runtime, () => docs.model.get().activeDocId);
     const properties = registerProperties(ctx, runtime, docs.model);
     const children = registerChildTables(ctx, runtime, { tableRows: createTableRows(runtime) }, properties);
 
