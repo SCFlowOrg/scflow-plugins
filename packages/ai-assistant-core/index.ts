@@ -234,6 +234,7 @@ export function buildSystemPrompt(guidelines: string[] = []): string {
     "Properties of extension schemas are written directly on their target schema; never address an extension schema.",
     "Never invent ids: use ids read from describe_dataset or placeholders.",
     "If the request is ambiguous, ask a question instead of proposing a script.",
+    "Project specific instructions, when given, take priority over these generic rules and the domain guidelines if they conflict.",
     ...guidelines.map((g) => `Domain guideline: ${g}`),
   ].join("\n");
 }
