@@ -1309,7 +1309,7 @@ export interface GraphViewsApi {
 	/** Notified when providers change. */
 	subscribeProviders(listener: () => void): () => void;
 }
-interface Selection$1 {
+export interface AppSelection {
 	/** Namespaced kind, e.g. "notes-tsx:task". */
 	kind: string;
 	ids: string[];
@@ -1322,15 +1322,15 @@ export interface SelectionApi {
 	 * selection, e.g. an edge and the flow it represents). null, an empty array
 	 * or entries without ids clear it.
 	 */
-	set(scope: string | ScopeLike, selection: Selection$1 | readonly Selection$1[] | null): void;
+	set(scope: string | ScopeLike, selection: AppSelection | readonly AppSelection[] | null): void;
 	/** Primary (first) entry of a scope. */
-	get(scope: string | ScopeLike): Selection$1 | null;
+	get(scope: string | ScopeLike): AppSelection | null;
 	/** Every entry of a scope. */
-	getAll(scope: string | ScopeLike): Selection$1[];
+	getAll(scope: string | ScopeLike): AppSelection[];
 	/** Primary entry of the active work-area tab. */
-	current: Readable<Selection$1 | null>;
+	current: Readable<AppSelection | null>;
 	/** Every entry of the active work-area tab. */
-	currentAll: Readable<Selection$1[]>;
+	currentAll: Readable<AppSelection[]>;
 	/** Every scope, e.g. to highlight a view's own selection. */
 	subscribe(listener: () => void): () => void;
 	/** Drop ids of a kind from every scope (deleted entities). */
@@ -1472,7 +1472,7 @@ export interface DocumentsModel {
 }
 /** A plugin callback may answer now or later: `documents` always awaits it. */
 export type MaybePromise<T> = T | Promise<T>;
-interface Readable$1<T> {
+export interface DocumentsReadable<T> {
 	get(): T;
 	subscribe(listener: () => void): () => void;
 }
@@ -1567,7 +1567,7 @@ export interface DocumentExtension {
 }
 export interface DocumentsApi {
 	/** Open documents, active one, views: reactive. */
-	model: Readable$1<DocumentsModel>;
+	model: DocumentsReadable<DocumentsModel>;
 	registerDocumentType(type: DocumentTypeDefinition): () => void;
 	registerViewTypes(types: ViewTypeDefinition[], provider?: ViewTypeProvider): () => void;
 	registerExtension(extension: DocumentExtension): () => void;
@@ -2038,9 +2038,5 @@ export interface PluginRecord {
 	status: "active" | "disabled" | "error";
 	error?: string | undefined;
 }
-
-export {
-	Selection$1 as Selection,
-};
 
 export {};

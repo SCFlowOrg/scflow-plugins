@@ -8,7 +8,7 @@ import type { DocumentMeta, DocumentsModel } from "./index";
 /** A plugin callback may answer now or later: `documents` always awaits it. */
 export type MaybePromise<T> = T | Promise<T>;
 
-export interface Readable<T> {
+export interface DocumentsReadable<T> {
   get(): T;
   subscribe(listener: () => void): () => void;
 }
@@ -111,7 +111,7 @@ export interface DocumentExtension {
 
 export interface DocumentsApi {
   /** Open documents, active one, views: reactive. */
-  model: Readable<DocumentsModel>;
+  model: DocumentsReadable<DocumentsModel>;
   registerDocumentType(type: DocumentTypeDefinition): () => void;
   registerViewTypes(types: ViewTypeDefinition[], provider?: ViewTypeProvider): () => void;
   registerExtension(extension: DocumentExtension): () => void;
