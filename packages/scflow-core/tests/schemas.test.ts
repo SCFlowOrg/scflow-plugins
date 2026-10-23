@@ -17,6 +17,7 @@ describe("SCFLOW schemas", () => {
       "item",
       "item_at_actor",
       "item_on_flow",
+      "transformation_type",
       "transformation",
       "transformation_line",
       "scope",
@@ -423,6 +424,166 @@ describe("SCFLOW schemas", () => {
       input: { tags: [] },
     });
     expect(cleared.after[0].tags).toEqual([]);
+  });
+
+  async function createSiteType(mcl: any, locator: any): Promise<string> {
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Site" }, domains: ["physical"] },
+    });
+    return actorType.after[0].id;
+  }
+
+  it("gives an actor no parent_actor by default", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "Plant" }, type },
+    });
+    expect(after[0].parent_actor ?? null).toBeNull();
+  });
+
+  it("gives an actor a parent_actor, lists it in child_actors, and lets it change", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    const plants = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: [
+        { display_name: { en: "Plant A" }, type },
+        { display_name: { en: "Plant B" }, type },
+      ],
+    });
+    const [plantA, plantB] = [plants.after[0].id, plants.after[1].id];
+    const workshop = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "Workshop" }, type, parent_actor: plantA },
+    });
+    const workshopId = workshop.after[0].id;
+    expect(workshop.after[0].parent_actor).toBe(plantA);
+
+    const parentA = await mcl.runCommand(locator, { kind: "query", schema: "actor", filters: { id: plantA } });
+    expect(parentA.after[0].child_actors).toEqual([workshopId]);
+
+    const moved = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "actor",
+      filters: { id: workshopId },
+      input: { parent_actor: plantB },
+    });
+    expect(moved.after[0].parent_actor).toBe(plantB);
+
+    const cleared = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "actor",
+      filters: { id: workshopId },
+      input: { parent_actor: null },
+    });
+    expect(cleared.after[0].parent_actor ?? null).toBeNull();
+  });
+
+  it("refuses a parent_actor that is not an existing actor", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "actor",
+        input: { display_name: { en: "Workshop" }, type, parent_actor: "missing" },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("declares parent_actor as an optional, non-constant relation to actor", () => {
+    const actor = SCHEMAS.schemas.find((s) => s.name === "actor") as {
+      properties: { name: string; type: string; mandatory?: boolean; constant?: boolean; inverse_name?: string }[];
+    };
+    const parent = actor.properties.find((p) => p.name === "parent_actor");
+    expect(parent).toMatchObject({ type: "actor", inverse_name: "child_actors" });
+    expect(parent?.mandatory).toBeUndefined();
+    expect(parent?.constant).toBeUndefined();
+  });
+
+  it("keeps a transformation_type to a display_name and a description, with no domain", () => {
+    const type = SCHEMAS.schemas.find((s) => s.name === "transformation_type") as { properties: { name: string }[] };
+    expect(type.properties.map((p) => p.name)).toEqual(["display_name", "description"]);
+  });
+
+  it("creates a transformation_type with a generated id", async () => {
+    const { mcl, locator } = await setup();
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "transformation_type",
+      input: { display_name: { en: "Assembly", fr: "Assemblage" } },
+    });
+    expect(after[0]).toMatchObject({ display_name: { en: "Assembly", fr: "Assemblage" } });
+    expect(typeof after[0].id).toBe("string");
+    expect(after[0].id).not.toBe("");
+  });
+
+  it("refuses a transformation_type without any display_name language", async () => {
+    const { mcl, locator } = await setup();
+    await expect(
+      mcl.runCommand(locator, { kind: "create", schema: "transformation_type", input: { display_name: {} } }),
+    ).rejects.toThrow();
+  });
+
+  it("gives a transformation a mandatory, constant type", async () => {
+    const { mcl, locator } = await setup();
+    const siteType = await createSiteType(mcl, locator);
+    const actor = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "Plant" }, type: siteType },
+    });
+    const types = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "transformation_type",
+      input: [{ display_name: { en: "Assembly" } }, { display_name: { en: "Repair" } }],
+    });
+    const [assembly, repair] = [types.after[0].id, types.after[1].id];
+
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "transformation",
+        input: { display_name: { en: "Build" }, actor: actor.after[0].id },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "transformation",
+        input: { display_name: { en: "Build" }, actor: actor.after[0].id, type: "missing" },
+      }),
+    ).rejects.toThrow();
+
+    const created = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "transformation",
+      input: { display_name: { en: "Build" }, actor: actor.after[0].id, type: assembly },
+    });
+    expect(created.after[0].type).toBe(assembly);
+
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "update",
+        schema: "transformation",
+        filters: { id: created.after[0].id },
+        input: { type: repair },
+      }),
+    ).rejects.toThrow();
+
+    const assemblyType = await mcl.runCommand(locator, {
+      kind: "query",
+      schema: "transformation_type",
+      filters: { id: assembly },
+    });
+    expect(assemblyType.after[0].transformations).toEqual([created.after[0].id]);
   });
 
   it("does not reject a duplicate tag: the UI handles duplicates", async () => {

@@ -1650,3 +1650,12 @@ Declarative tables and graphs accept a `transfer` block in their `config`:
 - `accept` + `dropEvent`: dropped or pasted (Ctrl+V) items reach `dropEvent` as `{ ...params, items, operation: "drop" | "paste", position?, laneId?, context }`; graphs give the drop point in graph coordinates and the lane under it.
 - The shell never changes data: the receiving plugin validates and applies the items in its handler (one transaction, so one undo step).
 - Graphs also accept `removeEvent`, emitted with `{ nodeIds }` on Delete.
+- Compound nodes: a node with `parentId` is drawn inside its parent, whose box
+  (translucent, dashed, title in the header) wraps its children; nesting may be
+  several levels deep, unknown parents and cycles are ignored. Edges may target
+  a container. `moveEvent` carries `{ nodeId, position, laneId, parentId,
+  nodePositions }`: moving a container lists its leaf descendants' absolute
+  positions; Shift-drop reparents into the innermost node under the pointer
+  (`parentId: null` = taken out), otherwise the parent is kept. Children
+  inherit their ancestor's lane (`laneId` is `null` for a node in a container).
+  A `dropEvent` over a node also receives `targetNodeId`.

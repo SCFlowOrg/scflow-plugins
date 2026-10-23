@@ -101,6 +101,12 @@ export const SCHEMA_LIST = [
                 "inverse_is_array": true
             },
             {
+                "name": "parent_actor",
+                "type": "actor",
+                "inverse_name": "child_actors",
+                "inverse_is_array": true
+            },
+            {
                 "name": "tags",
                 "type": "tag",
                 "is_array": true
@@ -215,6 +221,23 @@ export const SCHEMA_LIST = [
         ]
     },
     {
+        "name": "transformation_type",
+        "description": "A type of transformation",
+        "is_root": true,
+        "has_description": true,
+        "properties": [
+            {
+                "name": "display_name",
+                "type": "localized_string",
+                "min_length": 1
+            },
+            {
+                "name": "description",
+                "type": "localized_markdown"
+            }
+        ]
+    },
+    {
         "name": "transformation",
         "description": "A transformation of consumed items into produced items at an actor",
         "properties": [
@@ -226,6 +249,14 @@ export const SCHEMA_LIST = [
             {
                 "name": "description",
                 "type": "localized_markdown"
+            },
+            {
+                "name": "type",
+                "type": "transformation_type",
+                "mandatory": true,
+                "constant": true,
+                "inverse_name": "transformations",
+                "inverse_is_array": true
             },
             {
                 "name": "actor",

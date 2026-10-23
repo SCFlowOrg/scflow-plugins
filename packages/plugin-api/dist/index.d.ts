@@ -586,6 +586,8 @@ export interface TransferDropPayload {
 	} | undefined;
 	/** Lane under the drop point, `null` for none (graphs only). */
 	laneId?: string | null | undefined;
+	/** Innermost node under the drop point (graphs only): the would-be parent. */
+	targetNodeId?: string | undefined;
 }
 export interface GraphPosition {
 	x: number;
@@ -621,6 +623,13 @@ export interface GraphNode {
 	x?: number | undefined;
 	y?: number | undefined;
 	laneId?: string | undefined;
+	/**
+	 * Containing node (compound graph). The parent's box is drawn around its
+	 * children; nesting may be several levels deep. Unknown ids and cycles are
+	 * ignored (the node is shown at top level). Children inherit the lane of
+	 * their top-most ancestor that has one.
+	 */
+	parentId?: string | null | undefined;
 	kind?: string | undefined;
 	payload?: Record<string, unknown> | undefined;
 }
@@ -713,7 +722,17 @@ export interface GraphProps {
 	 * none: without Shift a node stays clamped in its own lane; with Shift it
 	 * joins the lane under the drop point, or leaves every lane.
 	 */
-	onNodeMove?: ((nodeId: string, position: GraphPosition, laneId: string | null) => void) | undefined;
+	onNodeMove?: ((nodeId: string, position: GraphPosition, laneId: string | null, 
+	/**
+	 * `parentId`: container after the drop (kept without Shift; with Shift
+	 * the innermost node under the drop point, `null` for none).
+	 * `nodePositions`: absolute positions of the leaf descendants of a
+	 * moved container, which followed it.
+	 */
+	move: {
+		parentId: string | null;
+		nodePositions: GraphNodePlacement[];
+	}) => void) | undefined;
 	/**
 	 * A lane was moved. Its nodes follow visually; `move.nodePositions` gives
 	 * their absolute positions as displayed at release (apply them as is),
@@ -799,6 +818,7 @@ export interface GraphDefinition {
 	readonly?: boolean | undefined;
 	emptyText?: string | undefined;
 	className?: string | undefined;
+	/** Emitted with `{ nodeId, position, laneId, parentId, nodePositions }`. */
 	moveEvent?: string | undefined;
 	laneMoveEvent?: string | undefined;
 	laneResizeEvent?: string | undefined;
