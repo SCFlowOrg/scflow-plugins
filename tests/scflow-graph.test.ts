@@ -56,6 +56,15 @@ describe("scflow-graph-core", () => {
     expect(a.display_name).toMatchObject({ en: "Plant", fr: "Usine" });
     expect((await projectNodes(mcl, locator, g, "fr"))[0]).toMatchObject({ actorId, label: "Usine", x: 30, y: 40 });
   });
+  test("dropping an actor type gives the new actor the type's default scope", async () => {
+    const { mcl, locator } = await createTestDocument(ALL as never);
+    const [s] = await run(mcl, locator, { kind: "create", schema: "scope", input: { display_name: { en: "Europe" } } });
+    const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"], default_scope: s.id } });
+    const g = await ensureGraph(mcl, locator);
+    const [actorId] = await createActorsFromTypes(mcl, locator, g, [String(t.id)], { x: 0, y: 0 });
+    const [a] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
+    expect(typeof a.scope === "string" ? a.scope : a.scope?.id).toBe(s.id);
+  });
   test("actor type extension defaults and updates are shared by nodes in every graph", async () => {
     const { mcl, locator, actorId } = await withActor();
     const g = await ensureGraph(mcl, locator);
