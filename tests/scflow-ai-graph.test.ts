@@ -25,3 +25,29 @@ test("actors and flows created by a script are added to the graph, once", async 
   expect(nodes.find((n) => n.actor === a.id || n.actor?.id === a.id).x).toBeGreaterThan(100);
   expect(await addCreatedToGraph(mcl, locator, g, before)).toEqual({ nodes: [], edges: [] });
 });
+
+test("created actors go into their scope lane, in one vertical column", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const [s] = await run(mcl, locator, { kind: "create", schema: "scope", input: { display_name: { en: "EU" } } });
+  const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const g = await ensureGraph(mcl, locator);
+  const [lane] = await run(mcl, locator, { kind: "create", schema: "graph_lane", input: { graph: g, scope: s.id, x: 0, y: 300, width: 200, height: 100 } });
+  const before = await snapshotModel(mcl, locator);
+  const created = await run(mcl, locator, { kind: "create", schema: "actor", input: [
+    { display_name: { en: "A" }, type: t.id, scope: s.id },
+    { display_name: { en: "B" }, type: t.id, scope: s.id },
+    { display_name: { en: "C" }, type: t.id },
+  ] });
+  await addCreatedToGraph(mcl, locator, g, before);
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: g } });
+  const at = (id: string) => nodes.find((n) => (n.actor?.id ?? n.actor) === id);
+  const [a, b, c] = created.map((x) => at(x.id));
+  expect(new Set([a.x, b.x, c.x]).size).toBe(1);
+  expect(a.lane?.id ?? a.lane).toBe(lane.id);
+  expect(b.lane?.id ?? b.lane).toBe(lane.id);
+  expect(a.y).toBeGreaterThanOrEqual(300);
+  expect(b.y).toBeGreaterThan(a.y);
+  expect(c.lane ?? null).toBeNull();
+  const [grown] = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { id: lane.id } });
+  expect(grown.height).toBeGreaterThanOrEqual(b.y - 300 + 50);
+});
