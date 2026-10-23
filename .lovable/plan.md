@@ -1,38 +1,35 @@
 # Model assistant: extra instructions, save and replay scripts
 
-## What the user gets
-Three new buttons in the header of the Model assistant panel:
+## Answer: almost everything belongs in the framework
+None of the three features depends on MCL or SCFLOW. They work the same for any assistant (Help, Model, future ones). So the framework's `ai` plugin should own them, and every assistant gets them for free. The ai-assistant plugin keeps only what is specific to models.
 
-1. **Instructions** — opens a dialog with a large text box to write project-specific instructions (like "feeding rules", "production backup rules"). Kept in memory per document for now (not saved in the file). Used on every question.
-2. **Save script** — downloads the current conversation as a markdown file in the format of `AI_automation_demo.md`.
-3. **Load script** — picks a `.md` script file; then two buttons appear: **Next question** (sends the next question, waits for the answer and the approval) and **Play all** (sends them one after another; stops on error or a refused approval). A small counter shows "3 / 7". Loading also restores the instructions found in the file.
+## Split
 
-## Script format (read and written)
 ```text
-# <title>
-<free text, ignored on replay>
-**Project specific instructions:**
-```<instructions>```
-**User:**
-```<question>```
-**Assistant:** <final answer text>
----
+framework (ai plugin)                        ai-assistant plugin
+---------------------------------------      ---------------------------------
+Instructions button + editor dialog          turn the option on for "model"
+extra instructions added to system prompt    (nothing else)
+Save script  -> markdown download            optional: title = document name
+Load script  -> parse markdown               
+Next question / Play all / Stop + "3 / 7"    
+wait for end of turn (approvals included)    
+stop Play all on refused approval / error    
+script format: format + parse (tested)       
+hook to store instructions elsewhere later   later: store them in the dataset
 ```
-Replay only uses the instructions and the `User` blocks; assistant text is informative. Tool calls are not written.
 
-## Technical details
-- `packages/ai-assistant-core/script.ts` (pure, tested): `formatScript({title, instructions, turns})` and `parseScript(md)` → `{title, instructions, questions[]}`. Tolerant parsing (extra blank lines, missing instructions, `---` separators). Tests in `tests/ai-assistant-script.test.ts`, including round-trip and parsing of the uploaded example (5 questions, instructions kept verbatim).
-- `plugins/ai-assistant`:
-  - Commands in `ui.json` (`instructions.edit`, `script.save`, `script.load`, `script.next`, `script.playAll`, `script.stop`) placed on `toolbar: "panel:model"`; next/playAll enabled only when a script is loaded (state source).
-  - Instructions dialog declared as a form in `ui.json`; value held in a slice keyed by docId, changed only in handlers.
-  - Instructions reach the LLM through `describe_model` (`projectInstructions` next to `guidelines`), and the system prompt says to always follow them; that works today without framework change.
-  - Save/load use a browser download (Blob) and a hidden file input — nothing stored in the dataset.
-  - Replay sends each question with `ai.ask("ai-assistant:model", text)`.
-- **Framework needs** (the `ai` plugin, to be done on your side; I declare the expected shape in `src/ai.ts`):
-  - `ai.getConversation(panelId): AiMessage[]` — to export user/assistant messages.
-  - `ai.ask` returning a Promise resolved when the turn is finished (all tool calls approved/refused, final answer received), with `{ ok, refused? }` — needed so "Play all" waits between questions.
-  - Optional: `ai.setSystemPromptExtra(panelId, text)` to inject instructions directly instead of through `describe_model`.
-  Until they exist, Save and Play all are disabled with a tooltip; Next question works (user waits manually).
+## Framework work (for you, in scflow-app-framework)
+1. **Assistant options**: `createAssistant(ctx, { ..., instructions: true, scripts: true })` (and the same keys in `ui.json` `assistants`). Adds the buttons to the panel header.
+2. **Extra instructions**: per assistant, kept in memory; appended to the system prompt under "Project specific instructions" on every request. API: `ai.getInstructions(panelId)`, `ai.setInstructions(panelId, text)`, event `ai/instructions.changed` — so a plugin can later save them in the dataset and restore them on document open.
+3. **Script format** (pure module + tests), matching `AI_automation_demo.md`: title, free text, `**Project specific instructions:**` fenced block, then `**User:**` fenced question / `**Assistant:**` final text / `---`. Parser tolerant (blank lines, no instructions, no assistant text). Tool calls not written.
+4. **Save**: conversation → markdown, browser download (native save dialog in the desktop app).
+5. **Load and replay**: file picker; loading restores the instructions and queues the questions. **Next question** sends one; **Play all** sends them in turn, waiting until the turn is finished (all action tools approved or refused, final answer received). Stops on refusal, error, or **Stop**. Counter "n / total".
+6. **APIs other plugins may use**: `ai.getConversation(panelId)`, `ai.ask(panelId, text): Promise<{ ok, refused? }>`, `ai.loadScript(panelId, markdown)`.
+
+## Plugin work (here, after the framework sync)
+- `plugins/ai-assistant/src/index.tsx`: pass `instructions: true, scripts: true`; update `src/ai.ts` with the new API shape; system prompt says project instructions override generic guidelines when they conflict.
+- Test: replaying the 5 questions of the example only needs the framework; on our side, one test that the system prompt mentions project instructions.
 
 ## Out of scope
-Saving instructions in the dataset (later), editing scripts in the app.
+Saving instructions in the dataset (later, via `ai/instructions.changed`), editing scripts in the app.
