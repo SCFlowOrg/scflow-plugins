@@ -15,6 +15,7 @@ let disposeGraph: (() => void) | undefined;
 
 const AI_GUIDELINES = [
   "An actor always has a type (actor_type); by default its display_name is the display_name of its type. Create the actor_type first when it does not exist.",
+  "The scope of an actor is NOT filled automatically by a script. When you create an actor and the user gave no scope, read its actor_type's default_scope (describe_dataset or a query) and, if it is set, put scope: <that scope id> explicitly in the actor's create input. Only tell the user an actor is in a scope when the script sets it.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
   "When the user asks for flows between actors without a domain, create one flow per domain their types have in common.",
   "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new actors and flows are added to the graph automatically, so never create graph_node or graph_edge yourself unless the user asks for a specific layout.",
