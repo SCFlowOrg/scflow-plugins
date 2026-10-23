@@ -183,6 +183,8 @@ const plugin: PluginDefinition = {
       toolNames: TOOLS,
       instructions: true,
       scripts: true,
+      // Conversations about a live document must not survive a reload.
+      persist: false,
     });
 
     ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
