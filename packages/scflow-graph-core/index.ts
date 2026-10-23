@@ -4,7 +4,7 @@
  * `@scfloworg/scflow-core`, whose schemas these reference.
  */
 import type { MclAccess } from "@scfloworg/core";
-import { createFlowsBetween, getCommonFlowDomains } from "@scfloworg/scflow-core";
+import { createActor, createFlowsBetween, getCommonFlowDomains } from "@scfloworg/scflow-core";
 import schemasYaml from "./schemas.yaml";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
@@ -276,8 +276,9 @@ export async function createActorsFromTypes(
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
     if (!type) continue;
     const name = type.display_name && typeof type.display_name === "object" ? { ...(type.display_name as Row) } : { en: "Actor" };
-    const [actor] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: name, type: typeId } });
-    actorIds.push(String(actor!.id));
+    // scflow-core applies the type's default_scope.
+    const actor = await createActor(mcl, locator, { display_name: name as Record<string, string>, type: typeId });
+    actorIds.push(String(actor.id));
   }
   await placeActors(mcl, locator, graphId, actorIds, position, laneId);
   return actorIds;
