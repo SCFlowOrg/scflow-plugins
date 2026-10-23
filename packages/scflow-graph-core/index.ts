@@ -476,36 +476,53 @@ export async function snapshotModel(mcl: MclAccess, locator: string): Promise<Mo
 
 /**
  * Shows in a graph what was created since `before`: one node per new actor
- * (on a grid right of the existing nodes) and one edge per new flow whose
- * two actors have a node in that graph.
+ * and one edge per new flow whose two actors have a node in that graph.
+ * New nodes form one column right of the existing nodes: an actor whose scope
+ * has a lane goes into that lane (stacked from its top, the lane grows to fit),
+ * the others are stacked under the lanes.
  */
 export async function addCreatedToGraph(
   mcl: MclAccess,
   locator: string,
   graphId: string,
   before: ModelSnapshot,
-  grid = { columns: 4, cell: 140 },
+  grid = { cell: 120, padding: 50 },
 ): Promise<{ nodes: string[]; edges: string[] }> {
   const actors = (await run(mcl, locator, { kind: "query", schema: "actor" })).filter((a) => !before.actors.has(String(a.id)));
   const flows = (await run(mcl, locator, { kind: "query", schema: "flow" })).filter((f) => !before.flows.has(String(f.id)));
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
+  const lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const fresh = actors.filter((a) => !placed.has(String(a.id)));
-  const originX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x) || 0)) + grid.cell : 0;
-  const originY = nodes.length ? Math.min(...nodes.map((n) => Number(n.y) || 0)) : 0;
-  const createdNodes = fresh.length
-    ? await run(mcl, locator, {
-        kind: "create",
-        schema: "graph_node",
-        input: fresh.map((a, i) => ({
-          graph: graphId,
-          kind: "actor",
-          actor: String(a.id),
-          x: originX + (i % grid.columns) * grid.cell,
-          y: originY + Math.floor(i / grid.columns) * grid.cell,
-        })),
-      })
-    : [];
+  const minLaneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
+  const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x) || 0)) + grid.cell : minLaneX + grid.padding * 2;
+  const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), l]));
+  const bottom = lanes.length ? Math.max(...lanes.map((l) => (Number(l.y) || 0) + (Number(l.height) || 0))) : null;
+  let freeY = bottom !== null ? bottom + grid.padding : nodes.length ? Math.min(...nodes.map((n) => Number(n.y) || 0)) : 0;
+  const countIn = new Map<string, number>();
+  const inputs = fresh.map((a) => {
+    const lane = laneOfScope.get(refId(a.scope));
+    if (!lane) {
+      const y = freeY;
+      freeY += grid.cell;
+      return { graph: graphId, kind: "actor", actor: String(a.id), x: columnX, y };
+    }
+    const laneId = String(lane.id);
+    const i = countIn.get(laneId) ?? 0;
+    countIn.set(laneId, i + 1);
+    return { graph: graphId, kind: "actor", actor: String(a.id), x: columnX, y: (Number(lane.y) || 0) + grid.padding + i * grid.cell, lane: laneId };
+  });
+  const createdNodes = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph_node", input: inputs }) : [];
+  for (const lane of lanes) {
+    const count = countIn.get(String(lane.id));
+    if (!count) continue;
+    const needH = grid.padding * 2 + (count - 1) * grid.cell;
+    const needW = columnX - (Number(lane.x) || 0) + grid.padding * 2;
+    const input: Row = {};
+    if ((Number(lane.height) || 0) < needH) input.height = needH;
+    if ((Number(lane.width) || 0) < needW) input.width = needW;
+    if (Object.keys(input).length) await run(mcl, locator, { kind: "update", schema: "graph_lane", filters: { id: String(lane.id) }, input });
+  }
   const nodeOf = new Map<string, string>();
   for (const n of [...nodes, ...createdNodes]) if (n.kind === "actor" && refId(n.actor)) nodeOf.set(refId(n.actor)!, String(n.id));
   const edged = new Set((await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } })).map((e) => refId(e.flow)));
