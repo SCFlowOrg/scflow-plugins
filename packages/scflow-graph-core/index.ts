@@ -475,6 +475,25 @@ export async function snapshotModel(mcl: MclAccess, locator: string): Promise<Mo
 }
 
 /**
+ * Actors created since `before` without a scope get the default_scope of their
+ * type (what scflow-core's createActor does), so script-created actors follow
+ * the same rule. Returns the ids of the updated actors.
+ */
+export async function applyDefaultScopes(mcl: MclAccess, locator: string, before: ModelSnapshot): Promise<string[]> {
+  const fresh = (await run(mcl, locator, { kind: "query", schema: "actor" })).filter((a) => !before.actors.has(String(a.id)) && !refId(a.scope));
+  if (!fresh.length) return [];
+  const types = new Map((await run(mcl, locator, { kind: "query", schema: "actor_type" })).map((t) => [String(t.id), refId(t.default_scope)]));
+  const updated: string[] = [];
+  for (const a of fresh) {
+    const scope = types.get(refId(a.type) ?? "");
+    if (!scope) continue;
+    await run(mcl, locator, { kind: "update", schema: "actor", filters: { id: String(a.id) }, input: { scope } });
+    updated.push(String(a.id));
+  }
+  return updated;
+}
+
+/**
  * Shows in a graph what was created since `before`: one node per new actor
  * and one edge per new flow whose two actors have a node in that graph.
  * New nodes form one column right of the existing nodes: an actor whose scope

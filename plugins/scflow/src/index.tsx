@@ -7,7 +7,7 @@
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { addCreatedToGraph, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
+import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
 import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
@@ -59,6 +59,7 @@ const plugin: PluginDefinition = {
         docTypeId: DOC_TYPE,
         before: (locator: string) => snapshotModel(core.mcl, locator),
         after: async (locator: string, _docId: string, before: ModelSnapshot) => {
+          await applyDefaultScopes(core.mcl, locator, before);
           const graphId = await findGraph(core.mcl, locator);
           if (graphId) await addCreatedToGraph(core.mcl, locator, graphId, before);
         },
