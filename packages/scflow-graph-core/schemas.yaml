@@ -29,6 +29,10 @@ scalar_types:
     extends: string
     enum: [inside, above, below]
 
+  - name: graph_edge_routing
+    extends: string
+    enum: [taxi, straight]
+
 schemas:
   - name: flow_graph
     description: A graph view of the flow network, e.g. physical or information flows
@@ -128,16 +132,13 @@ schemas:
         type: flow
         inverse_name: graph_edges
         inverse_is_array: true
-
-  - name: graph_flow_style
-    description: Layout constraints shared by every graph edge showing one flow
-    properties:
-      - name: flow
-        type: flow
-        extension: true
+      # Per graph: the same flow can sit at different depths in different graphs.
       - name: layout_depth
         type: integer
         default_value: 1
+      - name: routing
+        type: graph_edge_routing
+        default_value: taxi
 
   # Shared look of the nodes of every actor of one actor type. One style per
   # type; core creates and owns the extension alongside each actor_type.

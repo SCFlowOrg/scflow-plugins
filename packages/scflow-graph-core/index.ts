@@ -138,6 +138,7 @@ export interface GraphEdgeView {
   target: string;
   kind: "flow" | "containment";
   flowId?: string;
+  routing: "taxi" | "straight";
   label: string;
   depth: number;
 }
@@ -190,7 +191,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
       flowId,
       label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : "",
-      depth: typeof flow?.layout_depth === "number" ? flow.layout_depth : 1,
+      depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
+      routing: e.routing === "straight" ? "straight" : "taxi",
     };
   });
 }

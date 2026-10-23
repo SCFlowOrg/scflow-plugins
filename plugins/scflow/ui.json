@@ -94,7 +94,6 @@
       "scope.color": "Color",
       "scope.group": "Group",
       "graph.orientation": "Toggle flow direction",
-      "flow.layout_depth": "Layout depth",
       "item_at_actor.item": "Item",
       "actor.held_items": "Held items",
       "item_at_actor.empty": "No row.",
@@ -107,7 +106,13 @@
       "transformation.empty": "No row.",
       "actor.tags": "Tags",
       "flow.tags": "Tags",
-      "item.tags": "Tags"
+      "item.tags": "Tags",
+      "graph_edge.properties": "Graph edge",
+      "graph_edge.propertiesMany": "Graph edges",
+      "graph_edge.routing": "Line",
+      "graph_edge.layout_depth": "Layout depth",
+      "graph_edge_routing.taxi": "Taxi",
+      "graph_edge_routing.straight": "Straight"
     },
     "fr": {
       "name": "SCFLOW",
@@ -202,7 +207,6 @@
       "scope.color": "Color",
       "scope.group": "Group",
       "graph.orientation": "Inverser le sens du flot",
-      "flow.layout_depth": "Profondeur de disposition",
       "item_at_actor.item": "Item",
       "actor.held_items": "Held items",
       "item_at_actor.empty": "Aucune ligne.",
@@ -215,7 +219,13 @@
       "transformation.empty": "Aucune ligne.",
       "actor.tags": "Tags",
       "flow.tags": "Tags",
-      "item.tags": "Tags"
+      "item.tags": "Tags",
+      "graph_edge.properties": "Arête du graphe",
+      "graph_edge.propertiesMany": "Arêtes du graphe",
+      "graph_edge.routing": "Tracé",
+      "graph_edge.layout_depth": "Profondeur de layout",
+      "graph_edge_routing.taxi": "Taxi",
+      "graph_edge_routing.straight": "Droit"
     }
   },
   "views": [
@@ -1293,12 +1303,6 @@
           "readonly": true
         },
         {
-          "key": "layout_depth",
-          "type": "number",
-          "label": "flow.layout_depth",
-          "order": 50
-        },
-        {
           "key": "tags",
           "type": "core-plugin:tag_set",
           "label": "flow.tags",
@@ -1443,6 +1447,44 @@
           "type": "text",
           "label": "scope.group",
           "order": 40
+        }
+      ]
+    },
+    {
+      "id": "graph_edge",
+      "generated": false,
+      "selection": "core-plugin:graph_edge",
+      "title": "graph_edge.properties",
+      "titleMany": "graph_edge.propertiesMany",
+      "order": 25,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "routing",
+          "type": "enum",
+          "label": "graph_edge.routing",
+          "order": 10,
+          "config": {
+            "options": [
+              {
+                "value": "taxi",
+                "label": "graph_edge_routing.taxi"
+              },
+              {
+                "value": "straight",
+                "label": "graph_edge_routing.straight"
+              }
+            ]
+          }
+        },
+        {
+          "key": "layout_depth",
+          "type": "number",
+          "label": "graph_edge.layout_depth",
+          "order": 20
         }
       ]
     }
