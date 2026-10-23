@@ -8,6 +8,7 @@ import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
+export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
 export const ACTOR_SELECTION = "core-plugin:actor";
 
 export const ACTOR_KIND = "scflow/actor";
@@ -139,6 +140,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
         get: (context: unknown) => {
           const selection = ctx.selection.get(context as never);
           if (!selection) return [];
+          if (selection.kind === GRAPH_EDGE_SELECTION) return selection.ids;
           if (selection.kind === EDGE_SELECTION) {
             const docId = docOf(context as Record<string, unknown>);
             const flows = new Set(selection.ids);
@@ -219,6 +221,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             target: e.target,
             kind: e.kind,
             label: e.label || undefined,
+            routing: e.routing,
             payload: { flowId: e.flowId },
           }));
         },
@@ -370,8 +373,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const docId = docOf(payload);
     const ids = payload?.edgeIds ?? (payload?.edgeId ? [payload.edgeId] : []);
     const selected = new Set(ids);
-    const flowIds = [...new Set((docId ? edgeCache.get(docId) ?? [] : []).filter((edge) => selected.has(edge.id)).flatMap((edge) => edge.flowId ? [edge.flowId] : []))];
-    ctx.selection.set(payload as never, docId && flowIds.length ? { kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "flow" } } : null);
+    const edges = (docId ? edgeCache.get(docId) ?? [] : []).filter((edge) => selected.has(edge.id));
+    const flowIds = [...new Set(edges.flatMap((edge) => edge.flowId ? [edge.flowId] : []))];
+    if (!docId || !edges.length) return ctx.selection.set(payload as never, null);
+    // Compound selection: the flow (shared) first, then the graph edge (per graph: depth, routing).
+    const entries = [
+      ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "flow" } }] : []),
+      { kind: GRAPH_EDGE_SELECTION, ids: edges.map((e) => e.id), context: { docId, schema: "graph_edge" } },
+    ];
+    ctx.selection.set(payload as never, entries);
   });
 
   ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload }) => {
