@@ -11,6 +11,9 @@ scalar_types:
     extends: string
     enum: [consumed, produced]
 
+  - name: tag
+    extends: string
+
 schemas:
   - name: actor_type
     description: A type of actor, with the flow domains it belongs to
@@ -61,6 +64,9 @@ schemas:
         type: scope
         inverse_name: actors
         inverse_is_array: true
+      - name: tags
+        type: tag
+        is_array: true
 
   - name: flow
     description: A connection moving items from a source actor to a destination actor
@@ -82,6 +88,9 @@ schemas:
         mandatory: true
         inverse_name: incoming_flows
         inverse_is_array: true
+      - name: tags
+        type: tag
+        is_array: true
 
   - name: item
     description: A family of things the network moves and holds
@@ -98,6 +107,9 @@ schemas:
         constant: true
         inverse_name: items
         inverse_is_array: true
+      - name: tags
+        type: tag
+        is_array: true
 
   - name: item_at_actor
     description: An item held at an actor

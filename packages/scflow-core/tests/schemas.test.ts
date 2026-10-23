@@ -8,7 +8,7 @@ async function setup() {
 
 describe("SCFLOW schemas", () => {
   it("exports the scalar types and the schemas of the model", () => {
-    expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual(["flow_domain", "transformation_role"]);
+    expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual(["flow_domain", "transformation_role", "tag"]);
     expect(SCHEMAS.schemas.map((s) => s.name)).toEqual([
       "actor_type",
       "item_type",
@@ -361,5 +361,82 @@ describe("SCFLOW schemas", () => {
       input: { display_name: { en: "A" }, type: actorType.after[0].id, scope: scope.after[0].id },
     });
     expect(after[0].scope).toBe(scope.after[0].id);
+  });
+
+  it("declares tags as an array of tag on actor, flow and item", () => {
+    const tag = SCHEMAS.scalar_types.find((t) => t.name === "tag") as { extends: string };
+    expect(tag.extends).toBe("string");
+    for (const name of ["actor", "flow", "item"]) {
+      const schema = SCHEMAS.schemas.find((s) => s.name === name) as {
+        properties: { name: string; type: string; is_array?: boolean; min_length?: number }[];
+      };
+      const tags = schema.properties.find((p) => p.name === "tags");
+      expect(tags).toMatchObject({ type: "tag", is_array: true });
+      expect(tags?.min_length).toBeUndefined();
+    }
+  });
+
+  it("holds tags on an actor, a flow and an item, none by default", async () => {
+    const { mcl, locator } = await setup();
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Site" }, domains: ["physical"] },
+    });
+    const itemType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_type",
+      input: { display_name: { en: "Pallet" }, domain: "physical" },
+    });
+    const bare = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "Bare" }, type: actorType.after[0].id },
+    });
+    expect(bare.after[0].tags).toEqual([]);
+
+    const tagged = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "Tagged" }, type: actorType.after[0].id, tags: ["north", "key account"] },
+    });
+    expect(tagged.after[0].tags).toEqual(["north", "key account"]);
+
+    const flow = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { domain: "physical", source: bare.after[0].id, destination: tagged.after[0].id, tags: ["express"] },
+    });
+    expect(flow.after[0].tags).toEqual(["express"]);
+
+    const item = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item",
+      input: { display_name: { en: "Pallet" }, type: itemType.after[0].id, tags: ["fragile"] },
+    });
+    expect(item.after[0].tags).toEqual(["fragile"]);
+
+    const cleared = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "actor",
+      filters: { id: tagged.after[0].id },
+      input: { tags: [] },
+    });
+    expect(cleared.after[0].tags).toEqual([]);
+  });
+
+  it("does not reject a duplicate tag: the UI handles duplicates", async () => {
+    const { mcl, locator } = await setup();
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Site" }, domains: ["physical"] },
+    });
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "A" }, type: actorType.after[0].id, tags: ["x", "x"] },
+    });
+    expect(after[0].tags).toEqual(["x", "x"]);
   });
 });

@@ -17,6 +17,10 @@ export const SCALAR_TYPES = [
             "consumed",
             "produced"
         ]
+    },
+    {
+        "name": "tag",
+        "extends": "string"
     }
 ];
 export const SCHEMA_LIST = [
@@ -95,6 +99,11 @@ export const SCHEMA_LIST = [
                 "type": "scope",
                 "inverse_name": "actors",
                 "inverse_is_array": true
+            },
+            {
+                "name": "tags",
+                "type": "tag",
+                "is_array": true
             }
         ]
     },
@@ -126,6 +135,11 @@ export const SCHEMA_LIST = [
                 "mandatory": true,
                 "inverse_name": "incoming_flows",
                 "inverse_is_array": true
+            },
+            {
+                "name": "tags",
+                "type": "tag",
+                "is_array": true
             }
         ]
     },
@@ -150,6 +164,11 @@ export const SCHEMA_LIST = [
                 "constant": true,
                 "inverse_name": "items",
                 "inverse_is_array": true
+            },
+            {
+                "name": "tags",
+                "type": "tag",
+                "is_array": true
             }
         ]
     },
