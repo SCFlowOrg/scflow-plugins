@@ -4,7 +4,8 @@
 #
 # Steps:
 #   1. pull scflow-plugin (this repo) from GitHub
-#   2. pull scflow-app-framework and export the studio shell + contracts (bun)
+#   2. pull scflow-app-framework, export the studio shell + contracts (bun),
+#      then commit and push the regenerated plugin-studio files (docs, ...)
 #   3. build core (npm — its packages are built with npm, not bun)
 #   4. run `bun run sync:packages` here to copy packages + harness
 #   5. check plugins against the exported contracts, then commit and push
@@ -46,10 +47,23 @@ fi
 step "1/5 pull scflow-plugin"
 git -C "$ROOT" pull --ff-only
 
-# 2. Export the studio template before copying its shell and contracts
-step "2/5 pull + studio:export scflow-app-framework"
-git -C "$PARENT/scflow-app-framework" pull --ff-only
-( cd "$PARENT/scflow-app-framework" && bun install && bun run studio:export )
+# 2. Export the studio template before copying its shell and contracts,
+#    then commit + push what the export regenerated (plugin-studio docs, ...)
+step "2/5 pull + studio:export + commit scflow-app-framework"
+FRAMEWORK="$PARENT/scflow-app-framework"
+git -C "$FRAMEWORK" pull --ff-only
+( cd "$FRAMEWORK" && bun install && bun run studio:export )
+git -C "$FRAMEWORK" add -A
+if git -C "$FRAMEWORK" diff --cached --quiet; then
+  echo "scflow-app-framework: nothing to commit after export"
+else
+  git -C "$FRAMEWORK" commit -m "chore: update plugin-studio export and docs"
+  if [[ $PUSH -eq 1 ]]; then
+    git -C "$FRAMEWORK" push
+  else
+    echo "scflow-app-framework committed locally (--no-push)"
+  fi
+fi
 
 # 3. Build core (npm)
 step "3/5 build core (npm)"
