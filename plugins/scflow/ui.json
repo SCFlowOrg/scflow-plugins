@@ -623,13 +623,6 @@
             "order": 20
           },
           {
-            "key": "layout_depth",
-            "type": "number",
-            "title": "flow.layout_depth",
-            "editable": true,
-            "order": 50
-          },
-          {
             "key": "tags",
             "type": "core-plugin:tag_set",
             "config": {
