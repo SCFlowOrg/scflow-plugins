@@ -1547,6 +1547,105 @@ export interface DocumentsApi {
 	/** The document of a view context (`params.docId`), else the active one. */
 	docIdOf(context?: Record<string, unknown> | undefined): string | null;
 }
+/** Portable conversation scripts: recorded answers are never replayed. */
+export interface ScriptTurn {
+	question: string;
+	answer: string;
+}
+export interface ConversationScript {
+	title: string;
+	instructions: string;
+	turns: ScriptTurn[];
+}
+export interface ParsedScript {
+	title: string;
+	instructions: string;
+	questions: string[];
+}
+declare function formatScript(script: ConversationScript): string;
+declare function parseScript(markdown: string): ParsedScript;
+/**
+ * AI assistant — the framework's LLM entry point.
+ *
+ * It owns the connection settings, the conversation engine, the sessions and a
+ * tool registry (MCP-style) other plugins fill in. It contributes NO panel of
+ * its own: a plugin that wants an assistant calls `createAssistant()` and the
+ * shell renders the reusable conversation component in that plugin's panel.
+ * Read tools run right away; action tools wait for the user's approval.
+ *
+ * Flow, as everywhere else: UI -> event -> handler -> store -> UI refresh.
+ */
+/** A tool the model may call, declared by any plugin. */
+export interface AiTool {
+	name: string;
+	description: string;
+	/** JSON schema of the arguments. */
+	parameters: Record<string, unknown>;
+	/** `read` runs immediately; `action` needs the user's approval. */
+	kind: "read" | "action";
+	/** Optional human-friendly formatting of the arguments for the approval card. */
+	formatSummary?: (args: Record<string, unknown>) => string;
+	execute: (args: Record<string, unknown>) => unknown | Promise<unknown>;
+}
+/** What a plugin asks for when it creates its own assistant. */
+export interface AssistantOptions {
+	/** Unique within the calling plugin, e.g. "help". */
+	assistantId: string;
+	/** i18n key of the panel title (the calling plugin's own catalog). */
+	title: string;
+	/** Name of a shared icon, e.g. "sparkles". */
+	icon?: string;
+	/** Defaults to the left sidebar. */
+	surface?: Surface;
+	order?: number;
+	/** Instructions for this assistant; falls back to the AI settings. */
+	systemPrompt?: string;
+	/** Only these tools are offered to the model; omit for all of them. */
+	toolNames?: string[];
+	/** Opt-in panel controls, disabled by default. */
+	instructions?: boolean;
+	scripts?: boolean;
+}
+export interface Assistant {
+	/** Reusable conversation component, already bound to this assistant. */
+	Conversation: ComponentType;
+	/** Contribution id of the panel, e.g. "ai-help:help". */
+	panelId: string;
+	dispose(): void;
+}
+export interface AiApi {
+	/** Register tools from code. */
+	registerTools(pluginId: string, tools: AiTool[]): () => void;
+	/**
+	 * Register the `tools` declared in a plugin manifest, binding each `handler`
+	 * name to a function — the declarative half lives in `ui.json`.
+	 */
+	registerManifestTools(pluginId: string, manifest: unknown, handlers: Record<string, AiTool["execute"]>): () => void;
+	/** Everything currently registered, for inspection. */
+	listTools(): Array<Omit<AiTool, "execute">>;
+	/**
+	 * Create an assistant owned by the calling plugin: its panel, its toolbar
+	 * commands and its conversations. Pass the caller's own `ctx` so the panel
+	 * disappears when that plugin is disabled.
+	 */
+	createAssistant(ctx: PluginContext, options: AssistantOptions): Assistant;
+	/**
+	 * Create every assistant declared under `assistants` in a plugin's `ui.json`,
+	 * including its `actions` (panel buttons that send a prompt). Other commands
+	 * go in the panel toolbar with a normal placement: `"toolbar": "panel:<id>"`.
+	 */
+	registerManifestAssistants(ctx: PluginContext, manifest: unknown): Assistant[];
+	/** Open an assistant (`"<pluginId>:<id>"`) and send it a message. */
+	ask(assistantId: string, text: string): void;
+	getInstructions(panelId: string): string;
+	setInstructions(panelId: string, text: string): void;
+	formatScript: typeof formatScript;
+	parseScript: typeof parseScript;
+	/** Export the active conversation, omitting tool records. */
+	exportScript(panelId: string): string;
+	/** Load questions into a new session without executing them; use script next/all events to run. */
+	replayScript(panelId: string, markdown: string): void;
+}
 /**
  * Typed registry of plugin APIs: `ctx.useApi(id)` returns `PluginApis[id]`.
  * A plugin publishing an API adds itself by module augmentation:
@@ -1557,6 +1656,7 @@ export interface DocumentsApi {
  */
 export interface PluginApis {
 	documents: DocumentsApi;
+	ai: AiApi;
 }
 /** Components the shell supplies to the kernel (they live in the chrome). */
 export interface ShellUi {
