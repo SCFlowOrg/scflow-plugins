@@ -1551,6 +1551,8 @@ may call `ai.ask("<pluginId>:help", text)` to send a computed prompt.
 
 Both `createAssistant(ctx, options)` and each `assistants` entry accept
 `instructions?: boolean` and `scripts?: boolean`, defaulting to `false`.
+
+`persist?: boolean` (default `true`): set `false` for assistants about live documents; their conversations stay in memory and start empty on each app run.
 Only opted-in assistants receive the corresponding header controls. `ai-help`
 does not opt in and keeps its existing toolbar.
 

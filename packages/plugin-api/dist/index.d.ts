@@ -1605,6 +1605,8 @@ export interface AssistantOptions {
 	/** Opt-in panel controls, disabled by default. */
 	instructions?: boolean;
 	scripts?: boolean;
+	/** Keep conversations across app runs (default true); false = session-only. */
+	persist?: boolean;
 }
 export interface Assistant {
 	/** Reusable conversation component, already bound to this assistant. */
@@ -1911,8 +1913,10 @@ export interface PluginContext {
 	 */
 	registerValueType<V, C>(type: Omit<ValueTypeDefinition<V, C>, "pluginId">): () => void;
 	/** This plugin's own persisted state + model data. */
+	/** `serialize` filters what is saved, e.g. to keep some entries session-only. */
 	slice<T extends object>(initial: T, options?: {
 		persist?: boolean;
+		serialize?: (state: T) => object;
 	}): SliceHandle<T>;
 	/**
 	 * Declare this plugin's settings. The shell builds the form in the settings
