@@ -18,5 +18,6 @@
 - [x] Use Notes-style color, icon, and shape value editors for actor-type appearance — browser verified creation/readback and type-to-graph drop with color, truck icon, ellipse shape and label above
 - [ ] Fix edits of missing extension defaults in restored files; cover table and property edit paths with a legacy-file regression
 
+- [ ] Clear AI conversations on app reload — waiting for a supported per-assistant history persistence option in scflow-app-framework; current AssistantOptions/AiApi expose no persistence control.
 - [ ] AI assistant: verify a real conversation once the AI Support settings (model connection) are filled in
 - [x] Scopes as graph lanes: graph_lane_style extension on scope (color, group), one lane per scope (auto-created/pruned), lane move/resize/group events persisted, nodes join the lane of their actor's scope — 13 graph tests pass; browser verification pending
