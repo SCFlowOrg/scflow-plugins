@@ -104,7 +104,10 @@
       "transformation.display_name": "Display name",
       "transformation.description": "Description",
       "actor.transformations": "Transformations",
-      "transformation.empty": "No row."
+      "transformation.empty": "No row.",
+      "actor.tags": "Tags",
+      "flow.tags": "Tags",
+      "item.tags": "Tags"
     },
     "fr": {
       "name": "SCFLOW",
@@ -209,7 +212,10 @@
       "transformation.display_name": "Display name",
       "transformation.description": "Description",
       "actor.transformations": "Transformations",
-      "transformation.empty": "Aucune ligne."
+      "transformation.empty": "Aucune ligne.",
+      "actor.tags": "Tags",
+      "flow.tags": "Tags",
+      "item.tags": "Tags"
     }
   },
   "views": [
@@ -500,6 +506,29 @@
             "title": "actor.scope",
             "editable": true,
             "order": 50
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "actor.tags",
+            "editable": true,
+            "order": 50
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -589,6 +618,29 @@
             "title": "flow.layout_depth",
             "editable": true,
             "order": 50
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "flow.tags",
+            "editable": true,
+            "order": 50
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -634,6 +686,29 @@
               "targetSchema": "item_type"
             },
             "title": "item.type",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "item.tags",
             "editable": true,
             "order": 40
           }
@@ -1068,6 +1143,28 @@
           }
         },
         {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "actor.tags",
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
           "key": "held_items",
           "type": "table",
           "label": "actor.held_items",
@@ -1202,6 +1299,28 @@
           "order": 50
         },
         {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "flow.tags",
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
           "key": "carried_items",
           "type": "table",
           "label": "flow.carried_items",
@@ -1265,6 +1384,28 @@
             "targetSchema": "item_type"
           },
           "readonly": true
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "item.tags",
+          "order": 40,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              }
+            ]
+          }
         }
       ]
     },
