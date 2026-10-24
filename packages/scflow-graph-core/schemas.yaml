@@ -180,6 +180,52 @@ schemas:
         type: graph_label_position
         default_value: inside
 
+  # Shared look of the item_at_actor nodes whose item has this item type.
+  - name: graph_item_style
+    description: Shared look of graph item nodes for the items of one item type
+    properties:
+      - name: item_type
+        type: item_type
+        extension: true
+      - name: color
+        type: string
+        default_value: "#64748b"
+      - name: icon
+        type: string
+        default_value: database
+      - name: icon_variant
+        type: graph_icon_variant
+        default_value: outline
+      - name: shape
+        type: graph_node_shape
+        default_value: rectangle
+      - name: label_position
+        type: graph_label_position
+        default_value: inside
+
+  # Shared look of the transformation nodes of one transformation type.
+  - name: graph_transformation_style
+    description: Shared look of graph transformation nodes for one transformation type
+    properties:
+      - name: transformation_type
+        type: transformation_type
+        extension: true
+      - name: color
+        type: string
+        default_value: "#f59e0b"
+      - name: icon
+        type: string
+        default_value: gear
+      - name: icon_variant
+        type: graph_icon_variant
+        default_value: outline
+      - name: shape
+        type: graph_node_shape
+        default_value: ellipse
+      - name: label_position
+        type: graph_label_position
+        default_value: inside
+
   # Shared look of the lanes showing one scope in every graph. One style per
   # scope; core creates and owns the extension alongside each scope.
   - name: graph_lane_style

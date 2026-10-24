@@ -303,14 +303,15 @@ export const DEFAULT_NODE_STYLE: NodeStyle = {
   labelPosition: "inside",
 };
 
-function toStyle(row: Row | undefined): NodeStyle {
-  if (!row) return DEFAULT_NODE_STYLE;
+/** Flat style fields of a type row (actor, item or transformation type), with per-kind defaults. */
+function toStyle(row: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE): NodeStyle {
+  if (!row) return d;
   return {
-    color: (row.color as string) || DEFAULT_NODE_STYLE.color,
-    icon: (row.icon as string) || DEFAULT_NODE_STYLE.icon,
-    iconVariant: (row.icon_variant as NodeStyle["iconVariant"]) || DEFAULT_NODE_STYLE.iconVariant,
-    shape: (row.shape as NodeStyle["shape"]) || DEFAULT_NODE_STYLE.shape,
-    labelPosition: (row.label_position as NodeStyle["labelPosition"]) || DEFAULT_NODE_STYLE.labelPosition,
+    color: (row.color as string) || d.color,
+    icon: (row.icon as string) || d.icon,
+    iconVariant: (row.icon_variant as NodeStyle["iconVariant"]) || d.iconVariant,
+    shape: (row.shape as NodeStyle["shape"]) || d.shape,
+    labelPosition: (row.label_position as NodeStyle["labelPosition"]) || d.labelPosition,
   };
 }
 
@@ -343,19 +344,23 @@ export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "g
  * Item and transformation nodes are hidden when their actor has no root node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
-  const [nodes, actors, types, held, items, transformations] = await Promise.all([
+  const [nodes, actors, types, held, items, transformations, itemTypes, transformationTypes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "actor" }),
     run(mcl, locator, { kind: "query", schema: "actor_type" }),
     run(mcl, locator, { kind: "query", schema: "item_at_actor" }),
     run(mcl, locator, { kind: "query", schema: "item" }),
     run(mcl, locator, { kind: "query", schema: "transformation" }),
+    run(mcl, locator, { kind: "query", schema: "item_type" }),
+    run(mcl, locator, { kind: "query", schema: "transformation_type" }),
   ]);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   const styleByType = new Map(types.map((t) => [String(t.id), t]));
   const heldById = new Map(held.map((h) => [String(h.id), h]));
   const itemById = new Map(items.map((i) => [String(i.id), i]));
   const transformationById = new Map(transformations.map((t) => [String(t.id), t]));
+  const itemTypeById = new Map(itemTypes.map((t) => [String(t.id), t]));
+  const transformationTypeById = new Map(transformationTypes.map((t) => [String(t.id), t]));
   // Core clears optional references when an actor is deleted. Hide these
   // orphan presentation records without writing during a background read,
   // so undo restores the original node and its position in every graph.
@@ -392,12 +397,16 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const owner = refId(content.actor);
     const parentId = owner ? nodeOfActor.get(owner) : undefined;
     if (!owner || !parentId || nested(owner)) continue;
-    const label = kind === "item_at_actor" ? pick(itemById.get(refId(content.item) ?? "")?.display_name, language) : pick(content.display_name, language);
+    const item = kind === "item_at_actor" ? itemById.get(refId(content.item) ?? "") : undefined;
+    const label = item ? pick(item.display_name, language) : kind === "item_at_actor" ? "" : pick(content.display_name, language);
+    const style = kind === "item_at_actor"
+      ? toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE)
+      : toStyle(transformationTypeById.get(refId(content.type) ?? ""), TRANSFORMATION_NODE_STYLE);
     views.push({
       ...base, ownerActorId: owner, parentId, label,
       itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
       transformationId: kind === "transformation" ? String(content.id) : undefined,
-      style: kind === "item_at_actor" ? ITEM_NODE_STYLE : TRANSFORMATION_NODE_STYLE,
+      style,
     });
   }
   return views;
@@ -827,10 +836,10 @@ export async function projectTypePalette(
   language: string,
   grid: { columns: number; cell: number } = { columns: 2, cell: 110 },
 ): Promise<PaletteNodeView[]> {
-  const style = schema === "item_type" ? ITEM_NODE_STYLE : TRANSFORMATION_NODE_STYLE;
+  const defaults = schema === "item_type" ? ITEM_NODE_STYLE : TRANSFORMATION_NODE_STYLE;
   const types = await run(mcl, locator, { kind: "query", schema });
   return types
-    .map((t) => ({ id: String(t.id), label: pick(t.display_name, language) || String(t.id), style }))
+    .map((t) => ({ id: String(t.id), label: pick(t.display_name, language) || String(t.id), style: toStyle(t, defaults) }))
     .sort((a, b) => a.label.localeCompare(b.label, language))
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
