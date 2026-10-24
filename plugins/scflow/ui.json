@@ -125,7 +125,17 @@
       "itemTypePalette.title": "Item types",
       "itemTypePalette.empty": "No item type yet. Create one in the item types table.",
       "transformationTypePalette.title": "Transformation types",
-      "transformationTypePalette.empty": "No transformation type yet. Create one in the transformation types table."
+      "transformationTypePalette.empty": "No transformation type yet. Create one in the transformation types table.",
+      "item_type.color": "Color",
+      "item_type.icon": "Icon",
+      "item_type.icon_variant": "Icon variant",
+      "item_type.shape": "Shape",
+      "item_type.label_position": "Label position",
+      "transformation_type.color": "Color",
+      "transformation_type.icon": "Icon",
+      "transformation_type.icon_variant": "Icon variant",
+      "transformation_type.shape": "Shape",
+      "transformation_type.label_position": "Label position"
     },
     "fr": {
       "name": "SCFLOW",
@@ -251,7 +261,17 @@
       "itemTypePalette.title": "Types d'items",
       "itemTypePalette.empty": "Aucun type d'item. Créez-en un dans la table des types d'items.",
       "transformationTypePalette.title": "Types de transformations",
-      "transformationTypePalette.empty": "Aucun type de transformation. Créez-en un dans la table des types de transformations."
+      "transformationTypePalette.empty": "Aucun type de transformation. Créez-en un dans la table des types de transformations.",
+      "item_type.color": "Color",
+      "item_type.icon": "Icon",
+      "item_type.icon_variant": "Icon variant",
+      "item_type.shape": "Shape",
+      "item_type.label_position": "Label position",
+      "transformation_type.color": "Color",
+      "transformation_type.icon": "Icon",
+      "transformation_type.icon_variant": "Icon variant",
+      "transformation_type.shape": "Shape",
+      "transformation_type.label_position": "Label position"
     }
   },
   "views": [
@@ -484,6 +504,100 @@
                 }
               ]
             }
+          },
+          {
+            "key": "color",
+            "type": "color",
+            "title": "item_type.color",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "icon",
+            "type": "icon",
+            "config": {
+              "allowEmpty": false
+            },
+            "title": "item_type.icon",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "icon_variant",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ]
+            },
+            "title": "item_type.icon_variant",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "shape",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ]
+            },
+            "title": "item_type.shape",
+            "editable": true,
+            "order": 70
+          },
+          {
+            "key": "label_position",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
+                }
+              ]
+            },
+            "title": "item_type.label_position",
+            "editable": true,
+            "order": 80
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -903,6 +1017,100 @@
             "title": "transformation_type.description",
             "editable": true,
             "order": 20
+          },
+          {
+            "key": "color",
+            "type": "color",
+            "title": "transformation_type.color",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "icon",
+            "type": "icon",
+            "config": {
+              "allowEmpty": false
+            },
+            "title": "transformation_type.icon",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "icon_variant",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ]
+            },
+            "title": "transformation_type.icon_variant",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "shape",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ]
+            },
+            "title": "transformation_type.shape",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "label_position",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
+                }
+              ]
+            },
+            "title": "transformation_type.label_position",
+            "editable": true,
+            "order": 70
           }
         ],
         "transfer": {
@@ -1232,6 +1440,95 @@
               {
                 "value": "service",
                 "label": "flow_domain.service"
+              }
+            ]
+          }
+        },
+        {
+          "key": "color",
+          "type": "color",
+          "label": "item_type.color",
+          "order": 40
+        },
+        {
+          "key": "icon",
+          "type": "icon",
+          "label": "item_type.icon",
+          "order": 50,
+          "config": {
+            "allowEmpty": false
+          }
+        },
+        {
+          "key": "icon_variant",
+          "type": "enum",
+          "label": "item_type.icon_variant",
+          "order": 60,
+          "config": {
+            "options": [
+              {
+                "value": "outline",
+                "label": "graph_icon_variant.outline"
+              },
+              {
+                "value": "silhouette",
+                "label": "graph_icon_variant.silhouette"
+              }
+            ]
+          }
+        },
+        {
+          "key": "shape",
+          "type": "enum",
+          "label": "item_type.shape",
+          "order": 70,
+          "config": {
+            "options": [
+              {
+                "value": "none",
+                "label": "graph_node_shape.none"
+              },
+              {
+                "value": "round-rectangle",
+                "label": "graph_node_shape.round-rectangle"
+              },
+              {
+                "value": "rectangle",
+                "label": "graph_node_shape.rectangle"
+              },
+              {
+                "value": "ellipse",
+                "label": "graph_node_shape.ellipse"
+              },
+              {
+                "value": "diamond",
+                "label": "graph_node_shape.diamond"
+              },
+              {
+                "value": "hexagon",
+                "label": "graph_node_shape.hexagon"
+              }
+            ]
+          }
+        },
+        {
+          "key": "label_position",
+          "type": "enum",
+          "label": "item_type.label_position",
+          "order": 80,
+          "config": {
+            "options": [
+              {
+                "value": "inside",
+                "label": "graph_label_position.inside"
+              },
+              {
+                "value": "above",
+                "label": "graph_label_position.above"
+              },
+              {
+                "value": "below",
+                "label": "graph_label_position.below"
               }
             ]
           }
@@ -1659,6 +1956,95 @@
           "type": "core-plugin:localized_markdown",
           "label": "transformation_type.description",
           "order": 20
+        },
+        {
+          "key": "color",
+          "type": "color",
+          "label": "transformation_type.color",
+          "order": 30
+        },
+        {
+          "key": "icon",
+          "type": "icon",
+          "label": "transformation_type.icon",
+          "order": 40,
+          "config": {
+            "allowEmpty": false
+          }
+        },
+        {
+          "key": "icon_variant",
+          "type": "enum",
+          "label": "transformation_type.icon_variant",
+          "order": 50,
+          "config": {
+            "options": [
+              {
+                "value": "outline",
+                "label": "graph_icon_variant.outline"
+              },
+              {
+                "value": "silhouette",
+                "label": "graph_icon_variant.silhouette"
+              }
+            ]
+          }
+        },
+        {
+          "key": "shape",
+          "type": "enum",
+          "label": "transformation_type.shape",
+          "order": 60,
+          "config": {
+            "options": [
+              {
+                "value": "none",
+                "label": "graph_node_shape.none"
+              },
+              {
+                "value": "round-rectangle",
+                "label": "graph_node_shape.round-rectangle"
+              },
+              {
+                "value": "rectangle",
+                "label": "graph_node_shape.rectangle"
+              },
+              {
+                "value": "ellipse",
+                "label": "graph_node_shape.ellipse"
+              },
+              {
+                "value": "diamond",
+                "label": "graph_node_shape.diamond"
+              },
+              {
+                "value": "hexagon",
+                "label": "graph_node_shape.hexagon"
+              }
+            ]
+          }
+        },
+        {
+          "key": "label_position",
+          "type": "enum",
+          "label": "transformation_type.label_position",
+          "order": 70,
+          "config": {
+            "options": [
+              {
+                "value": "inside",
+                "label": "graph_label_position.inside"
+              },
+              {
+                "value": "above",
+                "label": "graph_label_position.above"
+              },
+              {
+                "value": "below",
+                "label": "graph_label_position.below"
+              }
+            ]
+          }
         }
       ]
     }
