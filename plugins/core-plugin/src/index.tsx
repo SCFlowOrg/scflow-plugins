@@ -113,6 +113,26 @@ const plugin: PluginDefinition = {
       locatorOf: runtime.locatorOf,
       isOpen: runtime.isOpen,
       onChange: runtime.onChange,
+      registerModelActions(actions) {
+        runtime.registerModelActions(actions);
+        // Bridge each model action to the framework registry so UIs and the AI can run it.
+        // The framework owns the transaction; runModelAction joins it.
+        for (const action of actions) {
+          ctx.actions.register({
+            id: action.id,
+            title: action.title,
+            description: action.description,
+            parameters: action.parameters as never,
+            run: (params, context) => {
+              const docId = context.docId;
+              if (!docId) throw new Error(`Action ${action.id} needs an open document`);
+              return runtime.runModelAction(docId, action.id, params ?? {});
+            },
+          });
+        }
+      },
+      getModelActions: () => runtime.getModelActions(),
+      runModelAction: (docId, actionId, params) => runtime.runModelAction(docId, actionId, params),
       async registerSchemas(pluginId, schemas) {
         await runtime.registerSchemas(pluginId, schemas);
         properties.trackSchemas(pluginId, schemas as unknown as SchemaInput);
