@@ -1,4 +1,4 @@
-- [ ] Connect synced palette selection scopes and verify type creation/editing without a graph.
+- [x] Connect synced palette selection scopes — browser verified creation, renaming and selection of actor, item and transformation types with no work-area view open; 8 regression tests pass.
 - [x] Fix graph properties after dragging an actor type from its table into a loaded graph — target tab activation; browser verified existing and newly created actors.
 - [x] Remove deleted actors' nodes and connected edges from graph projections; verify undo — read-only filtering, browser deletion/undo verified; 81 tests pass.
 - [x] Replace SCFLOW Dagre layout with integrated flow-layout, add a persisted orientation toggle, and expose edge depth in flow properties — browser verified left-to-right/right-to-left placement and right-panel depth edit with table readback; 20 regression tests pass
