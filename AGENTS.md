@@ -75,4 +75,3 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Background MCL reads (caches, panels, editors) can be refused while a shell transaction is prepared: retry them shortly, never cache the failure as "missing".
 - Mandatory relations enforce delete order: deleting a referenced entity is refused (an actor with flows — flow source/destination mandatory); delete the flows first. Tests encode this.
 
-- Subdirectories may have their own `AGENTS.md` (e.g. `packages/scflow-graph-core/`); read it before changing files there.
