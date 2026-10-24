@@ -1,19 +1,25 @@
 /** SCFLOW model actions as registered on core-plugin (kernel-free, unit-testable). */
 import type { ScflowAction } from "@scfloworg/scflow-core";
-import { addCreatedToGraph, findGraph, snapshotModel } from "scflow-graph-core";
+import { addCreatedToGraph, ensureGraph, findGraph, snapshotModel } from "scflow-graph-core";
 
 /**
  * Wrap the model actions so actors and flows they create also land in the
- * document's graph, inside the same transaction (one undo step).
+ * document's graph, inside the same transaction (one undo step). A document
+ * without a graph yet (a new document) gets one as soon as something is created.
  */
-export function withGraphFollowUp(actions: readonly ScflowAction[]): ScflowAction[] {
+export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = "Graph"): ScflowAction[] {
   return actions.map((action) => ({
     ...action,
     async execute(mcl, locator, params) {
       const before = await snapshotModel(mcl, locator);
       const result = await action.execute(mcl, locator, params);
-      const graphId = await findGraph(mcl, locator);
-      if (graphId) await addCreatedToGraph(mcl, locator, graphId, before);
+      const after = await snapshotModel(mcl, locator);
+      const created =
+        [...after.actors].some((id) => !before.actors.has(id)) || [...after.flows].some((id) => !before.flows.has(id));
+      if (created) {
+        const graphId = (await findGraph(mcl, locator)) ?? (await ensureGraph(mcl, locator, graphName));
+        await addCreatedToGraph(mcl, locator, graphId, before);
+      }
       return result;
     },
   }));
