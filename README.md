@@ -9,7 +9,6 @@ packages/plugin-api/   the public type declarations (do not edit)
 plugins/_runtime/      React bridge used by plugin bundles (do not edit)
 tools/                 plugin builder + studio dev server (do not edit)
 docs/plugins.md        the plugin reference
-plugins/demo/          a sample plugin: copy it as a starting point
 packages/              your own pure domain packages
 ```
 
@@ -35,7 +34,7 @@ rebuilds + hot-reloads a plugin whenever you save one of its files.
 
 ## Writing a plugin
 
-Read `docs/plugins.md`, then copy `plugins/demo/`. The rules that matter:
+Read `docs/plugins.md`, then copy an existing plugin such as `plugins/map-sample/`. The rules that matter:
 
 - Import contracts only from `@app/kernel/plugin-api`.
 - Declare the interface in `ui.json`; write React only when necessary.
