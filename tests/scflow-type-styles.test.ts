@@ -3,7 +3,7 @@ import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import {
   GRAPH_SCHEMAS, ITEM_NODE_STYLE, TRANSFORMATION_NODE_STYLE, addItemsToActor, addTransformationsFromTypes,
-  ensureGraph, placeActors, projectMergedTypePalette, projectNodes, projectTypePalette, resolveContainer,
+  createTypeFromPalette, ensureGraph, placeActors, projectMergedTypePalette, projectNodes, projectTypePalette, resolveContainer,
 } from "scflow-graph-core";
 import { effectiveSchemas } from "../scripts/schema-properties";
 
@@ -75,5 +75,16 @@ test("both style extensions add their five fields to their type", () => {
   for (const [type, ext] of [["item_type", "graph_item_style"], ["transformation_type", "graph_transformation_style"]]) {
     const s = schemas.find((x) => x.name === type);
     expect(s?.properties?.filter((p) => p.__extension === ext).map((p) => p.name)).toEqual(["color", "icon", "icon_variant", "shape", "label_position"]);
+  }
+});
+
+test("palette + creates each kind of type with an empty name; actor and item types default to the physical domain", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  for (const schema of ["actor_type", "item_type", "transformation_type"] as const) {
+    const id = await createTypeFromPalette(mcl, locator, schema, "fr");
+    const [row] = await run(mcl, locator, { kind: "query", schema, filters: { id } });
+    expect(row.display_name).toEqual({ fr: "" });
+    if (schema === "actor_type") expect(row.domains).toEqual(["physical"]);
+    if (schema === "item_type") expect(row.domain).toBe("physical");
   }
 });

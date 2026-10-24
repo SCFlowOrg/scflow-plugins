@@ -900,3 +900,21 @@ export async function projectTypePalette(
     .sort((a, b) => a.label.localeCompare(b.label, language))
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
+
+/**
+ * Create a type from the palette "+" button, with an empty name in the
+ * current language (display_name needs one entry, which may be empty).
+ * Actor and item types need a flow domain: "physical" until the user changes it.
+ */
+export async function createTypeFromPalette(
+  mcl: MclAccess,
+  locator: string,
+  schema: "actor_type" | "item_type" | "transformation_type",
+  language: string,
+): Promise<string> {
+  const input: Row = { display_name: { [language]: "" } };
+  if (schema === "actor_type") input.domains = ["physical"];
+  if (schema === "item_type") input.domain = "physical";
+  const [created] = await run(mcl, locator, { kind: "create", schema, input });
+  return String(created!.id);
+}

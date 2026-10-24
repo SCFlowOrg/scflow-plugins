@@ -133,7 +133,9 @@
       "transformation_type.icon": "Icon",
       "transformation_type.icon_variant": "Icon variant",
       "transformation_type.shape": "Shape",
-      "transformation_type.label_position": "Label position"
+      "transformation_type.label_position": "Label position",
+      "typePalette.add": "New type",
+      "typePalette.unnamed": "(unnamed)"
     },
     "fr": {
       "name": "SCFLOW",
@@ -267,7 +269,9 @@
       "transformation_type.icon": "Icon",
       "transformation_type.icon_variant": "Icon variant",
       "transformation_type.shape": "Shape",
-      "transformation_type.label_position": "Label position"
+      "transformation_type.label_position": "Label position",
+      "typePalette.add": "Nouveau type",
+      "typePalette.unnamed": "(sans nom)"
     }
   },
   "views": [
@@ -1193,7 +1197,11 @@
               "export": {
                 "kind": "scflow/actor_type"
               }
-            }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
           },
           {
             "id": "item_types",
@@ -1205,7 +1213,11 @@
               "export": {
                 "kind": "scflow/item_type"
               }
-            }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
           },
           {
             "id": "transformation_types",
@@ -1217,9 +1229,16 @@
               "export": {
                 "kind": "scflow/transformation_type"
               }
-            }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
           }
-        ]
+        ],
+        "selectedIds": {
+          "ref": "paletteSelectedIds"
+        }
       }
     }
   ],
