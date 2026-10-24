@@ -692,3 +692,145 @@ export async function addCreatedToGraph(
   const edges = edgeInputs.length ? await run(mcl, locator, { kind: "create", schema: "graph_edge", input: edgeInputs }) : [];
   return { nodes: createdNodes.map((n) => String(n.id)), edges: edges.map((e) => String(e.id)) };
 }
+
+// ---- containers: drops onto an actor create its content --------------------
+
+export interface Container {
+  nodeId: string;
+  actorId: string;
+}
+
+/**
+ * The actor that receives a drop on `targetNodeId`: the node's actor, the
+ * holder of an item/transformation node, and the parent of a nested actor
+ * (one level of nesting per graph). Null when nothing is under the drop.
+ */
+export async function resolveContainer(mcl: MclAccess, locator: string, graphId: string, targetNodeId?: string | null): Promise<Container | null> {
+  if (!targetNodeId) return null;
+  const nodes = await projectNodes(mcl, locator, graphId, "en");
+  let node = nodes.find((n) => n.id === targetNodeId);
+  if (node?.parentId) node = nodes.find((n) => n.id === node!.parentId);
+  return node?.kind === "actor" && node.actorId ? { nodeId: node.id, actorId: node.actorId } : null;
+}
+
+async function ancestorsOf(mcl: MclAccess, locator: string, actorId: string): Promise<Set<string>> {
+  const actors = await run(mcl, locator, { kind: "query", schema: "actor" });
+  const parent = new Map(actors.map((a) => [String(a.id), refId(a.parent_actor)]));
+  const seen = new Set<string>();
+  for (let id: string | undefined = actorId; id && !seen.has(id); id = parent.get(id)) seen.add(id);
+  return seen;
+}
+
+/** Makes actors children of `parentActorId` (null: top level); refuses cycles. Returns the changed ids. */
+export async function setParentActor(mcl: MclAccess, locator: string, actorIds: string[], parentActorId: string | null): Promise<string[]> {
+  const ancestors = parentActorId ? await ancestorsOf(mcl, locator, parentActorId) : new Set<string>();
+  const changed: string[] = [];
+  for (const id of actorIds) {
+    if (ancestors.has(id)) continue;
+    await run(mcl, locator, { kind: "update", schema: "actor", filters: { id }, input: { parent_actor: parentActorId } });
+    changed.push(id);
+  }
+  return changed;
+}
+
+function nameOf(row: Row | undefined, fallback: string): Record<string, string> {
+  return row?.display_name && typeof row.display_name === "object" ? { ...(row.display_name as Record<string, string>) } : { en: fallback };
+}
+
+/** Drop of actor types on an actor: new child actors, shown in its box. */
+export async function createChildActorsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }): Promise<string[]> {
+  const actorIds: string[] = [];
+  for (const typeId of typeIds) {
+    const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
+    if (!type) continue;
+    const actor = await createActor(mcl, locator, { display_name: nameOf(type, "Actor"), type: typeId });
+    await run(mcl, locator, { kind: "update", schema: "actor", filters: { id: String(actor.id) }, input: { parent_actor: container.actorId } });
+    actorIds.push(String(actor.id));
+  }
+  await placeActors(mcl, locator, graphId, actorIds, position, null);
+  return actorIds;
+}
+
+/** Drop of existing actors on an actor: they become its children and are shown in its box. */
+export async function adoptActors(mcl: MclAccess, locator: string, graphId: string, actorIds: string[], container: Container, position: { x: number; y: number }): Promise<string[]> {
+  const changed = await setParentActor(mcl, locator, actorIds.filter((id) => id !== container.actorId), container.actorId);
+  await placeActors(mcl, locator, graphId, changed, position, null);
+  return changed;
+}
+
+async function placeContent(mcl: MclAccess, locator: string, graphId: string, kind: "item_at_actor" | "transformation", ids: string[], position: { x: number; y: number }): Promise<string[]> {
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
+  const placed = new Set(nodes.map((n) => refId(n[kind])).filter(Boolean));
+  const inputs = ids.filter((id) => !placed.has(id)).map((id, i) => ({ graph: graphId, kind, [kind]: id, x: position.x + i * 24, y: position.y + i * 24 }));
+  if (!inputs.length) return [];
+  return (await run(mcl, locator, { kind: "create", schema: "graph_node", input: inputs })).map((n) => String(n.id));
+}
+
+/**
+ * Drop of items and item types on an actor: each item is held there (an
+ * item type first creates an item named after it) and shown in its box.
+ * Returns the item_at_actor ids.
+ */
+export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: string, input: { itemIds?: string[]; itemTypeIds?: string[] }, container: Container, position: { x: number; y: number }): Promise<string[]> {
+  const itemIds = [...(input.itemIds ?? [])];
+  for (const typeId of input.itemTypeIds ?? []) {
+    const [type] = await run(mcl, locator, { kind: "query", schema: "item_type", filters: { id: typeId } });
+    if (!type) continue;
+    const [item] = await run(mcl, locator, { kind: "create", schema: "item", input: { display_name: nameOf(type, "Item"), type: typeId } });
+    itemIds.push(String(item!.id));
+  }
+  const held = await run(mcl, locator, { kind: "query", schema: "item_at_actor", filters: { actor: container.actorId } });
+  const heldIds: string[] = [];
+  for (const itemId of itemIds) {
+    const existing = held.find((h) => refId(h.item) === itemId);
+    if (existing) { heldIds.push(String(existing.id)); continue; }
+    const [h] = await run(mcl, locator, { kind: "create", schema: "item_at_actor", input: { actor: container.actorId, item: itemId } });
+    heldIds.push(String(h!.id));
+  }
+  await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position);
+  return heldIds;
+}
+
+/** Drop of transformation types on an actor: one transformation each, named after the type, shown in its box. */
+export async function addTransformationsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }): Promise<string[]> {
+  const ids: string[] = [];
+  for (const typeId of typeIds) {
+    const [type] = await run(mcl, locator, { kind: "query", schema: "transformation_type", filters: { id: typeId } });
+    if (!type) continue;
+    const [t] = await run(mcl, locator, { kind: "create", schema: "transformation", input: { display_name: nameOf(type, "Transformation"), type: typeId, actor: container.actorId } });
+    ids.push(String(t!.id));
+  }
+  await placeContent(mcl, locator, graphId, "transformation", ids, position);
+  return ids;
+}
+
+/**
+ * Shift-drag of an actor node into or out of a box: changes the parent actor
+ * (null = top level). Item and transformation nodes stay with their actor.
+ */
+export async function reparentNode(mcl: MclAccess, locator: string, graphId: string, nodeId: string, parentNodeId: string | null): Promise<boolean> {
+  const nodes = await projectNodes(mcl, locator, graphId, "en");
+  const node = nodes.find((n) => n.id === nodeId);
+  if (node?.kind !== "actor" || !node.actorId) return false;
+  const container = parentNodeId ? await resolveContainer(mcl, locator, graphId, parentNodeId) : null;
+  if (parentNodeId && !container) return false;
+  const target = container?.actorId ?? null;
+  if ((node.ownerActorId ?? null) === target && node.parentId === container?.nodeId) return false;
+  return (await setParentActor(mcl, locator, [node.actorId], target)).length > 0;
+}
+
+/** Item or transformation types on a fixed grid, sorted by label. */
+export async function projectTypePalette(
+  mcl: MclAccess,
+  locator: string,
+  schema: "item_type" | "transformation_type",
+  language: string,
+  grid: { columns: number; cell: number } = { columns: 2, cell: 110 },
+): Promise<PaletteNodeView[]> {
+  const style = schema === "item_type" ? ITEM_NODE_STYLE : TRANSFORMATION_NODE_STYLE;
+  const types = await run(mcl, locator, { kind: "query", schema });
+  return types
+    .map((t) => ({ id: String(t.id), label: pick(t.display_name, language) || String(t.id), style }))
+    .sort((a, b) => a.label.localeCompare(b.label, language))
+    .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
+}
