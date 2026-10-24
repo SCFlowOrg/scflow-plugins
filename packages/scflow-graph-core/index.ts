@@ -600,8 +600,19 @@ export interface PaletteNodeView {
   style: NodeStyle;
   /** Multilingual display name (`{ [language]: text }`), for the palette catalog. */
   names: Record<string, string>;
+  /** Flow domains of the type; undefined = not filtered by domain. */
+  domains?: string[];
   x: number;
   y: number;
+}
+
+/**
+ * Palette domain filter: a type with domains shows when one of them is
+ * checked; a type without domains (transformations, scopes) always shows.
+ */
+export function filterPaletteByDomains<T extends { domains?: string[] }>(nodes: T[], checked: readonly string[]): T[] {
+  const active = new Set(checked);
+  return nodes.filter((n) => !n.domains || n.domains.some((d) => active.has(d)));
 }
 
 /** Actor types laid out on a fixed grid (not persisted), sorted by label. */
@@ -613,9 +624,29 @@ export async function projectActorTypePalette(
 ): Promise<PaletteNodeView[]> {
   const types = await run(mcl, locator, { kind: "query", schema: "actor_type" });
   return types
-    .map((t) => ({ id: String(t.id), label: pick(t.display_name, language) || String(t.name ?? t.id), names: namesOf(t.display_name), style: toStyle(t) }))
+    .map((t) => ({ id: String(t.id), label: pick(t.display_name, language) || String(t.name ?? t.id), names: namesOf(t.display_name), domains: Array.isArray(t.domains) ? (t.domains as string[]) : [], style: toStyle(t) }))
     .sort((a, b) => a.label.localeCompare(b.label, language))
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
+}
+
+/** Scopes as palette tiles (lane colour), sorted by label; never domain-filtered. */
+export async function projectScopePalette(mcl: MclAccess, locator: string, language: string): Promise<PaletteNodeView[]> {
+  const scopes = await run(mcl, locator, { kind: "query", schema: "scope" });
+  return scopes
+    .map((s) => ({
+      id: String(s.id),
+      label: pick(s.display_name, language) || "",
+      names: namesOf(s.display_name),
+      style: { ...DEFAULT_NODE_STYLE, color: toLaneStyle(s).color, shape: "rectangle" } as NodeStyle,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, language))
+    .map((s) => ({ ...s, x: 0, y: 0 }));
+}
+
+/** Scope id of a graph lane (lane header click → scope selection). */
+export async function scopeOfLane(mcl: MclAccess, locator: string, laneId: string): Promise<string | undefined> {
+  const [lane] = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { id: laneId } });
+  return refId(lane?.scope);
 }
 
 /** Ids of actors and flows, taken before a batch edit (e.g. an AI script). */
