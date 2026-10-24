@@ -6,29 +6,13 @@
  * is wired in graph.ts.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { ACTIONS, SCHEMAS, type ScflowAction } from "@scfloworg/scflow-core";
+import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
 import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
+import { withGraphFollowUp } from "./actions";
 import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
 let disposeGraph: (() => void) | undefined;
-
-/**
- * Wrap the model actions so actors and flows they create also land in the
- * document's graph, inside the same transaction (one undo step).
- */
-export function withGraphFollowUp(actions: readonly ScflowAction[]): ScflowAction[] {
-  return actions.map((action) => ({
-    ...action,
-    async execute(mcl, locator, params) {
-      const before = await snapshotModel(mcl, locator);
-      const result = await action.execute(mcl, locator, params);
-      const graphId = await findGraph(mcl, locator);
-      if (graphId) await addCreatedToGraph(mcl, locator, graphId, before);
-      return result;
-    },
-  }));
-}
 
 const AI_GUIDELINES = [
   "Prefer the scflow_* action tools (create_actor, connect_actors, define_process, ...) over apply_script: they resolve references by name, fill defaults and keep the model consistent. Use apply_script only for what no action covers.",
