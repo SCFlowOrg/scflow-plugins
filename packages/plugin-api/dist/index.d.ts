@@ -922,6 +922,35 @@ export interface DeclarativeValueDefinition {
 	hideWhenFalsy?: boolean | undefined;
 	className?: string | undefined;
 }
+/** A reusable shape template; the receiving plugin decides how to create it. */
+export interface PaletteItem {
+	id: string;
+	label: string;
+	shape?: GraphNodeShape;
+	color?: string;
+	icon?: GraphNodeIcon;
+	description?: string;
+	data?: Record<string, unknown>;
+}
+export interface PaletteSection {
+	id: string;
+	/** i18n key. */
+	title: string;
+	items: ValueSource<PaletteItem[]>;
+	transfer: {
+		export: {
+			kind: string;
+		};
+	};
+	defaultCollapsed?: boolean;
+}
+export interface PaletteDefinition {
+	sections: PaletteSection[];
+	/** Compact grid: 2 (default) or 3 columns. */
+	columns?: number;
+	emptyText?: string;
+	className?: string;
+}
 export interface TreeItem {
 	id: string;
 	/** i18n key or plain text. */
@@ -981,6 +1010,8 @@ export interface PanelDefinition {
 	forms?: FormDefinition[] | undefined;
 	/** A reactive value rendered through the registered value-type system. */
 	value?: DeclarativeValueDefinition | undefined;
+	/** Compact shape templates grouped in collapsible sections. */
+	palette?: PaletteDefinition | undefined;
 }
 export interface TableColumn<C = unknown> {
 	/** Key of the value inside a row. */

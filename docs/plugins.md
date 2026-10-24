@@ -901,6 +901,44 @@ ctx.contribute({
   binding — `"items": { "ref": "documentTree" }` — registered with
   `ctx.ui.define({ items: { documentTree } })`.
 
+### Declarative shape palettes
+
+`panel.palette` groups vector shape templates into independently collapsible sections.
+It is exclusive with `tree`, `list`, `graph`, `form`, `forms`, `value` and custom
+components; an optional panel toolbar is still allowed. `PaletteDefinition`,
+`PaletteSection` and `PaletteItem` are exported from `@app/kernel/plugin-api`.
+
+```json
+{
+  "id": "shapes", "surface": "leftSidebar", "title": "palette.title",
+  "palette": {
+    "columns": 3,
+    "emptyText": "palette.empty",
+    "sections": [{
+      "id": "basic", "title": "palette.basic",
+      "items": { "ref": "basicShapes" },
+      "transfer": { "export": { "kind": "my-plugin/shape" } },
+      "defaultCollapsed": false
+    }]
+  }
+}
+```
+
+Register `basicShapes` through `ctx.ui.define({ values: { basicShapes } })` as
+a `ValueSource<PaletteItem[]>`, or read the raw item array with
+`{ "from": "slice", "path": "shapes" }`. Foreign value refs are supported.
+Each item has `id`, `label`, optional `shape`, CSS `color`, `icon`, `description`
+and custom `data`. Section titles, item labels and descriptions are plugin i18n
+keys in manifests. Shapes and outline/silhouette/URL icons use the graph contracts.
+`columns` is 2 (default) or 3; `className` applies to the scrolling palette.
+
+A plain pointer drag carries one `TransferItem` using the section's exact export
+kind, item id, label, source plugin id and data (custom fields plus label, shape,
+color, icon and description). The graph must declare that kind in
+`config.transfer.accept` and a `dropEvent`; its owning plugin creates the node
+from `payload.items[0].data` at `payload.position`. The shell never creates or
+persists domain objects. Clicking a tile without dragging does not create anything.
+
 ## The interface as a JSON file (`ui.json`)
 
 Everything declarative — translations, model, settings fields, commands, menus,
@@ -927,7 +965,7 @@ same thing with an object you already have in memory.
 | `commands`   | `id`, `title`, `event`, `shortcut`, `icon`, `state`, `payload`          |
 | `menus`      | `id`, `title`, `order`, `standalone`, `parent`                          |
 | `placements` | a command or a widget in a `menu` or a `toolbar`                        |
-| `panels`     | a surface contribution: `toolbar` + `tree`/`list`/`graph`/`form`/`value`, or a named component |
+| `panels`     | a surface contribution: `toolbar` + `tree`/`list`/`graph`/`form`/`forms`/`value`/`palette`, or a named component |
 | `views`      | a work-area view: `{ id, type, config }` for a view engine, or a named component |
 
 Ids you *declare* are namespaced automatically (`"new"` becomes `"notes.new"`),
