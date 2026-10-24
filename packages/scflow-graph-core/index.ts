@@ -905,7 +905,7 @@ export async function projectMergedTypePalette(
       section.schema === "item_type" ? ITEM_NODE_STYLE : section.schema === "transformation_type" ? TRANSFORMATION_NODE_STYLE : DEFAULT_NODE_STYLE;
     const types = await run(mcl, locator, { kind: "query", schema: section.schema });
     const sorted = types
-      .map((t) => ({ id: `${section.schema}/${String(t.id)}`, label: pick(t.display_name, language) || String(t.name ?? t.id), names: namesOf(t.display_name), style: toStyle(t, defaults) }))
+      .map((t) => ({ id: `${section.schema}/${String(t.id)}`, label: pick(t.display_name, language) || String(t.name ?? t.id), names: namesOf(t.display_name), domains: schema === "item_type" ? (t.domain ? [String(t.domain)] : []) : undefined, style: toStyle(t, defaults) }))
       .sort((a, b) => a.label.localeCompare(b.label, language));
     if (!sorted.length) continue;
     nodes.push({ id: `header/${section.schema}`, label: section.label, names: {}, style: PALETTE_HEADER_STYLE, x: 0, y });
@@ -940,7 +940,7 @@ export async function projectTypePalette(
 export async function createTypeFromPalette(
   mcl: MclAccess,
   locator: string,
-  schema: "actor_type" | "item_type" | "transformation_type",
+  schema: "actor_type" | "item_type" | "transformation_type" | "scope",
   language: string,
 ): Promise<string> {
   const input: Row = { display_name: { [language]: "" } };
