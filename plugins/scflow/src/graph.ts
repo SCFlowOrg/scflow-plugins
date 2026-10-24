@@ -5,6 +5,7 @@
  */
 import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
+import manifest from "../ui.json";
 import { addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -67,6 +68,27 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const loading = new Set<string>();
   // Language each document was projected in: labels follow the current locale.
   const projectedLocale = new Map<string, string>();
+  // The shell resolves palette labels as i18n keys: each type gets a key whose
+  // per-language text is its multilingual display_name, merged with ui.json.
+  const typeNameKey = (schema: string, id: string) => `typeName.${schema}.${id}`;
+  let registeredNames = "";
+  const syncTypeNames = () => {
+    const catalog: Record<string, Record<string, string>> = {};
+    for (const locale of Object.keys(manifest.messages)) catalog[locale] = { ...(manifest.messages as Record<string, Record<string, string>>)[locale] };
+    const add = (schema: string, source: Map<string, PaletteNodeView[]>) => {
+      for (const nodes of source.values())
+        for (const n of nodes)
+          for (const locale of Object.keys(catalog))
+            catalog[locale]![typeNameKey(schema, n.id)] = n.names[locale] || n.names.en || Object.values(n.names)[0] || n.label;
+    };
+    add("actor_type", actorTypePalette);
+    add("item_type", itemTypePalette);
+    add("transformation_type", transformationTypePalette);
+    const json = JSON.stringify(catalog);
+    if (json === registeredNames) return;
+    registeredNames = json;
+    ctx.i18n.registerCatalog(catalog);
+  };
   const refresh = async (docId: string) => {
     if (!core.isOpen(docId)) {
       cache.delete(docId);
@@ -88,6 +110,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     actorTypePalette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
     itemTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "item_type", ctx.i18n.locale));
     transformationTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "transformation_type", ctx.i18n.locale));
+    syncTypeNames();
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
@@ -135,13 +158,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
   };
 
-  const paletteOf = (source: Map<string, PaletteNodeView[]>, context: unknown) => {
+  const paletteOf = (source: Map<string, PaletteNodeView[]>, prefix: string, context: unknown) => {
     const docId = docOf(context as Record<string, unknown>);
     if (!docId) return [];
     nodesOf(context);
     return (source.get(docId) ?? []).map((n) => ({
       id: n.id,
-      label: n.label,
+      label: typeNameKey(prefix, n.id),
       color: n.style.color,
       shape: n.style.shape,
       icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
@@ -162,9 +185,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     },
     payloads: { graphTarget: (context: unknown) => context },
     values: {
-      paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, context) },
-      itemTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemTypePalette, context) },
-      transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, context) },
+      paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, "actor_type", context) },
+      itemTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemTypePalette, "item_type", context) },
+      transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, "transformation_type", context) },
       graphFit: {
         subscribe,
         get: (context: unknown) => {
