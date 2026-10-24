@@ -181,6 +181,8 @@ const plugin: PluginDefinition = {
       order: 50,
       systemPrompt: buildSystemPrompt(),
       toolNames: TOOLS,
+      // Semantic model actions registered by business plugins (e.g. scflow/create_actor).
+      useActions: true,
       instructions: true,
       scripts: true,
       // Conversations about a live document must not survive a reload.
