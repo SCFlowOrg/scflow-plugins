@@ -3,7 +3,7 @@ import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import {
   GRAPH_SCHEMAS, ITEM_NODE_STYLE, TRANSFORMATION_NODE_STYLE, addItemsToActor, addTransformationsFromTypes,
-  ensureGraph, placeActors, projectNodes, projectTypePalette, resolveContainer,
+  ensureGraph, placeActors, projectMergedTypePalette, projectNodes, projectTypePalette, resolveContainer,
 } from "scflow-graph-core";
 import { effectiveSchemas } from "../scripts/schema-properties";
 
@@ -43,6 +43,32 @@ test("item nodes take their item type's look, transformation nodes their transfo
   expect([t.color, t.shape, t.icon]).toEqual(["#00ff00", "hexagon", "wrench"]);
   const palette = await projectTypePalette(s.mcl, s.locator, "item_type", "en");
   expect(palette[0]!.style.color).toBe("#ff0000");
+});
+
+test("merged palette stacks the three sections under headers with schema-prefixed ids", async () => {
+  const s = await setup();
+  const palette = await projectMergedTypePalette(s.mcl, s.locator, "en", { actor: "Actor types", item: "Item types", transformation: "Transformation types" });
+  const ids = palette.map((n) => n.id);
+  expect(ids).toEqual([`header/actor_type`, `actor_type/${expectAny()}`, `header/item_type`, `item_type/${s.part}`, `header/transformation_type`, `transformation_type/${s.asm}`].map((x) => (typeof x === "string" && x.includes("expectAny") ? ids[ids.findIndex((i) => i.startsWith("actor_type/"))] : x)));
+  expect(ids[0]).toBe("header/actor_type");
+  expect(ids[1]).toMatch(/^actor_type\//);
+  expect(ids[2]).toBe("header/item_type");
+  expect(ids[3]).toBe(`item_type/${s.part}`);
+  expect(ids[4]).toBe("header/transformation_type");
+  expect(ids[5]).toBe(`transformation_type/${s.asm}`);
+  const header = palette[0]!;
+  expect([header.style.shape, header.style.icon]).toEqual(["none", ""]);
+  expect(palette[3]!.style).toEqual(ITEM_NODE_STYLE);
+  // Sections stack vertically: each section starts below the previous one.
+  expect(palette[2]!.y).toBeGreaterThan(palette[1]!.y);
+  expect(palette[4]!.y).toBeGreaterThan(palette[3]!.y);
+});
+
+test("merged palette skips empty sections", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  await run(mcl, locator, { kind: "create", schema: "item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
+  const palette = await projectMergedTypePalette(mcl, locator, "en", { actor: "A", item: "I", transformation: "T" });
+  expect(palette.map((n) => n.id)).toEqual(["header/item_type", expect.stringMatching(/^item_type\//) as never]);
 });
 
 test("both style extensions add their five fields to their type", () => {
