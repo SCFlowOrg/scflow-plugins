@@ -956,6 +956,21 @@ it does not trigger the section toggle. `addTitle` overrides its translated tool
 `context` is the same placement context used when reading items/selected IDs and
 carrying the transfer source, including the panel's `pluginId`.
 
+#### Palettes as selection sources
+
+The palette `context` also carries `selectionScope`
+(`panel:<pluginId>.<panelId>`). A plugin can publish the palette selection there
+— `ctx.selection.set(payload.context.selectionScope, { kind, ids, context: { docId } })`
+from its `selectEvent` / `addEvent` handlers — and the shell's properties panel
+follows it, even when no work-area view is open. The current selection is always
+the most recently published source: clicking a palette card shows its properties,
+clicking in a table or graph (or switching tabs) brings that view's selection back.
+Scopes of other tabs never leak into the current selection, and the scope of a
+closed tab disappears. The owning plugin stays responsible for clearing a panel
+selection whose document closes (`ctx.selection.set(scope, null)`) and for
+pruning deleted entities (`ctx.selection.prune(kind, ids)`). Bind the panel's
+`palette.selectedIds` to the same scope so the selected cards stay highlighted.
+
 ## The interface as a JSON file (`ui.json`)
 
 Everything declarative — translations, model, settings fields, commands, menus,

@@ -563,6 +563,8 @@ export interface TransferItem {
 		pluginId?: string | undefined;
 		viewId?: string | undefined;
 		tabId?: string | undefined;
+		/** Declarative panel the item comes from (palettes). */
+		panelId?: string | undefined;
 		params?: Record<string, unknown> | undefined;
 	};
 }
@@ -1388,9 +1390,15 @@ export interface SelectionApi {
 	/** Scope key of a view context or of an event payload carrying one. */
 	scopeOf(value: unknown): string;
 }
-/** A view context (`{ tabId }`) or an event payload carrying `context`. */
+/**
+ * A view context (`{ tabId }`), a side panel (`{ panel }`) or an event
+ * payload carrying `context`. Panel scopes (`panel:<pluginId>.<panelId>`)
+ * let a declarative side panel — a palette — publish a selection without an
+ * open work-area view; the properties panel follows the most recent source.
+ */
 export type ScopeLike = {
 	tabId?: unknown;
+	panel?: unknown;
 	context?: {
 		tabId?: unknown;
 	} | undefined;
