@@ -790,6 +790,8 @@ export interface GraphProps {
 	onSelect?: ((id: string | null, ids?: string[]) => void) | undefined;
 	/** Tap on an edge that has an id; without it edges are not selectable. */
 	onEdgeSelect?: ((edgeId: string, edgeIds?: string[]) => void) | undefined;
+	/** Click on a lane header, without dragging it. */
+	onLaneSelect?: ((laneId: string) => void) | undefined;
 	/** Shell internal: receives a reader of the rendered nodes (positions and sizes). */
 	renderedNodesRef?: {
 		current: (() => Array<{
@@ -827,6 +829,8 @@ export interface GraphDefinition {
 	/** Emitted with `{ nodeId, position, laneId, parentId, nodePositions }`. */
 	moveEvent?: string | undefined;
 	laneMoveEvent?: string | undefined;
+	/** Emitted with `{ laneId, context }` on a lane-header click (not a drag). */
+	laneSelectEvent?: string | undefined;
 	laneResizeEvent?: string | undefined;
 	/** Emitted with `{ groupId, delta, laneIds, nodeIds, lanePositions, nodePositions }`. */
 	laneGroupMoveEvent?: string | undefined;
@@ -954,7 +958,21 @@ export interface PaletteSection {
 	/** False displays item labels/descriptions literally; defaults to true. */
 	translate?: boolean;
 }
+export interface PaletteFilterOption {
+	id: string;
+	/** Displayed literally, including options supplied by data. */
+	label: string;
+	color?: string;
+}
+export interface PaletteFilters {
+	options: PaletteFilterOption[] | ValueSource<PaletteFilterOption[]>;
+	selectedIds?: ValueSource<readonly string[] | null | undefined>;
+	/** Emits { selectedIds, filterId, checked, context }; the owner updates state. */
+	changeEvent?: string;
+	mode?: "multiple" | "single";
+}
 export interface PaletteDefinition {
+	filters?: PaletteFilters;
 	sections: PaletteSection[];
 	selectedIds?: ValueSource<readonly string[] | null | undefined>;
 	/** Compact grid: 2 (default) or 3 columns. */

@@ -694,6 +694,30 @@ const { Graph } = ctx.ui;
 - Saving that note writes one JSON file containing the text, the tasks (with
   their graph positions) and the precedence edges — see `packages/notes-core/note-file.ts`
 
+**Lane selection.** Declare `laneSelectEvent` to receive
+`{ laneId, context, ...params }` when a lane header is clicked with less than
+5 CSS pixels of pointer movement. Dragging still moves the lane/group and
+does not select it. The direct `Graph` callback is `onLaneSelect(laneId)`.
+Selection works in read-only graphs too; plugins decide whether properties
+are editable. Include lane IDs in the existing `selectedIds` source to
+highlight their frames. Publish the owning entity, not shell state:
+
+```ts
+ctx.registerHandler<{ laneId: string; docId: string; context: { tabId: string } }>(
+  "example/lane.select", ({ payload }) => {
+    ctx.selection.set(payload.context, {
+      kind: "example:status",
+      ids: [payload.laneId],
+      context: { docId: payload.docId },
+    });
+  },
+);
+```
+
+The existing `propertyForms` for that selection kind then edit the lane's
+entity. Notes demonstrates this with `notes-tsx/status.selectLane` and its
+status form, shared with the palette.
+
 Swimlanes accept an optional `color` for their header and a lighter tint of
 the same colour is applied to their body. `onLaneMove` and
 `onLaneResize` make the header draggable and expose a resize handle. Declarative
@@ -937,6 +961,26 @@ and descriptions are translated by default; set `translate: false` on a section
 to display data-provided names literally (without namespacing or translation).
 Shapes and outline/silhouette/URL icons use the graph contracts.
 `columns` is 2 (default) or 3; `className` applies to the scrolling palette.
+
+**Filters.** `palette.filters` renders compact wrapping checkbox chips under the
+panel header and above the first section:
+
+```json
+"filters": {
+  "options": [{ "id": "energy", "label": "Energy", "color": "#f59e0b" }],
+  "selectedIds": { "ref": "activeFlowDomains" },
+  "changeEvent": "my-plugin/palette.filter",
+  "mode": "multiple"
+}
+```
+
+`options` may be a static array or a value selector for dynamic options. Labels
+are displayed literally. Filters are controlled: a click emits
+`{ selectedIds, filterId, checked, context }`; the owner stores `selectedIds`, and
+its section `items` sources return the filtered items. `mode: "single"`
+replaces the active option, and clicking the active option clears it. Without
+`changeEvent`, options render disabled. Malformed runtime IDs/options are ignored.
+Types: `PaletteFilters`, `PaletteFilterOption`.
 
 A plain pointer drag carries one `TransferItem` using the section's exact export
 kind, item id, label, source plugin id and data (custom fields plus label, shape,
