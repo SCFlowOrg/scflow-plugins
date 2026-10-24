@@ -26,7 +26,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   const ctx = {
     useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} } }),
     ui: { define: (value: unknown) => { bindings = value; } },
-    selection: { subscribe: () => () => {}, get: () => selected, set: (_scope: unknown, value: unknown) => { selected = value; } },
+    selection: { subscribe: () => () => {}, get: () => selected, getAll: () => selected ? [selected] : [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
     graphs: { provide: () => () => {} },
     i18n: { locale: "en", t: (key: string) => key },
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
@@ -62,4 +62,78 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   await core.history.commit("doc");
   expect((await projectNodes(core.mcl, locator, graph, "en")).find((n) => n.actorId === actor.id)).toMatchObject({ x: 10, y: 20 });
   await core.disposeDocument("doc");
+});
+
+test("palette selects and creates all three types in its own scope without a graph", async () => {
+  const core = createCoreRuntime({ area: "palette-selection-regression" });
+  await core.init();
+  await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
+  const locator = await core.createDocument("doc");
+  await core.createDocument("other");
+  const handlers = new Map<string, (event: any) => any>();
+  const selections = new Map<string, any>();
+  let activeDocId = "doc";
+  let onDocumentsChange = () => {};
+  let bindings: any;
+  const scope = "panel:scflow.type_palette";
+  const ctx = {
+    useApi: () => ({ model: { get: () => ({ activeDocId }), subscribe: (listener: () => void) => { onDocumentsChange = listener; return () => {}; } } }),
+    ui: { define: (value: unknown) => { bindings = value; } },
+    selection: {
+      subscribe: () => () => {},
+      get: (key: string) => selections.get(key) ?? null,
+      getAll: (key: string) => selections.get(key) ? [selections.get(key)] : [],
+      set: (key: string, value: unknown) => { selections.set(key, value); },
+      prune: (kind: string, ids: string[]) => {
+        for (const [key, value] of selections) {
+          if (value?.kind === kind && value.ids.some((id: string) => ids.includes(id))) selections.set(key, null);
+        }
+      },
+    },
+    graphs: { provide: () => () => {} },
+    i18n: { locale: "fr", t: (key: string) => key },
+    registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
+    emit: () => { throw new Error("Palette must not activate a tab"); },
+  } as unknown as PluginContext;
+  registerGraph(ctx, core as never);
+  const context = { selectionScope: scope, params: { docId: "doc" } };
+  const invoke = async (name: string, payload: unknown) => {
+    const handler = handlers.get(name);
+    if (!handler) throw new Error(`Missing ${name}`);
+    await handler({ payload });
+  };
+  for (const [sectionId, schema, binding] of [
+    ["actor_types", "actor_type", "paletteNodes"],
+    ["item_types", "item_type", "itemTypePaletteNodes"],
+    ["transformation_types", "transformation_type", "transformationTypePaletteNodes"],
+  ]) {
+    await invoke("scflow/palette.add", { sectionId, context });
+    const selected = selections.get(scope);
+    expect(selected).toMatchObject({ kind: `core-plugin:${schema}`, context: { docId: "doc", schema } });
+    const id = selected.ids[0];
+    const result = await core.mcl.runCommand(locator, { kind: "query", schema, filters: { id } } as never);
+    expect((result.after as any[])[0].display_name).toEqual({ fr: "" });
+    expect(bindings.values.paletteSelectedIds.get(context)).toEqual([id]);
+    selections.set(scope, null);
+    await invoke("scflow/palette.select", { sectionId, id, context });
+    expect(selections.get(scope)?.ids).toEqual([id]);
+    await core.mcl.runCommand(locator, { kind: "update", schema, filters: { id }, input: { display_name: { fr: "Modifié" } } } as never);
+    await invoke("scflow/palette.add", { sectionId, context });
+    expect(bindings.values[binding].get(context).find((node: any) => node.id === id)?.label).toBe("Modifié");
+    await invoke("scflow/palette.select", { sectionId, id, context });
+    await core.mcl.runCommand(locator, { kind: "delete", schema, filters: { id } } as never);
+    await invoke("scflow/palette.add", { sectionId, context });
+    expect(bindings.values.paletteSelectedIds.get(context)).not.toContain(id);
+  }
+  expect([...selections.keys()]).toEqual([scope]);
+  activeDocId = "other";
+  onDocumentsChange();
+  expect(selections.get(scope)).toBeNull();
+  expect(bindings.values.paletteSelectedIds.get({ selectionScope: scope })).toEqual([]);
+  activeDocId = "doc";
+  await invoke("scflow/palette.add", { sectionId: "item_types", context });
+  await core.disposeDocument("doc");
+  onDocumentsChange();
+  expect(selections.get(scope)).toBeNull();
+  await core.disposeDocument("other");
 });
