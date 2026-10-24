@@ -104,7 +104,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       ["actor_type", actorTypePalette], ["item_type", itemTypePalette], ["transformation_type", transformationTypePalette],
     ] as const) {
       const previous = source.get(docId) ?? [];
-      const next = await projectTypePalette(core.mcl, locator, schema, ctx.i18n.locale);
+      const next = schema === "actor_type"
+        ? await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale)
+        : await projectTypePalette(core.mcl, locator, schema, ctx.i18n.locale);
       const ids = new Set(next.map((node) => node.id));
       const removed = previous.filter((node) => !ids.has(node.id)).map((node) => node.id);
       source.set(docId, next);

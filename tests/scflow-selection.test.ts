@@ -106,7 +106,7 @@ test("palette selects and creates all three types in its own scope without a gra
     ["actor_types", "actor_type", "paletteNodes"],
     ["item_types", "item_type", "itemTypePaletteNodes"],
     ["transformation_types", "transformation_type", "transformationTypePaletteNodes"],
-  ]) {
+  ] as const) {
     await invoke("scflow/palette.add", { sectionId, context });
     const selected = selections.get(scope);
     expect(selected).toMatchObject({ kind: `core-plugin:${schema}`, context: { docId: "doc", schema } });
