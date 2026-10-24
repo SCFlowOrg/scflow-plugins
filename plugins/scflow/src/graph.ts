@@ -48,8 +48,13 @@ type Payload = Record<string, unknown> & {
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const docs = ctx.useApi("documents" as never) as { model: { get(): { activeDocId?: string | null }; subscribe(l: () => void): () => void } } | undefined;
+  // Side panels (the palette) have no tab: their selection goes to the last work-area tab seen.
+  let lastTabId: string | null = null;
+  ctx.graphs.subscribeTopology((tabId) => { lastTabId = tabId; });
   const docOf = (src: Payload | Record<string, unknown> | undefined): string | null => {
     const p = src as Payload | undefined;
+    const seenTab = p?.context?.tabId ?? p?.tabId;
+    if (typeof seenTab === "string") lastTabId = seenTab;
     const params = (p?.context?.params ?? p?.params) as Record<string, unknown> | undefined;
     const id = [p?.docId, params?.docId, docs?.model.get().activeDocId].find((d) => typeof d === "string" && core.isOpen(d));
     return (id as string | undefined) ?? null;
@@ -351,7 +356,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type",
   };
   const selectType = (payload: Payload, docId: string, schema: string, id: string) =>
-    ctx.selection.set(payload as never, { kind: `core-plugin:${schema}`, ids: [id], context: { docId, schema } } as never);
+    ctx.selection.set((payload?.context?.tabId ?? payload?.tabId ?? lastTabId ?? payload) as never, { kind: `core-plugin:${schema}`, ids: [id], context: { docId, schema } } as never);
 
   // Palette click: the type opens in the properties panel.
   ctx.registerHandler<Payload & { id?: string; sectionId?: string }>("scflow/palette.select", ({ payload }) => {
