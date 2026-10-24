@@ -1,7 +1,0 @@
-{
-  "version": 1,
-  "messages": {
-    "en": { "name": "Map view", "create": "Add a point (then click the map)" },
-    "fr": { "name": "Vue carte", "create": "Ajouter un point (puis cliquer sur la carte)" }
-  }
-}
