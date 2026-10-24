@@ -40,7 +40,7 @@ const plugin: PluginDefinition = {
       schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
     } as never);
     disposeGraph = registerGraph(ctx, core);
-    core.registerModelActions(withGraphFollowUp(ACTIONS));
+    core.registerModelActions(withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default")));
     await ctx.ui.load("ui.json");
 
     core.registerDocumentType({
