@@ -305,6 +305,8 @@ export interface SettingDefinition {
 	max?: number | undefined;
 	step?: number | undefined;
 	order?: number | undefined;
+	/** Stored and read like any setting, never shown in the settings dialog. */
+	hidden?: boolean | undefined;
 }
 export interface SettingsSection {
 	id: string;
@@ -774,6 +776,8 @@ export interface GraphProps {
 		source: string;
 		target: string;
 	}) => void) | undefined;
+	/** Side of the hover link handle, read when it appears (default right). */
+	linkHandleSide?: (() => "left" | "right" | undefined) | undefined;
 	onEdgeRouteChange?: ((edgeId: string, route: {
 		taxiTurn: number;
 	}) => void) | undefined;
@@ -1308,6 +1312,12 @@ export interface GraphViewsApi {
 	providers<T>(capability: string): Map<string, T>;
 	/** Notified when providers change. */
 	subscribeProviders(listener: () => void): () => void;
+	/**
+	 * Notified (with the tab id) after a mounted graph rendered a change of its
+	 * structure: nodes added/removed, edges, nesting or lanes. Position-only
+	 * updates never notify, so a listener may apply positions safely.
+	 */
+	subscribeTopology(listener: (tabId: string) => void): () => void;
 }
 export interface AppSelection {
 	/** Namespaced kind, e.g. "notes-tsx:task". */
