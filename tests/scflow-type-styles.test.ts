@@ -78,12 +78,13 @@ test("both style extensions add their five fields to their type", () => {
   }
 });
 
-test("palette + creates each kind of type with an empty name; actor types default to the physical domain", async () => {
+test("palette + creates each kind of type with an empty name; actor and item types default to the physical domain", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   for (const schema of ["actor_type", "item_type", "transformation_type"] as const) {
     const id = await createTypeFromPalette(mcl, locator, schema, "fr");
     const [row] = await run(mcl, locator, { kind: "query", schema, filters: { id } });
     expect(row.display_name).toEqual({ fr: "" });
     if (schema === "actor_type") expect(row.domains).toEqual(["physical"]);
+    if (schema === "item_type") expect(row.domain).toBe("physical");
   }
 });
