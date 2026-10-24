@@ -5,7 +5,7 @@
  */
 import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectMergedTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -58,7 +58,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const cache = new Map<string, GraphNodeView[]>();
   const edgeCache = new Map<string, GraphEdgeView[]>();
   const laneCache = new Map<string, GraphLaneView[]>();
-  const typePalette = new Map<string, PaletteNodeView[]>();
+  const actorTypePalette = new Map<string, PaletteNodeView[]>();
+  const itemTypePalette = new Map<string, PaletteNodeView[]>();
+  const transformationTypePalette = new Map<string, PaletteNodeView[]>();
   const directions = new Map<string, FlowDirection>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
@@ -68,7 +70,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       cache.delete(docId);
       edgeCache.delete(docId);
       laneCache.delete(docId);
-      typePalette.delete(docId);
+      actorTypePalette.delete(docId);
+      itemTypePalette.delete(docId);
+      transformationTypePalette.delete(docId);
       directions.delete(docId);
       return;
     }
@@ -78,14 +82,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-    typePalette.set(
-      docId,
-      await projectMergedTypePalette(core.mcl, locator, ctx.i18n.locale, {
-        actor: ctx.i18n.t("typePalette.actors"),
-        item: ctx.i18n.t("typePalette.items"),
-        transformation: ctx.i18n.t("typePalette.transformations"),
-      }),
-    );
+    actorTypePalette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
+    itemTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "item_type", ctx.i18n.locale));
+    transformationTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "transformation_type", ctx.i18n.locale));
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
@@ -190,10 +189,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       },
     },
     graphNodes: {
-      typePaletteNodes: {
-        subscribe,
-        get: (context: unknown) => paletteOf(typePalette, context),
-      },
+      paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, context) },
+      itemTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemTypePalette, context) },
+      transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, context) },
       graphNodes: {
         subscribe,
         get: (context: unknown) =>
