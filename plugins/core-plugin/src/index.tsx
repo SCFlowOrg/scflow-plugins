@@ -14,6 +14,7 @@ import { registerEnumSetType } from "./enumSet";
 import { registerTagSetType } from "./tagSet";
 import { registerProperties, type SchemaInput } from "./properties";
 import { registerChildTables } from "./children";
+import { toFrameworkParameters, type JsonObjectSchema } from "./actionParams";
 
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
@@ -118,11 +119,12 @@ const plugin: PluginDefinition = {
         // Bridge each model action to the framework registry so UIs and the AI can run it.
         // The framework owns the transaction; runModelAction joins it.
         for (const action of actions) {
+          const adapted = toFrameworkParameters(action.parameters as unknown as JsonObjectSchema);
           ctx.actions.register({
             id: action.id,
             title: action.title,
-            description: action.description,
-            parameters: action.parameters as never,
+            description: adapted.note ? `${action.description}\n${adapted.note}` : action.description,
+            parameters: adapted.schema as never,
             run: async (params, context) => {
               // Selection document first, then the active document (AI calls often have no selection).
               const candidates = [context.docId, docs.model.get().activeDocId];
