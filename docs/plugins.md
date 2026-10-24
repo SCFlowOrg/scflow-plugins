@@ -1648,6 +1648,7 @@ Declarative tables and graphs accept a `transfer` block in their `config`:
 
 - `export`: table rows (grip handle, checked rows included) and graph nodes (Alt+drag) become `TransferItem { kind, id, label?, source: { pluginId, viewId, tabId, params } }`. Ctrl+C copies the active row / selected node into the application clipboard.
 - `accept` + `dropEvent`: dropped or pasted (Ctrl+V) items reach `dropEvent` as `{ ...params, items, operation: "drop" | "paste", position?, laneId?, context }`; graphs give the drop point in graph coordinates and the lane under it.
+- Alignment guides: during a plain drag of one node (no Ctrl, Shift or Alt), a thin green line across the graph shows when its centre is within ~8 px of the centre Y of a neighbour (upstream or downstream), or of the midpoint of two upstream (or two downstream) neighbours consecutive in Y. On release the node Y snaps to it; `moveEvent` receives the snapped position. Boxes are never references; edges to a box count for the tasks inside it.
 - The shell never changes data: the receiving plugin validates and applies the items in its handler (one transaction, so one undo step).
 - Graphs also accept `removeEvent`, emitted with `{ nodeIds }` on Delete.
 - Compound nodes: a node with `parentId` is drawn inside its parent, whose box
@@ -1655,7 +1656,8 @@ Declarative tables and graphs accept a `transfer` block in their `config`:
   several levels deep, unknown parents and cycles are ignored. Edges may target
   a container. `moveEvent` carries `{ nodeId, position, laneId, parentId,
   nodePositions }`: moving a container lists its leaf descendants' absolute
-  positions; Shift-drop reparents into the innermost node under the pointer
-  (`parentId: null` = taken out), otherwise the parent is kept. Children
+  positions; a plain drag highlights the innermost node under the dragged
+  node and dropping there reparents into it, dropping outside the original box
+  takes it out (`parentId: null`), otherwise the parent is kept. Children
   inherit their ancestor's lane (`laneId` is `null` for a node in a container).
   A `dropEvent` over a node also receives `targetNodeId`.
