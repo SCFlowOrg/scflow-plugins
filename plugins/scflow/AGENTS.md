@@ -5,3 +5,4 @@
 - Graph drop and selection activate their target tab via `shell/tab.activate`, because shared properties follow the active tab, not the last canvas clicked in another split group.
 - Graph projections omit nodes with deleted actors and edges with missing endpoints/flows without background writes, preserving undo and saved positions.
 - Graph drops resolve `targetNodeId` to a container actor (nested actors redirect to their parent); items and transformations are refused outside an actor. Shift-move changes `parent_actor` for actor nodes only.
+- scflow-core model actions are registered through `core.registerModelActions(withGraphFollowUp(ACTIONS))` (src/actions.ts), so created actors/flows join the graph in the same undo step; the AI sees them via `useActions`.
