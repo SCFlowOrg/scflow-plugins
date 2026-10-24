@@ -136,35 +136,113 @@ export interface GraphEdgeView {
   id: string;
   source: string;
   target: string;
-  kind: "flow" | "containment";
+  kind: "flow" | "containment" | "transformation_line" | "transformation";
   flowId?: string;
+  transformationLineId?: string;
+  transformationId?: string;
   routing: "taxi" | "straight";
   label: string;
   depth: number;
 }
 
-/** Resolve only actor nodes belonging to the requested graph. */
-async function edgeActors(mcl: MclAccess, locator: string, graphId: string, source: string, target: string) {
+/** Actor of a flow endpoint: an actor node, or the holder of an item node. */
+function flowActorOf(node: GraphNodeView | undefined): string | undefined {
+  if (!node) return undefined;
+  if (node.kind === "actor") return node.actorId;
+  if (node.kind === "item_at_actor") return node.ownerActorId;
+  return undefined;
+}
+
+/** What a gesture from `source` to `target` creates; null when refused. */
+export type EdgeIntent =
+  | { kind: "flow"; source: string; destination: string }
+  | { kind: "transformation_line"; role: "consumed" | "produced"; transformation: string; heldItem: string }
+  | { kind: "transformation"; actor: string; from: string; to: string };
+
+export function classifyEdge(nodes: GraphNodeView[], source: string, target: string): EdgeIntent | null {
   if (!source || !target || source === target) return null;
-  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
-  const from = nodes.find((node) => String(node.id) === source && node.kind === "actor");
-  const to = nodes.find((node) => String(node.id) === target && node.kind === "actor");
-  const sourceActor = refId(from?.actor);
-  const destinationActor = refId(to?.actor);
-  return sourceActor && destinationActor ? { source: sourceActor, destination: destinationActor } : null;
+  const from = nodes.find((n) => n.id === source);
+  const to = nodes.find((n) => n.id === target);
+  if (!from || !to) return null;
+  const sameOwner = !!from.ownerActorId && from.ownerActorId === to.ownerActorId;
+  if (from.kind === "item_at_actor" && to.kind === "transformation") {
+    return sameOwner ? { kind: "transformation_line", role: "consumed", transformation: to.transformationId!, heldItem: from.itemAtActorId! } : null;
+  }
+  if (from.kind === "transformation" && to.kind === "item_at_actor") {
+    return sameOwner ? { kind: "transformation_line", role: "produced", transformation: from.transformationId!, heldItem: to.itemAtActorId! } : null;
+  }
+  if (from.kind === "item_at_actor" && to.kind === "item_at_actor" && sameOwner) {
+    return { kind: "transformation", actor: from.ownerActorId!, from: from.itemAtActorId!, to: to.itemAtActorId! };
+  }
+  const a = flowActorOf(from);
+  const b = flowActorOf(to);
+  return a && b && a !== b ? { kind: "flow", source: a, destination: b } : null;
+}
+
+async function edgeIntent(mcl: MclAccess, locator: string, graphId: string, source: string, target: string) {
+  if (!source || !target || source === target) return null;
+  return classifyEdge(await projectNodes(mcl, locator, graphId, "en"), source, target);
 }
 
 /** Read-only drop validation: no common domain means no possible flow. */
 export async function getEdgeDomains(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
-  const actors = await edgeActors(mcl, locator, graphId, source, target);
-  return actors ? getCommonFlowDomains(mcl, locator, actors) : [];
+  const intent = await edgeIntent(mcl, locator, graphId, source, target);
+  return intent?.kind === "flow" ? getCommonFlowDomains(mcl, locator, intent) : [];
 }
 
-/** Every gesture creates fresh flows and one graph edge per common domain. */
+/**
+ * The transformation type used for an implicit item -> item transformation:
+ * the type of the actor's latest transformation, else the first type by name.
+ */
+export async function defaultTransformationType(mcl: MclAccess, locator: string, actorId: string): Promise<string | null> {
+  const own = await run(mcl, locator, { kind: "query", schema: "transformation", filters: { actor: actorId } });
+  const last = own.length ? refId(own[own.length - 1]!.type) : undefined;
+  if (last) return last;
+  const types = await run(mcl, locator, { kind: "query", schema: "transformation_type" });
+  types.sort((x, y) => pick(x.display_name, "en").localeCompare(pick(y.display_name, "en")));
+  return types[0] ? String(types[0].id) : null;
+}
+
+/**
+ * Creates what the endpoints imply: flows (one edge per common domain), a
+ * transformation line, or an implicit transformation (item -> item in one
+ * actor: a transformation with one consumed and one produced line).
+ */
 export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
-  const actors = await edgeActors(mcl, locator, graphId, source, target);
-  if (!actors || (await getCommonFlowDomains(mcl, locator, actors)).length === 0) return [];
-  const flows = await createFlowsBetween(mcl, locator, actors);
+  const intent = await edgeIntent(mcl, locator, graphId, source, target);
+  if (!intent) return [];
+  if (intent.kind === "transformation_line") {
+    const [line] = await run(mcl, locator, {
+      kind: "create", schema: "transformation_line",
+      input: { transformation: intent.transformation, role: intent.role, held_item: intent.heldItem },
+    });
+    const [edge] = await run(mcl, locator, {
+      kind: "create", schema: "graph_edge",
+      input: { graph: graphId, kind: "transformation_line", source, target, transformation_line: String(line!.id), routing: "straight" },
+    });
+    return [String(edge!.id)];
+  }
+  if (intent.kind === "transformation") {
+    const type = await defaultTransformationType(mcl, locator, intent.actor);
+    if (!type) return [];
+    const [typeRow] = await run(mcl, locator, { kind: "query", schema: "transformation_type", filters: { id: type } });
+    const name = typeRow?.display_name && typeof typeRow.display_name === "object" ? { ...(typeRow.display_name as Row) } : { en: "Transformation" };
+    const [t] = await run(mcl, locator, { kind: "create", schema: "transformation", input: { display_name: name, type, actor: intent.actor } });
+    await run(mcl, locator, {
+      kind: "create", schema: "transformation_line",
+      input: [
+        { transformation: String(t!.id), role: "consumed", held_item: intent.from },
+        { transformation: String(t!.id), role: "produced", held_item: intent.to },
+      ],
+    });
+    const [edge] = await run(mcl, locator, {
+      kind: "create", schema: "graph_edge",
+      input: { graph: graphId, kind: "transformation", source, target, transformation: String(t!.id), routing: "straight" },
+    });
+    return [String(edge!.id)];
+  }
+  if ((await getCommonFlowDomains(mcl, locator, intent)).length === 0) return [];
+  const flows = await createFlowsBetween(mcl, locator, intent);
   if (flows.length === 0) return [];
   const edges = await run(mcl, locator, {
     kind: "create", schema: "graph_edge",
@@ -174,23 +252,35 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
 }
 
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphEdgeView[]> {
-  const [edges, flows, nodes] = await Promise.all([
+  const [edges, flows, lines, transformations, nodes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "flow" }),
+    run(mcl, locator, { kind: "query", schema: "transformation_line" }),
+    run(mcl, locator, { kind: "query", schema: "transformation" }),
     projectNodes(mcl, locator, graphId, language),
   ]);
   const flowById = new Map(flows.map((f) => [String(f.id), f]));
+  const lineIds = new Set(lines.map((l) => String(l.id)));
+  const transformationById = new Map(transformations.map((t) => [String(t.id), t]));
   const visibleNodes = new Set(nodes.map((n) => n.id));
-  return edges.filter((e) => visibleNodes.has(refId(e.source) ?? "") && visibleNodes.has(refId(e.target) ?? "") && (e.kind !== "flow" || flowById.has(refId(e.flow) ?? ""))).map((e) => {
+  const modelExists = (e: Row) =>
+    e.kind === "transformation_line" ? lineIds.has(refId(e.transformation_line) ?? "")
+    : e.kind === "transformation" ? transformationById.has(refId(e.transformation) ?? "")
+    : e.kind !== "flow" || flowById.has(refId(e.flow) ?? "");
+  return edges.filter((e) => visibleNodes.has(refId(e.source) ?? "") && visibleNodes.has(refId(e.target) ?? "") && modelExists(e)).map((e) => {
     const flowId = refId(e.flow);
     const flow = flowId ? flowById.get(flowId) : undefined;
+    const transformationId = refId(e.transformation);
+    const transformation = transformationId ? transformationById.get(transformationId) : undefined;
     return {
+      transformationLineId: refId(e.transformation_line),
+      transformationId,
       id: String(e.id),
       source: refId(e.source) ?? "",
       target: refId(e.target) ?? "",
       kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
       flowId,
-      label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : "",
+      label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : transformation ? pick(transformation.display_name, language) : "",
       depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
       routing: e.routing === "straight" ? "straight" : "taxi",
     };
@@ -226,8 +316,15 @@ function toStyle(row: Row | undefined): NodeStyle {
 
 export interface GraphNodeView {
   id: string;
-  kind: "actor" | "item_at_actor";
+  kind: "actor" | "item_at_actor" | "transformation";
+  /** Actor shown by an actor node. */
   actorId?: string;
+  /** Holder of an item or transformation node; parent actor of a nested actor node. */
+  ownerActorId?: string;
+  itemAtActorId?: string;
+  transformationId?: string;
+  /** Containing node: derived from the model owner, one level only. */
+  parentId?: string;
   label: string;
   style: NodeStyle;
   x: number;
@@ -235,33 +332,75 @@ export interface GraphNodeView {
   laneId?: string;
 }
 
-/** Nodes of a graph with labels resolved in `language`. */
+export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "database", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
+export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "gear", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
+
+/**
+ * Nodes of a graph with labels resolved in `language`. An actor is open when
+ * the graph shows a node of its content (child actor, held item,
+ * transformation); its content nodes get it as `parentId`. One level only: a
+ * nested actor shows no content, so nodes that would nest deeper are hidden.
+ * Item and transformation nodes are hidden when their actor has no root node.
+ */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
-  const [nodes, actors, types] = await Promise.all([
+  const [nodes, actors, types, held, items, transformations] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "actor" }),
     run(mcl, locator, { kind: "query", schema: "actor_type" }),
+    run(mcl, locator, { kind: "query", schema: "item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "item" }),
+    run(mcl, locator, { kind: "query", schema: "transformation" }),
   ]);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   const styleByType = new Map(types.map((t) => [String(t.id), t]));
+  const heldById = new Map(held.map((h) => [String(h.id), h]));
+  const itemById = new Map(items.map((i) => [String(i.id), i]));
+  const transformationById = new Map(transformations.map((t) => [String(t.id), t]));
   // Core clears optional references when an actor is deleted. Hide these
   // orphan presentation records without writing during a background read,
   // so undo restores the original node and its position in every graph.
-  return nodes.filter((n) => n.kind !== "actor" || byId.has(refId(n.actor) ?? "")).map((n) => {
-    const actorId = refId(n.actor);
-    const actor = actorId ? byId.get(actorId) : undefined;
-    const typeId = actor ? refId(actor.type) : undefined;
-    return {
-      id: String(n.id),
-      kind: (n.kind as GraphNodeView["kind"]) ?? "actor",
-      actorId,
-      label: actor ? pick(actor.display_name, language) : "",
-      style: toStyle(typeId ? styleByType.get(typeId) : undefined),
-      x: Number(n.x ?? 0),
-      y: Number(n.y ?? 0),
-      laneId: refId(n.lane),
-    };
-  });
+  const live = nodes.filter((n) =>
+    n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "")
+    : n.kind === "transformation" ? transformationById.has(refId(n.transformation) ?? "")
+    : byId.has(refId(n.actor) ?? ""));
+  const nodeOfActor = new Map<string, string>();
+  for (const n of live) if ((n.kind ?? "actor") === "actor") nodeOfActor.set(refId(n.actor)!, String(n.id));
+  const parentActorOf = (actorId: string) => refId(byId.get(actorId)?.parent_actor);
+  /** Actor node shown inside its parent's box. */
+  const nested = (actorId: string) => {
+    const parent = parentActorOf(actorId);
+    return !!parent && nodeOfActor.has(parent);
+  };
+  const views: GraphNodeView[] = [];
+  for (const n of live) {
+    const kind = (n.kind as GraphNodeView["kind"]) ?? "actor";
+    const base = { id: String(n.id), kind, x: Number(n.x ?? 0), y: Number(n.y ?? 0) };
+    if (kind === "actor") {
+      const actorId = refId(n.actor)!;
+      const actor = byId.get(actorId)!;
+      const owner = parentActorOf(actorId);
+      let parentId: string | undefined;
+      if (owner && nodeOfActor.has(owner)) {
+        if (nested(owner)) continue; // would be a second level
+        parentId = nodeOfActor.get(owner);
+      }
+      const typeId = refId(actor.type);
+      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style: toStyle(typeId ? styleByType.get(typeId) : undefined), laneId: parentId ? undefined : refId(n.lane) });
+      continue;
+    }
+    const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
+    const owner = refId(content.actor);
+    const parentId = owner ? nodeOfActor.get(owner) : undefined;
+    if (!owner || !parentId || nested(owner)) continue;
+    const label = kind === "item_at_actor" ? pick(itemById.get(refId(content.item) ?? "")?.display_name, language) : pick(content.display_name, language);
+    views.push({
+      ...base, ownerActorId: owner, parentId, label,
+      itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
+      transformationId: kind === "transformation" ? String(content.id) : undefined,
+      style: kind === "item_at_actor" ? ITEM_NODE_STYLE : TRANSFORMATION_NODE_STYLE,
+    });
+  }
+  return views;
 }
 
 /** Creates one actor per type (named after the type) and places each in the graph. */
