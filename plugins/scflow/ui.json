@@ -1183,6 +1183,9 @@
         "nodes": {
           "ref": "paletteNodes"
         },
+        "edges": {
+          "ref": "graphEdges"
+        },
         "readonly": true,
         "emptyText": "typePalette.empty",
         "transfer": {
@@ -1202,6 +1205,9 @@
         "nodes": {
           "ref": "itemTypePaletteNodes"
         },
+        "edges": {
+          "ref": "graphEdges"
+        },
         "readonly": true,
         "emptyText": "typePalette.empty",
         "transfer": {
@@ -1220,6 +1226,9 @@
       "graph": {
         "nodes": {
           "ref": "transformationTypePaletteNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
         },
         "readonly": true,
         "emptyText": "typePalette.empty",
