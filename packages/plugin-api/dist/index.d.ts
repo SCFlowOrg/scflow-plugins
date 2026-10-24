@@ -943,9 +943,18 @@ export interface PaletteSection {
 		};
 	};
 	defaultCollapsed?: boolean;
+	/** Click without dragging emits { id, data, sectionId, context }. */
+	selectEvent?: string;
+	/** Header add button emits { sectionId, context } and reveals the section. */
+	addEvent?: string;
+	/** i18n key for the add button tooltip. */
+	addTitle?: string;
+	/** False displays item labels/descriptions literally; defaults to true. */
+	translate?: boolean;
 }
 export interface PaletteDefinition {
 	sections: PaletteSection[];
+	selectedIds?: ValueSource<readonly string[] | null | undefined>;
 	/** Compact grid: 2 (default) or 3 columns. */
 	columns?: number;
 	emptyText?: string;

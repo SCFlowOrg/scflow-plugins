@@ -913,11 +913,15 @@ components; an optional panel toolbar is still allowed. `PaletteDefinition`,
   "id": "shapes", "surface": "leftSidebar", "title": "palette.title",
   "palette": {
     "columns": 3,
+    "selectedIds": { "ref": "selectedShapeIds" },
     "emptyText": "palette.empty",
     "sections": [{
       "id": "basic", "title": "palette.basic",
       "items": { "ref": "basicShapes" },
       "transfer": { "export": { "kind": "my-plugin/shape" } },
+      "selectEvent": "my-plugin/shape.select",
+      "addEvent": "my-plugin/shape.add",
+      "addTitle": "palette.add",
       "defaultCollapsed": false
     }]
   }
@@ -928,8 +932,10 @@ Register `basicShapes` through `ctx.ui.define({ values: { basicShapes } })` as
 a `ValueSource<PaletteItem[]>`, or read the raw item array with
 `{ "from": "slice", "path": "shapes" }`. Foreign value refs are supported.
 Each item has `id`, `label`, optional `shape`, CSS `color`, `icon`, `description`
-and custom `data`. Section titles, item labels and descriptions are plugin i18n
-keys in manifests. Shapes and outline/silhouette/URL icons use the graph contracts.
+and custom `data`. Section titles and `addTitle` are plugin i18n keys. Item labels
+and descriptions are translated by default; set `translate: false` on a section
+to display data-provided names literally (without namespacing or translation).
+Shapes and outline/silhouette/URL icons use the graph contracts.
 `columns` is 2 (default) or 3; `className` applies to the scrolling palette.
 
 A plain pointer drag carries one `TransferItem` using the section's exact export
@@ -937,7 +943,18 @@ kind, item id, label, source plugin id and data (custom fields plus label, shape
 color, icon and description). The graph must declare that kind in
 `config.transfer.accept` and a `dropEvent`; its owning plugin creates the node
 from `payload.items[0].data` at `payload.position`. The shell never creates or
-persists domain objects. Clicking a tile without dragging does not create anything.
+persists domain objects.
+
+Optional section `selectEvent` receives `{ id, data, sectionId, context }` on a
+click/release with less than 5 pixels of movement, or keyboard activation; dragging
+and cancelled gestures never select. `data` is the card's custom `data`, not the
+expanded transfer template. Panel `palette.selectedIds` is an optional value source
+(the same selectors as graphs) containing the IDs to highlight; the owner updates it.
+Optional `addEvent` shows a small plus next to the count and receives
+`{ sectionId, context }`. It opens a folded section and leaves an open section open;
+it does not trigger the section toggle. `addTitle` overrides its translated tooltip.
+`context` is the same placement context used when reading items/selected IDs and
+carrying the transfer source, including the panel's `pluginId`.
 
 ## The interface as a JSON file (`ui.json`)
 
