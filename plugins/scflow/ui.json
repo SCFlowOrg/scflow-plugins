@@ -135,7 +135,9 @@
       "transformation_type.shape": "Shape",
       "transformation_type.label_position": "Label position",
       "typePalette.add": "New type",
-      "typePalette.unnamed": "(unnamed)"
+      "typePalette.unnamed": "(unnamed)",
+      "typePalette.scopes": "Scopes (lanes)",
+      "typePalette.addScope": "New scope"
     },
     "fr": {
       "name": "SCFLOW",
@@ -271,7 +273,9 @@
       "transformation_type.shape": "Shape",
       "transformation_type.label_position": "Label position",
       "typePalette.add": "Nouveau type",
-      "typePalette.unnamed": "(sans nom)"
+      "typePalette.unnamed": "(sans nom)",
+      "typePalette.scopes": "Couloirs (scopes)",
+      "typePalette.addScope": "Nouveau couloir"
     }
   },
   "views": [
@@ -926,7 +930,8 @@
             "scflow/transformation_type"
           ],
           "dropEvent": "scflow/graph.drop"
-        }
+        },
+        "laneSelectEvent": "scflow/graph.lane.select"
       }
     },
     {
@@ -1234,10 +1239,36 @@
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
             "translate": false
+          },
+          {
+            "id": "scopes",
+            "title": "typePalette.scopes",
+            "items": {
+              "ref": "scopePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/scope"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.addScope",
+            "translate": false
           }
         ],
         "selectedIds": {
           "ref": "paletteSelectedIds"
+        },
+        "filters": {
+          "options": {
+            "ref": "paletteDomainOptions"
+          },
+          "selectedIds": {
+            "ref": "paletteDomainFilter"
+          },
+          "changeEvent": "scflow/palette.filter",
+          "mode": "multiple"
         }
       }
     }
