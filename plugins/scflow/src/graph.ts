@@ -50,6 +50,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const docs = ctx.useApi("documents" as never) as { model: { get(): { activeDocId?: string | null }; subscribe(l: () => void): () => void } } | undefined;
   // Side panels (the palette) have no tab: their selection goes to the last work-area tab seen.
   let lastTabId: string | null = null;
+  ctx.graphs.subscribeTopology((tabId) => { lastTabId = tabId; });
   const docOf = (src: Payload | Record<string, unknown> | undefined): string | null => {
     const p = src as Payload | undefined;
     const seenTab = p?.context?.tabId ?? p?.tabId;
