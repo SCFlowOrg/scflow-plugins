@@ -902,22 +902,18 @@ export async function projectTypePalette(
 }
 
 /**
- * Create a type from the palette "+" button. Its name is empty to start with:
- * `display_name` is mandatory and non-empty, so an empty map is tried first,
- * then a blank placeholder when the schema refuses it.
+ * Create a type from the palette "+" button, with an empty name in the
+ * current language (display_name needs one entry, which may be empty).
+ * Actor types need a flow domain: "physical" until the user changes it.
  */
 export async function createTypeFromPalette(
   mcl: MclAccess,
   locator: string,
   schema: "actor_type" | "item_type" | "transformation_type",
   language: string,
-  placeholder: string,
 ): Promise<string> {
-  try {
-    const [created] = await run(mcl, locator, { kind: "create", schema, input: {} });
-    return String(created!.id);
-  } catch {
-    const [created] = await run(mcl, locator, { kind: "create", schema, input: { display_name: { [language]: placeholder } } });
-    return String(created!.id);
-  }
+  const input: Row = { display_name: { [language]: "" } };
+  if (schema === "actor_type") input.domains = ["physical"];
+  const [created] = await run(mcl, locator, { kind: "create", schema, input });
+  return String(created!.id);
 }

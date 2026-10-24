@@ -5,8 +5,7 @@
  */
 import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import manifest from "../ui.json";
-import { addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { createTypeFromPalette, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -22,6 +21,7 @@ export const TRANSFORMATION_TYPE_KIND = "scflow/transformation_type";
 export const TYPE_KIND = "scflow/type";
 export const ITEM_AT_ACTOR_SELECTION = "core-plugin:item_at_actor";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
+export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type"]);
 export const TRANSFORMATION_LINE_SELECTION = "core-plugin:transformation_line";
 
 type Payload = Record<string, unknown> & {
@@ -68,27 +68,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const loading = new Set<string>();
   // Language each document was projected in: labels follow the current locale.
   const projectedLocale = new Map<string, string>();
-  // The shell resolves palette labels as i18n keys: each type gets a key whose
-  // per-language text is its multilingual display_name, merged with ui.json.
-  const typeNameKey = (schema: string, id: string) => `typeName.${schema}.${id}`;
-  let registeredNames = "";
-  const syncTypeNames = () => {
-    const catalog: Record<string, Record<string, string>> = {};
-    for (const locale of Object.keys(manifest.messages)) catalog[locale] = { ...(manifest.messages as Record<string, Record<string, string>>)[locale] };
-    const add = (schema: string, source: Map<string, PaletteNodeView[]>) => {
-      for (const nodes of source.values())
-        for (const n of nodes)
-          for (const locale of Object.keys(catalog))
-            catalog[locale]![typeNameKey(schema, n.id)] = n.names[locale] || n.names.en || Object.values(n.names)[0] || n.label;
-    };
-    add("actor_type", actorTypePalette);
-    add("item_type", itemTypePalette);
-    add("transformation_type", transformationTypePalette);
-    const json = JSON.stringify(catalog);
-    if (json === registeredNames) return;
-    registeredNames = json;
-    ctx.i18n.registerCatalog(catalog);
-  };
   const refresh = async (docId: string) => {
     if (!core.isOpen(docId)) {
       cache.delete(docId);
@@ -110,7 +89,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     actorTypePalette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
     itemTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "item_type", ctx.i18n.locale));
     transformationTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "transformation_type", ctx.i18n.locale));
-    syncTypeNames();
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
@@ -158,13 +136,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
   };
 
-  const paletteOf = (source: Map<string, PaletteNodeView[]>, prefix: string, context: unknown) => {
+  const paletteOf = (source: Map<string, PaletteNodeView[]>, _schema: string, context: unknown) => {
     const docId = docOf(context as Record<string, unknown>);
     if (!docId) return [];
     nodesOf(context);
     return (source.get(docId) ?? []).map((n) => ({
       id: n.id,
-      label: typeNameKey(prefix, n.id),
+      label: n.label || ctx.i18n.t("typePalette.unnamed"),
       color: n.style.color,
       shape: n.style.shape,
       icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
@@ -185,6 +163,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     },
     payloads: { graphTarget: (context: unknown) => context },
     values: {
+      paletteSelectedIds: {
+        subscribe,
+        get: (context: unknown) => {
+          const entries = ([] as Array<{ kind: string; ids: readonly string[] }>).concat((ctx.selection.get(context as never) as never) ?? []);
+          return entries.filter((e) => TYPE_SELECTIONS.has(e.kind)).flatMap((e) => e.ids);
+        },
+      },
       paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, "actor_type", context) },
       itemTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemTypePalette, "item_type", context) },
       transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, "transformation_type", context) },
@@ -360,6 +345,29 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     }
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
+  });
+
+  const SECTION_SCHEMA: Record<string, "actor_type" | "item_type" | "transformation_type"> = {
+    actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type",
+  };
+  const selectType = (payload: Payload, docId: string, schema: string, id: string) =>
+    ctx.selection.set(payload as never, { kind: `core-plugin:${schema}`, ids: [id], context: { docId, schema } } as never);
+
+  // Palette click: the type opens in the properties panel.
+  ctx.registerHandler<Payload & { id?: string; sectionId?: string }>("scflow/palette.select", ({ payload }) => {
+    const docId = docOf(payload);
+    const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] : undefined;
+    if (docId && schema && payload.id) selectType(payload, docId, schema, payload.id);
+  });
+
+  // Palette "+": a new type with an empty name, selected for editing.
+  ctx.registerHandler<Payload & { sectionId?: string }>("scflow/palette.add", async ({ payload }) => {
+    const docId = docOf(payload);
+    const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] : undefined;
+    if (!docId || !schema) return;
+    const id = await createTypeFromPalette(core.mcl, core.locatorOf(docId), schema, ctx.i18n.locale);
+    await refresh(docId).catch(() => undefined);
+    selectType(payload, docId, schema, id);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload }) => {
