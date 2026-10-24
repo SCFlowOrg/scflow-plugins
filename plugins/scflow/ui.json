@@ -1174,69 +1174,52 @@
   ],
   "panels": [
     {
-      "id": "actor_type_palette",
+      "id": "type_palette",
       "surface": "leftSidebar",
-      "title": "typePalette.actors",
+      "title": "typePalette.title",
       "icon": "list",
       "order": 30,
-      "graph": {
-        "nodes": {
-          "ref": "paletteNodes"
-        },
-        "edges": {
-          "ref": "graphEdges"
-        },
-        "readonly": true,
+      "palette": {
+        "columns": 3,
         "emptyText": "typePalette.empty",
-        "transfer": {
-          "export": {
-            "kind": "scflow/actor_type"
+        "sections": [
+          {
+            "id": "actor_types",
+            "title": "typePalette.actors",
+            "items": {
+              "ref": "paletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/actor_type"
+              }
+            }
+          },
+          {
+            "id": "item_types",
+            "title": "typePalette.items",
+            "items": {
+              "ref": "itemTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/item_type"
+              }
+            }
+          },
+          {
+            "id": "transformation_types",
+            "title": "typePalette.transformations",
+            "items": {
+              "ref": "transformationTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/transformation_type"
+              }
+            }
           }
-        }
-      }
-    },
-    {
-      "id": "item_type_palette",
-      "surface": "leftSidebar",
-      "title": "typePalette.items",
-      "icon": "list",
-      "order": 31,
-      "graph": {
-        "nodes": {
-          "ref": "itemTypePaletteNodes"
-        },
-        "edges": {
-          "ref": "graphEdges"
-        },
-        "readonly": true,
-        "emptyText": "typePalette.empty",
-        "transfer": {
-          "export": {
-            "kind": "scflow/item_type"
-          }
-        }
-      }
-    },
-    {
-      "id": "transformation_type_palette",
-      "surface": "leftSidebar",
-      "title": "typePalette.transformations",
-      "icon": "list",
-      "order": 32,
-      "graph": {
-        "nodes": {
-          "ref": "transformationTypePaletteNodes"
-        },
-        "edges": {
-          "ref": "graphEdges"
-        },
-        "readonly": true,
-        "emptyText": "typePalette.empty",
-        "transfer": {
-          "export": {
-            "kind": "scflow/transformation_type"
-          }
-        }
+        ]
       }
     }
   ],

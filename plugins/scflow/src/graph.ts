@@ -141,8 +141,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       color: n.style.color,
       shape: n.style.shape,
       icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
-      labelPosition: n.style.labelPosition,
-      position: { x: n.x, y: n.y },
     }));
   };
 
@@ -160,6 +158,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     },
     payloads: { graphTarget: (context: unknown) => context },
     values: {
+      paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, context) },
+      itemTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemTypePalette, context) },
+      transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, context) },
       graphFit: {
         subscribe,
         get: (context: unknown) => {
@@ -189,9 +190,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       },
     },
     graphNodes: {
-      paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, context) },
-      itemTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemTypePalette, context) },
-      transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, context) },
       graphNodes: {
         subscribe,
         get: (context: unknown) =>
