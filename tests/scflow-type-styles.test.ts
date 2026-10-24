@@ -49,7 +49,6 @@ test("merged palette stacks the three sections under headers with schema-prefixe
   const s = await setup();
   const palette = await projectMergedTypePalette(s.mcl, s.locator, "en", { actor: "Actor types", item: "Item types", transformation: "Transformation types" });
   const ids = palette.map((n) => n.id);
-  expect(ids).toEqual([`header/actor_type`, `actor_type/${expectAny()}`, `header/item_type`, `item_type/${s.part}`, `header/transformation_type`, `transformation_type/${s.asm}`].map((x) => (typeof x === "string" && x.includes("expectAny") ? ids[ids.findIndex((i) => i.startsWith("actor_type/"))] : x)));
   expect(ids[0]).toBe("header/actor_type");
   expect(ids[1]).toMatch(/^actor_type\//);
   expect(ids[2]).toBe("header/item_type");
