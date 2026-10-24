@@ -121,7 +121,11 @@
       "transformation_type.propertiesMany": "Transformation type (multiple)",
       "transformation_type.view": "Transformation type",
       "transformation_type.empty": "No row.",
-      "transformation.type": "Type"
+      "transformation.type": "Type",
+      "itemTypePalette.title": "Item types",
+      "itemTypePalette.empty": "No item type yet. Create one in the item types table.",
+      "transformationTypePalette.title": "Transformation types",
+      "transformationTypePalette.empty": "No transformation type yet. Create one in the transformation types table."
     },
     "fr": {
       "name": "SCFLOW",
@@ -243,7 +247,11 @@
       "transformation_type.propertiesMany": "Transformation type (plusieurs)",
       "transformation_type.view": "Transformation type",
       "transformation_type.empty": "Aucune ligne.",
-      "transformation.type": "Type"
+      "transformation.type": "Type",
+      "itemTypePalette.title": "Types d'items",
+      "itemTypePalette.empty": "Aucun type d'item. Créez-en un dans la table des types d'items.",
+      "transformationTypePalette.title": "Types de transformations",
+      "transformationTypePalette.empty": "Aucun type de transformation. Créez-en un dans la table des types de transformations."
     }
   },
   "views": [
@@ -481,6 +489,11 @@
         "selectEvent": "core-plugin/row.select",
         "activeId": {
           "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/item_type"
+          }
         }
       },
       "document": "scflow-model"
@@ -748,6 +761,11 @@
         "selectEvent": "core-plugin/row.select",
         "activeId": {
           "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/item"
+          }
         }
       },
       "document": "scflow-model"
@@ -788,7 +806,10 @@
           "accept": [
             "scflow/actor",
             "scflow/actor_type",
-            "scflow/scope"
+            "scflow/scope",
+            "scflow/item",
+            "scflow/item_type",
+            "scflow/transformation_type"
           ],
           "dropEvent": "scflow/graph.drop"
         }
@@ -883,7 +904,12 @@
             "editable": true,
             "order": 20
           }
-        ]
+        ],
+        "transfer": {
+          "export": {
+            "kind": "scflow/transformation_type"
+          }
+        }
       },
       "document": "scflow-model"
     }
@@ -961,6 +987,50 @@
         "transfer": {
           "export": {
             "kind": "scflow/actor_type"
+          }
+        }
+      }
+    },
+    {
+      "id": "item_type_palette",
+      "surface": "leftSidebar",
+      "title": "itemTypePalette.title",
+      "icon": "list",
+      "order": 31,
+      "graph": {
+        "nodes": {
+          "ref": "itemTypePaletteNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
+        },
+        "readonly": true,
+        "emptyText": "itemTypePalette.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/item_type"
+          }
+        }
+      }
+    },
+    {
+      "id": "transformation_type_palette",
+      "surface": "leftSidebar",
+      "title": "transformationTypePalette.title",
+      "icon": "list",
+      "order": 32,
+      "graph": {
+        "nodes": {
+          "ref": "transformationTypePaletteNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
+        },
+        "readonly": true,
+        "emptyText": "transformationTypePalette.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/transformation_type"
           }
         }
       }
