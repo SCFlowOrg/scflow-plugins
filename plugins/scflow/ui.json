@@ -1174,23 +1174,58 @@
   ],
   "panels": [
     {
-      "id": "type_palette",
+      "id": "actor_type_palette",
       "surface": "leftSidebar",
-      "title": "typePalette.title",
+      "title": "typePalette.actors",
       "icon": "list",
       "order": 30,
       "graph": {
         "nodes": {
-          "ref": "typePaletteNodes"
-        },
-        "edges": {
-          "ref": "graphEdges"
+          "ref": "paletteNodes"
         },
         "readonly": true,
         "emptyText": "typePalette.empty",
         "transfer": {
           "export": {
-            "kind": "scflow/type"
+            "kind": "scflow/actor_type"
+          }
+        }
+      }
+    },
+    {
+      "id": "item_type_palette",
+      "surface": "leftSidebar",
+      "title": "typePalette.items",
+      "icon": "list",
+      "order": 31,
+      "graph": {
+        "nodes": {
+          "ref": "itemTypePaletteNodes"
+        },
+        "readonly": true,
+        "emptyText": "typePalette.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/item_type"
+          }
+        }
+      }
+    },
+    {
+      "id": "transformation_type_palette",
+      "surface": "leftSidebar",
+      "title": "typePalette.transformations",
+      "icon": "list",
+      "order": 32,
+      "graph": {
+        "nodes": {
+          "ref": "transformationTypePaletteNodes"
+        },
+        "readonly": true,
+        "emptyText": "typePalette.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/transformation_type"
           }
         }
       }
