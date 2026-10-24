@@ -123,12 +123,18 @@ const plugin: PluginDefinition = {
             title: action.title,
             description: action.description,
             parameters: action.parameters as never,
-            run: (params, context) => {
+            run: async (params, context) => {
               // Selection document first, then the active document (AI calls often have no selection).
               const candidates = [context.docId, docs.model.get().activeDocId];
               const docId = candidates.find((d): d is string => typeof d === "string" && runtime.isOpen(d));
-              if (!docId) throw new Error(`Action ${action.id} needs an open document`);
-              return runtime.runModelAction(docId, action.id, params ?? {});
+              try {
+                if (!docId) throw new Error(`Action ${action.id} needs an open document`);
+                return await runtime.runModelAction(docId, action.id, params ?? {});
+              } catch (error) {
+                // Full error in the browser console: chat cards may truncate it.
+                console.error(`[core-plugin] action ${action.id} failed`, { params, docId, error });
+                throw error;
+              }
             },
           });
         }

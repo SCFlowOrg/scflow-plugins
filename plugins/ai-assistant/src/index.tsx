@@ -96,6 +96,8 @@ const plugin: PluginDefinition = {
         for (const [i, h] of mine.entries()) await h.after(locator, payload.docId, states[i]);
         payload.done({ ok: true, applied: summariseScript(commands, ctx.i18n.locale) });
       } catch (error) {
+        // Full error in the browser console: chat cards may truncate it.
+        console.error("[ai-assistant] apply_script failed", { commands: payload.commands, error });
         payload.done({ ok: false, error: error instanceof Error ? error.message : String(error) });
       }
     });
