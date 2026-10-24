@@ -893,6 +893,7 @@
       "type": "graph",
       "document": "scflow-model",
       "title": "graph.view",
+      "default": true,
       "config": {
         "nodes": {
           "ref": "graphNodes"
