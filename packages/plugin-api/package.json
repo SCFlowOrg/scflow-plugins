@@ -1,6 +1,6 @@
 {
   "name": "@scfloworg/plugin-api",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "description": "TypeScript type declarations for plugins of the scaffold app framework. Types only — no runtime code. Regenerated from src/kernel by `bun run plugin-types:build`; never edit dist/ by hand.",
   "license": "MIT",
   "type": "module",

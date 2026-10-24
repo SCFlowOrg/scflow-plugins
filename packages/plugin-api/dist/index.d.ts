@@ -156,6 +156,23 @@ export interface DialogService {
 		confirmLabel?: string;
 		cancelLabel?: string;
 	}): Promise<string | null>;
+	/** Ask for several typed values (an action's missing parameters); `null` when cancelled. */
+	form?(options: {
+		title: string;
+		message?: string;
+		fields: DialogField[];
+		values?: Record<string, unknown>;
+	}): Promise<Record<string, unknown> | null>;
+}
+/** One field of `DialogService.form`. */
+export interface DialogField {
+	key: string;
+	/** Already translated, or the parameter name. */
+	label: string;
+	type: "string" | "number" | "boolean" | "enum";
+	options?: string[];
+	description?: string;
+	required?: boolean;
 }
 /**
  * The full set of services available to the app.
@@ -592,6 +609,72 @@ export interface TransferDropPayload {
 	laneId?: string | null | undefined;
 	/** Innermost node under the drop point (graphs only): the would-be parent. */
 	targetNodeId?: string | undefined;
+}
+/** JSON Schema (draft-07 subset) of an action's parameters. */
+export interface ActionParametersSchema {
+	type: "object";
+	properties: Record<string, {
+		type: "string" | "number" | "boolean" | "array" | "object";
+		description?: string;
+		enum?: readonly (string | number)[];
+		default?: unknown;
+		items?: Record<string, unknown>;
+	}>;
+	required?: readonly string[];
+	additionalProperties?: boolean;
+}
+/** Workspace coordinates handed to an action; never domain data. */
+export interface ActionExecutionContext {
+	/** Document of the current selection, when there is one. */
+	readonly docId?: string;
+	/** Active work-area tab. */
+	readonly viewId?: string;
+	/** Current selection (`AppSelection`) at call time. */
+	readonly selection?: unknown;
+	[key: string]: unknown;
+}
+export interface ActionDefinition<TParams = Record<string, unknown>, TResult = unknown> {
+	/** Unique id, scoped by the plugin, e.g. "scflow/create_actor". */
+	readonly id: string;
+	/** i18n key (namespaced) or plain label. */
+	readonly title: string;
+	/** What the action does, for the AI and autocompletion. */
+	readonly description: string;
+	readonly parameters: ActionParametersSchema;
+	/**
+	 * `read` runs outside any transaction and never needs an approval;
+	 * `action` (default) is a mutation: one transaction, one undo step.
+	 */
+	readonly kind?: "read" | "action";
+	run(params: TParams, context: ActionExecutionContext): Promise<TResult> | TResult;
+}
+/** One macro step. */
+export interface ActionStep {
+	action: string;
+	params?: Record<string, unknown>;
+}
+/** An action as an AI function-calling tool. */
+export interface ActionAiTool {
+	name: string;
+	description: string;
+	parameters: ActionParametersSchema;
+	kind: "read" | "action";
+	/** The action id this tool runs. */
+	actionId: string;
+}
+export interface ActionRegistry {
+	register(action: ActionDefinition<any, any>): void;
+	registerAll(actions: readonly ActionDefinition<any, any>[]): void;
+	/** Validate, resolve the context, run in one transaction, return the result. */
+	execute<TResult = unknown>(actionId: string, params?: Record<string, unknown>, contextOverrides?: Partial<ActionExecutionContext>): Promise<TResult>;
+	/** Run several actions in one transaction (one undo step); results in order. */
+	executeBatch(steps: readonly ActionStep[], contextOverrides?: Partial<ActionExecutionContext>): Promise<unknown[]>;
+	getAll(): readonly ActionDefinition[];
+	get(actionId: string): ActionDefinition | undefined;
+	/** Every action as a function-calling tool (`/ . -` become `_`). */
+	getAiTools(): ActionAiTool[];
+	/** Called whenever an action is added or removed. */
+	subscribe(listener: () => void): () => void;
 }
 export interface GraphPosition {
 	x: number;
@@ -1240,6 +1323,8 @@ export interface ManifestBindings {
 	graphLanes?: Record<string, ValueSource<GraphLane[]>>;
 	payloads?: Record<string, unknown | ((context: PlacementContext) => unknown)>;
 	components?: Record<string, ComponentType>;
+	/** `run` functions of the actions the manifest declares. */
+	actions?: Record<string, ActionDefinition["run"]>;
 }
 /** The tab an engine instance renders inside. */
 export interface ViewEngineContext {
@@ -1712,6 +1797,11 @@ export interface AssistantOptions {
 	scripts?: boolean;
 	/** Keep conversations across app runs (default true); false = session-only. */
 	persist?: boolean;
+	/**
+	 * Offer `ctx.actions` as tools: true = every action, or a list of action
+	 * ids. Off by default. `read` actions run right away, others need approval.
+	 */
+	useActions?: boolean | string[];
 }
 export interface Assistant {
 	/** Reusable conversation component, already bound to this assistant. */
@@ -1978,6 +2068,12 @@ export interface PluginContext {
 	 * tab's selection with the forms registered for its kind.
 	 */
 	selection: SelectionApi;
+	/**
+	 * Semantic, parameterised actions: register business operations with a
+	 * JSON Schema, run them (validated, one transaction = one undo step) from
+	 * code, macros, the AI or `"action:<id>"` event names in ui.json.
+	 */
+	readonly actions: ActionRegistry;
 	/**
 	 * Render into a surface of the chrome. Returns a function that removes the
 	 * contribution again, so a plugin can show or hide a panel at runtime.

@@ -1581,6 +1581,62 @@ The same scenario format replays headless in unit tests
 (`createHeadlessKernel` + `replayScenario`). See
 [docs/testing.md](testing.md).
 
+## Semantic actions (`ctx.actions`)
+
+An action is a business operation with an id, a description and a JSON
+Schema for its parameters. One declaration serves the AI (function calling),
+macros, ui.json commands and buttons, and undo:
+
+- `execute(id, params, context?)` validates the parameters (types, `enum`,
+  `required`, `additionalProperties: false`, `default` applied — an
+  `invalid_params` error lists every problem), resolves the context
+  (`viewId` = active tab, `selection` = current selection, `docId` = its
+  document; overrides win) and runs `run(params, context)` in **one
+  transaction**: one undo step per document, everything rolled back if `run`
+  throws. Called from inside a running handler, it joins that transaction.
+- `kind: "read"` actions run outside any transaction and need no approval.
+- `executeBatch([{ action, params }])` runs a macro: all steps are validated
+  first, then run in one transaction (one undo step).
+- `getAiTools()` returns `{ name, description, parameters, kind, actionId }`,
+  `name` being the id with `/ . : -` replaced by `_`. `subscribe()` follows
+  additions and removals; a disabled plugin's actions disappear.
+- `run` writes state like a handler does (it runs inside the kernel's
+  `actions/execute` handler).
+
+Declare them in ui.json and bind `run` in code:
+
+```json
+"actions": [{
+  "id": "scflow/create_actor", "title": "action.createActor",
+  "description": "Create an actor in the active model.",
+  "parameters": { "type": "object", "properties": {
+    "name": { "type": "string" },
+    "domain": { "type": "string", "enum": ["physical", "logical"] }
+  }, "required": ["name"], "additionalProperties": false },
+  "run": "createActor"
+}],
+"commands": [{
+  "id": "new_actor", "title": "command.newActor",
+  "action": "scflow/create_actor", "defaultParams": { "domain": "physical" }
+}]
+```
+
+```ts
+ctx.ui.define({ actions: { createActor: (params, context) => { /* ... */ } } });
+// or in code: ctx.actions.register({ id, title, description, parameters, run })
+```
+
+A command with `action` needs no handler: `defaultParams` plus the schema
+defaults are used, and when a required parameter is still missing (or with
+`"prompt": true`) the shell opens a dialog built from the schema. Anywhere
+an event name is accepted (palette `selectEvent` / `addEvent`, `dropEvent`,
+form events…) you may write `"action:<id>"`: the payload keys the schema
+declares become parameters, a `docId` in the payload or its context becomes
+the context's `docId`.
+
+AI assistants opt in with `useActions: true` (or a list of action ids) in
+their options or ui.json entry; `action` kinds wait for the user's approval.
+
 ## AI assistant (`ai`) and AI help (`ai-help`)
 
 The built-in `ai` plugin owns the connection settings (API address, key, model,
