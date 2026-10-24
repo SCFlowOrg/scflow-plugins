@@ -26,7 +26,8 @@ export const TRANSFORMATION_LINE_SELECTION = "core-plugin:transformation_line";
 
 type Payload = Record<string, unknown> & {
   docId?: string;
-  context?: { tabId?: string; params?: Record<string, unknown> };
+  context?: { tabId?: string; selectionScope?: string; params?: Record<string, unknown> };
+  selectionScope?: string;
   nodeId?: string;
   nodeIds?: string[];
   position?: { x: number; y: number };
@@ -48,16 +49,23 @@ type Payload = Record<string, unknown> & {
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const docs = ctx.useApi("documents" as never) as { model: { get(): { activeDocId?: string | null }; subscribe(l: () => void): () => void } } | undefined;
-  // Side panels (the palette) have no tab: their selection goes to the last work-area tab seen.
-  let lastTabId: string | null = null;
-  ctx.graphs.subscribeTopology((tabId) => { lastTabId = tabId; });
+  const paletteDocuments = new Map<string, string>();
+  const paletteScope = (source: Payload | undefined) =>
+    source?.context?.selectionScope ?? source?.selectionScope ?? "panel:scflow.type_palette";
   const docOf = (src: Payload | Record<string, unknown> | undefined): string | null => {
     const p = src as Payload | undefined;
-    const seenTab = p?.context?.tabId ?? p?.tabId;
-    if (typeof seenTab === "string") lastTabId = seenTab;
     const params = (p?.context?.params ?? p?.params) as Record<string, unknown> | undefined;
     const id = [p?.docId, params?.docId, docs?.model.get().activeDocId].find((d) => typeof d === "string" && core.isOpen(d));
     return (id as string | undefined) ?? null;
+  };
+  const clearStalePaletteSelections = () => {
+    const activeDocId = docs?.model.get().activeDocId;
+    for (const [scope, docId] of paletteDocuments) {
+      if (!core.isOpen(docId) || (docs && activeDocId !== docId)) {
+        ctx.selection.set(scope, null);
+        paletteDocuments.delete(scope);
+      }
+    }
   };
 
   // ---- cache of projected nodes, per document, refreshed on every change ----
@@ -75,6 +83,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const projectedLocale = new Map<string, string>();
   const refresh = async (docId: string) => {
     if (!core.isOpen(docId)) {
+      clearStalePaletteSelections();
       cache.delete(docId);
       edgeCache.delete(docId);
       laneCache.delete(docId);
@@ -91,9 +100,18 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-    actorTypePalette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
-    itemTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "item_type", ctx.i18n.locale));
-    transformationTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "transformation_type", ctx.i18n.locale));
+    for (const [schema, source] of [
+      ["actor_type", actorTypePalette], ["item_type", itemTypePalette], ["transformation_type", transformationTypePalette],
+    ] as const) {
+      const previous = source.get(docId) ?? [];
+      const next = schema === "actor_type"
+        ? await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale)
+        : await projectTypePalette(core.mcl, locator, schema, ctx.i18n.locale);
+      const ids = new Set(next.map((node) => node.id));
+      const removed = previous.filter((node) => !ids.has(node.id)).map((node) => node.id);
+      source.set(docId, next);
+      if (removed.length) ctx.selection.prune(`core-plugin:${schema}`, removed);
+    }
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
@@ -105,7 +123,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       else console.error(e);
     });
   core.onChange(null, (docId) => refreshWithRetry(docId));
-  docs?.model.subscribe(() => listeners.forEach((l) => l()));
+  docs?.model.subscribe(() => {
+    clearStalePaletteSelections();
+    listeners.forEach((l) => l());
+  });
 
   const subscribe = (l: () => void) => {
     listeners.add(l);
@@ -171,8 +192,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       paletteSelectedIds: {
         subscribe,
         get: (context: unknown) => {
-          const entries = ([] as Array<{ kind: string; ids: readonly string[] }>).concat((ctx.selection.get(context as never) as never) ?? []);
-          return entries.filter((e) => TYPE_SELECTIONS.has(e.kind)).flatMap((e) => e.ids);
+          const docId = docOf(context as Payload);
+          const entries = ctx.selection.getAll(paletteScope(context as Payload));
+          return entries.filter((e) => TYPE_SELECTIONS.has(e.kind) && e.context?.docId === docId).flatMap((e) => e.ids);
         },
       },
       paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, "actor_type", context) },
@@ -355,8 +377,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const SECTION_SCHEMA: Record<string, "actor_type" | "item_type" | "transformation_type"> = {
     actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type",
   };
-  const selectType = (payload: Payload, docId: string, schema: string, id: string) =>
-    ctx.selection.set((payload?.context?.tabId ?? payload?.tabId ?? lastTabId ?? payload) as never, { kind: `core-plugin:${schema}`, ids: [id], context: { docId, schema } } as never);
+  const selectType = (payload: Payload, docId: string, schema: string, id: string) => {
+    const scope = paletteScope(payload);
+    paletteDocuments.set(scope, docId);
+    ctx.selection.set(scope, { kind: `core-plugin:${schema}`, ids: [id], context: { docId, schema } });
+  };
 
   // Palette click: the type opens in the properties panel.
   ctx.registerHandler<Payload & { id?: string; sectionId?: string }>("scflow/palette.select", ({ payload }) => {

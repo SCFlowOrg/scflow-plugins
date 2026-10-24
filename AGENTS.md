@@ -74,4 +74,5 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - `ai-assistant` builds on the framework `ai` plugin (LLM, chat, approval): it only adds tools (describe_model/dataset, check_script, apply_script as an approved action run in a handler = one undo step); pure helpers in `packages/ai-assistant-core`. Business plugins send domain guidelines with the `ai-assistant/guidelines.add` event, never a dependency.
 - Background MCL reads (caches, panels, editors) can be refused while a shell transaction is prepared: retry them shortly, never cache the failure as "missing".
 - Mandatory relations enforce delete order: deleting a referenced entity is refused (an actor with flows — flow source/destination mandatory); delete the flows first. Tests encode this.
+- Palette type selection uses the framework panel selection scope, never a work-area tab; clear it on document changes and prune deleted types so properties and highlights stay document-local.
 
