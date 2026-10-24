@@ -37,6 +37,7 @@ const { after } = await runCommand("js:app/doc1", { kind: "query", schema: "task
 - [datasets.md](datasets.md): datasets, the `dataset` instance, lifecycle, the built-in dataset.
 - [model-upgrade.md](model-upgrade.md): changing a model through an upgrade locator.
 - [sessions.md](sessions.md): `MclAccess`, `ApiSession`, transactions, revert.
+- [actions.md](actions.md): `ModelActionDefinition`, the actions a domain package exposes to UIs and AI assistants.
 - [commands.md](commands.md): commands, text and map operations, filters, scripts, examples.
 - [authoring.md](authoring.md): schemas, properties, map types, relations, extensions, placeholders, `ui_access`.
 - [multilingual.md](multilingual.md): `localized_string` and `localized_markdown`, translating one language, filtering on one.

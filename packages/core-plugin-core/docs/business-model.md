@@ -77,6 +77,35 @@ export async function addTask(mcl: MclAccess, locator: string, input: { title: s
 - Inside the app, calls made from a handler join the document's open
   transaction, so they are undoable as one step.
 
+## Model actions
+
+A business package can export **actions**: `ModelActionDefinition` values
+(type from `@scfloworg/core`, documented in its `docs/actions.md`) that UIs and
+AI assistants list and run. The package exports them as data and stays pure;
+the host registers them on the runtime.
+
+```ts
+// business package
+export const ACTIONS = [addTaskAction];
+
+// host
+runtime.registerModelActions(ACTIONS);
+runtime.getModelActions();                       // what a UI or an assistant offers
+const id = await runtime.runModelAction<string>(docId, "tasks/add_task", { title: "A" });
+```
+
+- Registering an id again replaces the previous action.
+- `runModelAction` throws a `CoreAccessError` with code `unknown_action` or
+  `document_not_open`. It does not validate `params` against the action's
+  `parameters`.
+- Called while the document has an open transaction (a handler of the shell),
+  the action joins it: the caller commits or rolls back, and the whole action is
+  one step of the caller's undo unit.
+- Called with no open transaction, the action runs in a transaction of its own
+  labelled with its `title`: a failure rolls back every command it ran, and
+  success commits and notifies the `onChange` listeners. No delta is returned,
+  so run the action from a handler to make it undoable.
+
 ## Tests
 
 ```ts
@@ -102,6 +131,7 @@ revert) is available to test undo/redo.
 | `locatorOf(docId)` / `isOpen(docId)` | locator resolution |
 | `onChange(docId, fn)` | notification after every commit |
 | undo/redo | `ApiSession` transactions mapped onto the document history |
+| `registerModelActions` / `getModelActions` / `runModelAction` | registry and execution of the package's actions on an open document |
 
 ## Checklist
 

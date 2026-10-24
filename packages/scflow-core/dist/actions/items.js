@@ -1,0 +1,205 @@
+import { localizedTextParam, optionalStringList, refParam, requireDomain, tagsParam } from "./params.js";
+import { labelOf, resolveRef } from "./refs.js";
+import { toLocalized } from "./text.js";
+/** Creates an item type; see `scflow/create_item_type` in `docs/actions.md`. */
+export const createItemTypeAction = {
+    id: "scflow/create_item_type",
+    title: "Create an item type",
+    description: "Creates an item type, a category of items bound to one flow domain (physical, information, financial or service), and returns it.",
+    parameters: {
+        type: "object",
+        properties: {
+            name: localizedTextParam("Display name of the item type, a string or a map of language to string."),
+            domain: {
+                type: "string",
+                enum: ["physical", "information", "financial", "service"],
+                description: "The flow domain of the items of this type.",
+            },
+            description: localizedTextParam("Markdown description of the item type."),
+        },
+        required: ["name", "domain"],
+        additionalProperties: false,
+    },
+    async execute(access, locator, params) {
+        const display_name = toLocalized(params.name, "name");
+        const domain = requireDomain(params.domain, "domain");
+        const input = { display_name, domain };
+        if (params.description !== undefined) {
+            input.description = toLocalized(params.description, "description");
+        }
+        const { after } = await access.runCommand(locator, { kind: "create", schema: "item_type", input });
+        const type = after[0];
+        return { id: type.id, display_name: type.display_name, domain: type.domain };
+    },
+};
+/** Creates an item; see `scflow/create_item` in `docs/actions.md`. */
+export const createItemAction = {
+    id: "scflow/create_item",
+    title: "Create an item",
+    description: "Creates an item, a family of things the network moves and holds, of a given item type, and returns it.",
+    parameters: {
+        type: "object",
+        properties: {
+            name: localizedTextParam("Display name of the item, a string or a map of language to string."),
+            type: refParam("Id or name of the item type."),
+            tags: tagsParam("Tags of the item."),
+        },
+        required: ["name", "type"],
+        additionalProperties: false,
+    },
+    async execute(access, locator, params) {
+        const display_name = toLocalized(params.name, "name");
+        const type = await resolveRef(access, locator, "item_type", params.type, "type");
+        const input = { display_name, type: type.id };
+        const tags = optionalStringList(params.tags, "tags");
+        if (tags !== undefined) {
+            input.tags = tags;
+        }
+        const { after } = await access.runCommand(locator, { kind: "create", schema: "item", input });
+        const item = after[0];
+        return { id: item.id, display_name: item.display_name, type: item.type };
+    },
+};
+/** Makes an actor hold an item; see `scflow/hold_item` in `docs/actions.md`. */
+export const holdItemAction = {
+    id: "scflow/hold_item",
+    title: "Hold an item at an actor",
+    description: "Makes an actor hold an item (inventory, queue, cash or backlog) and returns the record. The domain of the item must be " +
+        "among the domains of the actor. When the actor already holds the item, the existing record is returned.",
+    parameters: {
+        type: "object",
+        properties: {
+            actor: refParam("Id or name of the actor."),
+            item: refParam("Id or name of the item."),
+        },
+        required: ["actor", "item"],
+        additionalProperties: false,
+    },
+    async execute(access, locator, params) {
+        const actor = await resolveRef(access, locator, "actor", params.actor, "actor");
+        const item = await resolveRef(access, locator, "item", params.item, "item");
+        await assertHoldable(access, locator, actor, item, "item");
+        return summarizeHeld(await holdItem(access, locator, actor, item));
+    },
+};
+/** Removes an item from an actor; see `scflow/release_held_item` in `docs/actions.md`. */
+export const releaseHeldItemAction = {
+    id: "scflow/release_held_item",
+    title: "Release a held item",
+    description: "Removes an item from the actor that holds it, and returns the id of the removed record. It is refused while a " +
+        "transformation line uses the record. Give the id of the record returned by hold_item.",
+    parameters: {
+        type: "object",
+        properties: {
+            item_at_actor: refParam("Id of the item-at-actor record to remove."),
+        },
+        required: ["item_at_actor"],
+        additionalProperties: false,
+    },
+    async execute(access, locator, params) {
+        const held = await resolveRef(access, locator, "item_at_actor", params.item_at_actor, "item_at_actor");
+        const lines = await access.runCommand(locator, {
+            kind: "query",
+            schema: "transformation_line",
+            filters: { held_item: held.id },
+        });
+        if (lines.after.length > 0) {
+            throw new Error(`parameter "item_at_actor": the record is used by ${lines.after.length} transformation line(s); remove them first`);
+        }
+        await access.runCommand(locator, { kind: "delete", schema: "item_at_actor", filters: { id: held.id } });
+        return { id: held.id };
+    },
+};
+/** Makes a flow carry an item; see `scflow/assign_item_to_flow` in `docs/actions.md`. */
+export const assignItemToFlowAction = {
+    id: "scflow/assign_item_to_flow",
+    title: "Assign an item to a flow",
+    description: "Makes a flow carry an item and returns the record. The domain of the item must be the domain of the flow. " +
+        "When the flow already carries the item, the existing record is returned. A flow has no name: give its id.",
+    parameters: {
+        type: "object",
+        properties: {
+            flow: refParam("Id of the flow."),
+            item: refParam("Id or name of the item."),
+        },
+        required: ["flow", "item"],
+        additionalProperties: false,
+    },
+    async execute(access, locator, params) {
+        const flow = await resolveRef(access, locator, "flow", params.flow, "flow");
+        const item = await resolveRef(access, locator, "item", params.item, "item");
+        const domain = await domainOfItem(access, locator, item);
+        if (flow.domain !== domain) {
+            throw new Error(`parameter "item": "${labelOf(item)}" is in the ${domain} domain, but the flow is in the ${flow.domain} domain`);
+        }
+        const existing = await access.runCommand(locator, {
+            kind: "query",
+            schema: "item_on_flow",
+            filters: { flow: flow.id, item: item.id },
+        });
+        if (existing.after.length > 0) {
+            return summarizeCarried(existing.after[0]);
+        }
+        const { after } = await access.runCommand(locator, {
+            kind: "create",
+            schema: "item_on_flow",
+            input: { flow: flow.id, item: item.id },
+        });
+        return summarizeCarried(after[0]);
+    },
+};
+/** The actions of the lot items and inventory, in catalog order. */
+export const ITEM_ACTIONS = [
+    createItemTypeAction,
+    createItemAction,
+    holdItemAction,
+    releaseHeldItemAction,
+    assignItemToFlowAction,
+];
+/**
+ * Checks that an actor can hold an item: the domain of the item, which is the
+ * domain of its type, is among the domains of the type of the actor.
+ *
+ * @param param The name of the parameter that gave the item, quoted in the error message.
+ * @throws When the domain of the item is not among the domains of the actor.
+ */
+export async function assertHoldable(access, locator, actor, item, param) {
+    const domain = await domainOfItem(access, locator, item);
+    const actorType = await resolveRef(access, locator, "actor_type", actor.type, "actor");
+    const actorDomains = actorType.domains;
+    if (!actorDomains.includes(domain)) {
+        throw new Error(`parameter "${param}": "${labelOf(item)}" is in the ${domain} domain, which is not among the domains of "${labelOf(actor)}" (${actorDomains.join(", ")})`);
+    }
+}
+/**
+ * Returns the `item_at_actor` record of an actor and an item, and creates it when the
+ * actor does not hold the item yet. It checks nothing: call {@link assertHoldable} first.
+ */
+export async function holdItem(access, locator, actor, item) {
+    const existing = await access.runCommand(locator, {
+        kind: "query",
+        schema: "item_at_actor",
+        filters: { actor: actor.id, item: item.id },
+    });
+    if (existing.after.length > 0) {
+        return existing.after[0];
+    }
+    const { after } = await access.runCommand(locator, {
+        kind: "create",
+        schema: "item_at_actor",
+        input: { actor: actor.id, item: item.id },
+    });
+    return after[0];
+}
+/** The flow domain of an item, which is the domain of its type. */
+async function domainOfItem(access, locator, item) {
+    const type = await resolveRef(access, locator, "item_type", item.type, "item");
+    return type.domain;
+}
+function summarizeHeld(record) {
+    return { id: record.id, actor: record.actor, item: record.item };
+}
+function summarizeCarried(record) {
+    return { id: record.id, flow: record.flow, item: record.item };
+}
+//# sourceMappingURL=items.js.map

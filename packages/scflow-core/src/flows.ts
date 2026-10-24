@@ -6,6 +6,11 @@ export interface CreateFlowsBetweenInput {
   source: string;
   /** Id of the actor the flows arrive at. */
   destination: string;
+  /**
+   * Restricts {@link createFlowsBetween} to these flow domains. A domain that
+   * the two actors do not share is ignored. All the common domains when absent.
+   */
+  domains?: string[];
 }
 
 /**
@@ -33,8 +38,8 @@ export async function getCommonFlowDomains(
 /**
  * Creates one flow per flow domain common to two actors, in one command.
  *
- * The domains are those of {@link getCommonFlowDomains}; each flow takes one of
- * them as its `domain`.
+ * The domains are those of {@link getCommonFlowDomains}, narrowed to
+ * `input.domains` when it is given; each flow takes one of them as its `domain`.
  * No item on flow is created, so each flow violates `flow_carries_item` until
  * items are added. Flows already linking the two actors are neither reused nor
  * reported: the flows are always created.
@@ -47,9 +52,11 @@ export async function createFlowsBetween(
   locator: string,
   input: CreateFlowsBetweenInput,
 ): Promise<Record<string, unknown>[]> {
-  const { source, destination } = input;
+  const { source, destination, domains } = input;
 
-  const common = await getCommonFlowDomains(mcl, locator, input);
+  const common = (await getCommonFlowDomains(mcl, locator, input)).filter(
+    (domain) => domains === undefined || domains.includes(domain),
+  );
   if (common.length === 0) {
     return [];
   }

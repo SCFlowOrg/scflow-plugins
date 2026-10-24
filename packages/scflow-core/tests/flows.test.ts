@@ -88,6 +88,27 @@ describe("createFlowsBetween", () => {
     expect(await queryFlows(mcl, locator)).toHaveLength(2);
   });
 
+  it("creates only the flows of the given domains", async () => {
+    const { mcl, locator } = await setup();
+    const source = await createActor(mcl, locator, ["physical", "information"]);
+    const destination = await createActor(mcl, locator, ["physical", "information"]);
+
+    const flows = await createFlowsBetween(mcl, locator, { source, destination, domains: ["information"] });
+
+    expect(flows.map((f) => f.domain)).toEqual(["information"]);
+    expect(await queryFlows(mcl, locator)).toHaveLength(1);
+  });
+
+  it("ignores a given domain that the two actors do not share", async () => {
+    const { mcl, locator } = await setup();
+    const source = await createActor(mcl, locator, ["physical", "financial"]);
+    const destination = await createActor(mcl, locator, ["physical", "service"]);
+
+    const flows = await createFlowsBetween(mcl, locator, { source, destination, domains: ["physical", "service"] });
+
+    expect(flows.map((f) => f.domain)).toEqual(["physical"]);
+  });
+
   it("creates a flow when the two actors have a single flow domain in common", async () => {
     const { mcl, locator } = await setup();
     const source = await createActor(mcl, locator, ["physical", "financial"]);

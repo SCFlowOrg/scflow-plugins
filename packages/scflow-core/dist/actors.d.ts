@@ -9,6 +9,10 @@ export interface CreateActorInput {
     scope?: string;
     /** Description of the actor, per language. */
     description?: Record<string, string>;
+    /** Id of the actor that contains the actor; the actor is at the root when absent. */
+    parent_actor?: string;
+    /** Tags of the actor. */
+    tags?: string[];
 }
 /**
  * Creates an actor and returns it.

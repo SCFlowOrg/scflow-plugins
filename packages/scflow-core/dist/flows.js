@@ -18,8 +18,8 @@ export async function getCommonFlowDomains(mcl, locator, input) {
 /**
  * Creates one flow per flow domain common to two actors, in one command.
  *
- * The domains are those of {@link getCommonFlowDomains}; each flow takes one of
- * them as its `domain`.
+ * The domains are those of {@link getCommonFlowDomains}, narrowed to
+ * `input.domains` when it is given; each flow takes one of them as its `domain`.
  * No item on flow is created, so each flow violates `flow_carries_item` until
  * items are added. Flows already linking the two actors are neither reused nor
  * reported: the flows are always created.
@@ -28,8 +28,8 @@ export async function getCommonFlowDomains(mcl, locator, input) {
  * @throws When an actor does not exist.
  */
 export async function createFlowsBetween(mcl, locator, input) {
-    const { source, destination } = input;
-    const common = await getCommonFlowDomains(mcl, locator, input);
+    const { source, destination, domains } = input;
+    const common = (await getCommonFlowDomains(mcl, locator, input)).filter((domain) => domains === undefined || domains.includes(domain));
     if (common.length === 0) {
         return [];
     }

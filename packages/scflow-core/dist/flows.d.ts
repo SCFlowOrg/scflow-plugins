@@ -5,6 +5,11 @@ export interface CreateFlowsBetweenInput {
     source: string;
     /** Id of the actor the flows arrive at. */
     destination: string;
+    /**
+     * Restricts {@link createFlowsBetween} to these flow domains. A domain that
+     * the two actors do not share is ignored. All the common domains when absent.
+     */
+    domains?: string[];
 }
 /**
  * Lists the flow domains common to two actors, without writing anything.
@@ -22,8 +27,8 @@ export declare function getCommonFlowDomains(mcl: MclAccess, locator: string, in
 /**
  * Creates one flow per flow domain common to two actors, in one command.
  *
- * The domains are those of {@link getCommonFlowDomains}; each flow takes one of
- * them as its `domain`.
+ * The domains are those of {@link getCommonFlowDomains}, narrowed to
+ * `input.domains` when it is given; each flow takes one of them as its `domain`.
  * No item on flow is created, so each flow violates `flow_carries_item` until
  * items are added. Flows already linking the two actors are neither reused nor
  * reported: the flows are always created.

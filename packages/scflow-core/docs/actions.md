@@ -1,0 +1,176 @@
+# SCFLOW Model Actions (`scflow-core`)
+
+This document defines the specification and catalog of **Model Actions** for the SCFLOW domain.
+
+These actions serve as high-level semantic building blocks shared across:
+1. **The User Interface (UI)**: Executed directly on canvas drag-and-drop, palette clicks, and form submissions.
+2. **The AI Assistant**: Exposed as native *Function Calling* tools with JSON Schema definitions.
+3. **Macros and Automation Scripts**: Composable, serializable, and replayable operations.
+
+Each action encapsulates referential integrity checks, domain default values, and executes inside an atomic, undoable transaction.
+
+The package exports them as `ACTIONS`, an array of `ModelActionDefinition` values (contract: `@scfloworg/core`, `docs/actions.md`). The host registers them.
+
+---
+
+## 1. Principles & Conventions
+
+- **Identifiers**: `scflow/<action_name>` (lowercase with underscores).
+- **Flexible Reference Resolution (ID or Name)**: To streamline AI calling and human scripting, a reference to an entity that has a `display_name` (actor, actor type, scope, item, item type, transformation, transformation type) accepts either its id or its display name. The id is tried first; otherwise the name must match exactly the `display_name` of one entity, in any language. No match is an error, and several matches are an error that lists the candidate ids. A reference to an entity without a `display_name` (a flow, an `item_at_actor`) is an id only. Each parameter below says which form it takes.
+- **Atomic Transactions**: An action either succeeds completely or rolls back without leaving partial mutations in the model dataset. The action opens no transaction itself: the host runs it inside one.
+- **Multilingual Support**: Text fields (`display_name`, `description`) accept either a plain string or a localized map `Record<string, string>`. An action receives no active language, so a plain string `s` is stored as `{ en: s }`.
+- **Parameter validation**: The engine does not validate `parameters` against their JSON Schema, so each action checks its own parameters and throws an error that names the faulty one.
+
+---
+
+## 2. Actions Catalog
+
+### 2.1. Actors & Organization
+
+#### `scflow/create_actor`
+Creates an actor in the network.
+- **Parameters**:
+  - `name` *(string | Record<string, string>, required)*: Display name.
+  - `type` *(string, required)*: ID or name of the `actor_type`.
+  - `scope` *(string, optional)*: ID or name of the containing scope. When omitted, inherits the type's `default_scope`.
+  - `parent_actor` *(string, optional)*: ID or name of the parent container actor (for nested actors / hierarchy).
+  - `description` *(string | Record<string, string>, optional)*: Markdown description.
+  - `tags` *(string[], optional)*: Associated tag list.
+- **Returns**: The created actor `{ id, display_name, type, scope?, parent_actor? }`.
+
+#### `scflow/update_actor`
+Updates an existing actor's properties.
+- **Parameters**:
+  - `actor` *(string, required)*: ID or name of the actor to update.
+  - `name` *(string | Record<string, string>, optional)*.
+  - `description` *(string | Record<string, string>, optional)*: New Markdown description.
+  - `scope` *(string | null, optional)*: ID or name of the new scope (or `null` to detach).
+  - `parent_actor` *(string | null, optional)*: ID or name of the new parent container (or `null` to move to root).
+  - `tags` *(string[], optional)*.
+- **Behavior**: Only the parameters that are given change the actor, and at least one must be given. The type of an actor never changes. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. An actor cannot become its own parent, directly or through its descendants.
+- **Returns**: The updated actor `{ id, display_name, type, scope?, parent_actor? }`.
+
+#### `scflow/delete_actor`
+Deletes an actor while enforcing referential integrity.
+- **Parameters**:
+  - `actor` *(string, required)*: ID or name of the actor.
+  - `cascade` *(boolean, optional, default `false`)*: When `true`, automatically removes incident flows, transformations, and held items beforehand. When `false` and references exist, deletion is refused.
+- **Behavior**: An actor that is the parent of other actors is never deleted, whatever `cascade` says: the child actors are moved or deleted first.
+- **Returns**: The id of the deleted actor `{ id }`.
+
+#### `scflow/create_actor_type`
+Registers a new actor type with its allowed flow domains.
+- **Parameters**:
+  - `name` *(string | Record<string, string>, required)*.
+  - `domains` *(flow_domain[], optional, default `["physical"]`)*: Subset of `[physical, information, financial, service]`.
+  - `default_scope` *(string, optional)*: ID or name of the default scope assigned to newly created actors of this type.
+  - `description` *(string | Record<string, string>, optional)*.
+- **Returns**: The created actor type `{ id, display_name, domains, default_scope? }`.
+
+#### `scflow/create_scope`
+Creates a scope/lane boundary (e.g., SOURCE, MAKE, DELIVER, or geographic regions).
+- **Parameters**:
+  - `name` *(string | Record<string, string>, required)*.
+  - `description` *(string | Record<string, string>, optional)*.
+- **Returns**: The created scope `{ id, display_name }`.
+
+---
+
+### 2.2. Flows & Connectivity
+
+#### `scflow/connect_actors`
+Establishes one or more directional flows between two actors.
+- **Behavior**: Computes the intersection of the two actor types' domains. Unless `domains` is explicitly constrained, creates one flow per common domain. When `domains` is given, every listed domain must be common to the two actors, otherwise the action fails and creates nothing; an empty list is an error. When the two actors share no domain and `domains` is omitted, no flow is created and the result is an empty list. Flows that already link the two actors are neither reused nor reported: each call creates new flows, with no item on flow.
+- **Parameters**:
+  - `source` *(string, required)*: ID or name of the source actor.
+  - `destination` *(string, required)*: ID or name of the destination actor.
+  - `domains` *(flow_domain[], optional)*: Filter to specific flow domains.
+- **Returns**: List of created flows `[{ id, domain, source, destination }]`.
+
+#### `scflow/delete_flow`
+Removes a flow and any transit items assigned to it.
+- **Parameters**:
+  - `flow` *(string, required)*: Flow ID (id only).
+- **Returns**: The id of the deleted flow `{ id }`.
+
+---
+
+### 2.3. Items & Inventory
+
+#### `scflow/create_item_type`
+Defines an item category bound to a single domain.
+- **Parameters**:
+  - `name` *(string | Record<string, string>, required)*.
+  - `domain` *(flow_domain, required)*: One of `physical`, `information`, `financial`, `service`.
+  - `description` *(string | Record<string, string>, optional)*.
+- **Returns**: The created item type `{ id, display_name, domain }`.
+
+#### `scflow/create_item`
+Creates an item family/reference in the model.
+- **Parameters**:
+  - `name` *(string | Record<string, string>, required)*.
+  - `type` *(string, required)*: ID or name of the `item_type`.
+  - `tags` *(string[], optional)*.
+- **Returns**: The created item `{ id, display_name, type }`.
+
+#### `scflow/hold_item`
+Associates an item with an actor (`item_at_actor`: inventory, presence, or buffer).
+- **Behavior**: The domain of the item (the domain of its type) must be among the domains of the actor, otherwise the action fails. An actor holds a given item at most once: when the actor already holds it, the existing record is returned and nothing is created.
+- **Parameters**:
+  - `actor` *(string, required)*: ID or name of the actor.
+  - `item` *(string, required)*: ID or name of the item.
+- **Returns**: The created or existing `item_at_actor` record `{ id, actor, item }`.
+
+#### `scflow/release_held_item`
+Removes an item from an actor (verifies that no active transformation uses it).
+- **Behavior**: Refused while a line of a transformation references the record; the error gives the number of lines.
+- **Parameters**:
+  - `item_at_actor` *(string, required)*: Relationship ID (id only).
+- **Returns**: The id of the removed record `{ id }`.
+
+#### `scflow/assign_item_to_flow`
+Assigns an item to transit on a flow (`item_on_flow`).
+- **Behavior**: The domain of the item must be the domain of the flow, otherwise the action fails. A flow carries a given item at most once: when it already carries it, the existing record is returned and nothing is created. The rules that compare several instances (the source and the destination of the flow hold the item, the flow carries at least one item) are not checked here: the network may violate them while it is being built, and the network check reports them.
+- **Parameters**:
+  - `flow` *(string, required)*: Flow ID (id only).
+  - `item` *(string, required)*: ID or name of the item (its domain must match the flow's domain).
+- **Returns**: The created or existing `item_on_flow` record `{ id, flow, item }`.
+
+---
+
+### 2.4. Transformations & Processes
+
+#### `scflow/create_transformation_type`
+Defines an operation type (e.g., Assembly, Machining, Packaging, QA inspection).
+- **Parameters**:
+  - `name` *(string | Record<string, string>, required)*.
+  - `description` *(string | Record<string, string>, optional)*.
+- **Returns**: The created transformation type `{ id, display_name }`.
+
+#### `scflow/create_transformation`
+Instantiates a transformation process inside an actor.
+- **Behavior**: A transformation always has a display name. When `name` is omitted, the transformation takes the display name of its type. Transformation names are not unique, so a later reference by name that matches several transformations fails and lists their ids.
+- **Parameters**:
+  - `actor` *(string, required)*: ID or name of the actor executing the transformation.
+  - `type` *(string, required)*: ID or name of the transformation type.
+  - `name` *(string | Record<string, string>, optional)*.
+- **Returns**: The created transformation `{ id, display_name, type, actor }`.
+
+#### `scflow/connect_transformation_line`
+Connects an actor's held item to a transformation as an input or output.
+- **Behavior**: The held item must be held by the actor of the transformation, otherwise the action fails. When the transformation already has a line with the same held item and the same role, that line is returned and nothing is created. The same held item can be consumed and produced by one transformation.
+- **Parameters**:
+  - `transformation` *(string, required)*: ID or name of the transformation.
+  - `held_item` *(string, required)*: `item_at_actor` ID (id only).
+  - `role` *(transformation_role, required)*: `consumed` or `produced`.
+- **Returns**: The created or existing line `{ id, transformation, held_item, role }`.
+
+#### `scflow/define_process` *(Composite Macro)*
+High-level compound action: instantiates the transformation at the actor, ensures consumed and produced items are held at the actor (creating `item_at_actor` links if missing), and attaches all transformation lines in a single step.
+- **Behavior**: The actor, the type and every item are resolved, and every item is checked against the domains of the actor (as in `scflow/hold_item`), before anything is written. The transformation takes the display name of its type. An item listed twice in one list counts once; an item listed in both lists is consumed and produced.
+- **Parameters**:
+  - `actor` *(string, required)*: ID or name of the actor.
+  - `transformation_type` *(string, required)*: ID or name of the transformation type.
+  - `consumed_items` *(string[], optional)*: IDs or names of the items consumed.
+  - `produced_items` *(string[], optional)*: IDs or names of the items produced.
+- **Returns**: `{ transformation, lines }`: the created transformation as in `scflow/create_transformation`, and its lines `[{ id, transformation, held_item, role }]`, consumed first.

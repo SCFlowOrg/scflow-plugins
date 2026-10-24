@@ -2,7 +2,7 @@
  * Public contract of `core-plugin`, as business plugins see it through
  * `ctx.useApi("core-plugin")`. Type-only: importing it adds nothing to a bundle.
  */
-import type { MclAccess } from "@scfloworg/core";
+import type { MclAccess, ModelActionDefinition } from "@scfloworg/core";
 export type MaybePromise<T> = T | Promise<T>;
 /** Schemas (and optional scalar types) a plugin adds to the shared built-in. */
 export interface SchemaPackage {
@@ -33,4 +33,14 @@ export interface CorePluginApi {
     registerSchemas(pluginId: string, schemas: SchemaPackage | Record<string, unknown>[]): Promise<void>;
     /** Register a document type with `documents`, backed by one dataset per document. */
     registerDocumentType(type: CoreDocumentType): () => void;
+    /** Register model actions that UIs and AI assistants can run on open documents. */
+    registerModelActions(actions: ModelActionDefinition[]): void;
+    /** The registered model actions. */
+    getModelActions(): readonly ModelActionDefinition[];
+    /**
+     * Run a registered action on an open document. Inside an open document
+     * transaction the action joins it; otherwise it runs in a transaction of its own.
+     * Throws `unknown_action` or `document_not_open`.
+     */
+    runModelAction<TResult = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<TResult>;
 }

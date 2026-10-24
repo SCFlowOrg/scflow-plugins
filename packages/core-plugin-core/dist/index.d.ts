@@ -4,7 +4,7 @@
  * transactions, and a filtered `MclAccess`. No kernel, no React: testable
  * with `bun test`.
  */
-import { type ApiSession, type AuthoredCommand, type MclAccess } from "@scfloworg/core";
+import { type ApiSession, type AuthoredCommand, type MclAccess, type ModelActionDefinition } from "@scfloworg/core";
 import type { SchemaPackage } from "./types.js";
 export type * from "./types.js";
 /** Same shape as `DocumentHistory` of `documents` (structural, no kernel import). */
@@ -28,6 +28,16 @@ export interface CoreRuntime {
     isOpen(docId: string): boolean;
     onChange(docId: string | null, listener: (docId: string) => void): () => void;
     registerSchemas(pluginId: string, schemas: SchemaPackage | Record<string, unknown>[]): Promise<void>;
+    /** Register model actions; an action registered again under the same id replaces the previous one. */
+    registerModelActions(actions: ModelActionDefinition[]): void;
+    /** The registered model actions, in registration order. */
+    getModelActions(): readonly ModelActionDefinition[];
+    /**
+     * Run a registered action on an open document. Inside an open document
+     * transaction (a handler of the shell), the action joins it and the caller
+     * commits or rolls back; otherwise the action runs in a transaction of its own.
+     */
+    runModelAction<TResult = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<TResult>;
     createDocument(docId: string): Promise<string>;
     loadDocument(docId: string, data: unknown): Promise<string>;
     saveDocument(docId: string): Promise<unknown>;

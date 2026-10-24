@@ -26,6 +26,6 @@ const dataset = await queryDataset("js:app"); // the dataset's name, versions an
 
 - [`docs/mcl.md`](docs/mcl.md) introduces the language and indexes the usage
   documents: formats, datasets, model upgrade, sessions, commands, authoring,
-  multilingual properties, observability and limitations.
+  multilingual properties, observability, model actions and limitations.
 - The contract of each exported symbol, its errors included, is its doc comment.
   `ErrorCode` documents every error code.

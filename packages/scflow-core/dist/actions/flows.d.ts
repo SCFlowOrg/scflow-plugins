@@ -1,0 +1,28 @@
+import type { ModelActionDefinition } from "@scfloworg/core";
+/** Parameters of `scflow/connect_actors`. */
+export interface ConnectActorsParams {
+    source: string;
+    destination: string;
+    domains?: string[];
+}
+/** Parameters of `scflow/delete_flow`. */
+export interface DeleteFlowParams {
+    flow: string;
+}
+/** A flow as `scflow/connect_actors` returns it. */
+export interface FlowSummary {
+    id: string;
+    domain: string;
+    source: string;
+    destination: string;
+}
+/** Connects two actors; see `scflow/connect_actors` in `docs/actions.md`. */
+export declare const connectActorsAction: ModelActionDefinition<ConnectActorsParams, FlowSummary[]>;
+/** Deletes a flow; see `scflow/delete_flow` in `docs/actions.md`. */
+export declare const deleteFlowAction: ModelActionDefinition<DeleteFlowParams, {
+    id: string;
+}>;
+/** The actions of the lot flows and connectivity, in catalog order. */
+export declare const FLOW_ACTIONS: readonly [ModelActionDefinition<ConnectActorsParams, FlowSummary[]>, ModelActionDefinition<DeleteFlowParams, {
+    id: string;
+}>];

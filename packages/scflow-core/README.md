@@ -6,7 +6,7 @@ The model is stated in the `scflow_model` document of the `core` dataset.
 ## Exports
 
 - `SCHEMAS`: the scalar types and schemas, compiled from `src/schemas.yaml`.
-- `createActor(mcl, locator, { display_name, type, scope?, description? })`: creates an
+- `createActor(mcl, locator, { display_name, type, scope?, description?, parent_actor?, tags? })`: creates an
   actor and returns it. The actor takes `scope` when given, otherwise the `default_scope`
   of its type, and no scope when the type has none; the default is applied at creation
   only. It throws when the type or the given scope does not exist.
@@ -14,8 +14,31 @@ The model is stated in the `scflow_model` document of the `core` dataset.
   domains common to the two actors. An interface uses it to accept or refuse a drag and
   drop: an empty list refuses it, and the list gives the domains of the flows a drop would
   create. It throws when an actor does not exist.
-- `createFlowsBetween(mcl, locator, { source, destination })`: creates one flow per
+- `createFlowsBetween(mcl, locator, { source, destination, domains? })`: creates one flow per
   flow domain common to the two actors (the intersection of the `domains` of their
-  types), in one command, and returns the created flows. It returns an empty list
+  types), narrowed to `domains` when given, in one command, and returns the created flows. It returns an empty list
   when the actors share no domain and throws when an actor does not exist. It creates
   no item on flow, so each flow violates `flow_carries_item` until items are added.
+- `ACTIONS`: the model actions of the package, as `ModelActionDefinition` values for UIs, AI
+  assistants and macros. The host registers them, for example with
+  `registerModelActions(ACTIONS)` in `@scfloworg/core-plugin-core`. The package exports
+  `create_actor`, `update_actor`, `delete_actor`, `create_actor_type`, `create_scope`,
+  `connect_actors`, `delete_flow`, `create_item_type`, `create_item`, `hold_item`,
+  `release_held_item`, `assign_item_to_flow`, `create_transformation_type`,
+  `create_transformation`, `connect_transformation_line` and `define_process`; the
+  catalog, the parameters and the conventions (ID or name references, localized text) are in
+  [`docs/actions.md`](docs/actions.md).
+
+## Actions
+
+An action takes the id or the display name of every entity it references, and a plain string
+or a map of language to string for every text. It checks its parameters and throws an error
+that names the faulty parameter, before it writes anything. It opens no transaction: the host
+runs it in one, so a failure leaves the dataset unchanged and a success is one undoable step.
+
+```ts
+import { ACTIONS } from "@scfloworg/scflow-core";
+
+runtime.registerModelActions(ACTIONS);
+await runtime.runModelAction(docId, "scflow/create_actor", { name: "Main warehouse", type: "Warehouse" });
+```

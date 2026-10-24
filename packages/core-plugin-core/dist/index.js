@@ -116,6 +116,34 @@ export function createCoreRuntime(options = {}) {
             await session.revert(locatorOf(docId), delta);
         },
     };
+    const modelActions = new Map();
+    async function runModelAction(docId, actionId, params) {
+        const action = modelActions.get(actionId);
+        if (!action) {
+            throw new CoreAccessError("unknown_action", `Model action "${actionId}" is not registered`);
+        }
+        const locator = locatorOf(docId);
+        // Inside an open transaction the caller owns commit and rollback, so the
+        // action stays one step of the caller's undo unit.
+        if (transactions.has(docId)) {
+            return (await action.execute(mcl, locator, params));
+        }
+        await history.begin(docId, action.title);
+        try {
+            const result = (await action.execute(mcl, locator, params));
+            await history.commit(docId);
+            return result;
+        }
+        catch (error) {
+            try {
+                await history.rollback(docId);
+            }
+            catch (rollbackError) {
+                console.error("[core-plugin] rollback of a model action failed", rollbackError);
+            }
+            throw error;
+        }
+    }
     function track(docId, locator) {
         open.set(docId, locator);
         byLocator.set(locator, docId);
@@ -181,6 +209,12 @@ export function createCoreRuntime(options = {}) {
             schemaQueue = next.catch(() => undefined);
             return next;
         },
+        registerModelActions(actions) {
+            for (const action of actions)
+                modelActions.set(action.id, action);
+        },
+        getModelActions: () => [...modelActions.values()],
+        runModelAction,
         async createDocument(docId) {
             const locator = docLocator(docId);
             await dropIfExists(locator);
