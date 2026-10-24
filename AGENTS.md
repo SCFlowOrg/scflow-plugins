@@ -69,10 +69,9 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Its graph_node_style is a native actor_type extension: query/edit flat style fields on actor_type, never address the extension directly; core owns its lifecycle.
 - The generator maps graph_* extension color/icon to shared shell pickers; shape stays enum.
-- Graph edges use scflow-core domain helpers; each new flow has an edge, and endpoints must belong to the graph.
 - SCFLOW delegates layout to the integrated flow-layout provider contract; orientation belongs to flow_graph and depth to a native flow extension (presentation stays out of synced schemas).
 - Generic edits fill absent extension defaults in the same MCL transaction; preserve saved values and undo when old files predate extensions.
 - `ai-assistant` builds on the framework `ai` plugin (LLM, chat, approval): it only adds tools (describe_model/dataset, check_script, apply_script as an approved action run in a handler = one undo step); pure helpers in `packages/ai-assistant-core`. Business plugins send domain guidelines with the `ai-assistant/guidelines.add` event, never a dependency.
-- Scopes appear as graph lanes: `graph_lane_style` is a native scope extension (color, group; empty group = ungrouped); a scope gets a lane in a graph only when dropped there (`addScopeLanes`; orphan lanes pruned on projection), lane geometry persists on `graph_lane`, and `placeActors`/`moveNode` assign `graph_node.lane` (actor's scope lane unless forced).
 - Background MCL reads (caches, panels, editors) can be refused while a shell transaction is prepared: retry them shortly, never cache the failure as "missing".
 - Mandatory relations enforce delete order: deleting a referenced entity is refused (an actor with flows — flow source/destination mandatory); delete the flows first. Tests encode this.
+

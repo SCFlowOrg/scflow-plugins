@@ -112,7 +112,20 @@
       "graph_edge.routing": "Line",
       "graph_edge.layout_depth": "Layout depth",
       "graph_edge_routing.taxi": "Taxi",
-      "graph_edge_routing.straight": "Straight"
+      "graph_edge_routing.straight": "Straight",
+      "actor.parent_actor": "Parent actor",
+      "transformation_type.display_name": "Display name",
+      "transformation_type.description": "Description",
+      "transformation_type.properties": "Transformation type",
+      "transformation_type.propertiesEmpty": "Select a row in the transformation type table.",
+      "transformation_type.propertiesMany": "Transformation type (multiple)",
+      "transformation_type.view": "Transformation type",
+      "transformation_type.empty": "No row.",
+      "transformation.type": "Type",
+      "itemTypePalette.title": "Item types",
+      "itemTypePalette.empty": "No item type yet. Create one in the item types table.",
+      "transformationTypePalette.title": "Transformation types",
+      "transformationTypePalette.empty": "No transformation type yet. Create one in the transformation types table."
     },
     "fr": {
       "name": "SCFLOW",
@@ -225,7 +238,20 @@
       "graph_edge.routing": "Tracé",
       "graph_edge.layout_depth": "Profondeur de layout",
       "graph_edge_routing.taxi": "Taxi",
-      "graph_edge_routing.straight": "Droit"
+      "graph_edge_routing.straight": "Droit",
+      "actor.parent_actor": "Parent actor",
+      "transformation_type.display_name": "Display name",
+      "transformation_type.description": "Description",
+      "transformation_type.properties": "Transformation type",
+      "transformation_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "transformation_type.propertiesMany": "Transformation type (plusieurs)",
+      "transformation_type.view": "Transformation type",
+      "transformation_type.empty": "Aucune ligne.",
+      "transformation.type": "Type",
+      "itemTypePalette.title": "Types d'items",
+      "itemTypePalette.empty": "Aucun type d'item. Créez-en un dans la table des types d'items.",
+      "transformationTypePalette.title": "Types de transformations",
+      "transformationTypePalette.empty": "Aucun type de transformation. Créez-en un dans la table des types de transformations."
     }
   },
   "views": [
@@ -463,6 +489,11 @@
         "selectEvent": "core-plugin/row.select",
         "activeId": {
           "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/item_type"
+          }
         }
       },
       "document": "scflow-model"
@@ -537,6 +568,17 @@
               ]
             },
             "title": "actor.tags",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "parent_actor",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor",
+              "optional": true
+            },
+            "title": "actor.parent_actor",
             "editable": true,
             "order": 50
           }
@@ -719,6 +761,11 @@
         "selectEvent": "core-plugin/row.select",
         "activeId": {
           "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/item"
+          }
         }
       },
       "document": "scflow-model"
@@ -759,7 +806,10 @@
           "accept": [
             "scflow/actor",
             "scflow/actor_type",
-            "scflow/scope"
+            "scflow/scope",
+            "scflow/item",
+            "scflow/item_type",
+            "scflow/transformation_type"
           ],
           "dropEvent": "scflow/graph.drop"
         }
@@ -816,6 +866,48 @@
         "transfer": {
           "export": {
             "kind": "scflow/scope"
+          }
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "transformation_type",
+      "title": "transformation_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "transformation_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "display_name",
+            "type": "core-plugin:localized_string",
+            "title": "transformation_type.display_name",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "transformation_type.description",
+            "editable": true,
+            "order": 20
+          }
+        ],
+        "transfer": {
+          "export": {
+            "kind": "scflow/transformation_type"
           }
         }
       },
@@ -895,6 +987,50 @@
         "transfer": {
           "export": {
             "kind": "scflow/actor_type"
+          }
+        }
+      }
+    },
+    {
+      "id": "item_type_palette",
+      "surface": "leftSidebar",
+      "title": "itemTypePalette.title",
+      "icon": "list",
+      "order": 31,
+      "graph": {
+        "nodes": {
+          "ref": "itemTypePaletteNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
+        },
+        "readonly": true,
+        "emptyText": "itemTypePalette.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/item_type"
+          }
+        }
+      }
+    },
+    {
+      "id": "transformation_type_palette",
+      "surface": "leftSidebar",
+      "title": "transformationTypePalette.title",
+      "icon": "list",
+      "order": 32,
+      "graph": {
+        "nodes": {
+          "ref": "transformationTypePaletteNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
+        },
+        "readonly": true,
+        "emptyText": "transformationTypePalette.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/transformation_type"
           }
         }
       }
@@ -1168,6 +1304,16 @@
           }
         },
         {
+          "key": "parent_actor",
+          "type": "core-plugin:relation",
+          "label": "actor.parent_actor",
+          "order": 50,
+          "config": {
+            "targetSchema": "actor",
+            "optional": true
+          }
+        },
+        {
           "key": "held_items",
           "type": "table",
           "label": "actor.held_items",
@@ -1227,6 +1373,16 @@
                 "title": "transformation.description",
                 "editable": true,
                 "order": 20
+              },
+              {
+                "key": "type",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "transformation_type"
+                },
+                "title": "transformation.type",
+                "editable": true,
+                "order": 30
               }
             ]
           }
@@ -1477,6 +1633,31 @@
           "key": "layout_depth",
           "type": "number",
           "label": "graph_edge.layout_depth",
+          "order": 20
+        }
+      ]
+    },
+    {
+      "id": "transformation_type",
+      "selection": "core-plugin:transformation_type",
+      "title": "transformation_type.properties",
+      "titleMany": "transformation_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "transformation_type.display_name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "transformation_type.description",
           "order": 20
         }
       ]

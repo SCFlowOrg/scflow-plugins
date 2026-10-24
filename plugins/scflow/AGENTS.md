@@ -4,3 +4,4 @@
 - Read per-graph orientation, edge layout_depth and routing through cached MCL projections; edge selection publishes a compound selection (flow + graph_edge) so the properties panel shows shared flow fields and per-graph edge fields.
 - Graph drop and selection activate their target tab via `shell/tab.activate`, because shared properties follow the active tab, not the last canvas clicked in another split group.
 - Graph projections omit nodes with deleted actors and edges with missing endpoints/flows without background writes, preserving undo and saved positions.
+- Graph drops resolve `targetNodeId` to a container actor (nested actors redirect to their parent); items and transformations are refused outside an actor. Shift-move changes `parent_actor` for actor nodes only.
