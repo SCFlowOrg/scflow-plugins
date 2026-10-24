@@ -5,7 +5,7 @@
  */
 import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectActorTypePalette, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectMergedTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -17,6 +17,8 @@ export const SCOPE_KIND = "scflow/scope";
 export const ITEM_KIND = "scflow/item";
 export const ITEM_TYPE_KIND = "scflow/item_type";
 export const TRANSFORMATION_TYPE_KIND = "scflow/transformation_type";
+/** Merged type palette: one kind, the node id carries the schema (`actor_type/<id>`). */
+export const TYPE_KIND = "scflow/type";
 export const ITEM_AT_ACTOR_SELECTION = "core-plugin:item_at_actor";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
 export const TRANSFORMATION_LINE_SELECTION = "core-plugin:transformation_line";
@@ -56,9 +58,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const cache = new Map<string, GraphNodeView[]>();
   const edgeCache = new Map<string, GraphEdgeView[]>();
   const laneCache = new Map<string, GraphLaneView[]>();
-  const palette = new Map<string, PaletteNodeView[]>();
-  const itemTypePalette = new Map<string, PaletteNodeView[]>();
-  const transformationTypePalette = new Map<string, PaletteNodeView[]>();
+  const typePalette = new Map<string, PaletteNodeView[]>();
   const directions = new Map<string, FlowDirection>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
@@ -68,6 +68,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       cache.delete(docId);
       edgeCache.delete(docId);
       laneCache.delete(docId);
+      typePalette.delete(docId);
       directions.delete(docId);
       return;
     }
@@ -77,9 +78,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-    palette.set(docId, await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale));
-    itemTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "item_type", ctx.i18n.locale));
-    transformationTypePalette.set(docId, await projectTypePalette(core.mcl, locator, "transformation_type", ctx.i18n.locale));
+    typePalette.set(
+      docId,
+      await projectMergedTypePalette(core.mcl, locator, ctx.i18n.locale, {
+        actor: ctx.i18n.t("typePalette.actors"),
+        item: ctx.i18n.t("typePalette.items"),
+        transformation: ctx.i18n.t("typePalette.transformations"),
+      }),
+    );
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
@@ -135,7 +141,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       label: n.label,
       color: n.style.color,
       shape: n.style.shape,
-      icon: { name: n.style.icon, variant: n.style.iconVariant },
+      icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
       labelPosition: n.style.labelPosition,
       position: { x: n.x, y: n.y },
     }));
@@ -184,30 +190,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       },
     },
     graphNodes: {
-      paletteNodes: {
+      typePaletteNodes: {
         subscribe,
-        get: (context: unknown) => {
-          const docId = docOf(context as Record<string, unknown>);
-          if (!docId) return [];
-          nodesOf(context);
-          return (palette.get(docId) ?? []).map((n) => ({
-            id: n.id,
-            label: n.label,
-            color: n.style.color,
-            shape: n.style.shape,
-            icon: { name: n.style.icon, variant: n.style.iconVariant },
-            labelPosition: n.style.labelPosition,
-            position: { x: n.x, y: n.y },
-          }));
-        },
-      },
-      itemTypePaletteNodes: {
-        subscribe,
-        get: (context: unknown) => paletteOf(itemTypePalette, context),
-      },
-      transformationTypePaletteNodes: {
-        subscribe,
-        get: (context: unknown) => paletteOf(transformationTypePalette, context),
+        get: (context: unknown) => paletteOf(typePalette, context),
       },
       graphNodes: {
         subscribe,
@@ -324,6 +309,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const itemIds = sameDoc.filter((i) => i.kind === ITEM_KIND).map((i) => i.id);
     const itemTypeIds = sameDoc.filter((i) => i.kind === ITEM_TYPE_KIND).map((i) => i.id);
     const transformationTypeIds = sameDoc.filter((i) => i.kind === TRANSFORMATION_TYPE_KIND).map((i) => i.id);
+    // Merged palette: one kind, the id carries the schema (`actor_type/<id>`).
+    for (const item of sameDoc.filter((i) => i.kind === TYPE_KIND)) {
+      const slash = item.id.indexOf("/");
+      const schema = item.id.slice(0, slash);
+      const id = item.id.slice(slash + 1);
+      if (schema === "actor_type") typeIds.push(id);
+      else if (schema === "item_type") itemTypeIds.push(id);
+      else if (schema === "transformation_type") transformationTypeIds.push(id);
+    }
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
     const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));

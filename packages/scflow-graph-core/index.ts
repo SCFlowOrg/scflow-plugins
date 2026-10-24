@@ -828,6 +828,56 @@ export async function reparentNode(mcl: MclAccess, locator: string, graphId: str
   return (await setParentActor(mcl, locator, [node.actorId], target)).length > 0;
 }
 
+export interface TypePaletteSectionLabels {
+  actor: string;
+  item: string;
+  transformation: string;
+}
+
+const PALETTE_HEADER_STYLE: NodeStyle = {
+  color: "transparent",
+  icon: "",
+  iconVariant: "outline",
+  shape: "none",
+  labelPosition: "inside",
+};
+
+/**
+ * All type palettes merged in one list: a non-draggable header per section,
+ * then the types on a fixed grid. Node ids carry their schema
+ * (`actor_type/<id>`) so a single transfer kind can export every section.
+ * Empty sections are skipped.
+ */
+export async function projectMergedTypePalette(
+  mcl: MclAccess,
+  locator: string,
+  language: string,
+  labels: TypePaletteSectionLabels,
+  grid: { columns: number; cell: number; header: number } = { columns: 2, cell: 110, header: 36 },
+): Promise<PaletteNodeView[]> {
+  const sections: Array<{ schema: "actor_type" | "item_type" | "transformation_type"; label: string }> = [
+    { schema: "actor_type", label: labels.actor },
+    { schema: "item_type", label: labels.item },
+    { schema: "transformation_type", label: labels.transformation },
+  ];
+  const nodes: PaletteNodeView[] = [];
+  let y = 0;
+  for (const section of sections) {
+    const defaults =
+      section.schema === "item_type" ? ITEM_NODE_STYLE : section.schema === "transformation_type" ? TRANSFORMATION_NODE_STYLE : DEFAULT_NODE_STYLE;
+    const types = await run(mcl, locator, { kind: "query", schema: section.schema });
+    const sorted = types
+      .map((t) => ({ id: `${section.schema}/${String(t.id)}`, label: pick(t.display_name, language) || String(t.name ?? t.id), style: toStyle(t, defaults) }))
+      .sort((a, b) => a.label.localeCompare(b.label, language));
+    if (!sorted.length) continue;
+    nodes.push({ id: `header/${section.schema}`, label: section.label, style: PALETTE_HEADER_STYLE, x: 0, y });
+    y += grid.header;
+    sorted.forEach((t, i) => nodes.push({ ...t, x: (i % grid.columns) * grid.cell, y: y + Math.floor(i / grid.columns) * grid.cell }));
+    y += Math.ceil(sorted.length / grid.columns) * grid.cell;
+  }
+  return nodes;
+}
+
 /** Item or transformation types on a fixed grid, sorted by label. */
 export async function projectTypePalette(
   mcl: MclAccess,

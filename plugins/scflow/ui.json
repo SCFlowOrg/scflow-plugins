@@ -74,9 +74,11 @@
       "graph_label_position.above": "Above",
       "graph_label_position.below": "Below",
       "actor_type.label_position": "Label position",
-      "palette.title": "Actor types",
-      "palette.empty": "No actor type yet. Create one in the actor types table.",
-      "palette.hint": "Alt+drag a type onto a graph to create an actor.",
+      "typePalette.title": "Types",
+      "typePalette.empty": "No type yet. Create types in the type tables.",
+      "typePalette.actors": "Actor types",
+      "typePalette.items": "Item types",
+      "typePalette.transformations": "Transformation types",
       "actor_type.propertiesMany": "Actor type (multiple)",
       "item_type.propertiesMany": "Item type (multiple)",
       "actor.propertiesMany": "Actor (multiple)",
@@ -122,10 +124,6 @@
       "transformation_type.view": "Transformation type",
       "transformation_type.empty": "No row.",
       "transformation.type": "Type",
-      "itemTypePalette.title": "Item types",
-      "itemTypePalette.empty": "No item type yet. Create one in the item types table.",
-      "transformationTypePalette.title": "Transformation types",
-      "transformationTypePalette.empty": "No transformation type yet. Create one in the transformation types table.",
       "item_type.color": "Color",
       "item_type.icon": "Icon",
       "item_type.icon_variant": "Icon variant",
@@ -210,9 +208,11 @@
       "graph_label_position.above": "Above",
       "graph_label_position.below": "Below",
       "actor_type.label_position": "Label position",
-      "palette.title": "Types d'acteurs",
-      "palette.empty": "Aucun type d'acteur. Créez-en un dans la table des types d'acteurs.",
-      "palette.hint": "Alt+glisser un type vers un graphe pour créer un acteur.",
+      "typePalette.title": "Types",
+      "typePalette.empty": "Aucun type. Créez-en dans les tables de types.",
+      "typePalette.actors": "Types d'acteurs",
+      "typePalette.items": "Types d'items",
+      "typePalette.transformations": "Types de transformations",
       "actor_type.propertiesMany": "Actor type (plusieurs)",
       "item_type.propertiesMany": "Item type (plusieurs)",
       "actor.propertiesMany": "Actor (plusieurs)",
@@ -258,10 +258,6 @@
       "transformation_type.view": "Transformation type",
       "transformation_type.empty": "Aucune ligne.",
       "transformation.type": "Type",
-      "itemTypePalette.title": "Types d'items",
-      "itemTypePalette.empty": "Aucun type d'item. Créez-en un dans la table des types d'items.",
-      "transformationTypePalette.title": "Types de transformations",
-      "transformationTypePalette.empty": "Aucun type de transformation. Créez-en un dans la table des types de transformations.",
       "item_type.color": "Color",
       "item_type.icon": "Icon",
       "item_type.icon_variant": "Icon variant",
@@ -1178,67 +1174,23 @@
   ],
   "panels": [
     {
-      "id": "actor_type_palette",
+      "id": "type_palette",
       "surface": "leftSidebar",
-      "title": "palette.title",
+      "title": "typePalette.title",
       "icon": "list",
       "order": 30,
       "graph": {
         "nodes": {
-          "ref": "paletteNodes"
+          "ref": "typePaletteNodes"
         },
         "edges": {
           "ref": "graphEdges"
         },
         "readonly": true,
-        "emptyText": "palette.empty",
+        "emptyText": "typePalette.empty",
         "transfer": {
           "export": {
-            "kind": "scflow/actor_type"
-          }
-        }
-      }
-    },
-    {
-      "id": "item_type_palette",
-      "surface": "leftSidebar",
-      "title": "itemTypePalette.title",
-      "icon": "list",
-      "order": 31,
-      "graph": {
-        "nodes": {
-          "ref": "itemTypePaletteNodes"
-        },
-        "edges": {
-          "ref": "graphEdges"
-        },
-        "readonly": true,
-        "emptyText": "itemTypePalette.empty",
-        "transfer": {
-          "export": {
-            "kind": "scflow/item_type"
-          }
-        }
-      }
-    },
-    {
-      "id": "transformation_type_palette",
-      "surface": "leftSidebar",
-      "title": "transformationTypePalette.title",
-      "icon": "list",
-      "order": 32,
-      "graph": {
-        "nodes": {
-          "ref": "transformationTypePaletteNodes"
-        },
-        "edges": {
-          "ref": "graphEdges"
-        },
-        "readonly": true,
-        "emptyText": "transformationTypePalette.empty",
-        "transfer": {
-          "export": {
-            "kind": "scflow/transformation_type"
+            "kind": "scflow/type"
           }
         }
       }
