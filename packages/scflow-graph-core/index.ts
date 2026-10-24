@@ -900,3 +900,24 @@ export async function projectTypePalette(
     .sort((a, b) => a.label.localeCompare(b.label, language))
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
+
+/**
+ * Create a type from the palette "+" button. Its name is empty to start with:
+ * `display_name` is mandatory and non-empty, so an empty map is tried first,
+ * then a blank placeholder when the schema refuses it.
+ */
+export async function createTypeFromPalette(
+  mcl: MclAccess,
+  locator: string,
+  schema: "actor_type" | "item_type" | "transformation_type",
+  language: string,
+  placeholder: string,
+): Promise<string> {
+  try {
+    const [created] = await run(mcl, locator, { kind: "create", schema, input: {} });
+    return String(created!.id);
+  } catch {
+    const [created] = await run(mcl, locator, { kind: "create", schema, input: { display_name: { [language]: placeholder } } });
+    return String(created!.id);
+  }
+}
