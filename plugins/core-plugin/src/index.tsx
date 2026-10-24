@@ -124,7 +124,9 @@ const plugin: PluginDefinition = {
             description: action.description,
             parameters: action.parameters as never,
             run: (params, context) => {
-              const docId = context.docId;
+              // Selection document first, then the active document (AI calls often have no selection).
+              const candidates = [context.docId, docs.model.get().activeDocId];
+              const docId = candidates.find((d): d is string => typeof d === "string" && runtime.isOpen(d));
               if (!docId) throw new Error(`Action ${action.id} needs an open document`);
               return runtime.runModelAction(docId, action.id, params ?? {});
             },

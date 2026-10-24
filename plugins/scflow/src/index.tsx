@@ -6,14 +6,32 @@
  * is wired in graph.ts.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { ACTIONS, SCHEMAS, type ScflowAction } from "@scfloworg/scflow-core";
 import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
 import { registerGraph } from "./graph";
 
 const DOC_TYPE = "scflow-model";
 let disposeGraph: (() => void) | undefined;
 
+/**
+ * Wrap the model actions so actors and flows they create also land in the
+ * document's graph, inside the same transaction (one undo step).
+ */
+export function withGraphFollowUp(actions: readonly ScflowAction[]): ScflowAction[] {
+  return actions.map((action) => ({
+    ...action,
+    async execute(mcl, locator, params) {
+      const before = await snapshotModel(mcl, locator);
+      const result = await action.execute(mcl, locator, params);
+      const graphId = await findGraph(mcl, locator);
+      if (graphId) await addCreatedToGraph(mcl, locator, graphId, before);
+      return result;
+    },
+  }));
+}
+
 const AI_GUIDELINES = [
+  "Prefer the scflow_* action tools (create_actor, connect_actors, define_process, ...) over apply_script: they resolve references by name, fill defaults and keep the model consistent. Use apply_script only for what no action covers.",
   "An actor always has a type (actor_type); by default its display_name is the display_name of its type. Create the actor_type first when it does not exist.",
   "The scope of an actor is NOT filled automatically by a script. When you create an actor and the user gave no scope, read its actor_type's default_scope (describe_dataset or a query) and, if it is set, put scope: <that scope id> explicitly in the actor's create input. Only tell the user an actor is in a scope when the script sets it.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
@@ -38,6 +56,7 @@ const plugin: PluginDefinition = {
       schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
     } as never);
     disposeGraph = registerGraph(ctx, core);
+    core.registerModelActions(withGraphFollowUp(ACTIONS));
     await ctx.ui.load("ui.json");
 
     core.registerDocumentType({
