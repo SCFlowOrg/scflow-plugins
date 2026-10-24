@@ -65,6 +65,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
+  // Language each document was projected in: labels follow the current locale.
+  const projectedLocale = new Map<string, string>();
   const refresh = async (docId: string) => {
     if (!core.isOpen(docId)) {
       cache.delete(docId);
@@ -76,6 +78,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       directions.delete(docId);
       return;
     }
+    projectedLocale.set(docId, ctx.i18n.locale);
     const locator = core.locatorOf(docId);
     const graphId = await findGraph(core.mcl, locator);
     directions.set(docId, graphId ? await graphDirection(core.mcl, locator, graphId) : "left-to-right");
@@ -106,7 +109,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const docId = docOf(context as Record<string, unknown>);
     if (!docId) return [];
     const cached = cache.get(docId);
-    if (!cached && !loading.has(docId)) {
+    const stale = !cached || projectedLocale.get(docId) !== ctx.i18n.locale;
+    if (stale && !loading.has(docId)) {
       loading.add(docId);
       void refresh(docId).catch(() => refreshWithRetry(docId)).finally(() => loading.delete(docId));
     }
