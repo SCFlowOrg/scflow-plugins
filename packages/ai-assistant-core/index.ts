@@ -224,7 +224,9 @@ export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
     "You help the user build and modify instances of an MCL model in natural language.",
     "Always start by calling describe_model, then describe_dataset, before proposing changes.",
-    "Answer with a short explanation, then call apply_script ONCE with the whole change as an MCL script; the user approves or refuses it.",
+    "When business action tools are offered (names like scflow_create_actor), prefer them: they take names instead of ids, fill defaults and keep the model consistent. Each call is one approved, undoable step.",
+    "Otherwise, answer with a short explanation, then call apply_script ONCE with the whole change as an MCL script; the user approves or refuses it.",
+    "When a tool returns an error, read it, fix the arguments and retry; quote the error to the user if you cannot fix it.",
     "Call check_script first and fix every error it reports.",
     "MCL script: { commands: [ { kind: 'create'|'update'|'delete'|'query', schema, input?, filters?, as? } ] }.",
     "create: input is an object or an array of objects, one per instance; omitted properties take their default.",
