@@ -153,6 +153,8 @@ export interface GraphEdgeView {
   lineStyle: "solid" | "dashed" | "dotted";
   bidirectional: boolean;
   taxiTurn?: number;
+  /** Tag style applied to a flow edge, if any. */
+  tagStyleId?: string;
 }
 
 /** Actor of a flow endpoint: an actor node, or the holder of an item node. */
@@ -257,13 +259,15 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
 }
 
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphEdgeView[]> {
-  const [edges, flows, lines, transformations, nodes] = await Promise.all([
+  const [edges, flows, lines, transformations, nodes, tagStyleRows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "flow" }),
     run(mcl, locator, { kind: "query", schema: "transformation_line" }),
     run(mcl, locator, { kind: "query", schema: "transformation" }),
     projectNodes(mcl, locator, graphId, language),
+    run(mcl, locator, { kind: "query", schema: "tag_edge_style" }),
   ]);
+  const tagStyles = tagStyleMap(tagStyleRows);
   const flowById = new Map(flows.map((f) => [String(f.id), f]));
   const lineIds = new Set(lines.map((l) => String(l.id)));
   const transformationById = new Map(transformations.map((t) => [String(t.id), t]));
@@ -277,7 +281,12 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     const flow = flowId ? flowById.get(flowId) : undefined;
     const transformationId = refId(e.transformation);
     const transformation = transformationId ? transformationById.get(transformationId) : undefined;
+    // A tag look wins over the per-graph edge look, field by field.
+    const tagStyle = flow ? tagStyleOf(flow.tags, tagStyles) : undefined;
+    const color = (typeof tagStyle?.color === "string" && tagStyle.color) || (typeof e.color === "string" && e.color) || undefined;
+    const line = (tagStyle?.line_style as string) || e.line_style;
     return {
+      tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
       transformationLineId: refId(e.transformation_line),
       transformationId,
       id: String(e.id),
@@ -288,8 +297,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : transformation ? pick(transformation.display_name, language) : "",
       depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
       routing: e.routing === "straight" ? "straight" : "taxi",
-      color: typeof e.color === "string" && e.color ? e.color : undefined,
-      lineStyle: e.line_style === "dashed" || e.line_style === "dotted" ? e.line_style : "solid",
+      color,
+      lineStyle: line === "dashed" || line === "dotted" ? line : "solid",
       bidirectional: e.bidirectional === true,
       taxiTurn: typeof e.taxi_turn === "number" ? Math.min(1, Math.max(0, e.taxi_turn)) : undefined,
     };
@@ -311,6 +320,26 @@ export const DEFAULT_NODE_STYLE: NodeStyle = {
   shape: "round-rectangle",
   labelPosition: "inside",
 };
+
+/** First tag of `tags` that has a style; the array order resolves conflicts. */
+export function tagStyleOf(tags: unknown, styles: Map<string, Row>): Row | undefined {
+  if (!Array.isArray(tags)) return undefined;
+  for (const tag of tags) {
+    const style = styles.get(String(tag));
+    if (style) return style;
+  }
+  return undefined;
+}
+
+/** Tag styles keyed by tag; the first style of a duplicated tag wins. */
+function tagStyleMap(rows: Row[]): Map<string, Row> {
+  const map = new Map<string, Row>();
+  for (const row of rows) {
+    const tag = typeof row.tag === "string" ? row.tag : "";
+    if (tag && !map.has(tag)) map.set(tag, row);
+  }
+  return map;
+}
 
 /** Flat style fields of a type row (actor, item or transformation type), with per-kind defaults. */
 function toStyle(row: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE): NodeStyle {
@@ -337,6 +366,10 @@ export interface GraphNodeView {
   parentId?: string;
   label: string;
   style: NodeStyle;
+  /** Actor type or item type of the node (legend sections). */
+  typeId?: string;
+  /** Tag style applied to the node, if any. */
+  tagStyleId?: string;
   x: number;
   y: number;
   laneId?: string;
@@ -353,7 +386,7 @@ export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "g
  * Item and transformation nodes are hidden when their actor has no root node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
-  const [nodes, actors, types, held, items, transformations, itemTypes, transformationTypes] = await Promise.all([
+  const [nodes, actors, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "actor" }),
     run(mcl, locator, { kind: "query", schema: "actor_type" }),
@@ -362,7 +395,9 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "transformation" }),
     run(mcl, locator, { kind: "query", schema: "item_type" }),
     run(mcl, locator, { kind: "query", schema: "transformation_type" }),
+    run(mcl, locator, { kind: "query", schema: "tag_node_style" }),
   ]);
+  const tagStyles = tagStyleMap(tagStyleRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   const styleByType = new Map(types.map((t) => [String(t.id), t]));
   const heldById = new Map(held.map((h) => [String(h.id), h]));
@@ -399,7 +434,9 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
         parentId = nodeOfActor.get(owner);
       }
       const typeId = refId(actor.type);
-      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style: toStyle(typeId ? styleByType.get(typeId) : undefined), laneId: parentId ? undefined : refId(n.lane) });
+      const tagStyle = tagStyleOf(actor.tags, tagStyles);
+      const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined));
+      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : refId(n.lane) });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
@@ -408,14 +445,18 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     if (!owner || !parentId || nested(owner)) continue;
     const item = kind === "item_at_actor" ? itemById.get(refId(content.item) ?? "") : undefined;
     const label = item ? pick(item.display_name, language) : kind === "item_at_actor" ? "" : pick(content.display_name, language);
-    const style = kind === "item_at_actor"
+    const tagStyle = item ? tagStyleOf(item.tags, tagStyles) : undefined;
+    const typeStyle = kind === "item_at_actor"
       ? toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE)
       : toStyle(transformationTypeById.get(refId(content.type) ?? ""), TRANSFORMATION_NODE_STYLE);
+    const style = toStyle(tagStyle, typeStyle);
     views.push({
       ...base, ownerActorId: owner, parentId, label,
       itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
       transformationId: kind === "transformation" ? String(content.id) : undefined,
       style,
+      typeId: item ? refId(item.type) : undefined,
+      tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
     });
   }
   return views;
@@ -1032,3 +1073,77 @@ export async function moveAnnotation(mcl: MclAccess, locator: string, annotation
 }
 
 export { GRAPH_ACTIONS, type GraphAction } from "./actions";
+
+export interface GraphLegendItemView {
+  id: string;
+  label: string;
+  kind: "node" | "edge";
+  shape?: NodeStyle["shape"];
+  icon?: { name: string; variant: NodeStyle["iconVariant"] };
+  color?: string;
+  lineStyle?: GraphEdgeView["lineStyle"];
+}
+
+export interface GraphLegendSectionView {
+  id: string;
+  title: string;
+  items: GraphLegendItemView[];
+}
+
+/**
+ * Legend of a graph: one section per actor type or item type with at least
+ * one tag-styled node in the graph (named after the type, e.g. "Customer"),
+ * then a "Flows" section when a shown flow has a tag style. Each item is one
+ * tag style with the resolved look of a node or edge using it.
+ */
+export function buildLegend(
+  nodes: GraphNodeView[],
+  edges: GraphEdgeView[],
+  typeNames: Map<string, string>,
+  tagStyles: Map<string, Row>,
+  language: string,
+  flowsTitle = "Flows",
+): GraphLegendSectionView[] {
+  const labelOf = (style: Row | undefined) => style ? pick(style.display_name, language) || String(style.tag ?? "") : "";
+  const sections = new Map<string, GraphLegendSectionView>();
+  for (const node of nodes) {
+    if (!node.tagStyleId || !node.typeId) continue;
+    let section = sections.get(node.typeId);
+    if (!section) sections.set(node.typeId, section = { id: `type:${node.typeId}`, title: typeNames.get(node.typeId) || node.typeId, items: [] });
+    const id = `${node.typeId}:${node.tagStyleId}`;
+    if (section.items.some((i) => i.id === id)) continue;
+    section.items.push({ id, label: labelOf(tagStyles.get(node.tagStyleId)), kind: "node", shape: node.style.shape, icon: { name: node.style.icon, variant: node.style.iconVariant }, color: node.style.color });
+  }
+  const result = [...sections.values()].sort((a, b) => a.title.localeCompare(b.title));
+  const flowItems: GraphLegendItemView[] = [];
+  for (const edge of edges) {
+    if (!edge.tagStyleId) continue;
+    const id = `flow:${edge.tagStyleId}`;
+    if (flowItems.some((i) => i.id === id)) continue;
+    flowItems.push({ id, label: labelOf(tagStyles.get(edge.tagStyleId)), kind: "edge", color: edge.color, lineStyle: edge.lineStyle });
+  }
+  if (flowItems.length) result.push({ id: "flows", title: flowsTitle, items: flowItems });
+  for (const section of result) section.items.sort((a, b) => a.label.localeCompare(b.label));
+  return result;
+}
+
+/** Legend sections of a graph from its projected nodes and edges. */
+export async function projectLegend(
+  mcl: MclAccess,
+  locator: string,
+  nodes: GraphNodeView[],
+  edges: GraphEdgeView[],
+  language: string,
+  flowsTitle?: string,
+): Promise<GraphLegendSectionView[]> {
+  if (!nodes.some((n) => n.tagStyleId) && !edges.some((e) => e.tagStyleId)) return [];
+  const [actorTypes, itemTypes, nodeStyles, edgeStyles] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "actor_type" }),
+    run(mcl, locator, { kind: "query", schema: "item_type" }),
+    run(mcl, locator, { kind: "query", schema: "tag_node_style" }),
+    run(mcl, locator, { kind: "query", schema: "tag_edge_style" }),
+  ]);
+  const typeNames = new Map([...actorTypes, ...itemTypes].map((t) => [String(t.id), pick(t.display_name, language)]));
+  const styles = new Map([...nodeStyles, ...edgeStyles].map((s) => [String(s.id), s]));
+  return buildLegend(nodes, edges, typeNames, styles, language, flowsTitle);
+}

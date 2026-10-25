@@ -54,6 +54,8 @@
       "item.propertiesEmpty": "Select a row in the item table.",
       "actor_type.domains": "Domains",
       "graph.view": "Graph",
+      "legend.title": "Legend",
+      "legend.flows": "Flows",
       "graph.empty": "Drag actors from the actor table to place them here.",
       "graph.default": "Graph",
       "notes.title": "Notes",
@@ -154,7 +156,31 @@
       "typePalette.add": "New type",
       "typePalette.unnamed": "(unnamed)",
       "typePalette.scopes": "Scopes (lanes)",
-      "typePalette.addScope": "New scope"
+      "typePalette.addScope": "New scope",
+      "tag_node_style.view": "Node tag styles",
+      "tag_node_style.properties": "Node tag style",
+      "tag_node_style.propertiesMany": "Node tag styles ({count})",
+      "tag_node_style.empty": "No node tag style yet.",
+      "tag_node_style.tag": "Tag",
+      "tag_node_style.display_name": "Legend label",
+      "tag_node_style.color": "Color",
+      "tag_node_style.icon": "Icon",
+      "tag_node_style.icon_variant": "Icon variant",
+      "tag_node_style.shape": "Shape",
+      "tag_node_style.label_position": "Label position",
+      "tag_node_style.line_style": "Line style",
+      "tag_edge_style.view": "Flow tag styles",
+      "tag_edge_style.properties": "Flow tag style",
+      "tag_edge_style.propertiesMany": "Flow tag styles ({count})",
+      "tag_edge_style.empty": "No flow tag style yet.",
+      "tag_edge_style.tag": "Tag",
+      "tag_edge_style.display_name": "Legend label",
+      "tag_edge_style.color": "Color",
+      "tag_edge_style.icon": "Icon",
+      "tag_edge_style.icon_variant": "Icon variant",
+      "tag_edge_style.shape": "Shape",
+      "tag_edge_style.label_position": "Label position",
+      "tag_edge_style.line_style": "Line style"
     },
     "fr": {
       "name": "SCFLOW",
@@ -209,6 +235,8 @@
       "item.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "actor_type.domains": "Domains",
       "graph.view": "Graphe",
+      "legend.title": "Légende",
+      "legend.flows": "Flux",
       "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
       "graph.default": "Graphe",
       "notes.title": "Notes",
@@ -309,7 +337,31 @@
       "typePalette.add": "Nouveau type",
       "typePalette.unnamed": "(sans nom)",
       "typePalette.scopes": "Couloirs (scopes)",
-      "typePalette.addScope": "Nouveau couloir"
+      "typePalette.addScope": "Nouveau couloir",
+      "tag_node_style.view": "Styles de tags (nœuds)",
+      "tag_node_style.properties": "Style de tag (nœud)",
+      "tag_node_style.propertiesMany": "Styles de tags ({count})",
+      "tag_node_style.empty": "Aucun style de tag de nœud.",
+      "tag_node_style.tag": "Tag",
+      "tag_node_style.display_name": "Libellé de légende",
+      "tag_node_style.color": "Couleur",
+      "tag_node_style.icon": "Icône",
+      "tag_node_style.icon_variant": "Variante d'icône",
+      "tag_node_style.shape": "Forme",
+      "tag_node_style.label_position": "Position du libellé",
+      "tag_node_style.line_style": "Style de trait",
+      "tag_edge_style.view": "Styles de tags (flux)",
+      "tag_edge_style.properties": "Style de tag (flux)",
+      "tag_edge_style.propertiesMany": "Styles de tags ({count})",
+      "tag_edge_style.empty": "Aucun style de tag de flux.",
+      "tag_edge_style.tag": "Tag",
+      "tag_edge_style.display_name": "Libellé de légende",
+      "tag_edge_style.color": "Couleur",
+      "tag_edge_style.icon": "Icône",
+      "tag_edge_style.icon_variant": "Variante d'icône",
+      "tag_edge_style.shape": "Forme",
+      "tag_edge_style.label_position": "Position du libellé",
+      "tag_edge_style.line_style": "Style de trait"
     }
   },
   "views": [
@@ -938,6 +990,13 @@
         "lanes": {
           "ref": "graphLanes"
         },
+        "legend": {
+          "title": "legend.title",
+          "sections": {
+            "ref": "graphLegend"
+          },
+          "position": "bottom-right"
+        },
         "emptyText": "graph.empty",
         "fitRequest": {
           "ref": "graphFit"
@@ -1162,6 +1221,210 @@
             "kind": "scflow/transformation_type"
           }
         }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "tag_node_style",
+      "title": "tag_node_style.view",
+      "type": "table",
+      "generated": false,
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "tag_node_style.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tag",
+            "type": "text",
+            "title": "tag_node_style.tag",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "core-plugin:localized_string",
+            "title": "tag_node_style.display_name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "color",
+            "type": "color",
+            "title": "tag_node_style.color",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "icon",
+            "type": "icon",
+            "title": "tag_node_style.icon",
+            "editable": true,
+            "order": 40,
+            "config": {
+              "allowEmpty": true
+            }
+          },
+          {
+            "key": "icon_variant",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ],
+              "allowEmpty": true
+            },
+            "title": "tag_node_style.icon_variant",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "shape",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ],
+              "allowEmpty": true
+            },
+            "title": "tag_node_style.shape",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "label_position",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
+                }
+              ],
+              "allowEmpty": true
+            },
+            "title": "tag_node_style.label_position",
+            "editable": true,
+            "order": 70
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "tag_edge_style",
+      "title": "tag_edge_style.view",
+      "type": "table",
+      "generated": false,
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "tag_edge_style.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tag",
+            "type": "text",
+            "title": "tag_edge_style.tag",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "core-plugin:localized_string",
+            "title": "tag_edge_style.display_name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "color",
+            "type": "color",
+            "title": "tag_edge_style.color",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "line_style",
+            "type": "enum",
+            "config": {
+              "allowEmpty": true,
+              "options": [
+                {
+                  "value": "solid",
+                  "label": "graph_edge_line_style.solid"
+                },
+                {
+                  "value": "dashed",
+                  "label": "graph_edge_line_style.dashed"
+                },
+                {
+                  "value": "dotted",
+                  "label": "graph_edge_line_style.dotted"
+                }
+              ]
+            },
+            "title": "tag_edge_style.line_style",
+            "editable": true,
+            "order": 40
+          }
+        ]
       },
       "document": "scflow-model"
     }
@@ -2013,9 +2276,18 @@
           "order": 40,
           "config": {
             "options": [
-              { "value": "solid", "label": "graph_edge_line_style.solid" },
-              { "value": "dashed", "label": "graph_edge_line_style.dashed" },
-              { "value": "dotted", "label": "graph_edge_line_style.dotted" }
+              {
+                "value": "solid",
+                "label": "graph_edge_line_style.solid"
+              },
+              {
+                "value": "dashed",
+                "label": "graph_edge_line_style.dashed"
+              },
+              {
+                "value": "dotted",
+                "label": "graph_edge_line_style.dotted"
+              }
             ]
           }
         },
@@ -2144,6 +2416,179 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "tag_node_style",
+      "generated": false,
+      "selection": "core-plugin:tag_node_style",
+      "title": "tag_node_style.properties",
+      "titleMany": "tag_node_style.propertiesMany",
+      "order": 90,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tag",
+          "type": "text",
+          "order": 10,
+          "label": "tag_node_style.tag"
+        },
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "order": 20,
+          "label": "tag_node_style.display_name"
+        },
+        {
+          "key": "color",
+          "type": "color",
+          "order": 30,
+          "label": "tag_node_style.color"
+        },
+        {
+          "key": "icon",
+          "type": "icon",
+          "order": 40,
+          "config": {
+            "allowEmpty": true
+          },
+          "label": "tag_node_style.icon"
+        },
+        {
+          "key": "icon_variant",
+          "type": "enum",
+          "config": {
+            "options": [
+              {
+                "value": "outline",
+                "label": "graph_icon_variant.outline"
+              },
+              {
+                "value": "silhouette",
+                "label": "graph_icon_variant.silhouette"
+              }
+            ],
+            "allowEmpty": true
+          },
+          "order": 50,
+          "label": "tag_node_style.icon_variant"
+        },
+        {
+          "key": "shape",
+          "type": "enum",
+          "config": {
+            "options": [
+              {
+                "value": "none",
+                "label": "graph_node_shape.none"
+              },
+              {
+                "value": "round-rectangle",
+                "label": "graph_node_shape.round-rectangle"
+              },
+              {
+                "value": "rectangle",
+                "label": "graph_node_shape.rectangle"
+              },
+              {
+                "value": "ellipse",
+                "label": "graph_node_shape.ellipse"
+              },
+              {
+                "value": "diamond",
+                "label": "graph_node_shape.diamond"
+              },
+              {
+                "value": "hexagon",
+                "label": "graph_node_shape.hexagon"
+              }
+            ],
+            "allowEmpty": true
+          },
+          "order": 60,
+          "label": "tag_node_style.shape"
+        },
+        {
+          "key": "label_position",
+          "type": "enum",
+          "config": {
+            "options": [
+              {
+                "value": "inside",
+                "label": "graph_label_position.inside"
+              },
+              {
+                "value": "above",
+                "label": "graph_label_position.above"
+              },
+              {
+                "value": "below",
+                "label": "graph_label_position.below"
+              }
+            ],
+            "allowEmpty": true
+          },
+          "order": 70,
+          "label": "tag_node_style.label_position"
+        }
+      ]
+    },
+    {
+      "id": "tag_edge_style",
+      "generated": false,
+      "selection": "core-plugin:tag_edge_style",
+      "title": "tag_edge_style.properties",
+      "titleMany": "tag_edge_style.propertiesMany",
+      "order": 90,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tag",
+          "type": "text",
+          "order": 10,
+          "label": "tag_edge_style.tag"
+        },
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "order": 20,
+          "label": "tag_edge_style.display_name"
+        },
+        {
+          "key": "color",
+          "type": "color",
+          "order": 30,
+          "label": "tag_edge_style.color"
+        },
+        {
+          "key": "line_style",
+          "type": "enum",
+          "config": {
+            "allowEmpty": true,
+            "options": [
+              {
+                "value": "solid",
+                "label": "graph_edge_line_style.solid"
+              },
+              {
+                "value": "dashed",
+                "label": "graph_edge_line_style.dashed"
+              },
+              {
+                "value": "dotted",
+                "label": "graph_edge_line_style.dotted"
+              }
+            ]
+          },
+          "order": 40,
+          "label": "tag_edge_style.line_style"
         }
       ]
     }
