@@ -36,6 +36,7 @@ type Payload = Record<string, unknown> & {
   tabId?: string;
   params?: Record<string, unknown>;
   nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
+  lanePositions?: Array<{ id: string; x: number; y: number }>;
   laneId?: string | null;
   parentId?: string | null;
   targetNodeId?: string;
@@ -457,11 +458,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     return { id, x: at.x, y: at.y, width: lane?.width ?? 800, height: lane?.height ?? 200 };
   };
 
+  // The shell spreads the move details into the payload root
+  // (`{ laneId, position, delta, nodeIds, nodePositions }`); `move` is a fallback.
   ctx.registerHandler<Payload>("scflow/graph.lane.move", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.laneId || !payload.position) return;
     await applyLaneGeometries(core.mcl, core.locatorOf(docId), [laneGeometry(docId, payload.laneId, payload.position)]);
-    await applyNodePositions(docId, payload.move?.nodePositions);
+    await applyNodePositions(docId, payload.nodePositions ?? payload.move?.nodePositions);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.lane.resize", async ({ payload }) => {
@@ -473,12 +476,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
 
   ctx.registerHandler<Payload>("scflow/graph.lane.groupMove", async ({ payload }) => {
     const docId = docOf(payload);
-    if (!docId || !payload?.move) return;
-    const positions = payload.move.lanePositions ?? [];
+    if (!docId) return;
+    const positions = payload.lanePositions ?? payload.move?.lanePositions ?? [];
     if (positions.length) {
       await applyLaneGeometries(core.mcl, core.locatorOf(docId), positions.map((p) => laneGeometry(docId, p.id, p)));
     }
-    await applyNodePositions(docId, payload.move.nodePositions);
+    await applyNodePositions(docId, payload.nodePositions ?? payload.move?.nodePositions);
   });
 
   // Shift-drag of a lane: the shell computed the new groups; the group of a
