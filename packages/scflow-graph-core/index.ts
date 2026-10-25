@@ -852,8 +852,13 @@ export async function adoptActors(mcl: MclAccess, locator: string, graphId: stri
   return changed;
 }
 
-async function placeContent(mcl: MclAccess, locator: string, graphId: string, kind: "item_at_actor" | "transformation", ids: string[], position: { x: number; y: number }): Promise<string[]> {
-  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
+/**
+ * Shows content nodes in an actor box. Held items may be shown several times
+ * (`repeat`: each drop adds a node for the same item_at_actor, e.g. an input
+ * and an output instance); otherwise already shown ids are skipped.
+ */
+async function placeContent(mcl: MclAccess, locator: string, graphId: string, kind: "item_at_actor" | "transformation", ids: string[], position: { x: number; y: number }, repeat = false): Promise<string[]> {
+  const nodes = repeat ? [] : await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n[kind])).filter(Boolean));
   const inputs = ids.filter((id) => !placed.has(id)).map((id, i) => ({ graph: graphId, kind, [kind]: id, x: position.x + i * 24, y: position.y + i * 24 }));
   if (!inputs.length) return [];
@@ -878,7 +883,7 @@ export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: 
     const held = await executeModelAction(mcl, locator, "scflow/hold_item", { actor: container.actorId, item: itemId });
     heldIds.push(String(held.id));
   }
-  await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position);
+  await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position, true);
   return heldIds;
 }
 
