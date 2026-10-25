@@ -644,7 +644,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const dialogs = ctx.services.dialogs;
     if (!dialogs) return graphOnlyPossible && !targets.length ? "graph" : null;
     if (!targets.length) {
-      const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "graph", label: t("delete.confirm") }, { id: "cancel", label: t("delete.cancel") }] as never });
+      const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "graph", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
       return choice === "graph" ? "graph" : null;
     }
     if (graphOnlyPossible && dialogs.form) {
@@ -652,7 +652,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       if (!values) return null;
       return values.graphOnly ? "graph" : "model";
     }
-    const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "model", label: t("delete.confirm") }, { id: "cancel", label: t("delete.cancel") }] as never });
+    const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "model", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
     return choice === "model" ? "model" : null;
   };
 
