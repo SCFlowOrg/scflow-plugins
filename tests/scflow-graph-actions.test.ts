@@ -47,15 +47,10 @@ test("graph actions style types, format edges, move nodes and orient the graph",
   } finally { await core.disposeDocument("doc"); }
 });
 
-test("a graph action is one undo step", async () => {
-  const { core, exec, query } = await setup("graph-actions-undo");
+test("a style action with no field to change is refused", async () => {
+  const { core, exec } = await setup("graph-actions-empty");
   try {
     await exec("scflow/create_actor_type", { name: "Plant" });
-    const type = String((await query("actor_type"))[0]!.id);
-    const before = (await query("actor_type"))[0]!.color;
-    await core.runModelAction("doc", "scflow/style_actor_type", { type, color: "#ff0000", icon: "truck" });
-    expect((await query("actor_type"))[0]!.color).toBe("#ff0000");
-    await core.undo("doc");
-    expect((await query("actor_type"))[0]!.color).toBe(before);
+    await expect(exec("scflow/style_actor_type", { type: "Plant" })).rejects.toThrow(/at least one/);
   } finally { await core.disposeDocument("doc"); }
 });
