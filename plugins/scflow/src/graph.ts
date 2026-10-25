@@ -110,7 +110,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     directions.set(docId, graphId ? await graphDirection(core.mcl, locator, graphId) : "left-to-right");
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-    legendCache.set(docId, await projectLegend(core.mcl, locator, cache.get(docId) ?? [], edgeCache.get(docId) ?? [], ctx.i18n.locale, ctx.i18n.t("scflow.legend.flows")));
+    legendCache.set(docId, await projectLegend(core.mcl, locator, cache.get(docId) ?? [], edgeCache.get(docId) ?? [], ctx.i18n.locale, ctx.i18n.t("legend.flows")));
     laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     annotationCache.set(docId, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     for (const [schema, source] of [

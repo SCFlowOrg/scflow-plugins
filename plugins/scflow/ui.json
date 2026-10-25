@@ -54,8 +54,8 @@
       "item.propertiesEmpty": "Select a row in the item table.",
       "actor_type.domains": "Domains",
       "graph.view": "Graph",
-      "scflow.legend.title": "Legend",
-      "scflow.legend.flows": "Flows",
+      "legend.title": "Legend",
+      "legend.flows": "Flows",
       "graph.empty": "Drag actors from the actor table to place them here.",
       "graph.default": "Graph",
       "notes.title": "Notes",
@@ -156,7 +156,15 @@
       "typePalette.add": "New type",
       "typePalette.unnamed": "(unnamed)",
       "typePalette.scopes": "Scopes (lanes)",
-      "typePalette.addScope": "New scope"
+      "typePalette.addScope": "New scope",
+      "annotable.properties": "Annotable",
+      "annotable.propertiesEmpty": "Select a row in the annotable table.",
+      "annotable.propertiesMany": "Annotable (multiple)",
+      "annotable.view": "Annotable",
+      "annotable.empty": "No row.",
+      "note.content": "Content",
+      "annotable.notes": "Notes",
+      "note.empty": "No row."
     },
     "fr": {
       "name": "SCFLOW",
@@ -211,8 +219,8 @@
       "item.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "actor_type.domains": "Domains",
       "graph.view": "Graphe",
-      "scflow.legend.title": "Légende",
-      "scflow.legend.flows": "Flux",
+      "legend.title": "Légende",
+      "legend.flows": "Flux",
       "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
       "graph.default": "Graphe",
       "notes.title": "Notes",
@@ -313,7 +321,15 @@
       "typePalette.add": "Nouveau type",
       "typePalette.unnamed": "(sans nom)",
       "typePalette.scopes": "Couloirs (scopes)",
-      "typePalette.addScope": "Nouveau couloir"
+      "typePalette.addScope": "Nouveau couloir",
+      "annotable.properties": "Annotable",
+      "annotable.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "annotable.propertiesMany": "Annotable (plusieurs)",
+      "annotable.view": "Annotable",
+      "annotable.empty": "Aucune ligne.",
+      "note.content": "Content",
+      "annotable.notes": "Notes",
+      "note.empty": "Aucune ligne."
     }
   },
   "views": [
@@ -943,8 +959,10 @@
           "ref": "graphLanes"
         },
         "legend": {
-          "title": "scflow.legend.title",
-          "sections": { "ref": "graphLegend" },
+          "title": "legend.title",
+          "sections": {
+            "ref": "graphLegend"
+          },
           "position": "bottom-right"
         },
         "emptyText": "graph.empty",
@@ -1171,6 +1189,28 @@
             "kind": "scflow/transformation_type"
           }
         }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "annotable",
+      "title": "annotable.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "annotable.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": []
       },
       "document": "scflow-model"
     }
@@ -2022,9 +2062,18 @@
           "order": 40,
           "config": {
             "options": [
-              { "value": "solid", "label": "graph_edge_line_style.solid" },
-              { "value": "dashed", "label": "graph_edge_line_style.dashed" },
-              { "value": "dotted", "label": "graph_edge_line_style.dotted" }
+              {
+                "value": "solid",
+                "label": "graph_edge_line_style.solid"
+              },
+              {
+                "value": "dashed",
+                "label": "graph_edge_line_style.dashed"
+              },
+              {
+                "value": "dotted",
+                "label": "graph_edge_line_style.dotted"
+              }
             ]
           }
         },
@@ -2150,6 +2199,46 @@
               {
                 "value": "below",
                 "label": "graph_label_position.below"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "annotable",
+      "selection": "core-plugin:annotable",
+      "title": "annotable.properties",
+      "titleMany": "annotable.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "notes",
+          "type": "table",
+          "label": "annotable.notes",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__note__annotated"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "note.empty",
+            "createEvent": "core-plugin/children.note.annotated.create",
+            "commitEvent": "core-plugin/children.note.annotated.update",
+            "deleteEvent": "core-plugin/children.note.annotated.delete",
+            "columns": [
+              {
+                "key": "content",
+                "type": "core-plugin:localized_markdown",
+                "title": "note.content",
+                "editable": true,
+                "order": 10
               }
             ]
           }
