@@ -111,3 +111,16 @@ describe("graph containers", () => {
     expect(await createEdge(s.mcl, s.locator, s.graph, s.siteNode, itemNode)).toEqual([]);
   });
 });
+
+describe("repeated item drops", () => {
+  test("dropping the same item twice on an actor shows it twice with one held record", async () => {
+    const s = await setup();
+    const [held] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part] }, s.container, at);
+    const [item] = await run(s.mcl, s.locator, { kind: "query", schema: "item" });
+    const [again] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemIds: [String(item!.id)] }, s.container, at);
+    expect(again).toBe(held);
+    expect((await run(s.mcl, s.locator, { kind: "query", schema: "item_at_actor" })).length).toBe(1);
+    const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
+    expect(nodes.filter((n) => n.itemAtActorId === held).length).toBe(2);
+  });
+});
