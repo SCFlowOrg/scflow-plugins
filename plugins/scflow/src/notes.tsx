@@ -95,7 +95,9 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   const muted = { opacity: 0.6 } as const;
 
   const NotesPanel = () => {
-    const t = ctx.hooks.useT();
+    // useT() only subscribes to locale changes; plugin messages resolve through ctx.i18n.t.
+    ctx.hooks.useT();
+    const t = (key: string) => ctx.i18n.t(key);
     const language = ctx.i18n.locale;
     const entity = useEntity();
     const [notes, setNotes] = useState<NoteRow[]>([]);
