@@ -294,7 +294,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       target: refId(e.target) ?? "",
       kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
       flowId,
-      label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : transformation ? pick(transformation.display_name, language) : "",
+      label: flow ? pick(flow.display_name, language) || (flow.domain === "physical" ? "" : String(flow.domain ?? "")) : transformation ? pick(transformation.display_name, language) : "",
       depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
       routing: e.routing === "straight" ? "straight" : "taxi",
       color,

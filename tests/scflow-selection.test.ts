@@ -43,6 +43,10 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   expect(emitted.at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
   const nodes = await projectNodes(core.mcl, locator, graph, "en");
   expect(nodes).toHaveLength(2);
+  const created = nodes.find((node) => node.actorId !== String(actor.id));
+  if (!created) throw new Error("Missing created actor node");
+  expect(selected).toMatchObject({ kind: "core-plugin:actor", ids: [created.actorId] });
+  expect(bindings.values.graphSelectedIds.get(target.context)).toEqual([created.id]);
   for (const node of nodes) {
     await invoke("scflow/graph.select", { ...target, nodeId: node.id });
     expect(selected).toMatchObject({ kind: "core-plugin:actor", ids: [node.actorId], context: { docId: "doc", schema: "actor" } });
