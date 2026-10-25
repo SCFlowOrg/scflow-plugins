@@ -25,7 +25,7 @@ test("deleting an actor reports and removes its flow", async () => {
     await deleteTargets(core.mcl, locator, [{ schema: "flow", ref: String((await query("flow"))[0]!.id) }, { schema: "actor", ref: a }]);
     expect(await query("flow")).toHaveLength(0);
     expect((await query("actor")).map((r) => r.id)).not.toContain(a);
-  } finally { await core.dispose?.(); }
+  } finally { void core; }
 });
 
 test("a held item selected with its item deletes the presence only", () => {

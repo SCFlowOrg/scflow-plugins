@@ -3,7 +3,7 @@
  * shell reads bindings synchronously) and handlers (drop of actors from the
  * actor table, move, remove). Model logic lives in scflow-graph-core.
  */
-import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
+import type { DialogService, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { projectAnnotations, moveAnnotation, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, projectTagStylePalette, projectEntityPalette, setEdgeTaxiTurn, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
@@ -631,7 +631,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   });
 
   // Delete key / delete command: confirm with the impact, then delete from the model or from this graph only.
-  const confirmDelete = async (docId: string, targets: DeleteTarget[], graphOnlyPossible: boolean): Promise<"model" | "graph" | null> => {
+  const confirmDelete = async (dialogs: DialogService | undefined, docId: string, targets: DeleteTarget[], graphOnlyPossible: boolean): Promise<"model" | "graph" | null> => {
     const t = (key: string) => ctx.i18n.t(key);
     const locator = core.locatorOf(docId);
     const impact = targets.length ? await inspectDelete(core.mcl, locator, targets) : null;
@@ -641,7 +641,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       names ? `${t("delete.targets")} ${names}` : t("delete.graphOnlyMessage"),
       ...(lines.length ? [t("delete.alsoDeleted"), ...lines.map((l) => `• ${l}`)] : []),
     ].join("\n");
-    const dialogs = ctx.services.dialogs;
     if (!dialogs) return graphOnlyPossible && !targets.length ? "graph" : null;
     if (!targets.length) {
       const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "graph", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
@@ -656,14 +655,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     return choice === "model" ? "model" : null;
   };
 
-  ctx.registerHandler<Payload & { edgeIds?: string[] }>("scflow/graph.remove", async ({ payload }) => {
+  ctx.registerHandler<Payload & { edgeIds?: string[] }>("scflow/graph.remove", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId) return;
     const nodeIds = payload?.nodeIds ?? [];
     const edgeIds = payload?.edgeIds ?? [];
     if (!nodeIds.length && !edgeIds.length) return;
     const targets = targetsFromGraph(cache.get(docId) ?? [], edgeCache.get(docId) ?? [], nodeIds, edgeIds);
-    const mode = await confirmDelete(docId, targets, true);
+    const mode = await confirmDelete(services.dialogs, docId, targets, true);
     if (!mode) return;
     const locator = core.locatorOf(docId);
     if (mode === "model") await deleteTargets(core.mcl, locator, targets);
@@ -672,13 +671,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     ctx.selection.set(payload as never, null);
   });
 
-  ctx.registerHandler<Payload>("scflow/delete", async () => {
+  ctx.registerHandler<Payload>("scflow/delete", async ({ services }) => {
     const entries = ctx.selection.currentAll.get();
     const docId = entries.map((e) => e.context?.docId).find((d): d is string => typeof d === "string");
     if (!docId) return;
     const targets = targetsFromSelection(entries);
     if (!targets.length) return;
-    if (await confirmDelete(docId, targets, false) !== "model") return;
+    if (await confirmDelete(services.dialogs, docId, targets, false) !== "model") return;
     await deleteTargets(core.mcl, core.locatorOf(docId), targets);
     for (const e of entries) ctx.selection.prune(e.kind, e.ids);
   });
