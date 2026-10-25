@@ -7,7 +7,7 @@
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
-import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
+import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_ACTIONS, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
 import { withGraphFollowUp } from "./actions";
 import { registerGraph } from "./graph";
 import { registerNotes } from "./notes";
@@ -23,7 +23,8 @@ const AI_GUIDELINES = [
   "The scope of an actor is NOT filled automatically by a script. When you create an actor and the user gave no scope, read its actor_type's default_scope (describe_dataset or a query) and, if it is set, put scope: <that scope id> explicitly in the actor's create input. Only tell the user an actor is in a scope when the script sets it.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
   "When the user asks for flows between actors without a domain, create one flow per domain their types have in common.",
-  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new actors and flows are added to the graph automatically, so never create graph_node or graph_edge yourself unless the user asks for a specific layout.",
+  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new actors and flows are added to the graph automatically, so never create graph_node or graph_edge yourself.",
+  "To change how the graph looks, use the graph action tools: scflow_style_actor_type / style_item_type / style_transformation_type (node color, icon, shape), scflow_style_scope (lane color), scflow_format_edge (edge color, line style, routing), scflow_set_graph_orientation, scflow_move_node, scflow_show_note_annotation / hide_note_annotation. Never edit graph records with apply_script.",
   "Write display_name in English and French when you can ({ en, fr }).",
 ];
 
@@ -44,7 +45,7 @@ const plugin: PluginDefinition = {
       schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
     } as never);
     disposeGraph = registerGraph(ctx, core);
-    core.registerModelActions(withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default")));
+    core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default")), ...GRAPH_ACTIONS]);
     await ctx.ui.load("ui.json");
     disposeNotes = registerNotes(ctx, core);
 
