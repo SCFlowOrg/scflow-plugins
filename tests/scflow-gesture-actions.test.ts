@@ -11,7 +11,7 @@ async function setup(area: string) {
     schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
   });
   const locator = await core.createDocument("doc");
-  const query = async (schema: string) => (await core.mcl.runCommand(locator, { kind: "query", schema } as never)).after;
+  const query = async (schema: string) => (await core.mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
   return { core, locator, query };
 }
 
