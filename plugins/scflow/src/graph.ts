@@ -282,7 +282,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
               continue;
             }
             const ids = new Set(selection.ids);
+            const graphNodeIds = selection.context?.graphNodeIds;
+            const pickedNodes = Array.isArray(graphNodeIds) ? new Set(graphNodeIds) : undefined;
             for (const n of nodesOf(context)) {
+              if (pickedNodes && !pickedNodes.has(n.id)) continue;
               if (selection.kind === ITEM_AT_ACTOR_SELECTION && n.itemAtActorId && ids.has(n.itemAtActorId)) out.add(n.id);
               if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
               if (selection.kind === ACTOR_SELECTION && n.actorId && ids.has(n.actorId)) out.add(n.id);
@@ -425,6 +428,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const locator = core.locatorOf(docId);
     const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
     const at = payload.position ?? { x: 120, y: 120 };
+    const previousNodes = new Set((await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).map((node) => node.id));
     // Dropped on an actor (or inside its box): the drop creates its content.
     const container = await resolveContainer(core.mcl, locator, graphId, payload.targetNodeId);
     if (scopeIds.length) await addScopeLanes(core.mcl, locator, graphId, scopeIds, at);
@@ -438,8 +442,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
       if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
     }
-    const tabId = payload.context?.tabId ?? payload.tabId;
-    if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
+    await refresh(docId);
+    const nodeIds = (cache.get(docId) ?? []).filter((node) => !previousNodes.has(node.id)).map((node) => node.id);
+    if (nodeIds.length) await selectNodes({ ...payload, nodeIds });
+    else {
+      const tabId = payload.context?.tabId ?? payload.tabId;
+      if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
+    }
   });
 
   const SECTION_SCHEMA: Record<string, "actor" | "item" | "actor_type" | "item_type" | "transformation_type" | "scope" | "tag_node_style" | "tag_edge_style"> = {
@@ -555,7 +564,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
 
   // Node tap: the actors of the tapped nodes become the selection, so the
   // shared properties panel edits them. Empty canvas clears it.
-  ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload }) => {
+  const selectNodes = async (payload: Payload) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const docId = docOf(payload);
@@ -565,10 +574,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       const picked = ids.map((id) => byNode.get(id)).filter((n): n is GraphNodeView => !!n);
       return {
         known: ids.every((id) => byNode.has(id)),
-        actorIds: picked.flatMap((n) => n.kind === "actor" && n.actorId ? [n.actorId] : []),
-        heldIds: picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []),
+        actorIds: [...new Set(picked.flatMap((n) => n.kind === "actor" && n.actorId ? [n.actorId] : []))],
+        heldIds: [...new Set(picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
-        transformationIds: picked.flatMap((n) => n.transformationId ? [n.transformationId] : []),
+        transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
       };
     };
     let mapped = actorsOf();
@@ -579,13 +588,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     }
     // A held item selects the shared item first, then its item_at_actor record.
     const entries = docId ? [
-      ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "actor" } }] : []),
-      ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "item" } }] : []),
-      ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "item_at_actor" } }] : []),
-      ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "transformation" } }] : []),
+      ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "actor", graphNodeIds: ids } }] : []),
+      ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "item", graphNodeIds: ids } }] : []),
+      ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "item_at_actor", graphNodeIds: ids } }] : []),
+      ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "transformation", graphNodeIds: ids } }] : []),
     ] : [];
-    ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0]! : entries);
-  });
+    ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
+  };
+  ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload }) => selectNodes(payload));
 
   // Taxi bend handle dragged: the turn is saved on the graph edge (per graph).
   ctx.registerHandler<Payload & { edgeId?: string; taxiTurn?: number; route?: { taxiTurn?: number } }>("scflow/graph.edge.route", async ({ payload }) => {
@@ -595,7 +605,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     await setEdgeTaxiTurn(core.mcl, core.locatorOf(docId), payload.edgeId, turn);
   });
 
-  ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => {
+  const selectEdges = (payload: Payload & { edgeId?: string; edgeIds?: string[] }) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const docId = docOf(payload);
@@ -614,14 +624,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       { kind: GRAPH_EDGE_SELECTION, ids: edges.map((e) => e.id), context: { docId, schema: "graph_edge" } },
     ];
     ctx.selection.set(payload as never, entries);
-  });
+  };
+  ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => selectEdges(payload));
 
   ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.source || !payload.target) return;
     const locator = core.locatorOf(docId);
     const graphId = await findGraph(core.mcl, locator);
-    if (graphId) await createEdge(core.mcl, locator, graphId, payload.source, payload.target);
+    if (!graphId) return;
+    const edgeIds = await createEdge(core.mcl, locator, graphId, payload.source, payload.target);
+    if (!edgeIds.length) return;
+    await refresh(docId);
+    selectEdges({ ...payload, edgeIds });
   });
 
   ctx.registerHandler<Payload & { annotationId?: string; offset?: { x: number; y: number } }>("scflow/graph.annotation.move", async ({ payload }) => {
