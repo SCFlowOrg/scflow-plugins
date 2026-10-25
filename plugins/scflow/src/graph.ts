@@ -312,6 +312,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             kind: e.kind,
             label: e.label || undefined,
             routing: e.routing,
+            color: e.color,
+            lineStyle: e.lineStyle,
+            bidirectional: e.bidirectional,
+            taxiTurn: e.taxiTurn,
             payload: { flowId: e.flowId, transformationLineId: e.transformationLineId, transformationId: e.transformationId },
           }));
         },

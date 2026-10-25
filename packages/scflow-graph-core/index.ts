@@ -149,6 +149,10 @@ export interface GraphEdgeView {
   routing: "taxi" | "straight";
   label: string;
   depth: number;
+  color?: string;
+  lineStyle: "solid" | "dashed" | "dotted";
+  bidirectional: boolean;
+  taxiTurn?: number;
 }
 
 /** Actor of a flow endpoint: an actor node, or the holder of an item node. */
@@ -284,6 +288,10 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       label: flow ? pick(flow.display_name, language) || String(flow.domain ?? "") : transformation ? pick(transformation.display_name, language) : "",
       depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
       routing: e.routing === "straight" ? "straight" : "taxi",
+      color: typeof e.color === "string" && e.color ? e.color : undefined,
+      lineStyle: e.line_style === "dashed" || e.line_style === "dotted" ? e.line_style : "solid",
+      bidirectional: e.bidirectional === true,
+      taxiTurn: typeof e.taxi_turn === "number" ? Math.min(1, Math.max(0, e.taxi_turn)) : undefined,
     };
   });
 }

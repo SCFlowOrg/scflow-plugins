@@ -35,6 +35,10 @@ scalar_types:
     extends: string
     enum: [taxi, straight]
 
+  - name: graph_edge_line_style
+    extends: string
+    enum: [solid, dashed, dotted]
+
 schemas:
   - name: flow_graph
     description: A graph view of the flow network, e.g. physical or information flows
@@ -155,6 +159,21 @@ schemas:
       - name: routing
         type: graph_edge_routing
         default_value: taxi
+      # Per-graph look of the edge; an empty color uses the graph default.
+      - name: color
+        type: string
+      - name: line_style
+        type: graph_edge_line_style
+        default_value: solid
+      - name: bidirectional
+        type: boolean
+        default_value: false
+      # Position of a taxi edge's middle segment, from 0 to 1 (0.5 = centred).
+      - name: taxi_turn
+        type: number
+        default_value: 0.5
+        minimum: 0
+        maximum: 1
 
   # A note shown in one graph. The target (node, edge or lane) is derived from
   # the note's entity, never stored; a missing note hides the annotation.
