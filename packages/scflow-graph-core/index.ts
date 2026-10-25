@@ -960,6 +960,45 @@ export async function projectMergedTypePalette(
   return nodes;
 }
 
+/**
+ * Existing actors or items as palette tiles (entities palette), sorted by label.
+ * Look = type look overridden by the first styled tag; domains come from the
+ * type so the shared domain filter applies. Never filtered by graph presence:
+ * an item can be held by several actors.
+ */
+export async function projectEntityPalette(
+  mcl: MclAccess,
+  locator: string,
+  schema: "actor" | "item",
+  language: string,
+): Promise<PaletteNodeView[]> {
+  const typeSchema = schema === "actor" ? "actor_type" : "item_type";
+  const [rows, types, tagRows] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema }),
+    run(mcl, locator, { kind: "query", schema: typeSchema }),
+    run(mcl, locator, { kind: "query", schema: "tag_node_style" }),
+  ]);
+  const typeById = new Map(types.map((t) => [String(t.id), t]));
+  const tagStyles = tagStyleMap(tagRows);
+  const defaults = schema === "actor" ? DEFAULT_NODE_STYLE : ITEM_NODE_STYLE;
+  return rows
+    .map((r) => {
+      const type = typeById.get(refId(r.type) ?? "");
+      const domains = schema === "actor"
+        ? (Array.isArray(type?.domains) ? (type!.domains as string[]) : [])
+        : (type?.domain ? [String(type.domain)] : []);
+      return {
+        id: String(r.id),
+        label: pick(r.display_name, language),
+        names: namesOf(r.display_name),
+        domains,
+        style: toStyle(tagStyleOf(r.tags, tagStyles), toStyle(type, defaults)),
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, language))
+    .map((n) => ({ ...n, x: 0, y: 0 }));
+}
+
 /** Item or transformation types on a fixed grid, sorted by label. */
 export async function projectTypePalette(
   mcl: MclAccess,
