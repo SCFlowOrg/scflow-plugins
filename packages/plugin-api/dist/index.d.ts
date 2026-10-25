@@ -648,10 +648,16 @@ export interface ActionDefinition<TParams = Record<string, unknown>, TResult = u
 	readonly kind?: "read" | "action";
 	run(params: TParams, context: ActionExecutionContext): Promise<TResult> | TResult;
 }
-/** One macro step. */
+/**
+ * One macro step. `as` names its result so later steps can use it: a string
+ * parameter that is exactly `$name` or `$name.path.to.value` is replaced by
+ * that result (any type). Every step is also available as `$step1`, `$step2`…
+ * Write `$$` to start a literal string with `$`.
+ */
 export interface ActionStep {
 	action: string;
 	params?: Record<string, unknown>;
+	as?: string;
 }
 /** An action as an AI function-calling tool. */
 export interface ActionAiTool {

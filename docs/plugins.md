@@ -1595,8 +1595,22 @@ macros, ui.json commands and buttons, and undo:
   transaction**: one undo step per document, everything rolled back if `run`
   throws. Called from inside a running handler, it joins that transaction.
 - `kind: "read"` actions run outside any transaction and need no approval.
-- `executeBatch([{ action, params }])` runs a macro: all steps are validated
-  first, then run in one transaction (one undo step).
+- `executeBatch([{ action, params, as? }])` runs a macro: all steps are checked
+  first, then run in one transaction (one undo step); results come back in
+  order. A step can use an earlier step's result: `as: "taskA"` names it, and
+  a string parameter that is exactly `"$taskA"` or `"$taskA.id"` (any path) is
+  replaced by that value, of any type, before the step is validated. Every
+  result is also `$step1`, `$step2`… A reference to an unknown or later name
+  refuses the whole batch before anything runs; `"$$x"` is the literal `"$x"`.
+  Actions should therefore return what later steps need (e.g. `{ id }`).
+
+  ```ts
+  await ctx.actions.executeBatch([
+    { action: "notes-tsx/create_task", params: { name: "A" }, as: "a" },
+    { action: "notes-tsx/create_task", params: { name: "B" }, as: "b" },
+    { action: "notes-tsx/link_tasks", params: { source: "$a.id", target: "$b.id" } },
+  ]);
+  ```
 - `getAiTools()` returns `{ name, description, parameters, kind, actionId }`,
   `name` being the id with `/ . : -` replaced by `_`. `subscribe()` follows
   additions and removals; a disabled plugin's actions disappear.
@@ -1617,7 +1631,7 @@ Declare them in ui.json and bind `run` in code:
 }],
 "commands": [{
   "id": "new_actor", "title": "command.newActor",
-  "action": "scflow/create_actor", "defaultParams": { "domain": "physical" }
+  "event": "action:scflow/create_actor", "payload": { "domain": "physical" }
 }]
 ```
 
@@ -1626,16 +1640,45 @@ ctx.ui.define({ actions: { createActor: (params, context) => { /* ... */ } } });
 // or in code: ctx.actions.register({ id, title, description, parameters, run })
 ```
 
-A command with `action` needs no handler: `defaultParams` plus the schema
-defaults are used, and when a required parameter is still missing (or with
-`"prompt": true`) the shell opens a dialog built from the schema. Anywhere
-an event name is accepted (palette `selectEvent` / `addEvent`, `dropEvent`,
-form events…) you may write `"action:<id>"`: the payload keys the schema
-declares become parameters, a `docId` in the payload or its context becomes
-the context's `docId`.
+Anywhere an event name is accepted — commands, palette `selectEvent` /
+`addEvent`, `dropEvent`, table `createEvent`, graph `createEdgeEvent`, map
+`createEvent`/`moveEvent`, form events… — you may write `"action:<id>"`; no
+handler is needed. A command's `payload` gives its default parameters
+(`"event": "action:<id>", "payload": { … }`). When a required parameter is
+still missing (or the payload has `"$prompt": true`) the shell opens a
+dialog built from the schema. Notes shows the pattern: its task table
+`createEvent`, its graph `createEdgeEvent` and its "New task…" command all
+target actions.
+
+**Payload unpacking.** For each property the action's schema declares, the
+first defined value wins, in this order:
+
+1. `payload[key]` — flat payloads (map clicks `{ lat, lng }`, graph links
+   `{ source, target }`, commands);
+2. `payload.values[key]` — value dictionaries (table creation row, forms);
+3. `payload.data[key]` — item data (palette cards, transfers).
+
+Undeclared keys are dropped, nothing is renamed or guessed. A `docId` in the
+payload or its `context` becomes the context's `docId`. When a gesture's
+payload does not fit an action (cell commits `{ rowId, key, value }`, batch
+deletes `{ rowIds }`, cascades…), keep a handler and call
+`ctx.actions.execute` from it.
+
+Every run, whatever its channel (command, AI tool, macro, code), is reported
+on the bus as `actions/ran` `{ actionId, kind, params, status, error?,
+durationMs, batch? }` (informational, never opens a transaction); refused
+runs (unknown id, invalid parameters) are reported too. The event inspector
+shows them with a badge. `actions/execute` carries `{ label, actionId, params }`
+(or `steps` for a macro).
 
 AI assistants opt in with `useActions: true` (or a list of action ids) in
 their options or ui.json entry; `action` kinds wait for the user's approval.
+They also receive an `actions_batch` tool `{ summary, steps: [{ action, params, as? }] }`
+limited to their allowed actions: the model proposes several chained changes
+at once, the user sees one card (the model's `summary` in the user's language,
+then each step as its action title and `name: value` chips, references shown
+as `→ taskA.id`) and approves them all with one click, undone in one step.
+Action titles are shown as written, so they need no translation keys.
 
 ## AI assistant (`ai`) and AI help (`ai-help`)
 
