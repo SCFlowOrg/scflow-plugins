@@ -1573,7 +1573,12 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.addTagStyle",
-            "translate": false
+            "translate": false,
+            "transfer": {
+              "export": {
+                "kind": "scflow/tag_node_style"
+              }
+            }
           },
           {
             "id": "tag_edge_styles",
@@ -1584,7 +1589,12 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.addTagStyle",
-            "translate": false
+            "translate": false,
+            "transfer": {
+              "export": {
+                "kind": "scflow/tag_edge_style"
+              }
+            }
           }
         ],
         "selectedIds": {

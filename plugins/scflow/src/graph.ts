@@ -230,6 +230,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
         get: () => FLOW_DOMAINS.map((id) => ({ id, label: ctx.i18n.t(`flow_domain.${id}`) })),
       },
       paletteDomainFilter: { subscribe, get: () => paletteDomains },
+      graphLegend: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return (legendCache.get(docId) ?? []).map((section) => ({ ...section, translate: false }));
+        },
+      },
       graphFit: {
         subscribe,
         get: (context: unknown) => {
@@ -307,17 +316,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             group: l.group ? { id: l.group } : undefined,
             payload: { scopeId: l.scopeId },
           }));
-        },
-      },
-    },
-    graphLegend: {
-      graphLegend: {
-        subscribe,
-        get: (context: unknown) => {
-          const docId = docOf(context as Record<string, unknown>);
-          if (!docId) return [];
-          nodesOf(context);
-          return (legendCache.get(docId) ?? []).map((section) => ({ ...section, translate: false }));
         },
       },
     },
