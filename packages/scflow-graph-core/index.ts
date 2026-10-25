@@ -1030,3 +1030,5 @@ export async function hideNote(mcl: MclAccess, locator: string, graphId: string,
 export async function moveAnnotation(mcl: MclAccess, locator: string, annotationId: string, offset: { x: number; y: number }): Promise<void> {
   await run(mcl, locator, { kind: "update", schema: "graph_annotation", filters: { id: annotationId }, input: { x: offset.x, y: offset.y } });
 }
+
+export { GRAPH_ACTIONS, type GraphAction } from "./actions";
