@@ -1031,6 +1031,7 @@
         "selectEvent": "scflow/graph.select",
         "createEdgeEvent": "scflow/graph.edge.create",
         "edgeSelectEvent": "scflow/graph.edge.select",
+        "edgeRouteEvent": "scflow/graph.edge.route",
         "selectedIds": {
           "ref": "graphSelectedIds"
         },

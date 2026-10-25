@@ -1225,3 +1225,10 @@ export async function projectLegend(
   const styles = new Map([...nodeStyles, ...edgeStyles].map((s) => [String(s.id), s]));
   return buildLegend(nodes, edges, typeNames, styles, language, flowsTitle);
 }
+
+/** Save the taxi bend of one graph edge (per graph), clamped to 0..1. */
+export async function setEdgeTaxiTurn(mcl: MclAccess, locator: string, edgeId: string, taxiTurn: number): Promise<void> {
+  if (!Number.isFinite(taxiTurn)) return;
+  const value = Math.min(1, Math.max(0, taxiTurn));
+  await run(mcl, locator, { kind: "update", schema: "graph_edge", filters: { id: edgeId }, input: { taxi_turn: value } });
+}
