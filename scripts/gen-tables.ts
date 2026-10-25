@@ -94,7 +94,7 @@ function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<str
   // Graph appearance stays ordinary MCL data; reuse the shell's Notes editors.
   if (typeof prop.__extension === "string" && prop.__extension.startsWith("graph_")) {
     if (prop.name === "color") return { type: "color" };
-    if (prop.name === "icon") return { type: "icon", config: { allowEmpty: false } };
+    if (prop.name === "icon") return { type: "icon", config: { allowEmpty: true } };
   }
   let t = String(prop.type ?? "string");
   if (prop.is_array || prop.is_set) {

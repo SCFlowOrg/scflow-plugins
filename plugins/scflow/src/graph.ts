@@ -305,7 +305,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             kind: n.kind,
             color: n.style.color,
             shape: n.style.shape,
-            icon: { name: n.style.icon, variant: n.style.iconVariant },
+            icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
             labelPosition: n.style.labelPosition,
             position: { x: n.x, y: n.y },
             laneId: n.laneId,
