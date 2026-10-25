@@ -492,7 +492,7 @@
             "editable": true,
             "order": 50,
             "config": {
-              "allowEmpty": false
+              "allowEmpty": true
             }
           },
           {
@@ -658,7 +658,7 @@
             "key": "icon",
             "type": "icon",
             "config": {
-              "allowEmpty": false
+              "allowEmpty": true
             },
             "title": "item_type.icon",
             "editable": true,
@@ -1185,7 +1185,7 @@
             "key": "icon",
             "type": "icon",
             "config": {
-              "allowEmpty": false
+              "allowEmpty": true
             },
             "title": "transformation_type.icon",
             "editable": true,
@@ -1827,7 +1827,7 @@
           "label": "actor_type.icon",
           "order": 50,
           "config": {
-            "allowEmpty": false
+            "allowEmpty": true
           }
         },
         {
@@ -1977,7 +1977,7 @@
           "label": "item_type.icon",
           "order": 50,
           "config": {
-            "allowEmpty": false
+            "allowEmpty": true
           }
         },
         {
@@ -2554,7 +2554,7 @@
           "label": "transformation_type.icon",
           "order": 40,
           "config": {
-            "allowEmpty": false
+            "allowEmpty": true
           }
         },
         {

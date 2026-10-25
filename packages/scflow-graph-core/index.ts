@@ -346,7 +346,7 @@ function toStyle(row: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE): NodeS
   if (!row) return d;
   return {
     color: (row.color as string) || d.color,
-    icon: (row.icon as string) || d.icon,
+    icon: typeof row.icon === "string" ? row.icon : d.icon,
     iconVariant: (row.icon_variant as NodeStyle["iconVariant"]) || d.iconVariant,
     shape: (row.shape as NodeStyle["shape"]) || d.shape,
     labelPosition: (row.label_position as NodeStyle["labelPosition"]) || d.labelPosition,
@@ -1195,7 +1195,7 @@ export function buildLegend(
     if (!section) sections.set(node.typeId, section = { id: `type:${node.typeId}`, title: typeNames.get(node.typeId) || node.typeId, items: [] });
     const id = `${node.typeId}:${node.tagStyleId}`;
     if (section.items.some((i) => i.id === id)) continue;
-    section.items.push({ id, label: labelOf(tagStyles.get(node.tagStyleId)), kind: "node", shape: node.style.shape, icon: { name: node.style.icon, variant: node.style.iconVariant }, color: node.style.color });
+    section.items.push({ id, label: labelOf(tagStyles.get(node.tagStyleId)), kind: "node", shape: node.style.shape, icon: node.style.icon ? { name: node.style.icon, variant: node.style.iconVariant } : undefined, color: node.style.color });
   }
   const result = [...sections.values()].sort((a, b) => a.title.localeCompare(b.title));
   const flowItems: GraphLegendItemView[] = [];
