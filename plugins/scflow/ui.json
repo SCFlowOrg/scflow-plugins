@@ -15,8 +15,6 @@
       "item_type.domain": "Domain",
       "item_type.view": "Item type",
       "item_type.empty": "No row.",
-      "menu": "SCFLOW",
-      "command.new": "New flow model",
       "flow_domain.physical": "Physical",
       "flow_domain.information": "Information",
       "flow_domain.financial": "Financial",
@@ -222,8 +220,6 @@
       "item_type.domain": "Domain",
       "item_type.view": "Item type",
       "item_type.empty": "Aucune ligne.",
-      "menu": "SCFLOW",
-      "command.new": "Nouveau modèle de flux",
       "flow_domain.physical": "Physical",
       "flow_domain.information": "Information",
       "flow_domain.financial": "Financial",
@@ -1527,11 +1523,6 @@
       "icon": "maximize"
     },
     {
-      "id": "new",
-      "title": "command.new",
-      "event": "scflow/new"
-    },
-    {
       "id": "graphOrientation",
       "title": "graph.orientation",
       "event": "scflow/graph.orientation",
@@ -1550,13 +1541,6 @@
       "icon": "trash"
     }
   ],
-  "menus": [
-    {
-      "id": "menu",
-      "title": "menu",
-      "order": 8
-    }
-  ],
   "placements": [
     {
       "commandId": "graphFitAll",
@@ -1565,20 +1549,10 @@
       "order": 10
     },
     {
-      "commandId": "new",
-      "menu": "menu",
-      "order": 10
-    },
-    {
       "commandId": "graphOrientation",
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 30
-    },
-    {
-      "commandId": "deleteSelection",
-      "menu": "menu",
-      "order": 20
     },
     {
       "commandId": "deleteSelection",
