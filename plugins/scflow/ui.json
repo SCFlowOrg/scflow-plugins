@@ -109,6 +109,9 @@
       "scope.group": "Group",
       "graph.orientation": "Toggle flow direction",
       "item_at_actor.item": "Item",
+      "item_at_actor.actor": "Holding actor",
+      "item_at_actor.properties": "Item at actor",
+      "item_at_actor.propertiesMany": "Item at actor (multiple)",
       "actor.held_items": "Held items",
       "item_at_actor.empty": "No row.",
       "item_on_flow.item": "Item",
@@ -293,6 +296,9 @@
       "scope.group": "Group",
       "graph.orientation": "Inverser le sens du flot",
       "item_at_actor.item": "Item",
+      "item_at_actor.actor": "Acteur détenteur",
+      "item_at_actor.properties": "Item chez l'acteur",
+      "item_at_actor.propertiesMany": "Item chez l'acteur (plusieurs)",
       "actor.held_items": "Held items",
       "item_at_actor.empty": "Aucune ligne.",
       "item_on_flow.item": "Item",
@@ -2259,6 +2265,30 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "item_at_actor",
+      "generated": false,
+      "selection": "core-plugin:item_at_actor",
+      "title": "item_at_actor.properties",
+      "titleMany": "item_at_actor.propertiesMany",
+      "order": 21,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "actor",
+          "type": "core-plugin:relation",
+          "label": "item_at_actor.actor",
+          "order": 10,
+          "config": {
+            "targetSchema": "actor"
+          },
+          "readonly": true
         }
       ]
     },

@@ -20,6 +20,7 @@ export const TRANSFORMATION_TYPE_KIND = "scflow/transformation_type";
 /** Merged type palette: one kind, the node id carries the schema (`actor_type/<id>`). */
 export const TYPE_KIND = "scflow/type";
 export const ITEM_AT_ACTOR_SELECTION = "core-plugin:item_at_actor";
+export const ITEM_SELECTION = "core-plugin:item";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
 export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:scope", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
 export const SCOPE_SELECTION = "core-plugin:scope";
@@ -261,21 +262,24 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       graphSelectedIds: {
         subscribe,
         get: (context: unknown) => {
-          const selection = ctx.selection.get(context as never);
-          if (!selection) return [];
-          if (selection.kind === GRAPH_EDGE_SELECTION) return selection.ids;
-          if (selection.kind === EDGE_SELECTION) {
-            const docId = docOf(context as Record<string, unknown>);
-            const flows = new Set(selection.ids);
-            return (docId ? edgeCache.get(docId) ?? [] : []).filter((edge) => edge.flowId && flows.has(edge.flowId)).map((edge) => edge.id);
-          }
-          if (selection.kind === ITEM_AT_ACTOR_SELECTION || selection.kind === TRANSFORMATION_SELECTION) {
+          // Compound selections (item + item_at_actor, flow + graph_edge): highlight from every entry.
+          const out = new Set<string>();
+          for (const selection of ctx.selection.getAll(context as never)) {
+            if (selection.kind === GRAPH_EDGE_SELECTION) { selection.ids.forEach((id) => out.add(id)); continue; }
+            if (selection.kind === EDGE_SELECTION) {
+              const docId = docOf(context as Record<string, unknown>);
+              const flows = new Set(selection.ids);
+              for (const edge of docId ? edgeCache.get(docId) ?? [] : []) if (edge.flowId && flows.has(edge.flowId)) out.add(edge.id);
+              continue;
+            }
             const ids = new Set(selection.ids);
-            return nodesOf(context).filter((n) => (n.itemAtActorId && ids.has(n.itemAtActorId)) || (n.transformationId && ids.has(n.transformationId))).map((n) => n.id);
+            for (const n of nodesOf(context)) {
+              if (selection.kind === ITEM_AT_ACTOR_SELECTION && n.itemAtActorId && ids.has(n.itemAtActorId)) out.add(n.id);
+              if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
+              if (selection.kind === ACTOR_SELECTION && n.actorId && ids.has(n.actorId)) out.add(n.id);
+            }
           }
-          if (selection.kind !== ACTOR_SELECTION) return [];
-          const actors = new Set(selection.ids);
-          return nodesOf(context).filter((n) => n.actorId && actors.has(n.actorId)).map((n) => n.id);
+          return [...out];
         },
       },
     },
@@ -553,6 +557,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
         known: ids.every((id) => byNode.has(id)),
         actorIds: picked.flatMap((n) => n.kind === "actor" && n.actorId ? [n.actorId] : []),
         heldIds: picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []),
+        itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: picked.flatMap((n) => n.transformationId ? [n.transformationId] : []),
       };
     };
@@ -562,8 +567,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       await refresh(docId).catch(() => undefined);
       mapped = actorsOf();
     }
+    // A held item selects the shared item first, then its item_at_actor record.
     const entries = docId ? [
       ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "actor" } }] : []),
+      ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "item" } }] : []),
       ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "item_at_actor" } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "transformation" } }] : []),
     ] : [];
