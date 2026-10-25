@@ -112,7 +112,7 @@ test("palette selects and creates all three types in its own scope without a gra
     expect(selected).toMatchObject({ kind: `core-plugin:${schema}`, context: { docId: "doc", schema } });
     const id = selected.ids[0];
     const result = await core.mcl.runCommand(locator, { kind: "query", schema, filters: { id } } as never);
-    expect((result.after as any[])[0].display_name).toEqual({ fr: "" });
+    expect((result.after as any[])[0].display_name).toEqual({ fr: "Nouveau type" });
     expect(bindings.values.paletteSelectedIds.get(context)).toEqual([id]);
     selections.set(scope, null);
     await invoke("scflow/palette.select", { sectionId, id, context });
