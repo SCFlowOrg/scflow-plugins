@@ -72,7 +72,9 @@ test("edge look properties are projected with defaults and saved values", async 
     await act("scflow/connect_actors", { source: actor, destination: other.id });
     await addCreatedToGraph(core.mcl, locator, graph, before);
     const [edge] = await projectEdges(core.mcl, locator, graph, "en");
-    expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false, color: undefined, taxiTurn: undefined });
+    expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false });
+    expect(edge!.color).toBeUndefined();
+    expect(edge!.taxiTurn).toBeUndefined();
     await core.mcl.runCommand(locator, { kind: "update", schema: "graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", bidirectional: true, taxi_turn: 0.25 } } as never);
     expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ color: "#ff0000", lineStyle: "dashed", bidirectional: true, taxiTurn: 0.25 });
   } finally { await core.disposeDocument("doc"); }
