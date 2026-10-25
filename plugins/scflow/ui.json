@@ -186,7 +186,11 @@
       "tag_edge_style.line_style": "Line style",
       "typePalette.tagNodeStyles": "Tag styles (nodes)",
       "typePalette.tagEdgeStyles": "Tag styles (flows)",
-      "typePalette.addTagStyle": "New tag style"
+      "typePalette.addTagStyle": "New tag style",
+      "entityPalette.title": "Entities",
+      "entityPalette.actors": "Actors",
+      "entityPalette.items": "Items",
+      "entityPalette.empty": "No actors or items yet."
     },
     "fr": {
       "name": "SCFLOW",
@@ -373,7 +377,11 @@
       "tag_edge_style.line_style": "Style de trait",
       "typePalette.tagNodeStyles": "Styles de tags (nœuds)",
       "typePalette.tagEdgeStyles": "Styles de tags (flux)",
-      "typePalette.addTagStyle": "Nouveau style de tag"
+      "typePalette.addTagStyle": "Nouveau style de tag",
+      "entityPalette.title": "Entités",
+      "entityPalette.actors": "Acteurs",
+      "entityPalette.items": "Items",
+      "entityPalette.empty": "Aucun acteur ni item pour l'instant."
     }
   },
   "views": [
@@ -1635,6 +1643,60 @@
                 "kind": "scflow/tag_edge_style"
               }
             }
+          }
+        ],
+        "selectedIds": {
+          "ref": "paletteSelectedIds"
+        },
+        "filters": {
+          "options": {
+            "ref": "paletteDomainOptions"
+          },
+          "selectedIds": {
+            "ref": "paletteDomainFilter"
+          },
+          "changeEvent": "scflow/palette.filter",
+          "mode": "multiple"
+        }
+      }
+    },
+    {
+      "id": "entity_palette",
+      "surface": "leftSidebar",
+      "title": "entityPalette.title",
+      "icon": "boxes",
+      "order": 31,
+      "palette": {
+        "columns": 3,
+        "emptyText": "entityPalette.empty",
+        "sections": [
+          {
+            "id": "actors",
+            "title": "entityPalette.actors",
+            "items": {
+              "ref": "actorPaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/actor"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "translate": false
+          },
+          {
+            "id": "items",
+            "title": "entityPalette.items",
+            "items": {
+              "ref": "itemPaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/item"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "translate": false
           }
         ],
         "selectedIds": {
