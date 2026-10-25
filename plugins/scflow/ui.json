@@ -180,7 +180,10 @@
       "tag_edge_style.icon_variant": "Icon variant",
       "tag_edge_style.shape": "Shape",
       "tag_edge_style.label_position": "Label position",
-      "tag_edge_style.line_style": "Line style"
+      "tag_edge_style.line_style": "Line style",
+      "typePalette.tagNodeStyles": "Tag styles (nodes)",
+      "typePalette.tagEdgeStyles": "Tag styles (flows)",
+      "typePalette.addTagStyle": "New tag style"
     },
     "fr": {
       "name": "SCFLOW",
@@ -361,7 +364,10 @@
       "tag_edge_style.icon_variant": "Variante d'icône",
       "tag_edge_style.shape": "Forme",
       "tag_edge_style.label_position": "Position du libellé",
-      "tag_edge_style.line_style": "Style de trait"
+      "tag_edge_style.line_style": "Style de trait",
+      "typePalette.tagNodeStyles": "Styles de tags (nœuds)",
+      "typePalette.tagEdgeStyles": "Styles de tags (flux)",
+      "typePalette.addTagStyle": "Nouveau style de tag"
     }
   },
   "views": [
@@ -1556,6 +1562,28 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.addScope",
+            "translate": false
+          },
+          {
+            "id": "tag_node_styles",
+            "title": "typePalette.tagNodeStyles",
+            "items": {
+              "ref": "tagNodeStylePaletteNodes"
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.addTagStyle",
+            "translate": false
+          },
+          {
+            "id": "tag_edge_styles",
+            "title": "typePalette.tagEdgeStyles",
+            "items": {
+              "ref": "tagEdgeStylePaletteNodes"
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.addTagStyle",
             "translate": false
           }
         ],
