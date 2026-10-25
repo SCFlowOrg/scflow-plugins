@@ -705,7 +705,7 @@ export interface GraphLegendSection {
 }
 export interface GraphLegendDefinition {
 	title?: string;
-	sections: GraphLegendSection[];
+	sections: GraphLegendSection[] | ValueSource<GraphLegendSection[]>;
 	position?: GraphLegendPosition;
 	defaultVisible?: boolean;
 }

@@ -720,6 +720,10 @@ categories from nodes or edges. The legend stays fixed in a viewport corner,
 independent of zoom and pan. Users can hide/show it, choose any of the four
 corners and fold each section. These preferences belong to the individual tab's
 view state and are included in `ctx.views.capture()` / `restore()`.
+Fit All frames nodes, edges and lanes in an unobstructed region beside or below
+the visible legend (above it for bottom corners), choosing the region with the
+largest usable scale. Opening, closing, repositioning or resizing the legend
+automatically refits the graph; a hidden legend restores the full viewport.
 
 ```json
 "legend": {
@@ -755,6 +759,25 @@ declarations accept an array or `ValueSource<GraphLegendItem[]>`. Sources receiv
 the view context, including document parameters. Titles are i18n keys. Static
 item labels/descriptions are qualified by the manifest; reactive item text must
 use qualified keys, or set `translate: false` on the section for literal text.
+The entire section list can also be reactive: `legend: { sections: { ref:
+"graphLegendSections" } }` in `ui.json`, or `sections:
+ValueSource<GraphLegendSection[]>` in TypeScript. Register the source under
+`ctx.ui.define({ values: { graphLegendSections: ... } })`. It receives the same
+view context (`tabId`, `viewId`, `pluginId`, document `params`), so the plugin can
+project only sections and items relevant to the active graph. Returning `[]`
+removes all sections without removing the show/hide and position controls.
+Returned sections are runtime contracts, not manifest fragments: use qualified
+i18n titles, and item arrays or actual `ValueSource<GraphLegendItem[]>` instances
+(not nested `{ ref: ... }` selectors). Keep section IDs stable to preserve collapse
+preferences across updates; new IDs start from `defaultCollapsed`.
+
+```ts
+ctx.ui.define({ values: {
+  graphLegendSections: ctx.states.valueFrom(slice, (state, context) =>
+    projectLegendSections(state, context)),
+} });
+```
+
 An item's `kind` is `node` (default, shape/icon preview), `edge` (stroke and
 arrows), or `color` (swatch); `description` is optional. Legend entries are
 read-only, not graph elements, and never emit selection or mutation events.
