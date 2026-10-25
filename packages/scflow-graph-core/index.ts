@@ -942,3 +942,83 @@ export async function createTypeFromPalette(
   });
   return String(created.id);
 }
+
+// ---- notes shown in a graph ------------------------------------------------
+
+export type AnnotationTarget = { type: "node" | "edge" | "lane"; id: string };
+
+export interface GraphAnnotationView {
+  id: string;
+  noteId: string;
+  text: string;
+  target: AnnotationTarget;
+  offset: { x: number; y: number };
+  width: number;
+}
+
+/**
+ * Graph element showing an entity: the node of an actor, held item or
+ * transformation, the flow edge of a flow, the lane of a scope. Null when the
+ * graph does not show it.
+ */
+export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: string, entityId: string): Promise<AnnotationTarget | null> {
+  const nodes = await projectNodes(mcl, locator, graphId, "en");
+  const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.itemAtActorId === entityId || n.transformationId === entityId);
+  if (node) return { type: "node", id: node.id };
+  const edges = await projectEdges(mcl, locator, graphId, "en");
+  const edge = edges.find((e) => e.kind === "flow" && e.flowId === entityId);
+  if (edge) return { type: "edge", id: edge.id };
+  const lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
+  const lane = lanes.find((l) => refId(l.scope) === entityId);
+  return lane ? { type: "lane", id: String(lane.id) } : null;
+}
+
+/** Annotations of a graph; those whose note or target is gone are hidden, nothing is written. */
+export async function projectAnnotations(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphAnnotationView[]> {
+  const [annotations, notes] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "graph_annotation", filters: { graph: graphId } }),
+    run(mcl, locator, { kind: "query", schema: "note" }),
+  ]);
+  if (annotations.length === 0) return [];
+  const noteById = new Map(notes.map((n) => [String(n.id), n]));
+  const views: GraphAnnotationView[] = [];
+  for (const a of annotations) {
+    const noteId = refId(a.note);
+    const note = noteId ? noteById.get(noteId) : undefined;
+    const entity = note ? refId(note.annotated) : undefined;
+    if (!noteId || !note || !entity) continue;
+    const target = await graphTargetOf(mcl, locator, graphId, entity);
+    if (!target) continue;
+    views.push({
+      id: String(a.id), noteId, text: pick(note.content, language), target,
+      offset: { x: Number(a.x ?? 40), y: Number(a.y ?? -60) }, width: Number(a.width ?? 220),
+    });
+  }
+  return views;
+}
+
+/** Ids of the notes displayed in a graph. */
+export async function shownNotes(mcl: MclAccess, locator: string, graphId: string): Promise<Set<string>> {
+  const rows = await run(mcl, locator, { kind: "query", schema: "graph_annotation", filters: { graph: graphId } });
+  return new Set(rows.map((r) => refId(r.note)).filter((id): id is string => !!id));
+}
+
+/** Displays a note in a graph (once); returns the annotation id. */
+export async function showNote(mcl: MclAccess, locator: string, graphId: string, noteId: string): Promise<string> {
+  const rows = await run(mcl, locator, { kind: "query", schema: "graph_annotation", filters: { graph: graphId } });
+  const existing = rows.find((r) => refId(r.note) === noteId);
+  if (existing) return String(existing.id);
+  const [created] = await run(mcl, locator, { kind: "create", schema: "graph_annotation", input: { graph: graphId, note: noteId } });
+  return String(created!.id);
+}
+
+/** Removes a note from a graph; the note stays. */
+export async function hideNote(mcl: MclAccess, locator: string, graphId: string, noteId: string): Promise<void> {
+  const rows = await run(mcl, locator, { kind: "query", schema: "graph_annotation", filters: { graph: graphId } });
+  const ids = rows.filter((r) => refId(r.note) === noteId).map((r) => String(r.id));
+  if (ids.length) await run(mcl, locator, { kind: "delete", schema: "graph_annotation", filters: { or: ids.map((id) => ({ id })) } });
+}
+
+export async function moveAnnotation(mcl: MclAccess, locator: string, annotationId: string, offset: { x: number; y: number }): Promise<void> {
+  await run(mcl, locator, { kind: "update", schema: "graph_annotation", filters: { id: annotationId }, input: { x: offset.x, y: offset.y } });
+}

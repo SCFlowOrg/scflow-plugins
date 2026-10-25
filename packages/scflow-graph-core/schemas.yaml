@@ -156,6 +156,30 @@ schemas:
         type: graph_edge_routing
         default_value: taxi
 
+  # A note shown in one graph. The target (node, edge or lane) is derived from
+  # the note's entity, never stored; a missing note hides the annotation.
+  - name: graph_annotation
+    description: A note of an entity displayed in a graph
+    properties:
+      - name: graph
+        type: flow_graph
+        owner: true
+        inverse_name: annotations
+        inverse_is_array: true
+      - name: note
+        type: note
+        inverse_name: graph_annotations
+        inverse_is_array: true
+      - name: x
+        type: number
+        default_value: 40
+      - name: y
+        type: number
+        default_value: -60
+      - name: width
+        type: number
+        default_value: 220
+
   # Shared look of the nodes of every actor of one actor type. One style per
   # type; core creates and owns the extension alongside each actor_type.
   - name: graph_node_style

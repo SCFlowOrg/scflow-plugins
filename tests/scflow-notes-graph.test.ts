@@ -1,0 +1,64 @@
+import { expect, test } from "bun:test";
+import { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { SCHEMAS } from "@scfloworg/scflow-core";
+import { GRAPH_SCHEMAS, createActorsFromTypes, createTypeFromPalette, ensureGraph, hideNote, moveAnnotation, projectAnnotations, projectNodes, showNote } from "scflow-graph-core";
+import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
+
+async function setup(area: string) {
+  const core = createCoreRuntime({ area });
+  await core.init();
+  await core.registerSchemas("scflow", {
+    scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
+    schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
+  });
+  const locator = await core.createDocument("doc");
+  const query = async (schema: string) => (await core.mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  const act = <T = Record<string, unknown>>(id: string, params: Record<string, unknown>) => executeModelAction<T>(core.mcl, locator, id, params);
+  const type = await createTypeFromPalette(core.mcl, locator, "actor_type", "en");
+  const graph = await ensureGraph(core.mcl, locator);
+  const [actor] = await createActorsFromTypes(core.mcl, locator, graph, [type], { x: 0, y: 0 });
+  return { core, locator, query, act, graph, actor: actor! };
+}
+
+test("a note shown in the graph targets its actor's node, once; hiding removes it", async () => {
+  const { core, locator, act, graph, actor, query } = await setup("notes-show");
+  try {
+    const note = await act<{ id: string }>("scflow/add_note", { entity: actor, content: "Check capacity" });
+    expect(await act<unknown[]>("scflow/find_notes", { entity: actor })).toHaveLength(1);
+    await showNote(core.mcl, locator, graph, note.id);
+    await showNote(core.mcl, locator, graph, note.id);
+    const [node] = await projectNodes(core.mcl, locator, graph, "en");
+    const views = await projectAnnotations(core.mcl, locator, graph, "en");
+    expect(views).toHaveLength(1);
+    expect(views[0]).toMatchObject({ noteId: note.id, text: "Check capacity", target: { type: "node", id: node!.id } });
+    await moveAnnotation(core.mcl, locator, views[0]!.id, { x: 12, y: -34 });
+    expect((await projectAnnotations(core.mcl, locator, graph, "en"))[0]!.offset).toEqual({ x: 12, y: -34 });
+    await hideNote(core.mcl, locator, graph, note.id);
+    expect(await query("graph_annotation")).toHaveLength(0);
+    expect(await query("note")).toHaveLength(1);
+  } finally { await core.disposeDocument("doc"); }
+});
+
+test("removing the note or the actor hides its graph annotation", async () => {
+  const { core, locator, act, graph, actor } = await setup("notes-delete");
+  try {
+    const kept = await act<{ id: string }>("scflow/add_note", { entity: actor, content: "A" });
+    const gone = await act<{ id: string }>("scflow/add_note", { entity: actor, content: "B" });
+    await showNote(core.mcl, locator, graph, kept.id);
+    await showNote(core.mcl, locator, graph, gone.id);
+    await act("scflow/remove_note", { note: gone.id });
+    expect((await projectAnnotations(core.mcl, locator, graph, "en")).map((a) => a.noteId)).toEqual([kept.id]);
+    await act("scflow/delete_actor", { actor, cascade: true });
+    expect(await projectAnnotations(core.mcl, locator, graph, "en")).toEqual([]);
+  } finally { await core.disposeDocument("doc"); }
+});
+
+test("a note whose entity is not in the graph is not drawn", async () => {
+  const { core, locator, act, graph } = await setup("notes-absent");
+  try {
+    const scope = await act<{ id: string }>("scflow/create_scope", { name: "North" });
+    const note = await act<{ id: string }>("scflow/add_note", { entity: scope.id, content: "Region" });
+    await showNote(core.mcl, locator, graph, note.id);
+    expect(await projectAnnotations(core.mcl, locator, graph, "en")).toEqual([]);
+  } finally { await core.disposeDocument("doc"); }
+});
