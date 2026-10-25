@@ -190,7 +190,23 @@
       "entityPalette.title": "Entities",
       "entityPalette.actors": "Actors",
       "entityPalette.items": "Items",
-      "entityPalette.empty": "No actors or items yet."
+      "entityPalette.empty": "No actors or items yet.",
+      "command.delete": "Delete selection",
+      "delete.title": "Delete",
+      "delete.targets": "Delete:",
+      "delete.alsoDeleted": "This also deletes:",
+      "delete.graphOnly": "Remove from this graph only (keep in the model)",
+      "delete.graphOnlyMessage": "Remove the selected elements from this graph?",
+      "delete.confirm": "Delete",
+      "delete.cancel": "Cancel",
+      "delete.impact.actors": "actor(s)",
+      "delete.impact.flows": "flow(s)",
+      "delete.impact.items": "item(s)",
+      "delete.impact.heldItems": "held item(s)",
+      "delete.impact.carriedItems": "carried item(s)",
+      "delete.impact.transformations": "transformation(s)",
+      "delete.impact.transformationLines": "transformation line(s)",
+      "delete.impact.notes": "note(s)"
     },
     "fr": {
       "name": "SCFLOW",
@@ -381,7 +397,23 @@
       "entityPalette.title": "Entités",
       "entityPalette.actors": "Acteurs",
       "entityPalette.items": "Items",
-      "entityPalette.empty": "Aucun acteur ni item pour l'instant."
+      "entityPalette.empty": "Aucun acteur ni item pour l'instant.",
+      "command.delete": "Supprimer la sélection",
+      "delete.title": "Supprimer",
+      "delete.targets": "Supprimer :",
+      "delete.alsoDeleted": "Ceci supprime aussi :",
+      "delete.graphOnly": "Retirer de ce graphe seulement (garder dans le modèle)",
+      "delete.graphOnlyMessage": "Retirer les éléments sélectionnés de ce graphe ?",
+      "delete.confirm": "Supprimer",
+      "delete.cancel": "Annuler",
+      "delete.impact.actors": "acteur(s)",
+      "delete.impact.flows": "flux",
+      "delete.impact.items": "item(s)",
+      "delete.impact.heldItems": "item(s) détenu(s)",
+      "delete.impact.carriedItems": "item(s) transporté(s)",
+      "delete.impact.transformations": "transformation(s)",
+      "delete.impact.transformationLines": "ligne(s) de transformation",
+      "delete.impact.notes": "note(s)"
     }
   },
   "views": [
@@ -1510,6 +1542,12 @@
       "state": {
         "ref": "orientationState"
       }
+    },
+    {
+      "id": "deleteSelection",
+      "title": "command.delete",
+      "event": "scflow/delete",
+      "icon": "trash"
     }
   ],
   "menus": [
@@ -1536,6 +1574,17 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 30
+    },
+    {
+      "commandId": "deleteSelection",
+      "menu": "menu",
+      "order": 20
+    },
+    {
+      "commandId": "deleteSelection",
+      "toolbar": "view:scflow:graph",
+      "group": "edit",
+      "order": 40
     }
   ],
   "panels": [
