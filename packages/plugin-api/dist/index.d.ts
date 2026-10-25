@@ -141,6 +141,7 @@ export interface DialogChoice {
 /**
  * Modal questions asked by plugins ("save before closing?"). Labels arrive
  * translated; the answer is the chosen id, or `null` when dismissed.
+ * Messages may contain `\n`; the shell renders them as separate lines.
  */
 export interface DialogService {
 	choose(options: {

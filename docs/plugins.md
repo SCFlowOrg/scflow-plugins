@@ -459,7 +459,7 @@ shell ships: `text`, `multiline`, `email`, `number`, `boolean`, `color`,
 
 `icon` lists every registered icon live — shell icons, graph silhouettes and
 icons plugins define via `ctx.ui.define({ icons })` — with a glyph preview.
-Config: `{ allowEmpty?: boolean, defaultLabel?: string, kinds?: ["icon" | "silhouette"] }`.
+Config: `{ allowEmpty?: boolean, allowNone?: boolean, defaultLabel?: string, kinds?: ["icon" | "silhouette"] }`. `allowNone` adds a "None" choice stored as `"none"`, meaning "no icon at all" (the empty value keeps meaning "owner default").
 Money and quantity are intentionally left to plugins, since they need real
 currency / unit data.
 
