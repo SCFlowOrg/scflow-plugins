@@ -883,7 +883,7 @@ export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: 
     const held = await executeModelAction(mcl, locator, "scflow/hold_item", { actor: container.actorId, item: itemId });
     heldIds.push(String(held.id));
   }
-  await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position);
+  await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position, true);
   return heldIds;
 }
 
