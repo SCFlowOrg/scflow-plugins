@@ -992,6 +992,42 @@ export async function createTypeFromPalette(
   return String(created.id);
 }
 
+export type TagStyleSchema = "tag_node_style" | "tag_edge_style";
+
+/**
+ * Tag styles as palette tiles, sorted by label (legend label, else tag).
+ * Node styles show their own look over the default; flow styles show a
+ * plain tile in their colour. Never domain-filtered.
+ */
+export async function projectTagStylePalette(mcl: MclAccess, locator: string, schema: TagStyleSchema, language: string): Promise<PaletteNodeView[]> {
+  const rows = await run(mcl, locator, { kind: "query", schema });
+  const set = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  return rows
+    .map((r) => {
+      const style: NodeStyle = schema === "tag_node_style"
+        ? {
+          color: set(r.color) ?? DEFAULT_NODE_STYLE.color,
+          icon: set(r.icon) ?? "tag",
+          iconVariant: (set(r.icon_variant) as NodeStyle["iconVariant"]) ?? DEFAULT_NODE_STYLE.iconVariant,
+          shape: (set(r.shape) as NodeStyle["shape"]) ?? "round-rectangle",
+          labelPosition: DEFAULT_NODE_STYLE.labelPosition,
+        }
+        : { ...DEFAULT_NODE_STYLE, color: set(r.color) ?? "#64748b", icon: "tag", shape: "none" };
+      return { id: String(r.id), label: pick(r.display_name, language) || String(r.tag ?? ""), names: namesOf(r.display_name), style };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, language))
+    .map((t) => ({ ...t, x: 0, y: 0 }));
+}
+
+/** Create a tag style from the palette "+": a unique placeholder tag, then edited in Properties. */
+export async function createTagStyleFromPalette(mcl: MclAccess, locator: string, schema: TagStyleSchema, language: string): Promise<string> {
+  const existing = new Set((await run(mcl, locator, { kind: "query", schema })).map((r) => String(r.tag ?? "")));
+  let tag = "new-tag";
+  for (let i = 2; existing.has(tag); i++) tag = `new-tag-${i}`;
+  const [created] = await run(mcl, locator, { kind: "create", schema, input: { tag, display_name: { [language]: tag } } });
+  return String(created!.id);
+}
+
 // ---- notes shown in a graph ------------------------------------------------
 
 export type AnnotationTarget = { type: "node" | "edge" | "lane"; id: string };
