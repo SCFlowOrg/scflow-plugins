@@ -5,7 +5,7 @@
  */
 import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { projectAnnotations, moveAnnotation, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, projectTagStylePalette, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, projectTagStylePalette, projectEntityPalette, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -83,6 +83,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const scopePalette = new Map<string, PaletteNodeView[]>();
   const tagNodeStylePalette = new Map<string, PaletteNodeView[]>();
   const tagEdgeStylePalette = new Map<string, PaletteNodeView[]>();
+  // Entities palette: existing actors and items (all of them, placed or not).
+  const actorPalette = new Map<string, PaletteNodeView[]>();
+  const itemPalette = new Map<string, PaletteNodeView[]>();
   // Checked palette domain filters (session only, all checked by default).
   let paletteDomains: string[] = [...FLOW_DOMAINS];
   const directions = new Map<string, FlowDirection>();
@@ -106,6 +109,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       scopePalette.delete(docId);
       tagNodeStylePalette.delete(docId);
       tagEdgeStylePalette.delete(docId);
+      actorPalette.delete(docId);
+      itemPalette.delete(docId);
       directions.delete(docId);
       return;
     }
@@ -135,6 +140,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       source.set(docId, next);
       if (removed.length) ctx.selection.prune(`core-plugin:${schema}`, removed);
     }
+    actorPalette.set(docId, await projectEntityPalette(core.mcl, locator, "actor", ctx.i18n.locale));
+    itemPalette.set(docId, await projectEntityPalette(core.mcl, locator, "item", ctx.i18n.locale));
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
@@ -225,6 +232,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, "transformation_type", context) },
       scopePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(scopePalette, "scope", context) },
       tagNodeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagNodeStylePalette, "tag_node_style", context) },
+      actorPaletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorPalette, "actor", context) },
+      itemPaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemPalette, "item", context) },
       tagEdgeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagEdgeStylePalette, "tag_edge_style", context) },
       paletteDomainOptions: {
         subscribe,
@@ -433,9 +442,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
   });
 
-  const SECTION_SCHEMA: Record<string, "actor_type" | "item_type" | "transformation_type" | "scope" | "tag_node_style" | "tag_edge_style"> = {
+  const SECTION_SCHEMA: Record<string, "actor" | "item" | "actor_type" | "item_type" | "transformation_type" | "scope" | "tag_node_style" | "tag_edge_style"> = {
     actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", scopes: "scope",
-    tag_node_styles: "tag_node_style", tag_edge_styles: "tag_edge_style",
+    tag_node_styles: "tag_node_style", tag_edge_styles: "tag_edge_style", actors: "actor", items: "item",
   };
 
   // Palette domain checkboxes: the shell sends the whole checked set.
