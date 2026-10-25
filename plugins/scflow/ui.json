@@ -932,7 +932,11 @@
           ],
           "dropEvent": "scflow/graph.drop"
         },
-        "laneSelectEvent": "scflow/graph.lane.select"
+        "laneSelectEvent": "scflow/graph.lane.select",
+        "annotations": {
+          "ref": "graphAnnotations"
+        },
+        "annotationMoveEvent": "scflow/graph.annotation.move"
       }
     },
     {
