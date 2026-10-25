@@ -1252,10 +1252,27 @@
         "columns": [
           {
             "key": "tag",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "tag_node_style.tag",
             "editable": true,
-            "order": 10
+            "order": 10,
+            "config": {
+              "single": true,
+              "sources": [
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                }
+              ]
+            }
           },
           {
             "key": "display_name",
@@ -1387,10 +1404,27 @@
         "columns": [
           {
             "key": "tag",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "tag_edge_style.tag",
             "editable": true,
-            "order": 10
+            "order": 10,
+            "config": {
+              "single": true,
+              "sources": [
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                }
+              ]
+            }
           },
           {
             "key": "display_name",
@@ -2471,9 +2505,26 @@
       "fields": [
         {
           "key": "tag",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "order": 10,
-          "label": "tag_node_style.tag"
+          "label": "tag_node_style.tag",
+          "config": {
+            "single": true,
+            "sources": [
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              }
+            ]
+          }
         },
         {
           "key": "display_name",
@@ -2589,9 +2640,26 @@
       "fields": [
         {
           "key": "tag",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "order": 10,
-          "label": "tag_edge_style.tag"
+          "label": "tag_edge_style.tag",
+          "config": {
+            "single": true,
+            "sources": [
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              }
+            ]
+          }
         },
         {
           "key": "display_name",
