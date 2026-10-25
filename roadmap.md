@@ -1,3 +1,4 @@
+- [x] Route SCFLOW non-table business mutations through domain action definitions; tables and presentation extensions remain MCL. Palette creation, type-to-graph drop and one-step undo browser-verified; 65 local tests pass. Synced scflow-core test imports remain broken upstream.
 - [x] Connect synced palette selection scopes — browser verified creation, renaming and selection of actor, item and transformation types with no work-area view open; 8 regression tests pass.
 - [x] Fix graph properties after dragging an actor type from its table into a loaded graph — target tab activation; browser verified existing and newly created actors.
 - [x] Remove deleted actors' nodes and connected edges from graph projections; verify undo — read-only filtering, browser deletion/undo verified; 81 tests pass.

@@ -65,7 +65,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
 - `scripts/gen-tables.ts` generates tables and `propertyForms` (shared shell properties panel; singletons keep a rightPanel form); singletons have no tables, `generated:false` entries stay untouched. SCFLOW: `bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/schemas.yaml`; included schemas enrich existing targets without extra views.
-- Read nested `AGENTS.md` before editing its directory.
+- Subdirectories have their own `AGENTS.md`; read them before editing. SCFLOW graph gestures reuse domain actions; presentation and tables retain MCL.
 - core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Node looks are native type extensions (graph_node_style on actor_type, graph_item_style on item_type, graph_transformation_style on transformation_type, same field names): query/edit flat style fields on the type, never address the extension directly; core owns its lifecycle.
 - The generator maps graph_* extension color/icon to shared shell pickers; shape stays enum.

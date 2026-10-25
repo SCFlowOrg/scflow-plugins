@@ -422,7 +422,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (docId && schema && payload.id) selectType(payload, docId, schema, payload.id);
   });
 
-  // Palette "+": a new type with an empty name, selected for editing.
+  // Palette "+": a valid named type, selected for editing.
   ctx.registerHandler<Payload & { sectionId?: string }>("scflow/palette.add", async ({ payload }) => {
     const docId = docOf(payload);
     const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] : undefined;

@@ -4,7 +4,8 @@
  * `@scfloworg/scflow-core`, whose schemas these reference.
  */
 import type { MclAccess } from "@scfloworg/core";
-import { createActor, createFlowsBetween, getCommonFlowDomains } from "@scfloworg/scflow-core";
+import { getCommonFlowDomains } from "@scfloworg/scflow-core";
+import { executeModelAction } from "./modelActions";
 import schemasYaml from "./schemas.yaml";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
@@ -217,13 +218,12 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
   const intent = await edgeIntent(mcl, locator, graphId, source, target);
   if (!intent) return [];
   if (intent.kind === "transformation_line") {
-    const [line] = await run(mcl, locator, {
-      kind: "create", schema: "transformation_line",
-      input: { transformation: intent.transformation, role: intent.role, held_item: intent.heldItem },
+    const line = await executeModelAction(mcl, locator, "scflow/connect_transformation_line", {
+      transformation: intent.transformation, role: intent.role, held_item: intent.heldItem,
     });
     const [edge] = await run(mcl, locator, {
       kind: "create", schema: "graph_edge",
-      input: { graph: graphId, kind: "transformation_line", source, target, transformation_line: String(line!.id), routing: "straight" },
+      input: { graph: graphId, kind: "transformation_line", source, target, transformation_line: String(line.id), routing: "straight" },
     });
     return [String(edge!.id)];
   }
@@ -232,22 +232,18 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
     if (!type) return [];
     const [typeRow] = await run(mcl, locator, { kind: "query", schema: "transformation_type", filters: { id: type } });
     const name = typeRow?.display_name && typeof typeRow.display_name === "object" ? { ...(typeRow.display_name as Row) } : { en: "Transformation" };
-    const [t] = await run(mcl, locator, { kind: "create", schema: "transformation", input: { display_name: name, type, actor: intent.actor } });
-    await run(mcl, locator, {
-      kind: "create", schema: "transformation_line",
-      input: [
-        { transformation: String(t!.id), role: "consumed", held_item: intent.from },
-        { transformation: String(t!.id), role: "produced", held_item: intent.to },
-      ],
-    });
+    const t = await executeModelAction(mcl, locator, "scflow/create_transformation", { name, type, actor: intent.actor });
+    for (const [role, held_item] of [["consumed", intent.from], ["produced", intent.to]]) {
+      await executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation: t.id, role, held_item });
+    }
     const [edge] = await run(mcl, locator, {
       kind: "create", schema: "graph_edge",
-      input: { graph: graphId, kind: "transformation", source, target, transformation: String(t!.id), routing: "straight" },
+      input: { graph: graphId, kind: "transformation", source, target, transformation: String(t.id), routing: "straight" },
     });
     return [String(edge!.id)];
   }
   if ((await getCommonFlowDomains(mcl, locator, intent)).length === 0) return [];
-  const flows = await createFlowsBetween(mcl, locator, intent);
+  const flows = await executeModelAction<Row[]>(mcl, locator, "scflow/connect_actors", { source: intent.source, destination: intent.destination });
   if (flows.length === 0) return [];
   const edges = await run(mcl, locator, {
     kind: "create", schema: "graph_edge",
@@ -432,7 +428,7 @@ export async function createActorsFromTypes(
     if (!type) continue;
     const name = type.display_name && typeof type.display_name === "object" ? { ...(type.display_name as Row) } : { en: "Actor" };
     // scflow-core applies the type's default_scope.
-    const actor = await createActor(mcl, locator, { display_name: name as Record<string, string>, type: typeId });
+    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name, type: typeId });
     actorIds.push(String(actor.id));
   }
   await placeActors(mcl, locator, graphId, actorIds, position, laneId);
@@ -673,7 +669,7 @@ export async function applyDefaultScopes(mcl: MclAccess, locator: string, before
   for (const a of fresh) {
     const scope = types.get(refId(a.type) ?? "");
     if (!scope) continue;
-    await run(mcl, locator, { kind: "update", schema: "actor", filters: { id: String(a.id) }, input: { scope } });
+    await executeModelAction(mcl, locator, "scflow/update_actor", { actor: String(a.id), scope });
     updated.push(String(a.id));
   }
   return updated;
@@ -774,7 +770,7 @@ export async function setParentActor(mcl: MclAccess, locator: string, actorIds: 
   const changed: string[] = [];
   for (const id of actorIds) {
     if (ancestors.has(id)) continue;
-    await run(mcl, locator, { kind: "update", schema: "actor", filters: { id }, input: { parent_actor: parentActorId } });
+    await executeModelAction(mcl, locator, "scflow/update_actor", { actor: id, parent_actor: parentActorId });
     changed.push(id);
   }
   return changed;
@@ -790,8 +786,7 @@ export async function createChildActorsFromTypes(mcl: MclAccess, locator: string
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
     if (!type) continue;
-    const actor = await createActor(mcl, locator, { display_name: nameOf(type, "Actor"), type: typeId });
-    await run(mcl, locator, { kind: "update", schema: "actor", filters: { id: String(actor.id) }, input: { parent_actor: container.actorId } });
+    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: nameOf(type, "Actor"), type: typeId, parent_actor: container.actorId });
     actorIds.push(String(actor.id));
   }
   await placeActors(mcl, locator, graphId, actorIds, position, null);
@@ -823,16 +818,13 @@ export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: 
   for (const typeId of input.itemTypeIds ?? []) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "item_type", filters: { id: typeId } });
     if (!type) continue;
-    const [item] = await run(mcl, locator, { kind: "create", schema: "item", input: { display_name: nameOf(type, "Item"), type: typeId } });
-    itemIds.push(String(item!.id));
+    const item = await executeModelAction(mcl, locator, "scflow/create_item", { name: nameOf(type, "Item"), type: typeId });
+    itemIds.push(String(item.id));
   }
-  const held = await run(mcl, locator, { kind: "query", schema: "item_at_actor", filters: { actor: container.actorId } });
   const heldIds: string[] = [];
   for (const itemId of itemIds) {
-    const existing = held.find((h) => refId(h.item) === itemId);
-    if (existing) { heldIds.push(String(existing.id)); continue; }
-    const [h] = await run(mcl, locator, { kind: "create", schema: "item_at_actor", input: { actor: container.actorId, item: itemId } });
-    heldIds.push(String(h!.id));
+    const held = await executeModelAction(mcl, locator, "scflow/hold_item", { actor: container.actorId, item: itemId });
+    heldIds.push(String(held.id));
   }
   await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position);
   return heldIds;
@@ -844,8 +836,8 @@ export async function addTransformationsFromTypes(mcl: MclAccess, locator: strin
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "transformation_type", filters: { id: typeId } });
     if (!type) continue;
-    const [t] = await run(mcl, locator, { kind: "create", schema: "transformation", input: { display_name: nameOf(type, "Transformation"), type: typeId, actor: container.actorId } });
-    ids.push(String(t!.id));
+    const t = await executeModelAction(mcl, locator, "scflow/create_transformation", { type: typeId, actor: container.actorId });
+    ids.push(String(t.id));
   }
   await placeContent(mcl, locator, graphId, "transformation", ids, position);
   return ids;
@@ -943,9 +935,10 @@ export async function createTypeFromPalette(
   schema: "actor_type" | "item_type" | "transformation_type" | "scope",
   language: string,
 ): Promise<string> {
-  const input: Row = { display_name: { [language]: "" } };
-  if (schema === "actor_type") input.domains = ["physical"];
-  if (schema === "item_type") input.domain = "physical";
-  const [created] = await run(mcl, locator, { kind: "create", schema, input });
-  return String(created!.id);
+  // Domain actions require a non-empty name; the palette selects it for editing.
+  const name = language === "fr" ? (schema === "scope" ? "Nouveau scope" : "Nouveau type") : (schema === "scope" ? "New scope" : "New type");
+  const created = await executeModelAction(mcl, locator, `scflow/create_${schema}`, {
+    name: { [language]: name }, ...(schema === "item_type" ? { domain: "physical" } : {}),
+  });
+  return String(created.id);
 }
