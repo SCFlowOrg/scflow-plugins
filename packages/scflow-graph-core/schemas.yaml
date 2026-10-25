@@ -283,3 +283,44 @@ schemas:
       - name: group
         type: string
         default_value: ""
+
+  # Tag styles: a light semantic look layered over the type look. When an
+  # actor or item carries a tag with a style, the style's set fields take
+  # precedence over the type style; the first styled tag of the entity wins.
+  # Fields are sparse (no defaults): an empty field keeps the type look.
+  - name: tag_node_style
+    description: Look override of actor and item nodes carrying a tag
+    is_root: true
+    properties:
+      - name: tag
+        type: tag
+        mandatory: true
+        min_length: 1
+      - name: display_name
+        type: localized_string
+      - name: color
+        type: string
+      - name: icon
+        type: string
+      - name: icon_variant
+        type: graph_icon_variant
+      - name: shape
+        type: graph_node_shape
+      - name: label_position
+        type: graph_label_position
+
+  # Look override of flow edges carrying a tag; wins over per-graph edge looks.
+  - name: tag_edge_style
+    description: Look override of flow edges carrying a tag
+    is_root: true
+    properties:
+      - name: tag
+        type: tag
+        mandatory: true
+        min_length: 1
+      - name: display_name
+        type: localized_string
+      - name: color
+        type: string
+      - name: line_style
+        type: graph_edge_line_style
