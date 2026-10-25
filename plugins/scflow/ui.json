@@ -123,6 +123,13 @@
       "graph_edge.propertiesMany": "Graph edges",
       "graph_edge.routing": "Line",
       "graph_edge.layout_depth": "Layout depth",
+      "graph_edge.color": "Color",
+      "graph_edge.line_style": "Line style",
+      "graph_edge_line_style.solid": "Solid",
+      "graph_edge_line_style.dashed": "Dashed",
+      "graph_edge_line_style.dotted": "Dotted",
+      "graph_edge.bidirectional": "Bidirectional",
+      "graph_edge.taxi_turn": "Bend position (0–1)",
       "graph_edge_routing.taxi": "Taxi",
       "graph_edge_routing.straight": "Straight",
       "actor.parent_actor": "Parent actor",
@@ -271,6 +278,13 @@
       "graph_edge.propertiesMany": "Arêtes du graphe",
       "graph_edge.routing": "Tracé",
       "graph_edge.layout_depth": "Profondeur de layout",
+      "graph_edge.color": "Couleur",
+      "graph_edge.line_style": "Style de trait",
+      "graph_edge_line_style.solid": "Plein",
+      "graph_edge_line_style.dashed": "Tirets",
+      "graph_edge_line_style.dotted": "Pointillés",
+      "graph_edge.bidirectional": "Bidirectionnel",
+      "graph_edge.taxi_turn": "Position du coude (0–1)",
       "graph_edge_routing.taxi": "Taxi",
       "graph_edge_routing.straight": "Droit",
       "actor.parent_actor": "Parent actor",
@@ -1985,6 +1999,37 @@
           "type": "number",
           "label": "graph_edge.layout_depth",
           "order": 20
+        },
+        {
+          "key": "color",
+          "type": "color",
+          "label": "graph_edge.color",
+          "order": 30
+        },
+        {
+          "key": "line_style",
+          "type": "enum",
+          "label": "graph_edge.line_style",
+          "order": 40,
+          "config": {
+            "options": [
+              { "value": "solid", "label": "graph_edge_line_style.solid" },
+              { "value": "dashed", "label": "graph_edge_line_style.dashed" },
+              { "value": "dotted", "label": "graph_edge_line_style.dotted" }
+            ]
+          }
+        },
+        {
+          "key": "bidirectional",
+          "type": "boolean",
+          "label": "graph_edge.bidirectional",
+          "order": 50
+        },
+        {
+          "key": "taxi_turn",
+          "type": "number",
+          "label": "graph_edge.taxi_turn",
+          "order": 60
         }
       ]
     },
