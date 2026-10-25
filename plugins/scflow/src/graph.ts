@@ -481,7 +481,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   ctx.registerHandler<Payload & { sectionId?: string }>("scflow/palette.add", async ({ payload }) => {
     const docId = docOf(payload);
     const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] : undefined;
-    if (!docId || !schema) return;
+    // Entities palette has no "+": actors/items are created from their types.
+    if (!docId || !schema || schema === "actor" || schema === "item") return;
     const locator = core.locatorOf(docId);
     const id = schema === "tag_node_style" || schema === "tag_edge_style"
       ? await createTagStyleFromPalette(core.mcl, locator, schema, ctx.i18n.locale)
