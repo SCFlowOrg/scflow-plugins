@@ -361,6 +361,8 @@ export interface GraphNodeView {
   /** Holder of an item or transformation node; parent actor of a nested actor node. */
   ownerActorId?: string;
   itemAtActorId?: string;
+  /** Item held by an item_at_actor node. */
+  itemId?: string;
   transformationId?: string;
   /** Containing node: derived from the model owner, one level only. */
   parentId?: string;
@@ -453,6 +455,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     views.push({
       ...base, ownerActorId: owner, parentId, label,
       itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
+      itemId: item ? String(item.id) : undefined,
       transformationId: kind === "transformation" ? String(content.id) : undefined,
       style,
       typeId: item ? refId(item.type) : undefined,
