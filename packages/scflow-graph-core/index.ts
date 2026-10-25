@@ -1232,3 +1232,4 @@ export async function setEdgeTaxiTurn(mcl: MclAccess, locator: string, edgeId: s
   const value = Math.min(1, Math.max(0, taxiTurn));
   await run(mcl, locator, { kind: "update", schema: "graph_edge", filters: { id: edgeId }, input: { taxi_turn: value } });
 }
+export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema } from "./delete";
