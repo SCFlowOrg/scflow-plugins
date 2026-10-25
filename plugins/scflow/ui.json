@@ -156,15 +156,7 @@
       "typePalette.add": "New type",
       "typePalette.unnamed": "(unnamed)",
       "typePalette.scopes": "Scopes (lanes)",
-      "typePalette.addScope": "New scope",
-      "annotable.properties": "Annotable",
-      "annotable.propertiesEmpty": "Select a row in the annotable table.",
-      "annotable.propertiesMany": "Annotable (multiple)",
-      "annotable.view": "Annotable",
-      "annotable.empty": "No row.",
-      "note.content": "Content",
-      "annotable.notes": "Notes",
-      "note.empty": "No row."
+      "typePalette.addScope": "New scope"
     },
     "fr": {
       "name": "SCFLOW",
@@ -321,15 +313,7 @@
       "typePalette.add": "Nouveau type",
       "typePalette.unnamed": "(sans nom)",
       "typePalette.scopes": "Couloirs (scopes)",
-      "typePalette.addScope": "Nouveau couloir",
-      "annotable.properties": "Annotable",
-      "annotable.propertiesEmpty": "Sélectionnez une ligne dans la table.",
-      "annotable.propertiesMany": "Annotable (plusieurs)",
-      "annotable.view": "Annotable",
-      "annotable.empty": "Aucune ligne.",
-      "note.content": "Content",
-      "annotable.notes": "Notes",
-      "note.empty": "Aucune ligne."
+      "typePalette.addScope": "Nouveau couloir"
     }
   },
   "views": [
@@ -960,9 +944,7 @@
         },
         "legend": {
           "title": "legend.title",
-          "sections": {
-            "ref": "graphLegend"
-          },
+          "sections": { "ref": "graphLegend" },
           "position": "bottom-right"
         },
         "emptyText": "graph.empty",
@@ -1189,28 +1171,6 @@
             "kind": "scflow/transformation_type"
           }
         }
-      },
-      "document": "scflow-model"
-    },
-    {
-      "id": "annotable",
-      "title": "annotable.view",
-      "type": "table",
-      "config": {
-        "rows": {
-          "ref": "core-plugin:tableRows"
-        },
-        "creatable": true,
-        "deletable": true,
-        "emptyText": "annotable.empty",
-        "createEvent": "core-plugin/row.create",
-        "commitEvent": "core-plugin/row.update",
-        "deleteEvent": "core-plugin/row.delete",
-        "selectEvent": "core-plugin/row.select",
-        "activeId": {
-          "ref": "core-plugin:selectedId"
-        },
-        "columns": []
       },
       "document": "scflow-model"
     }
@@ -2062,18 +2022,9 @@
           "order": 40,
           "config": {
             "options": [
-              {
-                "value": "solid",
-                "label": "graph_edge_line_style.solid"
-              },
-              {
-                "value": "dashed",
-                "label": "graph_edge_line_style.dashed"
-              },
-              {
-                "value": "dotted",
-                "label": "graph_edge_line_style.dotted"
-              }
+              { "value": "solid", "label": "graph_edge_line_style.solid" },
+              { "value": "dashed", "label": "graph_edge_line_style.dashed" },
+              { "value": "dotted", "label": "graph_edge_line_style.dotted" }
             ]
           }
         },
@@ -2199,46 +2150,6 @@
               {
                 "value": "below",
                 "label": "graph_label_position.below"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": "annotable",
-      "selection": "core-plugin:annotable",
-      "title": "annotable.properties",
-      "titleMany": "annotable.propertiesMany",
-      "order": 20,
-      "values": {
-        "ref": "core-plugin:selectedRows"
-      },
-      "event": "core-plugin/property.set",
-      "fields": [
-        {
-          "key": "notes",
-          "type": "table",
-          "label": "annotable.notes",
-          "multi": false,
-          "order": 1000,
-          "config": {
-            "rows": {
-              "ref": "core-plugin:children__note__annotated"
-            },
-            "creatable": true,
-            "deletable": true,
-            "emptyText": "note.empty",
-            "createEvent": "core-plugin/children.note.annotated.create",
-            "commitEvent": "core-plugin/children.note.annotated.update",
-            "deleteEvent": "core-plugin/children.note.annotated.delete",
-            "columns": [
-              {
-                "key": "content",
-                "type": "core-plugin:localized_markdown",
-                "title": "note.content",
-                "editable": true,
-                "order": 10
               }
             ]
           }
