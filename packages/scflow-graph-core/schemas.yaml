@@ -168,9 +168,10 @@ schemas:
       - name: bidirectional
         type: boolean
         default_value: false
-      # Position of a taxi edge's middle segment, from 0 to 1 (empty = automatic).
+      # Position of a taxi edge's middle segment, from 0 to 1 (0.5 = centred).
       - name: taxi_turn
         type: number
+        default_value: 0.5
         minimum: 0
         maximum: 1
 
