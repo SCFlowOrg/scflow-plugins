@@ -125,6 +125,8 @@ const plugin: PluginDefinition = {
             title: action.title,
             description: adapted.note ? `${action.description}\n${adapted.note}` : action.description,
             parameters: adapted.schema as never,
+            // "read" actions run outside any transaction and need no AI approval.
+            kind: action.kind ?? "action",
             run: async (params, context) => {
               // Selection document first, then the active document (AI calls often have no selection).
               const candidates = [context.docId, docs.model.get().activeDocId];
