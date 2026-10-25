@@ -171,8 +171,8 @@ schemas:
       # Position of a taxi edge's middle segment, from 0 to 1 (empty = automatic).
       - name: taxi_turn
         type: number
-        min_value: 0
-        max_value: 1
+        minimum: 0
+        maximum: 1
 
   # A note shown in one graph. The target (node, edge or lane) is derived from
   # the note's entity, never stored; a missing note hides the annotation.

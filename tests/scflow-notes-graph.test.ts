@@ -62,3 +62,19 @@ test("a note whose entity is not in the graph is not drawn", async () => {
     expect(await projectAnnotations(core.mcl, locator, graph, "en")).toEqual([]);
   } finally { await core.disposeDocument("doc"); }
 });
+
+test("edge look properties are projected with defaults and saved values", async () => {
+  const { core, locator, act, graph, actor, query } = await setup("edge-look");
+  try {
+    const { createActorsFromTypes: _c, projectEdges } = await import("scflow-graph-core");
+    const other = await act<{ id: string }>("scflow/create_actor", { name: "Depot", type: (await query("actor_type"))[0]!.id });
+    const { addCreatedToGraph, snapshotModel } = await import("scflow-graph-core");
+    const before = await snapshotModel(core.mcl, locator);
+    await act("scflow/connect_actors", { source: actor, destination: other.id });
+    await addCreatedToGraph(core.mcl, locator, graph, before);
+    const [edge] = await projectEdges(core.mcl, locator, graph, "en");
+    expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false, color: undefined, taxiTurn: undefined });
+    await core.mcl.runCommand(locator, { kind: "update", schema: "graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", bidirectional: true, taxi_turn: 0.25 } } as never);
+    expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ color: "#ff0000", lineStyle: "dashed", bidirectional: true, taxiTurn: 0.25 });
+  } finally { await core.disposeDocument("doc"); }
+});
