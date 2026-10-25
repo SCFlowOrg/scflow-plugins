@@ -8,8 +8,10 @@ export type ScflowAction = ModelActionDefinition<any, any>;
  * example with `registerModelActions(ACTIONS)` in `@scfloworg/core-plugin-core`.
  */
 export declare const ACTIONS: readonly ScflowAction[];
-export type { ActorSummary, ActorTypeSummary, CreateActorParams, CreateActorTypeParams, CreateScopeParams, DeleteActorParams, ScopeSummary, UpdateActorParams, } from "./actors.js";
+export type { ActorSummary, ActorTypeSummary, CreateActorParams, CreateActorTypeParams, CreateScopeParams, DeleteActorParams, DeleteActorTypeParams, DeleteScopeParams, ScopeSummary, UpdateActorParams, } from "./actors.js";
 export type { ConnectActorsParams, DeleteFlowParams, FlowSummary } from "./flows.js";
-export type { AssignItemToFlowParams, CarriedItemSummary, CreateItemParams, CreateItemTypeParams, HeldItemSummary, HoldItemParams, ItemSummary, ItemTypeSummary, ReleaseHeldItemParams, } from "./items.js";
+export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
+export type { AssignItemToFlowParams, CarriedItemSummary, CreateItemParams, CreateItemTypeParams, DeleteItemParams, DeleteItemTypeParams, HeldItemSummary, HoldItemParams, ItemSummary, ItemTypeSummary, ReleaseHeldItemParams, } from "./items.js";
 export type { AddNoteParams, FindNotesParams, NoteSummary, RemoveNoteParams, UpdateNoteParams, } from "./notes.js";
-export type { ConnectTransformationLineParams, CreateTransformationParams, CreateTransformationTypeParams, DefineProcessParams, DefinedProcess, TransformationLineSummary, TransformationSummary, TransformationTypeSummary, } from "./transformations.js";
+export type { AddTagsParams, RemoveTagsParams, TaggableSchema, TaggedSummary } from "./tags.js";
+export type { ConnectTransformationLineParams, CreateTransformationParams, CreateTransformationTypeParams, DefineProcessParams, DefinedProcess, DeleteTransformationParams, DeleteTransformationTypeParams, TransformationLineSummary, TransformationSummary, TransformationTypeSummary, } from "./transformations.js";

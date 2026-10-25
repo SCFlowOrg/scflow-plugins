@@ -1,5 +1,13 @@
 import type { MclAccess, ModelActionDefinition } from "@scfloworg/core";
-import { localizedTextParam, optionalStringList, refParam, requireDomain, tagsParam } from "./params.js";
+import { deleteItems, loadSnapshot } from "./delete-impact.js";
+import {
+  localizedTextParam,
+  optionalBoolean,
+  optionalStringList,
+  refParam,
+  requireDomain,
+  tagsParam,
+} from "./params.js";
 import { labelOf, resolveRef, type Instance } from "./refs.js";
 import { toLocalized } from "./text.js";
 
@@ -35,6 +43,18 @@ export interface ReleaseHeldItemParams {
 export interface AssignItemToFlowParams {
   flow: string;
   item: string;
+}
+
+/** Parameters of `scflow/delete_item`. */
+export interface DeleteItemParams {
+  item: string;
+  cascade?: boolean;
+}
+
+/** Parameters of `scflow/delete_item_type`. */
+export interface DeleteItemTypeParams {
+  type: string;
+  cascade?: boolean;
 }
 
 /** The result of `scflow/create_item_type`. */
@@ -228,6 +248,86 @@ export const assignItemToFlowAction: ModelActionDefinition<AssignItemToFlowParam
   },
 };
 
+/** Deletes an item; see `scflow/delete_item` in `docs/actions.md`. */
+export const deleteItemAction: ModelActionDefinition<DeleteItemParams, { id: string }> = {
+  id: "scflow/delete_item",
+  title: "Delete an item",
+  description:
+    "Deletes an item. It is refused while actors hold it or flows carry it, unless cascade is true, which deletes the held and " +
+    "carried records first, with the transformation lines that use the held records and the notes of every deleted entity.",
+  parameters: {
+    type: "object",
+    properties: {
+      item: refParam("Id or name of the item to delete."),
+      cascade: {
+        type: "boolean",
+        default: false,
+        description: "When true, also deletes the held records, the carried records, their transformation lines and the notes.",
+      },
+    },
+    required: ["item"],
+    additionalProperties: false,
+  },
+  async execute(access, locator, params) {
+    const item = await resolveRef(access, locator, "item", params.item, "item");
+    const cascade = optionalBoolean(params.cascade, "cascade") ?? false;
+    const snapshot = await loadSnapshot(access, locator);
+
+    if (!cascade) {
+      const references = [
+        [snapshot.held.filter((record) => record.item === item.id).length, "held item"],
+        [snapshot.carried.filter((record) => record.item === item.id).length, "carried item"],
+      ]
+        .filter(([n]) => (n as number) > 0)
+        .map(([n, what]) => `${n} ${what}(s)`);
+      if (references.length > 0) {
+        throw new Error(
+          `parameter "item": "${labelOf(item)}" is still used by ${references.join(", ")}; use cascade: true to delete them`,
+        );
+      }
+    }
+    await deleteItems(access, locator, snapshot, [item.id]);
+    return { id: item.id };
+  },
+};
+
+/** Deletes an item type; see `scflow/delete_item_type` in `docs/actions.md`. */
+export const deleteItemTypeAction: ModelActionDefinition<DeleteItemTypeParams, { id: string }> = {
+  id: "scflow/delete_item_type",
+  title: "Delete an item type",
+  description:
+    "Deletes an item type. It is refused while items have this type, unless cascade is true, which deletes those items first, " +
+    "each with the cascade of scflow/delete_item.",
+  parameters: {
+    type: "object",
+    properties: {
+      type: refParam("Id or name of the item type to delete."),
+      cascade: {
+        type: "boolean",
+        default: false,
+        description: "When true, also deletes the items of this type with their held and carried records, lines and notes.",
+      },
+    },
+    required: ["type"],
+    additionalProperties: false,
+  },
+  async execute(access, locator, params) {
+    const type = await resolveRef(access, locator, "item_type", params.type, "type");
+    const cascade = optionalBoolean(params.cascade, "cascade") ?? false;
+    const snapshot = await loadSnapshot(access, locator);
+    const items = snapshot.items.filter((item) => item.type === type.id);
+
+    if (items.length > 0 && !cascade) {
+      throw new Error(
+        `parameter "type": "${labelOf(type)}" is used by ${items.length} item(s); use cascade: true to delete them`,
+      );
+    }
+    await deleteItems(access, locator, snapshot, items.map((item) => item.id));
+    await access.runCommand(locator, { kind: "delete", schema: "item_type", filters: { id: type.id } });
+    return { id: type.id };
+  },
+};
+
 /** The actions of the lot items and inventory, in catalog order. */
 export const ITEM_ACTIONS = [
   createItemTypeAction,
@@ -235,6 +335,8 @@ export const ITEM_ACTIONS = [
   holdItemAction,
   releaseHeldItemAction,
   assignItemToFlowAction,
+  deleteItemAction,
+  deleteItemTypeAction,
 ] as const;
 
 /**

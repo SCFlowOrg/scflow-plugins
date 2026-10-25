@@ -1964,7 +1964,7 @@ Declarative tables and graphs accept a `transfer` block in their `config`:
 - `accept` + `dropEvent`: dropped or pasted (Ctrl+V) items reach `dropEvent` as `{ ...params, items, operation: "drop" | "paste", position?, laneId?, context }`; graphs give the drop point in graph coordinates and the lane under it.
 - Alignment guides: during a plain drag of one node (no Ctrl, Shift or Alt), a thin green line across the graph shows when its centre is within ~8 px of the centre Y of a neighbour (upstream or downstream), or of the midpoint of two upstream (or two downstream) neighbours consecutive in Y. On release the node Y snaps to it; `moveEvent` receives the snapped position. Boxes are never references; edges to a box count for the tasks inside it.
 - The shell never changes data: the receiving plugin validates and applies the items in its handler (one transaction, so one undo step).
-- Graphs also accept `removeEvent`, emitted with `{ nodeIds }` on Delete.
+- Graphs also accept `removeEvent`, emitted with `{ nodeIds, edgeIds }` (the selected nodes and edges) on Delete or Backspace; the owner decides what removal means for each.
 - Compound nodes: a node with `parentId` is drawn inside its parent, whose box
   (translucent, dashed, title in the header) wraps its children; nesting may be
   several levels deep, unknown parents and cycles are ignored. Edges may target

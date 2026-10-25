@@ -13,6 +13,8 @@ describe("ACTIONS", () => {
       "scflow/create_actor",
       "scflow/update_actor",
       "scflow/delete_actor",
+      "scflow/delete_actor_type",
+      "scflow/delete_scope",
     ]) {
       expect(ids).toContain(id);
     }
@@ -344,21 +346,202 @@ describe("scflow/delete_actor", () => {
     expect(await query("item", { id: item })).toHaveLength(1);
   });
 
-  it("never deletes an actor that is the parent of another, even with cascade", async () => {
+  it("refuses to delete a parent actor without cascade, and removes nothing", async () => {
     const { run, query } = await setup();
     await run("scflow/create_actor_type", { name: "Site" });
     await run("scflow/create_actor", { name: "Campus", type: "Site" });
     await run("scflow/create_actor", { name: "Dock", type: "Site", parent_actor: "Campus" });
 
     await expect(run("scflow/delete_actor", { actor: "Campus" })).rejects.toThrow(/child/);
-    await expect(run("scflow/delete_actor", { actor: "Campus", cascade: true })).rejects.toThrow(/child/);
 
     expect(await query("actor")).toHaveLength(2);
+  });
+
+  describe("with cascade on a tree of actors", () => {
+    async function withTree() {
+      const ctx = await setup();
+      const { create, run } = ctx;
+      await create("actor_type", { display_name: { en: "Site" }, domains: ["physical"] });
+      const campus = await run("scflow/create_actor", { name: "Campus", type: "Site" });
+      const dock = await run("scflow/create_actor", { name: "Dock", type: "Site", parent_actor: "Campus" });
+      const bay = await run("scflow/create_actor", { name: "Bay", type: "Site", parent_actor: "Dock" });
+      const outside = await run("scflow/create_actor", { name: "Outside", type: "Site" });
+      const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
+      const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
+      const flowIn = await create("flow", { domain: "physical", source: outside.id, destination: bay.id });
+      const flowOut = await create("flow", { domain: "physical", source: dock.id, destination: outside.id });
+      const flowOther = await create("flow", { domain: "physical", source: outside.id, destination: outside.id });
+      await create("item_on_flow", { flow: flowIn, item });
+      const heldDock = await create("item_at_actor", { actor: dock.id, item });
+      const heldOutside = await create("item_at_actor", { actor: outside.id, item });
+      const transformationType = await create("transformation_type", { display_name: { en: "Assembly" } });
+      const transformation = await create("transformation", {
+        display_name: { en: "Assemble" },
+        type: transformationType,
+        actor: bay.id,
+      });
+      const heldBay = await create("item_at_actor", { actor: bay.id, item });
+      await create("transformation_line", { transformation, role: "consumed", held_item: heldBay });
+      await create("note", { annotated: bay.id, content: { en: "Bay note" } });
+      await create("note", { annotated: heldDock, content: { en: "Held note" } });
+      await create("note", { annotated: outside.id, content: { en: "Outside note" } });
+      return { ...ctx, campus, dock, bay, outside, item, flowOther, heldOutside, transformationType };
+    }
+
+    it("deletes the descendants, their incident flows, held items, transformations and notes", async () => {
+      const { run, query, campus, outside, item, flowOther, heldOutside, transformationType } = await withTree();
+
+      await run("scflow/delete_actor", { actor: "Campus", cascade: true });
+
+      expect((await query("actor")).map((actor) => actor.id)).toEqual([outside.id]);
+      expect((await query("flow")).map((flow) => flow.id)).toEqual([flowOther]);
+      expect((await query("item_at_actor")).map((held) => held.id)).toEqual([heldOutside]);
+      expect(await query("item_on_flow")).toHaveLength(0);
+      expect(await query("transformation")).toHaveLength(0);
+      expect(await query("transformation_line")).toHaveLength(0);
+      expect((await query("note")).map((note) => note.content)).toEqual([{ en: "Outside note" }]);
+      expect(await query("item", { id: item })).toHaveLength(1);
+      expect(await query("transformation_type", { id: transformationType })).toHaveLength(1);
+      expect(await query("actor", { id: campus.id })).toHaveLength(0);
+    });
+
+    it("deletes only the subtree of a middle actor", async () => {
+      const { run, query, campus, dock } = await withTree();
+
+      await run("scflow/delete_actor", { actor: "Dock", cascade: true });
+
+      const remaining = (await query("actor")).map((actor) => actor.id);
+      expect(remaining).toContain(campus.id);
+      expect(remaining).not.toContain(dock.id);
+      expect(await query("actor")).toHaveLength(2);
+    });
+
+    it("refuses a parent actor without cascade and removes nothing", async () => {
+      const { run, query } = await withTree();
+
+      await expect(run("scflow/delete_actor", { actor: "Campus" })).rejects.toThrow(/child/);
+
+      expect(await query("actor")).toHaveLength(4);
+      expect(await query("flow")).toHaveLength(3);
+    });
   });
 
   it("refuses an unknown actor", async () => {
     const { run } = await setup();
 
     await expect(run("scflow/delete_actor", { actor: "Ghost" })).rejects.toThrow(/actor/);
+  });
+});
+
+describe("scflow/delete_actor_type", () => {
+  async function withTypes() {
+    const ctx = await setup();
+    const { create, run } = ctx;
+    const site = await create("actor_type", { display_name: { en: "Site" }, domains: ["physical"] });
+    const carrier = await create("actor_type", { display_name: { en: "Carrier" }, domains: ["physical"] });
+    const campus = await run("scflow/create_actor", { name: "Campus", type: "Site" });
+    const dock = await run("scflow/create_actor", { name: "Dock", type: "Site", parent_actor: "Campus" });
+    const truck = await run("scflow/create_actor", { name: "Truck", type: "Carrier" });
+    await create("flow", { domain: "physical", source: campus.id, destination: dock.id });
+    const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
+    const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
+    await create("item_at_actor", { actor: dock.id, item });
+    await create("note", { annotated: dock.id, content: { en: "Dock note" } });
+    return { ...ctx, site, carrier, campus, dock, truck };
+  }
+
+  it("deletes a type that no actor uses, given by name", async () => {
+    const { run, query, create } = await setup();
+    await create("actor_type", { display_name: { en: "Unused" }, domains: ["physical"] });
+
+    const result = await run("scflow/delete_actor_type", { type: "Unused" });
+
+    expect(typeof result.id).toBe("string");
+    expect(await query("actor_type")).toHaveLength(0);
+  });
+
+  it("refuses a type that actors use without cascade, and removes nothing", async () => {
+    const { run, query } = await withTypes();
+
+    await expect(run("scflow/delete_actor_type", { type: "Site" })).rejects.toThrow(/actor/);
+
+    expect(await query("actor_type")).toHaveLength(2);
+    expect(await query("actor")).toHaveLength(3);
+  });
+
+  it("deletes the actors of the type with their full cascade, and the type", async () => {
+    const { run, query, truck, carrier } = await withTypes();
+
+    await run("scflow/delete_actor_type", { type: "Site", cascade: true });
+
+    expect((await query("actor")).map((actor) => actor.id)).toEqual([truck.id]);
+    expect((await query("actor_type")).map((type) => type.id)).toEqual([carrier]);
+    expect(await query("flow")).toHaveLength(0);
+    expect(await query("item_at_actor")).toHaveLength(0);
+    expect(await query("note")).toHaveLength(0);
+  });
+
+  it("refuses an unknown type", async () => {
+    const { run } = await setup();
+
+    await expect(run("scflow/delete_actor_type", { type: "Ghost" })).rejects.toThrow(/type/);
+  });
+});
+
+describe("scflow/delete_scope", () => {
+  async function withScopes() {
+    const ctx = await setup();
+    const { create, run } = ctx;
+    const make = await create("scope", { display_name: { en: "Make" } });
+    const deliver = await create("scope", { display_name: { en: "Deliver" } });
+    const site = await create("actor_type", {
+      display_name: { en: "Site" },
+      domains: ["physical"],
+      default_scope: make,
+    });
+    const plant = await run("scflow/create_actor", { name: "Plant", type: "Site", scope: "Make" });
+    const line = await run("scflow/create_actor", { name: "Line", type: "Site", scope: "Make", parent_actor: "Plant" });
+    const cell = await run("scflow/create_actor", { name: "Cell", type: "Site", scope: "Deliver", parent_actor: "Line" });
+    const hub = await run("scflow/create_actor", { name: "Hub", type: "Site", scope: "Deliver" });
+    await create("flow", { domain: "physical", source: hub.id, destination: plant.id });
+    await create("note", { annotated: line.id, content: { en: "Line note" } });
+    return { ...ctx, make, deliver, site, plant, line, cell, hub };
+  }
+
+  it("deletes a scope that no actor uses, given by name", async () => {
+    const { run, query, create } = await setup();
+    await create("scope", { display_name: { en: "Empty" } });
+
+    await run("scflow/delete_scope", { scope: "Empty" });
+
+    expect(await query("scope")).toHaveLength(0);
+  });
+
+  it("refuses a scope that actors use without cascade, and removes nothing", async () => {
+    const { run, query } = await withScopes();
+
+    await expect(run("scflow/delete_scope", { scope: "Make" })).rejects.toThrow(/actor/);
+
+    expect(await query("scope")).toHaveLength(2);
+    expect(await query("actor")).toHaveLength(4);
+  });
+
+  it("deletes the actors of the scope with their descendants, flows and notes, and the scope", async () => {
+    const { run, query, deliver, hub, site } = await withScopes();
+
+    await run("scflow/delete_scope", { scope: "Make", cascade: true });
+
+    expect((await query("actor")).map((actor) => actor.id)).toEqual([hub.id]);
+    expect((await query("scope")).map((scope) => scope.id)).toEqual([deliver]);
+    expect(await query("flow")).toHaveLength(0);
+    expect(await query("note")).toHaveLength(0);
+    const type = (await query("actor_type", { id: site }))[0];
+    expect(type.default_scope ?? null).toBeNull();
+  });
+
+  it("refuses an unknown scope", async () => {
+    const { run } = await setup();
+
+    await expect(run("scflow/delete_scope", { scope: "Ghost" })).rejects.toThrow(/scope/);
   });
 });

@@ -36,6 +36,16 @@ export interface DeleteActorParams {
     actor: string;
     cascade?: boolean;
 }
+/** Parameters of `scflow/delete_actor_type`. */
+export interface DeleteActorTypeParams {
+    type: string;
+    cascade?: boolean;
+}
+/** Parameters of `scflow/delete_scope`. */
+export interface DeleteScopeParams {
+    scope: string;
+    cascade?: boolean;
+}
 /** The result of an action that creates or updates an actor. */
 export interface ActorSummary {
     id: string;
@@ -68,8 +78,20 @@ export declare const updateActorAction: ModelActionDefinition<UpdateActorParams,
 export declare const deleteActorAction: ModelActionDefinition<DeleteActorParams, {
     id: string;
 }>;
+/** Deletes an actor type; see `scflow/delete_actor_type` in `docs/actions.md`. */
+export declare const deleteActorTypeAction: ModelActionDefinition<DeleteActorTypeParams, {
+    id: string;
+}>;
+/** Deletes a scope; see `scflow/delete_scope` in `docs/actions.md`. */
+export declare const deleteScopeAction: ModelActionDefinition<DeleteScopeParams, {
+    id: string;
+}>;
 /** The actions of the lot actors and organization, in catalog order. */
 export declare const ACTOR_ACTIONS: readonly [ModelActionDefinition<CreateActorParams, ActorSummary>, ModelActionDefinition<UpdateActorParams, ActorSummary>, ModelActionDefinition<DeleteActorParams, {
+    id: string;
+}>, ModelActionDefinition<DeleteActorTypeParams, {
+    id: string;
+}>, ModelActionDefinition<DeleteScopeParams, {
     id: string;
 }>, ModelActionDefinition<CreateActorTypeParams, ActorTypeSummary>, ModelActionDefinition<CreateScopeParams, ScopeSummary>];
 export {};

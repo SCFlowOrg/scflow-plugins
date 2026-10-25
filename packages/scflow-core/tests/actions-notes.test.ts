@@ -17,7 +17,7 @@ async function withEntities() {
 }
 
 describe("note actions", () => {
-  it("are declared with scoped unique ids, and only find_notes is a read action", () => {
+  it("are declared with scoped unique ids, and only find_notes and inspect_delete_impact are read actions", () => {
     const notes = ACTIONS.filter((action) => /^scflow\/(add|update|remove)_note$|^scflow\/find_notes$/.test(action.id));
 
     expect(notes.map((action) => action.id).sort()).toEqual([
@@ -29,6 +29,7 @@ describe("note actions", () => {
     expect(new Set(ACTIONS.map((action) => action.id)).size).toBe(ACTIONS.length);
     expect(ACTIONS.filter((action) => action.kind === "read").map((action) => action.id)).toEqual([
       "scflow/find_notes",
+      "scflow/inspect_delete_impact",
     ]);
   });
 });

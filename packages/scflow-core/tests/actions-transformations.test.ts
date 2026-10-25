@@ -27,7 +27,7 @@ async function world() {
 }
 
 describe("transformation actions", () => {
-  it("are declared with scoped unique ids, and the catalog has all 20 actions", () => {
+  it("are declared with scoped unique ids, and the catalog has all 29 actions", () => {
     const ids = ACTIONS.map((action) => action.id);
 
     for (const id of [
@@ -35,11 +35,13 @@ describe("transformation actions", () => {
       "scflow/create_transformation",
       "scflow/connect_transformation_line",
       "scflow/define_process",
+      "scflow/delete_transformation",
+      "scflow/delete_transformation_type",
     ]) {
       expect(ids).toContain(id);
     }
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(20);
+    expect(ids).toHaveLength(29);
   });
 });
 

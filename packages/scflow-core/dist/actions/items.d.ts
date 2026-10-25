@@ -28,6 +28,16 @@ export interface AssignItemToFlowParams {
     flow: string;
     item: string;
 }
+/** Parameters of `scflow/delete_item`. */
+export interface DeleteItemParams {
+    item: string;
+    cascade?: boolean;
+}
+/** Parameters of `scflow/delete_item_type`. */
+export interface DeleteItemTypeParams {
+    type: string;
+    cascade?: boolean;
+}
 /** The result of `scflow/create_item_type`. */
 export interface ItemTypeSummary {
     id: string;
@@ -64,10 +74,22 @@ export declare const releaseHeldItemAction: ModelActionDefinition<ReleaseHeldIte
 }>;
 /** Makes a flow carry an item; see `scflow/assign_item_to_flow` in `docs/actions.md`. */
 export declare const assignItemToFlowAction: ModelActionDefinition<AssignItemToFlowParams, CarriedItemSummary>;
+/** Deletes an item; see `scflow/delete_item` in `docs/actions.md`. */
+export declare const deleteItemAction: ModelActionDefinition<DeleteItemParams, {
+    id: string;
+}>;
+/** Deletes an item type; see `scflow/delete_item_type` in `docs/actions.md`. */
+export declare const deleteItemTypeAction: ModelActionDefinition<DeleteItemTypeParams, {
+    id: string;
+}>;
 /** The actions of the lot items and inventory, in catalog order. */
 export declare const ITEM_ACTIONS: readonly [ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>, ModelActionDefinition<CreateItemParams, ItemSummary>, ModelActionDefinition<HoldItemParams, HeldItemSummary>, ModelActionDefinition<ReleaseHeldItemParams, {
     id: string;
-}>, ModelActionDefinition<AssignItemToFlowParams, CarriedItemSummary>];
+}>, ModelActionDefinition<AssignItemToFlowParams, CarriedItemSummary>, ModelActionDefinition<DeleteItemParams, {
+    id: string;
+}>, ModelActionDefinition<DeleteItemTypeParams, {
+    id: string;
+}>];
 /**
  * Checks that an actor can hold an item: the domain of the item, which is the
  * domain of its type, is among the domains of the type of the actor.

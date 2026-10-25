@@ -22,6 +22,12 @@ The package exports them as `ACTIONS`, an array of `ModelActionDefinition` value
 - **Parameter validation**: The engine does not validate `parameters` against their JSON Schema, so each action checks its own parameters and throws an error that names the faulty one.
 - **Read actions**: An action that only queries declares `kind: "read"`. The host runs it outside any undo transaction, so it writes nothing. The other actions are mutations (`kind: "action"`, the default).
 
+### Deletion and cascade
+
+Every delete action takes `cascade` (boolean, default `false`). Without it, the action throws an error that counts the dependents and deletes nothing. With it, the action deletes the dependents first, in dependency order (transformation lines, carried items, held items, transformations, flows, actors from the deepest child to the root, items), then the target, so the engine never meets a restricted reference.
+
+The notes of an entity are owned by it: deleting an entity deletes its notes, whatever `cascade` says, and a delete action never lists them as dependents. A deletion therefore removes the notes of the target and of every dependent it deletes.
+
 ---
 
 ## 2. Actions Catalog
@@ -55,9 +61,25 @@ Updates an existing actor's properties.
 Deletes an actor while enforcing referential integrity.
 - **Parameters**:
   - `actor` *(string, required)*: ID or name of the actor.
-  - `cascade` *(boolean, optional, default `false`)*: When `true`, automatically removes incident flows, transformations, and held items beforehand. When `false` and references exist, deletion is refused.
-- **Behavior**: An actor that is the parent of other actors is never deleted, whatever `cascade` says: the child actors are moved or deleted first.
+  - `cascade` *(boolean, optional, default `false`)*: When `true`, deletes the dependents listed below with the actor. When `false` and any of them exists, deletion is refused.
+- **Behavior**: The dependents of an actor are its child actors (recursively, through `parent_actor`), the flows whose source or destination is the actor or one of its descendants, the items held there with the transformation lines that use them, and the transformations owned there with their lines. With `cascade: true` all of them are deleted, then the actor, with the notes of every deleted entity (see [Deletion and cascade](#deletion-and-cascade)). With `cascade: false` the action throws an error that counts the child actors, flows, held items and transformations, and deletes nothing.
 - **Returns**: The id of the deleted actor `{ id }`.
+
+#### `scflow/delete_actor_type`
+Deletes an actor type.
+- **Parameters**:
+  - `type` *(string, required)*: ID or name of the actor type.
+  - `cascade` *(boolean, optional, default `false`)*: When `true`, deletes the actors of this type first.
+- **Behavior**: With `cascade: true`, every actor of the type is deleted with the cascade of `scflow/delete_actor`, so their descendants of other types go too. With `cascade: false` the action throws when an actor has this type.
+- **Returns**: The id of the deleted type `{ id }`.
+
+#### `scflow/delete_scope`
+Deletes a scope.
+- **Parameters**:
+  - `scope` *(string, required)*: ID or name of the scope.
+  - `cascade` *(boolean, optional, default `false`)*: When `true`, deletes the actors assigned to the scope first.
+- **Behavior**: With `cascade: true`, every actor of the scope is deleted with the cascade of `scflow/delete_actor`, so their descendants outside the scope go too. With `cascade: false` the action throws when an actor is assigned to the scope. In both modes, the `default_scope` of an actor type that names the scope is cleared.
+- **Returns**: The id of the deleted scope `{ id }`.
 
 #### `scflow/create_actor_type`
 Registers a new actor type with its allowed flow domains.
@@ -137,6 +159,22 @@ Assigns an item to transit on a flow (`item_on_flow`).
   - `item` *(string, required)*: ID or name of the item (its domain must match the flow's domain).
 - **Returns**: The created or existing `item_on_flow` record `{ id, flow, item }`.
 
+#### `scflow/delete_item`
+Deletes an item.
+- **Parameters**:
+  - `item` *(string, required)*: ID or name of the item.
+  - `cascade` *(boolean, optional, default `false`)*: When `true`, deletes the records that reference the item first.
+- **Behavior**: The dependents of an item are the `item_at_actor` records that hold it, the `item_on_flow` records that carry it, and the transformation lines that use its held records. With `cascade: true` all of them are deleted, then the item, with the notes of every deleted entity. With `cascade: false` the action throws an error that counts the held and carried records, and deletes nothing.
+- **Returns**: The id of the deleted item `{ id }`.
+
+#### `scflow/delete_item_type`
+Deletes an item type.
+- **Parameters**:
+  - `type` *(string, required)*: ID or name of the item type.
+  - `cascade` *(boolean, optional, default `false`)*: When `true`, deletes the items of this type first.
+- **Behavior**: With `cascade: true`, every item of the type is deleted with the cascade of `scflow/delete_item`. With `cascade: false` the action throws when an item has this type.
+- **Returns**: The id of the deleted type `{ id }`.
+
 ---
 
 ### 2.4. Transformations & Processes
@@ -176,6 +214,22 @@ High-level compound action: instantiates the transformation at the actor, ensure
   - `produced_items` *(string[], optional)*: IDs or names of the items produced.
 - **Returns**: `{ transformation, lines }`: the created transformation as in `scflow/create_transformation`, and its lines `[{ id, transformation, held_item, role }]`, consumed first.
 
+#### `scflow/delete_transformation`
+Deletes a transformation.
+- **Parameters**:
+  - `transformation` *(string, required)*: ID or name of the transformation.
+  - `cascade` *(boolean, optional, default `false`)*: Accepted for consistency with the other delete actions; it has no effect.
+- **Behavior**: The lines of the transformation and the notes of both are always deleted with it. The held items that the lines used are kept.
+- **Returns**: The id of the deleted transformation `{ id }`.
+
+#### `scflow/delete_transformation_type`
+Deletes a transformation type.
+- **Parameters**:
+  - `type` *(string, required)*: ID or name of the transformation type.
+  - `cascade` *(boolean, optional, default `false`)*: When `true`, deletes the transformations of this type first.
+- **Behavior**: With `cascade: true`, every transformation of the type is deleted as by `scflow/delete_transformation`. With `cascade: false` the action throws when a transformation has this type.
+- **Returns**: The id of the deleted type `{ id }`.
+
 ---
 
 ### 2.5. Notes
@@ -210,3 +264,46 @@ Lists the notes of an entity.
   - `entity` *(string, required)*: Id of the entity, whatever its schema.
 - **Behavior**: It writes nothing and runs outside any undo transaction. An entity without a note gives an empty list; an unknown id is an error.
 - **Returns**: The notes `[{ id, entity, content }]`.
+
+---
+
+### 2.6. Tags
+
+An actor, a flow and an item carry a list of tags (`tags`). `scflow/create_actor`, `scflow/update_actor` and `scflow/create_item` set the whole list; the two actions below change it one tag at a time.
+
+#### `scflow/add_tags`
+Appends tags to an entity without touching its existing tags.
+- **Parameters**:
+  - `target` *(string, required)*: ID or name of the actor or the item, or ID of the flow.
+  - `tags` *(string[], required)*: Tags to add; at least one, each a non-empty string.
+  - `schema` *(`"actor"` | `"flow"` | `"item"`, optional)*: Kind of the target. When omitted, the target is looked up among the actors, the flows and the items.
+- **Behavior**: Lookup without `schema`: the id is tried first, in all three kinds; otherwise the name must match exactly the `display_name` of one actor or one item, in any language. A flow has no name, so it is found by id only. No match is an error, and several matches are an error that lists the candidates. Duplicates in `tags` count once. A tag that the entity already carries is skipped, so the action is idempotent; the new tags follow the existing ones in the order given.
+- **Returns**: `{ id, schema, tags }`: the entity and its tags after the change.
+
+#### `scflow/remove_tags`
+Removes the given tags from an entity.
+- **Parameters**:
+  - `target` *(string, required)*: As in `scflow/add_tags`.
+  - `tags` *(string[], required)*: Tags to remove; at least one, each a non-empty string.
+  - `schema` *(`"actor"` | `"flow"` | `"item"`, optional)*: As in `scflow/add_tags`.
+- **Behavior**: The target is found as in `scflow/add_tags`. Every occurrence of a given tag is removed and the other tags keep their order. A tag that the entity does not carry is ignored, so the action is idempotent.
+- **Returns**: `{ id, schema, tags }`: the entity and its tags after the change.
+
+---
+
+### 2.7. Inspection
+
+#### `scflow/inspect_delete_impact` *(`kind: "read"`)*
+Reports what deleting entities with `cascade: true` would remove, so that a UI can fill a confirmation dialog and an assistant can state the consequences before it deletes.
+- **Parameters**:
+  - `targets` *(`{ schema, ref }[]`, required, at least one)*: The entities to delete. `schema` is one of `actor`, `actor_type`, `scope`, `item`, `item_type`, `flow`, `transformation`, `transformation_type`, `item_at_actor`. `ref` is the ID or the name of the entity, and the ID only for a `flow` and an `item_at_actor`.
+- **Behavior**: It writes nothing and runs outside any undo transaction. It applies the cascade rules of the delete actions (see [Deletion and cascade](#deletion-and-cascade)): a `actor_type` or a `scope` target reaches its actors, an `item_type` its items, a `transformation_type` its transformations. An entity reached from several targets is listed and counted once, and an entity that is itself a target is listed in `targets`, not in `cascaded`. A target given twice counts once. An unknown reference is an error.
+- **Returns**: `{ targets, cascaded, counts, hasSideEffects }`:
+  - `targets`: `[{ schema, id, label }]`, the resolved targets. The label of a flow is `source → destination (domain)`.
+  - `cascaded`: what is deleted besides the targets: `actors` `[{ id, label, isChild? }]` (`isChild` is set when the parent actor is deleted too), `flows` `[{ id, label }]`, `items` `[{ id, label }]`, `heldItems` `[{ id, actorName, itemName }]`, `carriedItems` `[{ id, flowId, itemName }]`, `transformations` `[{ id, label }]`, `transformationLines` (number) and `notes` (number, the notes of the targets and of every cascaded entity).
+  - `counts`: `{ actors, flows, items, heldItems, carriedItems, transformations, transformationLines, notes, total }`, the sizes of the lists above and their sum.
+  - `hasSideEffects`: `true` when `counts.total` is above zero.
+
+```json
+{ "targets": [{ "schema": "actor", "ref": "Campus" }] }
+```

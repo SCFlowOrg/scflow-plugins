@@ -34,7 +34,7 @@ export async function resolveRef(mcl, locator, schema, ref, param) {
     throw new Error(`parameter "${param}": ${schema} name "${ref}" is ambiguous, it matches ${ids}`);
 }
 /** The names of an instance, one per language of its `display_name`. */
-function namesOf(instance) {
+export function namesOf(instance) {
     const displayName = instance.display_name;
     if (typeof displayName !== "object" || displayName === null) {
         return [];

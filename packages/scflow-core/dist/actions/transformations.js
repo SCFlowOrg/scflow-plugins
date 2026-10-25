@@ -1,5 +1,6 @@
+import { deleteTransformations, loadSnapshot } from "./delete-impact.js";
 import { assertHoldable, holdItem } from "./items.js";
-import { localizedTextParam, optionalStringList, refParam, requireRole } from "./params.js";
+import { localizedTextParam, optionalBoolean, optionalStringList, refParam, requireRole } from "./params.js";
 import { labelOf, resolveRef } from "./refs.js";
 import { toLocalized } from "./text.js";
 /** Creates a transformation type; see `scflow/create_transformation_type` in `docs/actions.md`. */
@@ -130,12 +131,73 @@ export const defineProcessAction = {
         return { transformation, lines };
     },
 };
+/** Deletes a transformation; see `scflow/delete_transformation` in `docs/actions.md`. */
+export const deleteTransformationAction = {
+    id: "scflow/delete_transformation",
+    title: "Delete a transformation",
+    description: "Deletes a transformation with its lines and notes, and returns its id. The held items that its lines used are kept. " +
+        "The cascade parameter is accepted for consistency with the other delete actions and changes nothing.",
+    parameters: {
+        type: "object",
+        properties: {
+            transformation: refParam("Id or name of the transformation to delete."),
+            cascade: {
+                type: "boolean",
+                default: false,
+                description: "Has no effect: the lines and the notes of a transformation are always deleted with it.",
+            },
+        },
+        required: ["transformation"],
+        additionalProperties: false,
+    },
+    async execute(access, locator, params) {
+        const transformation = await resolveRef(access, locator, "transformation", params.transformation, "transformation");
+        optionalBoolean(params.cascade, "cascade");
+        const snapshot = await loadSnapshot(access, locator);
+        await deleteTransformations(access, locator, snapshot, [transformation.id]);
+        return { id: transformation.id };
+    },
+};
+/** Deletes a transformation type; see `scflow/delete_transformation_type` in `docs/actions.md`. */
+export const deleteTransformationTypeAction = {
+    id: "scflow/delete_transformation_type",
+    title: "Delete a transformation type",
+    description: "Deletes a transformation type. It is refused while transformations have this type, unless cascade is true, which deletes " +
+        "those transformations first, with their lines and notes.",
+    parameters: {
+        type: "object",
+        properties: {
+            type: refParam("Id or name of the transformation type to delete."),
+            cascade: {
+                type: "boolean",
+                default: false,
+                description: "When true, also deletes the transformations of this type with their lines and notes.",
+            },
+        },
+        required: ["type"],
+        additionalProperties: false,
+    },
+    async execute(access, locator, params) {
+        const type = await resolveRef(access, locator, "transformation_type", params.type, "type");
+        const cascade = optionalBoolean(params.cascade, "cascade") ?? false;
+        const snapshot = await loadSnapshot(access, locator);
+        const transformations = snapshot.transformations.filter((transformation) => transformation.type === type.id);
+        if (transformations.length > 0 && !cascade) {
+            throw new Error(`parameter "type": "${labelOf(type)}" is used by ${transformations.length} transformation(s); use cascade: true to delete them`);
+        }
+        await deleteTransformations(access, locator, snapshot, transformations.map((transformation) => transformation.id));
+        await access.runCommand(locator, { kind: "delete", schema: "transformation_type", filters: { id: type.id } });
+        return { id: type.id };
+    },
+};
 /** The actions of the lot transformations and processes, in catalog order. */
 export const TRANSFORMATION_ACTIONS = [
     createTransformationTypeAction,
     createTransformationAction,
     connectTransformationLineAction,
     defineProcessAction,
+    deleteTransformationAction,
+    deleteTransformationTypeAction,
 ];
 /** Creates a transformation, named after its type unless a name is given. */
 async function insertTransformation(access, locator, actor, type, name) {

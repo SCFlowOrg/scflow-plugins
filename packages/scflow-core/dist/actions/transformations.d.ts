@@ -25,6 +25,16 @@ export interface DefineProcessParams {
     consumed_items?: string[];
     produced_items?: string[];
 }
+/** Parameters of `scflow/delete_transformation`. */
+export interface DeleteTransformationParams {
+    transformation: string;
+    cascade?: boolean;
+}
+/** Parameters of `scflow/delete_transformation_type`. */
+export interface DeleteTransformationTypeParams {
+    type: string;
+    cascade?: boolean;
+}
 /** The result of `scflow/create_transformation_type`. */
 export interface TransformationTypeSummary {
     id: string;
@@ -57,6 +67,18 @@ export declare const createTransformationAction: ModelActionDefinition<CreateTra
 export declare const connectTransformationLineAction: ModelActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>;
 /** Defines a whole process in one step; see `scflow/define_process` in `docs/actions.md`. */
 export declare const defineProcessAction: ModelActionDefinition<DefineProcessParams, DefinedProcess>;
+/** Deletes a transformation; see `scflow/delete_transformation` in `docs/actions.md`. */
+export declare const deleteTransformationAction: ModelActionDefinition<DeleteTransformationParams, {
+    id: string;
+}>;
+/** Deletes a transformation type; see `scflow/delete_transformation_type` in `docs/actions.md`. */
+export declare const deleteTransformationTypeAction: ModelActionDefinition<DeleteTransformationTypeParams, {
+    id: string;
+}>;
 /** The actions of the lot transformations and processes, in catalog order. */
-export declare const TRANSFORMATION_ACTIONS: readonly [ModelActionDefinition<CreateTransformationTypeParams, TransformationTypeSummary>, ModelActionDefinition<CreateTransformationParams, TransformationSummary>, ModelActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>, ModelActionDefinition<DefineProcessParams, DefinedProcess>];
+export declare const TRANSFORMATION_ACTIONS: readonly [ModelActionDefinition<CreateTransformationTypeParams, TransformationTypeSummary>, ModelActionDefinition<CreateTransformationParams, TransformationSummary>, ModelActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>, ModelActionDefinition<DefineProcessParams, DefinedProcess>, ModelActionDefinition<DeleteTransformationParams, {
+    id: string;
+}>, ModelActionDefinition<DeleteTransformationTypeParams, {
+    id: string;
+}>];
 export {};

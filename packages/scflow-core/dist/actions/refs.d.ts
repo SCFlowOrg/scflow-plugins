@@ -19,6 +19,8 @@ export type Instance = Record<string, unknown> & {
  * @throws When the reference is empty, matches no instance, or is a name shared by several instances (the error lists their ids).
  */
 export declare function resolveRef(mcl: MclAccess, locator: string, schema: string, ref: unknown, param: string): Promise<Instance>;
+/** The names of an instance, one per language of its `display_name`. */
+export declare function namesOf(instance: Instance): string[];
 /**
  * A short label of an instance for an error message: its first display name, or its id.
  */

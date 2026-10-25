@@ -1,8 +1,10 @@
 import type { ModelActionDefinition } from "@scfloworg/core";
 import { ACTOR_ACTIONS } from "./actors.js";
 import { FLOW_ACTIONS } from "./flows.js";
+import { INSPECT_ACTIONS } from "./inspect.js";
 import { ITEM_ACTIONS } from "./items.js";
 import { NOTE_ACTIONS } from "./notes.js";
+import { TAG_ACTIONS } from "./tags.js";
 import { TRANSFORMATION_ACTIONS } from "./transformations.js";
 
 /** Any model action of the package, whatever its parameters and its result. */
@@ -20,6 +22,8 @@ export const ACTIONS: readonly ScflowAction[] = [
   ...ITEM_ACTIONS,
   ...TRANSFORMATION_ACTIONS,
   ...NOTE_ACTIONS,
+  ...TAG_ACTIONS,
+  ...INSPECT_ACTIONS,
 ];
 
 export type {
@@ -29,15 +33,20 @@ export type {
   CreateActorTypeParams,
   CreateScopeParams,
   DeleteActorParams,
+  DeleteActorTypeParams,
+  DeleteScopeParams,
   ScopeSummary,
   UpdateActorParams,
 } from "./actors.js";
 export type { ConnectActorsParams, DeleteFlowParams, FlowSummary } from "./flows.js";
+export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
 export type {
   AssignItemToFlowParams,
   CarriedItemSummary,
   CreateItemParams,
   CreateItemTypeParams,
+  DeleteItemParams,
+  DeleteItemTypeParams,
   HeldItemSummary,
   HoldItemParams,
   ItemSummary,
@@ -51,12 +60,15 @@ export type {
   RemoveNoteParams,
   UpdateNoteParams,
 } from "./notes.js";
+export type { AddTagsParams, RemoveTagsParams, TaggableSchema, TaggedSummary } from "./tags.js";
 export type {
   ConnectTransformationLineParams,
   CreateTransformationParams,
   CreateTransformationTypeParams,
   DefineProcessParams,
   DefinedProcess,
+  DeleteTransformationParams,
+  DeleteTransformationTypeParams,
   TransformationLineSummary,
   TransformationSummary,
   TransformationTypeSummary,

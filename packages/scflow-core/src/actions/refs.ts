@@ -47,7 +47,7 @@ export async function resolveRef(
 }
 
 /** The names of an instance, one per language of its `display_name`. */
-function namesOf(instance: Instance): string[] {
+export function namesOf(instance: Instance): string[] {
   const displayName = instance.display_name;
   if (typeof displayName !== "object" || displayName === null) {
     return [];

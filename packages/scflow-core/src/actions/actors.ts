@@ -1,6 +1,14 @@
 import type { MclAccess, ModelActionDefinition } from "@scfloworg/core";
 import { createActor } from "../actors.js";
 import {
+  addActorTrees,
+  closeDeletionSet,
+  executeDeletion,
+  loadSnapshot,
+  newDeletionSet,
+  type Snapshot,
+} from "./delete-impact.js";
+import {
   localizedTextParam,
   nullableRefParam,
   optionalBoolean,
@@ -52,6 +60,18 @@ export interface UpdateActorParams {
 /** Parameters of `scflow/delete_actor`. */
 export interface DeleteActorParams {
   actor: string;
+  cascade?: boolean;
+}
+
+/** Parameters of `scflow/delete_actor_type`. */
+export interface DeleteActorTypeParams {
+  type: string;
+  cascade?: boolean;
+}
+
+/** Parameters of `scflow/delete_scope`. */
+export interface DeleteScopeParams {
+  scope: string;
   cascade?: boolean;
 }
 
@@ -256,8 +276,9 @@ export const deleteActorAction: ModelActionDefinition<DeleteActorParams, { id: s
   id: "scflow/delete_actor",
   title: "Delete an actor",
   description:
-    "Deletes an actor. It is refused while flows, held items or transformations reference the actor, unless cascade is true, " +
-    "which removes them first. An actor that is the parent of other actors is never deleted: move or delete its child actors first.",
+    "Deletes an actor. It is refused while child actors, flows, held items or transformations reference the actor, unless cascade is true, " +
+    "which deletes the child actors recursively, the flows incident to the actor and its descendants, the items they hold, " +
+    "their transformations and the notes of every deleted entity.",
   parameters: {
     type: "object",
     properties: {
@@ -265,7 +286,8 @@ export const deleteActorAction: ModelActionDefinition<DeleteActorParams, { id: s
       cascade: {
         type: "boolean",
         default: false,
-        description: "When true, removes the incident flows, the held items and the transformations of the actor first.",
+        description:
+          "When true, also deletes the descendant actors, the incident flows, the held items, the transformations and the notes.",
       },
     },
     required: ["actor"],
@@ -274,37 +296,93 @@ export const deleteActorAction: ModelActionDefinition<DeleteActorParams, { id: s
   async execute(access, locator, params) {
     const actor = await resolveRef(access, locator, "actor", params.actor, "actor");
     const cascade = optionalBoolean(params.cascade, "cascade") ?? false;
-    const label = `"${labelOf(actor)}"`;
+    const snapshot = await loadSnapshot(access, locator);
 
-    const children = await count(access, locator, "actor", { parent_actor: actor.id });
-    if (children > 0) {
+    if (!cascade) {
+      assertUnreferenced(snapshot, actor);
+    }
+    await deleteActorTrees(access, locator, snapshot, [actor.id]);
+    return { id: actor.id };
+  },
+};
+
+/** Deletes an actor type; see `scflow/delete_actor_type` in `docs/actions.md`. */
+export const deleteActorTypeAction: ModelActionDefinition<DeleteActorTypeParams, { id: string }> = {
+  id: "scflow/delete_actor_type",
+  title: "Delete an actor type",
+  description:
+    "Deletes an actor type. It is refused while actors have this type, unless cascade is true, which deletes those actors " +
+    "first, each with the cascade of scflow/delete_actor.",
+  parameters: {
+    type: "object",
+    properties: {
+      type: refParam("Id or name of the actor type to delete."),
+      cascade: {
+        type: "boolean",
+        default: false,
+        description: "When true, also deletes the actors of this type with their descendants, flows, held items, transformations and notes.",
+      },
+    },
+    required: ["type"],
+    additionalProperties: false,
+  },
+  async execute(access, locator, params) {
+    const type = await resolveRef(access, locator, "actor_type", params.type, "type");
+    const cascade = optionalBoolean(params.cascade, "cascade") ?? false;
+    const snapshot = await loadSnapshot(access, locator);
+    const actors = snapshot.actors.filter((actor) => actor.type === type.id);
+
+    if (actors.length > 0 && !cascade) {
       throw new Error(
-        `parameter "actor": ${label} is the parent of ${children} child actors; move or delete them first`,
+        `parameter "type": "${labelOf(type)}" is used by ${actors.length} actor(s); use cascade: true to delete them`,
       );
     }
+    await deleteActorTrees(access, locator, snapshot, actors.map((actor) => actor.id));
+    await access.runCommand(locator, { kind: "delete", schema: "actor_type", filters: { id: type.id } });
+    return { id: type.id };
+  },
+};
 
-    const flowFilter = { or: [{ source: actor.id }, { destination: actor.id }] };
-    const flows = await count(access, locator, "flow", flowFilter);
-    if (!cascade) {
-      const references = [
-        [flows, "flow"],
-        [await count(access, locator, "item_at_actor", { actor: actor.id }), "held item"],
-        [await count(access, locator, "transformation", { actor: actor.id }), "transformation"],
-      ]
-        .filter(([n]) => (n as number) > 0)
-        .map(([n, what]) => `${n} ${what}(s)`);
-      if (references.length > 0) {
-        throw new Error(
-          `parameter "actor": ${label} is still referenced by ${references.join(", ")}; use cascade: true to remove them`,
-        );
-      }
-    }
+/** Deletes a scope; see `scflow/delete_scope` in `docs/actions.md`. */
+export const deleteScopeAction: ModelActionDefinition<DeleteScopeParams, { id: string }> = {
+  id: "scflow/delete_scope",
+  title: "Delete a scope",
+  description:
+    "Deletes a scope. It is refused while actors are assigned to it, unless cascade is true, which deletes those actors first, " +
+    "each with the cascade of scflow/delete_actor. The default scope of an actor type that names the scope is cleared.",
+  parameters: {
+    type: "object",
+    properties: {
+      scope: refParam("Id or name of the scope to delete."),
+      cascade: {
+        type: "boolean",
+        default: false,
+        description: "When true, also deletes the actors of this scope with their descendants, flows, held items, transformations and notes.",
+      },
+    },
+    required: ["scope"],
+    additionalProperties: false,
+  },
+  async execute(access, locator, params) {
+    const scope = await resolveRef(access, locator, "scope", params.scope, "scope");
+    const cascade = optionalBoolean(params.cascade, "cascade") ?? false;
+    const snapshot = await loadSnapshot(access, locator);
+    const actors = snapshot.actors.filter((actor) => actor.scope === scope.id);
 
-    if (flows > 0) {
-      await access.runCommand(locator, { kind: "delete", schema: "flow", filters: flowFilter });
+    if (actors.length > 0 && !cascade) {
+      throw new Error(
+        `parameter "scope": "${labelOf(scope)}" is used by ${actors.length} actor(s); use cascade: true to delete them`,
+      );
     }
-    await access.runCommand(locator, { kind: "delete", schema: "actor", filters: { id: actor.id } });
-    return { id: actor.id };
+    await deleteActorTrees(access, locator, snapshot, actors.map((actor) => actor.id));
+    await access.runCommand(locator, {
+      kind: "update",
+      schema: "actor_type",
+      filters: { default_scope: scope.id },
+      input: { default_scope: null },
+    });
+    await access.runCommand(locator, { kind: "delete", schema: "scope", filters: { id: scope.id } });
+    return { id: scope.id };
   },
 };
 
@@ -313,18 +391,44 @@ export const ACTOR_ACTIONS = [
   createActorAction,
   updateActorAction,
   deleteActorAction,
+  deleteActorTypeAction,
+  deleteScopeAction,
   createActorTypeAction,
   createScopeAction,
 ] as const;
 
-async function count(
+/**
+ * Refuses the deletion of an actor that child actors, flows, held items or transformations reference.
+ *
+ * @throws An error that counts each kind of reference.
+ */
+function assertUnreferenced(snapshot: Snapshot, actor: Instance): void {
+  const references = [
+    [snapshot.actors.filter((other) => other.parent_actor === actor.id).length, "child actor"],
+    [snapshot.flows.filter((flow) => flow.source === actor.id || flow.destination === actor.id).length, "flow"],
+    [snapshot.held.filter((record) => record.actor === actor.id).length, "held item"],
+    [snapshot.transformations.filter((transformation) => transformation.actor === actor.id).length, "transformation"],
+  ]
+    .filter(([n]) => (n as number) > 0)
+    .map(([n, what]) => `${n} ${what}(s)`);
+  if (references.length > 0) {
+    throw new Error(
+      `parameter "actor": "${labelOf(actor)}" is still referenced by ${references.join(", ")}; use cascade: true to delete them`,
+    );
+  }
+}
+
+/** Deletes actors with their descendants and everything that depends on them. */
+async function deleteActorTrees(
   access: MclAccess,
   locator: string,
-  schema: string,
-  filters: Record<string, unknown>,
-): Promise<number> {
-  const { after } = await access.runCommand(locator, { kind: "query", schema, filters });
-  return after.length;
+  snapshot: Snapshot,
+  actorIds: readonly string[],
+): Promise<void> {
+  const set = newDeletionSet();
+  addActorTrees(snapshot, set, actorIds);
+  closeDeletionSet(snapshot, set);
+  await executeDeletion(access, locator, snapshot, set);
 }
 
 /**
