@@ -55,10 +55,6 @@ const plugin: PluginDefinition = {
       schemaOwner: "scflow",
     } as never);
 
-    ctx.registerHandler("scflow/new", () => {
-      ctx.emit("documents/document.new", { typeId: DOC_TYPE });
-    });
-
     // Domain guidelines for the optional AI model assistant (loaded before or after us).
     // An event, not useApi: scflow must not depend on the assistant.
     const addGuidelines = () => {
