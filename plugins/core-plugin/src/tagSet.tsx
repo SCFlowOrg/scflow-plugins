@@ -11,7 +11,12 @@ import { addTags, removeTag, suggestTags, tagList } from "./tagValue";
 export interface TagSetConfig {
   /** Schema/property pairs whose values feed the suggestions. */
   sources?: { schema: string; key: string }[];
+  /** One tag stored as a plain string (e.g. the key of a tag style); "" = none. */
+  single?: boolean;
 }
+
+/** Tags of a value in either mode: a string (single) or a string array. */
+const tagsOf = (value: unknown): string[] => (typeof value === "string" ? (value ? [value] : []) : tagList(value));
 
 type Runtime = ReturnType<typeof createCoreRuntime>;
 
@@ -51,7 +56,7 @@ export function registerTagSetType(ctx: PluginContext, runtime: Runtime, activeD
 
   const Display = ({ value }: ValueDisplayProps<string[], TagSetConfig>) => (
     <span>
-      {tagList(value).map((t) => (
+      {tagsOf(value).map((t) => (
         <span key={t} style={chip}>#{t}</span>
       ))}
     </span>
@@ -62,17 +67,20 @@ export function registerTagSetType(ctx: PluginContext, runtime: Runtime, activeD
     const [draft, setDraft] = useState("");
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
-    const tags = tagList(value);
+    const single = !!config?.single;
+    const tags = tagsOf(value);
     const suggestions = open ? suggestTags(known, tags, draft) : [];
-    const commit = (next: string[]) => {
+    const commit = (list: string[]) => {
+      // Single mode keeps the last entered tag, stored as a string.
+      const next = (single ? (list[list.length - 1] ?? "") : list) as string[];
       onChange(next);
       onCommit?.(next);
     };
     const add = (raw: string) => {
-      const next = addTags(tags, raw);
+      const next = addTags(single ? [] : tags, raw);
       setDraft("");
       setActive(0);
-      if (next.length !== tags.length) commit(next);
+      if (single ? next.length > 0 && next[next.length - 1] !== tags[0] : next.length !== tags.length) commit(next);
     };
     return (
       <div style={{ position: "relative" }}>
@@ -152,7 +160,7 @@ export function registerTagSetType(ctx: PluginContext, runtime: Runtime, activeD
     id: "tag_set",
     name: "Tags",
     defaultValue: [],
-    format: (value) => tagList(value).join(", "),
+    format: (value) => tagsOf(value).join(", "),
     parse: (raw) => addTags([], String(raw)),
     Display,
     Editor,
