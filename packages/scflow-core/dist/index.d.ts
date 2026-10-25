@@ -3,7 +3,7 @@ export type { CreateActorInput } from "./actors.js";
 export { createFlowsBetween, getCommonFlowDomains } from "./flows.js";
 export type { CreateFlowsBetweenInput } from "./flows.js";
 export { ACTIONS } from "./actions/index.js";
-export type { ActorSummary, ActorTypeSummary, AssignItemToFlowParams, CarriedItemSummary, ConnectActorsParams, ConnectTransformationLineParams, CreateActorParams, CreateActorTypeParams, CreateItemParams, CreateItemTypeParams, CreateScopeParams, CreateTransformationParams, CreateTransformationTypeParams, DefineProcessParams, DefinedProcess, DeleteActorParams, DeleteFlowParams, FlowSummary, HeldItemSummary, HoldItemParams, ItemSummary, ItemTypeSummary, ReleaseHeldItemParams, ScflowAction, ScopeSummary, TransformationLineSummary, TransformationSummary, TransformationTypeSummary, UpdateActorParams, } from "./actions/index.js";
+export type { ActorSummary, ActorTypeSummary, AddNoteParams, AssignItemToFlowParams, CarriedItemSummary, ConnectActorsParams, ConnectTransformationLineParams, CreateActorParams, CreateActorTypeParams, CreateItemParams, CreateItemTypeParams, CreateScopeParams, CreateTransformationParams, CreateTransformationTypeParams, DefineProcessParams, DefinedProcess, DeleteActorParams, DeleteFlowParams, FindNotesParams, FlowSummary, HeldItemSummary, HoldItemParams, ItemSummary, ItemTypeSummary, NoteSummary, ReleaseHeldItemParams, RemoveNoteParams, ScflowAction, ScopeSummary, TransformationLineSummary, TransformationSummary, TransformationTypeSummary, UpdateActorParams, UpdateNoteParams, } from "./actions/index.js";
 /**
  * The SCFLOW scalar types and schemas, compiled from `schemas.yaml`.
  * Structurally a `SchemaPackage` of core-plugin, without importing it.

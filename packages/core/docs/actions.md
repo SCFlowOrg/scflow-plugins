@@ -40,6 +40,9 @@ export const addTask: ModelActionDefinition<{ title: string }, string> = {
   chooses an action from it.
 - `parameters` is a JSON Schema (Draft-07) of type `object`, typed by
   `ModelActionParamsSchema`. The engine does not validate parameters against it.
+- `kind` is `"action"` (the default) for an action that changes the dataset, or
+  `"read"` for one that only queries or inspects it. A host runs an `"action"`
+  inside an undo transaction and a `"read"` outside any.
 - `execute(access, locator, params)` runs the action on the dataset designated
   by `locator`.
 
@@ -53,3 +56,5 @@ export const addTask: ModelActionDefinition<{ title: string }, string> = {
 - The action imports types from `@scfloworg/core`, never a value.
 - A failure is an exception; the host's transaction discards what the action had
   already written.
+- A `"read"` action writes nothing: the host opens no transaction for it, so a
+  command that changed the dataset would not be undoable and would not roll back.

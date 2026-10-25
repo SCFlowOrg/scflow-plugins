@@ -55,7 +55,8 @@ Create a scalar type before the schemas that name it.
   `<schema>_<n>` id, which stays valid.
 - A schema that is neither `is_root` nor `embedded` is owned: each instance has
   exactly one owner, through a relation marked `owner`. An instance left with no
-  owner is deleted.
+  owner is deleted. The relation may target a base schema: deleting an instance of
+  any schema extending the target deletes the instances that name it as their owner.
 
 ### UI access
 
@@ -147,7 +148,7 @@ single-valued.
 | `mandatory` | The relation cannot be null |
 | `owner` | The target owns this instance |
 | `extension` | The declaring schema extends the target, see [Extensions](#extensions); implies `mandatory` and `owner` |
-| `inverse_name` | Generates the inverse relation on the target schema |
+| `inverse_name` | Generates the inverse relation on the target schema and on every schema extending it |
 | `inverse_is_array` | The inverse relation holds several instances |
 | `on_delete` | What the deletion of the target does to this instance: `restrict`, `cascade` or `set_null`, see [Deleting the target](#deleting-the-target) |
 

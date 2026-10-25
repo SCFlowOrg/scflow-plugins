@@ -8,6 +8,7 @@ export { ACTIONS } from "./actions/index.js";
 export type {
   ActorSummary,
   ActorTypeSummary,
+  AddNoteParams,
   AssignItemToFlowParams,
   CarriedItemSummary,
   ConnectActorsParams,
@@ -23,18 +24,22 @@ export type {
   DefinedProcess,
   DeleteActorParams,
   DeleteFlowParams,
+  FindNotesParams,
   FlowSummary,
   HeldItemSummary,
   HoldItemParams,
   ItemSummary,
   ItemTypeSummary,
+  NoteSummary,
   ReleaseHeldItemParams,
+  RemoveNoteParams,
   ScflowAction,
   ScopeSummary,
   TransformationLineSummary,
   TransformationSummary,
   TransformationTypeSummary,
   UpdateActorParams,
+  UpdateNoteParams,
 } from "./actions/index.js";
 
 /**

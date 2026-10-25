@@ -161,6 +161,25 @@ export async function applyInverseRelations(impl, rest, schemas, schema, acc) {
         };
         await impl.putInstance(rest, "schema", target.name, updatedTarget, SCHEMA_ROLES);
         schemas.set(target.name, updatedTarget);
+        // Schema Processing flattened `extends` when each extending schema was ingested, so a schema
+        // of the same command that extends the target was flattened before the inverse existed: it
+        // receives the generated property too, as one created after the inverse would.
+        for (const extender of withExtendingSchemas(schemas, updatedTarget).slice(1)) {
+            const present = extender.properties.find((p) => p.name === inverseName);
+            if (present) {
+                if (present.constraints.__generated !== true) {
+                    throw modelError("inverse_name_conflict", `"${inverseName}" already exists on "${extender.name}" and is not a generated inverse relation`);
+                }
+                continue;
+            }
+            const updatedExtender = { ...extender, properties: [...extender.properties, virtualProp] };
+            await impl.putInstance(rest, "schema", extender.name, updatedExtender, SCHEMA_ROLES);
+            schemas.set(extender.name, updatedExtender);
+            if (acc) {
+                acc.updatedBefore.push(clone(extender));
+                acc.updatedAfter.push(clone(updatedExtender));
+            }
+        }
         if (acc && before) {
             acc.updatedBefore.push(before);
             acc.updatedAfter.push(clone(updatedTarget));

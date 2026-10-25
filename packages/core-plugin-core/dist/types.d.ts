@@ -40,6 +40,7 @@ export interface CorePluginApi {
     /**
      * Run a registered action on an open document. Inside an open document
      * transaction the action joins it; otherwise it runs in a transaction of its own.
+     * An action declared `kind: "read"` runs outside any transaction.
      * Throws `unknown_action` or `document_not_open`.
      */
     runModelAction<TResult = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<TResult>;

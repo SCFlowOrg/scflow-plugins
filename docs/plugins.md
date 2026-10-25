@@ -463,6 +463,21 @@ Config: `{ allowEmpty?: boolean, defaultLabel?: string, kinds?: ["icon" | "silho
 Money and quantity are intentionally left to plugins, since they need real
 currency / unit data.
 
+`color` opens a swatch picker (curated "status" and "category" tone groups, a
+hex field and the native picker). The value is always stored as a plain
+`#rrggbb` string. A plugin may rename or replace the groups per field with
+`config: { groups?: ColorSwatchGroup[] }` (`{ id, title, swatches: [{ value,
+name }] }`; `title` and `name` are i18n keys), e.g. a supply-chain plugin can
+show "Risk" / "Flow domain" instead of the defaults:
+
+```json
+{ "key": "color", "type": "color", "label": "scflow.color",
+  "config": { "groups": [
+    { "id": "risk", "title": "scflow.colors.risk",
+      "swatches": [{ "value": "#dc2626", "name": "scflow.colors.high" }] }
+  ] } }
+```
+
 ```tsx
 ctx.registerValueType<Priority, void>({
   id: "priority",                     // becomes "myplugin:priority"
@@ -679,8 +694,71 @@ const { Graph } = ctx.ui;
   optional CSS `color` applies to the line and both arrowheads. With no
   routing the existing Bézier rendering remains the default. `taxiTurn` is a
   proportion from `0` to `1`, defaulting to `0.5`.
+- Nodes accept an optional `subtitle`, drawn on a second line under `label`.
+  Edges accept `lineStyle`: `solid` (default), `dashed` or `dotted`.
+- Shared icons include business objects (`ship`, `plane`, `train`, `truck`,
+  `warehouse`, `factory`, `cpu`, `package`, `container`, `globe`, `store`,
+  `shoppingCart`, `handshake`, `banknote`…); silhouettes add `ship`,
+  `airplane`, `train`, `chip`, `package`, `shopping-cart`, `globe`,
+  `container`, `handshake`, `money`, `document` and `flask`.
+- Annotations (`GraphAnnotation`) are free texts drawn over the graph:
+  `{ id, text, target?, offset, style?, color?, width? }`. `text` supports
+  `**bold**`, `*italic*`, line breaks and emoji. `target` is `{ type: "canvas" }`
+  (default) or `{ type: "node" | "edge" | "lane", id }`; the text sits at
+  `offset` from the anchor (node centre, edge middle, lane top-left corner) and
+  follows it when that element moves. An annotation whose target is missing is
+  hidden. Dragging one emits `annotationMoveEvent` with
+  `{ annotationId, offset }`; the target never changes from the UI, only
+  plugin handlers re-attach an annotation. Declare them with `annotations`
+  (a value source) on `panel.graph` / graph views.
 - Lanes are HTML overlays (`id`, `title`, `x`, `y`, `width`, `height`) aligned
   with the graph viewport; they are visual containers, not graph parents.
+
+**Graph legend.** A graph view's `config` (or `panel.graph`) accepts an optional
+`legend`. Plugins define its meaning explicitly; the shell does not infer
+categories from nodes or edges. The legend stays fixed in a viewport corner,
+independent of zoom and pan. Users can hide/show it, choose any of the four
+corners and fold each section. These preferences belong to the individual tab's
+view state and are included in `ctx.views.capture()` / `restore()`.
+
+```json
+"legend": {
+  "title": "legend.title",
+  "position": "top-right",
+  "defaultVisible": true,
+  "sections": [
+    {
+      "id": "facilities", "title": "legend.facilities",
+      "items": [
+        { "id": "factory", "label": "legend.factory", "kind": "node",
+          "shape": "rectangle", "icon": { "name": "factory" }, "color": "#16a34a" }
+      ]
+    },
+    {
+      "id": "flows", "title": "legend.flows", "defaultCollapsed": false,
+      "items": [
+        { "id": "road", "label": "legend.road", "kind": "edge",
+          "lineStyle": "dashed", "color": "#2563eb", "bidirectional": true }
+      ]
+    }
+  ]
+}
+```
+
+Public contracts: `GraphLegendDefinition`, `GraphLegendSection`,
+`GraphLegendItem`, `GraphLegendPosition`, `GraphLegendState`, exported from
+`@app/kernel/plugin-api`. `position` is `top-left`, `top-right`, `bottom-left`
+or `bottom-right` (default `top-right`); `defaultVisible` defaults to true.
+Section `items` may also be `{ "ref": "legendItems" }` or another value selector,
+registered under `ctx.ui.define({ values: { legendItems: ... } })`; TypeScript
+declarations accept an array or `ValueSource<GraphLegendItem[]>`. Sources receive
+the view context, including document parameters. Titles are i18n keys. Static
+item labels/descriptions are qualified by the manifest; reactive item text must
+use qualified keys, or set `translate: false` on the section for literal text.
+An item's `kind` is `node` (default, shape/icon preview), `edge` (stroke and
+arrows), or `color` (swatch); `description` is optional. Legend entries are
+read-only, not graph elements, and never emit selection or mutation events.
+Notes includes a minimal task/precedence legend as a working example.
 - If `onNodeMove` is present, nodes can be dragged. If `onEdgeCreate` is
   present, the link button lets the user click a source node then a target node.
 - In `ui.json`, `panel.graph` accepts `nodes`, `edges`, optional `lanes`,

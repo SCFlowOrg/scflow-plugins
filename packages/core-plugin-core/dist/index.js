@@ -123,6 +123,11 @@ export function createCoreRuntime(options = {}) {
             throw new CoreAccessError("unknown_action", `Model action "${actionId}" is not registered`);
         }
         const locator = locatorOf(docId);
+        // A read action writes nothing: no transaction is begun, committed or rolled
+        // back, whether or not the document has one open, and an error is rethrown.
+        if (action.kind === "read") {
+            return (await action.execute(mcl, locator, params));
+        }
         // Inside an open transaction the caller owns commit and rollback, so the
         // action stays one step of the caller's undo unit.
         if (transactions.has(docId)) {

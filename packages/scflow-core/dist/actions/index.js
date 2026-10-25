@@ -1,6 +1,7 @@
 import { ACTOR_ACTIONS } from "./actors.js";
 import { FLOW_ACTIONS } from "./flows.js";
 import { ITEM_ACTIONS } from "./items.js";
+import { NOTE_ACTIONS } from "./notes.js";
 import { TRANSFORMATION_ACTIONS } from "./transformations.js";
 /**
  * The model actions of `scflow-core`, in catalog order (`docs/actions.md`).
@@ -13,5 +14,6 @@ export const ACTIONS = [
     ...FLOW_ACTIONS,
     ...ITEM_ACTIONS,
     ...TRANSFORMATION_ACTIONS,
+    ...NOTE_ACTIONS,
 ];
 //# sourceMappingURL=index.js.map

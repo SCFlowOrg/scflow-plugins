@@ -25,7 +25,7 @@ The model is stated in the `scflow_model` document of the `core` dataset.
   `create_actor`, `update_actor`, `delete_actor`, `create_actor_type`, `create_scope`,
   `connect_actors`, `delete_flow`, `create_item_type`, `create_item`, `hold_item`,
   `release_held_item`, `assign_item_to_flow`, `create_transformation_type`,
-  `create_transformation`, `connect_transformation_line` and `define_process`; the
+  `create_transformation`, `connect_transformation_line`, `define_process`, `add_note`, `update_note`, `remove_note` and `find_notes` (the last one is a `kind: "read"` action); the
   catalog, the parameters and the conventions (ID or name references, localized text) are in
   [`docs/actions.md`](docs/actions.md).
 

@@ -11,4 +11,5 @@ export declare const ACTIONS: readonly ScflowAction[];
 export type { ActorSummary, ActorTypeSummary, CreateActorParams, CreateActorTypeParams, CreateScopeParams, DeleteActorParams, ScopeSummary, UpdateActorParams, } from "./actors.js";
 export type { ConnectActorsParams, DeleteFlowParams, FlowSummary } from "./flows.js";
 export type { AssignItemToFlowParams, CarriedItemSummary, CreateItemParams, CreateItemTypeParams, HeldItemSummary, HoldItemParams, ItemSummary, ItemTypeSummary, ReleaseHeldItemParams, } from "./items.js";
+export type { AddNoteParams, FindNotesParams, NoteSummary, RemoveNoteParams, UpdateNoteParams, } from "./notes.js";
 export type { ConnectTransformationLineParams, CreateTransformationParams, CreateTransformationTypeParams, DefineProcessParams, DefinedProcess, TransformationLineSummary, TransformationSummary, TransformationTypeSummary, } from "./transformations.js";

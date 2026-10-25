@@ -20,6 +20,7 @@ The package exports them as `ACTIONS`, an array of `ModelActionDefinition` value
 - **Atomic Transactions**: An action either succeeds completely or rolls back without leaving partial mutations in the model dataset. The action opens no transaction itself: the host runs it inside one.
 - **Multilingual Support**: Text fields (`display_name`, `description`) accept either a plain string or a localized map `Record<string, string>`. An action receives no active language, so a plain string `s` is stored as `{ en: s }`.
 - **Parameter validation**: The engine does not validate `parameters` against their JSON Schema, so each action checks its own parameters and throws an error that names the faulty one.
+- **Read actions**: An action that only queries declares `kind: "read"`. The host runs it outside any undo transaction, so it writes nothing. The other actions are mutations (`kind: "action"`, the default).
 
 ---
 
@@ -174,3 +175,38 @@ High-level compound action: instantiates the transformation at the actor, ensure
   - `consumed_items` *(string[], optional)*: IDs or names of the items consumed.
   - `produced_items` *(string[], optional)*: IDs or names of the items produced.
 - **Returns**: `{ transformation, lines }`: the created transformation as in `scflow/create_transformation`, and its lines `[{ id, transformation, held_item, role }]`, consumed first.
+
+---
+
+### 2.5. Notes
+
+A note is a free-form annotation of any entity of the model, in one or more languages. Every entity (actor, flow, item, scope, type, item at actor, item on flow, transformation, transformation line) is annotable, and a note is deleted with the entity it annotates. A note and an entity are referenced by their id only.
+
+#### `scflow/add_note`
+Adds a note to an entity.
+- **Parameters**:
+  - `entity` *(string, required)*: Id of the annotated entity, whatever its schema.
+  - `content` *(string | Record<string, string>, required)*: Markdown text. A plain string is stored as `{ en: s }`.
+- **Behavior**: The entity is found by its id among all the entities; no match is an error. A note has no uniqueness rule: the same text can be added twice.
+- **Returns**: The created note `{ id, entity, content }`.
+
+#### `scflow/update_note`
+Changes the content of a note.
+- **Parameters**:
+  - `note` *(string, required)*: Id of the note.
+  - `content` *(string | Record<string, string>, required)*: Each given language replaces the entry of the same language; the other languages are kept.
+- **Behavior**: The note stays on its entity.
+- **Returns**: The updated note `{ id, entity, content }`.
+
+#### `scflow/remove_note`
+Deletes a note.
+- **Parameters**:
+  - `note` *(string, required)*: Id of the note.
+- **Returns**: The id of the deleted note `{ id }`.
+
+#### `scflow/find_notes` *(`kind: "read"`)*
+Lists the notes of an entity.
+- **Parameters**:
+  - `entity` *(string, required)*: Id of the entity, whatever its schema.
+- **Behavior**: It writes nothing and runs outside any undo transaction. An entity without a note gives an empty list; an unknown id is an error.
+- **Returns**: The notes `[{ id, entity, content }]`.

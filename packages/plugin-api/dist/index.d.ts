@@ -682,6 +682,38 @@ export interface ActionRegistry {
 	/** Called whenever an action is added or removed. */
 	subscribe(listener: () => void): () => void;
 }
+export type GraphLegendPosition = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+/** Plugin-owned symbols; the shell never infers a legend from graph data. */
+export interface GraphLegendItem {
+	id: string;
+	label: string;
+	description?: string;
+	kind?: "node" | "edge" | "color";
+	shape?: GraphNodeShape;
+	icon?: GraphNodeIcon;
+	color?: string;
+	lineStyle?: GraphEdgeLineStyle;
+	bidirectional?: boolean;
+}
+export interface GraphLegendSection {
+	id: string;
+	title: string;
+	items: GraphLegendItem[] | ValueSource<GraphLegendItem[]>;
+	defaultCollapsed?: boolean;
+	/** False displays item labels and descriptions literally. */
+	translate?: boolean;
+}
+export interface GraphLegendDefinition {
+	title?: string;
+	sections: GraphLegendSection[];
+	position?: GraphLegendPosition;
+	defaultVisible?: boolean;
+}
+export interface GraphLegendState {
+	visible: boolean;
+	position: GraphLegendPosition;
+	collapsed: Record<string, boolean>;
+}
 export interface GraphPosition {
 	x: number;
 	y: number;
@@ -701,9 +733,13 @@ export type GraphNodeIcon = {
 };
 export type GraphNodeLabelPosition = "inside" | "above" | "below";
 export type GraphEdgeRouting = "straight" | "taxi";
+/** Stroke pattern of an edge line. */
+export type GraphEdgeLineStyle = "solid" | "dashed" | "dotted";
 export interface GraphNode {
 	id: string;
 	label: string;
+	/** Secondary line shown under the label (location, role…). */
+	subtitle?: string | undefined;
 	/** Optional CSS colour applied to the node body. */
 	color?: string | undefined;
 	/** Standard shape rendered by the shell. */
@@ -735,9 +771,40 @@ export interface GraphEdge {
 	color?: string | undefined;
 	kind?: string | undefined;
 	routing?: GraphEdgeRouting | undefined;
+	/** Stroke pattern (default solid). */
+	lineStyle?: GraphEdgeLineStyle | undefined;
 	bidirectional?: boolean | undefined;
 	/** Relative position of a taxi edge's middle segment, from 0 to 1. */
 	taxiTurn?: number | undefined;
+	payload?: Record<string, unknown> | undefined;
+}
+/**
+ * What an annotation is attached to. The graph never changes it: only plugin
+ * handlers do. `lane` anchors at the lane's top-left corner, `node` at the
+ * node centre, `edge` at the rendered middle of the edge, `canvas` at 0,0.
+ */
+export type GraphAnnotationTarget = {
+	type: "canvas";
+} | {
+	type: "lane" | "node" | "edge";
+	id: string;
+};
+/**
+ * Free text shown on the graph. `text` accepts `**bold**`, `*italic*`,
+ * line breaks and any Unicode emoji. Its position is `offset` relative to the
+ * anchor of `target`, so it follows the element it is attached to.
+ */
+export interface GraphAnnotation {
+	id: string;
+	text: string;
+	target?: GraphAnnotationTarget | undefined;
+	offset: GraphPosition;
+	/** `callout` (default): tinted card; `plain`: text only. */
+	style?: "plain" | "callout" | undefined;
+	/** Optional CSS colour of the card (callout) or of the text (plain). */
+	color?: string | undefined;
+	/** Maximum width in graph units (default 220). */
+	width?: number | undefined;
 	payload?: Record<string, unknown> | undefined;
 }
 export interface GraphLane {
@@ -799,6 +866,9 @@ export interface GraphLaneGroupLayout {
 	nodePositions?: GraphNodePlacement[] | undefined;
 }
 export interface GraphProps {
+	legend?: GraphLegendDefinition | undefined;
+	/** Shell context for per-tab legend preferences and dynamic items. */
+	legendContext?: PlacementContext | undefined;
 	nodes: GraphNode[];
 	edges: GraphEdge[];
 	lanes?: GraphLane[] | undefined;
@@ -867,6 +937,10 @@ export interface GraphProps {
 		source: string;
 		target: string;
 	}) => void) | undefined;
+	/** Annotations drawn over the graph, attached to a node, edge, lane or nothing. */
+	annotations?: GraphAnnotation[] | undefined;
+	/** An annotation was dragged: its new offset (its target never changes). */
+	onAnnotationMove?: ((annotationId: string, offset: GraphPosition) => void) | undefined;
 	/** Side of the hover link handle, read when it appears (default right). */
 	linkHandleSide?: (() => "left" | "right" | undefined) | undefined;
 	onEdgeRouteChange?: ((edgeId: string, route: {
@@ -904,6 +978,7 @@ export interface GraphProps {
 	}, done: () => void) => void) | undefined;
 }
 export interface GraphDefinition {
+	legend?: GraphLegendDefinition | undefined;
 	nodes: ValueSource<GraphNode[]>;
 	edges: ValueSource<GraphEdge[]>;
 	lanes?: ValueSource<GraphLane[]> | undefined;
@@ -939,6 +1014,9 @@ export interface GraphDefinition {
 	removeEvent?: string | undefined;
 	/** Drag & drop / copy-paste of nodes (Alt+drag a node to take it out). */
 	transfer?: TransferConfig | undefined;
+	annotations?: ValueSource<GraphAnnotation[]> | undefined;
+	/** Emitted with `{ annotationId, offset }` after an annotation is dragged. */
+	annotationMoveEvent?: string | undefined;
 }
 export interface GraphDeclarativeProps extends GraphDefinition {
 	context?: PlacementContext | undefined;
@@ -1848,6 +1926,30 @@ export interface AiApi {
 	exportScript(panelId: string): string;
 	/** Load questions into a new session without executing them; use script next/all events to run. */
 	replayScript(panelId: string, markdown: string): void;
+}
+/**
+ * Curated colour swatches offered by the built-in colour editor. Colours stay
+ * plain `#rrggbb` strings everywhere; this module only proposes a consistent,
+ * diagram-friendly set (status tones, then category tones).
+ */
+export interface ColorSwatch {
+	readonly value: string;
+	/** i18n key of the swatch name. */
+	readonly name: string;
+}
+/**
+ * A titled group of swatches. Plugins may declare their own groups through the
+ * color field config (`ColorFieldConfig.groups`) to rename or replace the
+ * built-in "status" / "category" sets; `title` is an i18n key.
+ */
+export interface ColorSwatchGroup {
+	readonly id: string;
+	readonly title: string;
+	readonly swatches: readonly ColorSwatch[];
+}
+/** Config of a `color` form field: overrides the swatch groups of the picker. */
+export interface ColorFieldConfig {
+	readonly groups?: readonly ColorSwatchGroup[] | undefined;
 }
 /**
  * Typed registry of plugin APIs: `ctx.useApi(id)` returns `PluginApis[id]`.

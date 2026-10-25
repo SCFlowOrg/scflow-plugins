@@ -10,6 +10,8 @@ describe("SCFLOW schemas", () => {
   it("exports the scalar types and the schemas of the model", () => {
     expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual(["flow_domain", "transformation_role", "tag"]);
     expect(SCHEMAS.schemas.map((s) => s.name)).toEqual([
+      "annotable",
+      "note",
       "actor_type",
       "item_type",
       "actor",
@@ -27,7 +29,7 @@ describe("SCFLOW schemas", () => {
   it("keys no schema by name and gives none a name property", () => {
     for (const schema of SCHEMAS.schemas) {
       expect(schema.shared_by_name).toBeUndefined();
-      expect(schema.properties.map((p) => p.name)).not.toContain("name");
+      expect((schema.properties ?? []).map((p) => p.name)).not.toContain("name");
     }
   });
 
@@ -584,6 +586,103 @@ describe("SCFLOW schemas", () => {
       filters: { id: assembly },
     });
     expect(assemblyType.after[0].transformations).toEqual([created.after[0].id]);
+  });
+
+  const ANNOTATED = [
+    "actor_type",
+    "item_type",
+    "actor",
+    "flow",
+    "item",
+    "item_at_actor",
+    "item_on_flow",
+    "transformation_type",
+    "transformation",
+    "transformation_line",
+    "scope",
+  ];
+
+  it("makes every SCFLOW schema extend annotable, which owns the notes", () => {
+    const annotable = SCHEMAS.schemas.find((s) => s.name === "annotable") as Record<string, unknown>;
+    expect(annotable.extends).toBeUndefined();
+    expect(annotable.properties ?? []).toEqual([]);
+    for (const name of ANNOTATED) {
+      expect(SCHEMAS.schemas.find((s) => s.name === name)).toMatchObject({ extends: "annotable" });
+    }
+    expect(SCHEMAS.schemas.find((s) => s.name === "note")).toMatchObject({
+      properties: [
+        { name: "annotated", type: "annotable", owner: true, inverse_name: "notes", inverse_is_array: true },
+        { name: "content", type: "localized_markdown", min_length: 1 },
+      ],
+    });
+  });
+
+  it("lists the notes of an actor and of a scope, whatever their schema", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    const actor = (
+      await mcl.runCommand(locator, { kind: "create", schema: "actor", input: { display_name: { en: "Plant" }, type } })
+    ).after[0].id;
+    const scope = (
+      await mcl.runCommand(locator, { kind: "create", schema: "scope", input: { display_name: { en: "Make" } } })
+    ).after[0].id;
+    // an inverse with no referrer reads as absent or empty
+    expect(
+      (await mcl.runCommand(locator, { kind: "query", schema: "actor", filters: { id: actor } })).after[0].notes ?? [],
+    ).toEqual([]);
+
+    const onActor = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "note",
+      input: { annotated: actor, content: { en: "Closed in August", fr: "Fermé en août" } },
+    });
+    const onScope = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "note",
+      input: { annotated: scope, content: { en: "Lane of the plants" } },
+    });
+    expect(onActor.after[0]).toMatchObject({ annotated: actor, content: { en: "Closed in August", fr: "Fermé en août" } });
+    expect((await mcl.runCommand(locator, { kind: "query", schema: "actor", filters: { id: actor } })).after[0].notes).toEqual(
+      [onActor.after[0].id],
+    );
+    expect((await mcl.runCommand(locator, { kind: "query", schema: "scope", filters: { id: scope } })).after[0].notes).toEqual(
+      [onScope.after[0].id],
+    );
+  });
+
+  it("refuses a note without any content language", async () => {
+    const { mcl, locator } = await setup();
+    const scope = (
+      await mcl.runCommand(locator, { kind: "create", schema: "scope", input: { display_name: { en: "Make" } } })
+    ).after[0].id;
+    await expect(
+      mcl.runCommand(locator, { kind: "create", schema: "note", input: { annotated: scope, content: {} } }),
+    ).rejects.toThrow();
+  });
+
+  it("deletes the notes of an entity and of everything it owns with the entity", async () => {
+    const { mcl, locator } = await setup();
+    const create = async (schema: string, input: Record<string, unknown>): Promise<string> =>
+      (await mcl.runCommand(locator, { kind: "create", schema, input })).after[0].id as string;
+    const actorType = await create("actor_type", { display_name: { en: "Site" }, domains: ["physical"] });
+    const itemType = await create("item_type", { display_name: { en: "Pallet" }, domain: "physical" });
+    const transformationType = await create("transformation_type", { display_name: { en: "Assembly" } });
+    const actor = await create("actor", { display_name: { en: "Plant" }, type: actorType });
+    const item = await create("item", { display_name: { en: "Pallet" }, type: itemType });
+    const held = await create("item_at_actor", { actor, item });
+    const transformation = await create("transformation", { display_name: { en: "Build" }, actor, type: transformationType });
+    const line = await create("transformation_line", { transformation, held_item: held, role: "consumed" });
+    const addNote = (annotated: string) => create("note", { annotated, content: { en: "n" } });
+    const kept = await addNote(item);
+    await addNote(actor);
+    await addNote(held);
+    await addNote(transformation);
+    await addNote(line);
+
+    await mcl.runCommand(locator, { kind: "delete", schema: "actor", filters: { id: actor } });
+
+    const left = await mcl.runCommand(locator, { kind: "query", schema: "note" });
+    expect(left.after.map((n: { id: string }) => n.id)).toEqual([kept]);
   });
 
   it("does not reject a duplicate tag: the UI handles duplicates", async () => {

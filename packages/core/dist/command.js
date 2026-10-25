@@ -764,7 +764,7 @@ async function planRemoval(impl, rest, resolvers, roots) {
         }
         for (const [, targetSchema] of resolvers.schemas) {
             for (const ownerProp of ownerProperties(targetSchema)) {
-                if (ownerProp.type !== schema.name || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
+                if (!isSchemaOrDescendant(schema, ownerProp.type, resolvers) || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
                     continue;
                 const candidates = await impl.listInstances(rest, targetSchema.name, derivePropertyRoles(targetSchema));
                 for (const candidate of candidates) {
@@ -863,7 +863,7 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
     for (const [, targetSchema] of resolvers.schemas) {
         for (const ownerProp of ownerProperties(targetSchema)) {
             // an extension relation is not scanned: the extension instance is deleted with its key below, and is no cascade-deleted instance to report
-            if (ownerProp.type !== schema.name || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
+            if (!isSchemaOrDescendant(schema, ownerProp.type, resolvers) || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
                 continue;
             const candidates = await impl.listInstances(rest, targetSchema.name, derivePropertyRoles(targetSchema));
             for (const candidate of candidates) {

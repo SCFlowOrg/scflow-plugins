@@ -105,6 +105,10 @@ const id = await runtime.runModelAction<string>(docId, "tasks/add_task", { title
   labelled with its `title`: a failure rolls back every command it ran, and
   success commits and notifies the `onChange` listeners. No delta is returned,
   so run the action from a handler to make it undoable.
+- An action declared `kind: "read"` runs outside any transaction, whether or not
+  the document has one open: `runModelAction` neither begins, commits nor rolls
+  back, notifies no `onChange` listener and returns the result of `execute`. An
+  error is rethrown with the document history untouched. The action only reads.
 
 ## Tests
 

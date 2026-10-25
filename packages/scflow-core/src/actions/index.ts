@@ -2,6 +2,7 @@ import type { ModelActionDefinition } from "@scfloworg/core";
 import { ACTOR_ACTIONS } from "./actors.js";
 import { FLOW_ACTIONS } from "./flows.js";
 import { ITEM_ACTIONS } from "./items.js";
+import { NOTE_ACTIONS } from "./notes.js";
 import { TRANSFORMATION_ACTIONS } from "./transformations.js";
 
 /** Any model action of the package, whatever its parameters and its result. */
@@ -18,6 +19,7 @@ export const ACTIONS: readonly ScflowAction[] = [
   ...FLOW_ACTIONS,
   ...ITEM_ACTIONS,
   ...TRANSFORMATION_ACTIONS,
+  ...NOTE_ACTIONS,
 ];
 
 export type {
@@ -42,6 +44,13 @@ export type {
   ItemTypeSummary,
   ReleaseHeldItemParams,
 } from "./items.js";
+export type {
+  AddNoteParams,
+  FindNotesParams,
+  NoteSummary,
+  RemoveNoteParams,
+  UpdateNoteParams,
+} from "./notes.js";
 export type {
   ConnectTransformationLineParams,
   CreateTransformationParams,

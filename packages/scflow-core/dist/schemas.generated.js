@@ -25,8 +25,32 @@ export const SCALAR_TYPES = [
 ];
 export const SCHEMA_LIST = [
     {
+        "name": "annotable",
+        "description": "The base schema of every entity that carries notes",
+        "is_root": true
+    },
+    {
+        "name": "note",
+        "description": "A free-form annotation of one entity, written in one or more languages",
+        "properties": [
+            {
+                "name": "annotated",
+                "type": "annotable",
+                "owner": true,
+                "inverse_name": "notes",
+                "inverse_is_array": true
+            },
+            {
+                "name": "content",
+                "type": "localized_markdown",
+                "min_length": 1
+            }
+        ]
+    },
+    {
         "name": "actor_type",
         "description": "A type of actor, with the flow domains it belongs to",
+        "extends": "annotable",
         "is_root": true,
         "has_description": true,
         "properties": [
@@ -54,6 +78,7 @@ export const SCHEMA_LIST = [
     {
         "name": "item_type",
         "description": "A type of item, with the one flow domain it belongs to",
+        "extends": "annotable",
         "is_root": true,
         "has_description": true,
         "properties": [
@@ -75,6 +100,7 @@ export const SCHEMA_LIST = [
     {
         "name": "actor",
         "description": "A place in the network where items are held, consumed, produced or queued",
+        "extends": "annotable",
         "is_root": true,
         "properties": [
             {
@@ -116,6 +142,7 @@ export const SCHEMA_LIST = [
     {
         "name": "flow",
         "description": "A connection moving items from a source actor to a destination actor",
+        "extends": "annotable",
         "is_root": true,
         "properties": [
             {
@@ -152,6 +179,7 @@ export const SCHEMA_LIST = [
     {
         "name": "item",
         "description": "A family of things the network moves and holds",
+        "extends": "annotable",
         "is_root": true,
         "properties": [
             {
@@ -181,6 +209,7 @@ export const SCHEMA_LIST = [
     {
         "name": "item_at_actor",
         "description": "An item held at an actor",
+        "extends": "annotable",
         "properties": [
             {
                 "name": "actor",
@@ -202,6 +231,7 @@ export const SCHEMA_LIST = [
     {
         "name": "item_on_flow",
         "description": "An item carried by a flow",
+        "extends": "annotable",
         "properties": [
             {
                 "name": "flow",
@@ -223,6 +253,7 @@ export const SCHEMA_LIST = [
     {
         "name": "transformation_type",
         "description": "A type of transformation",
+        "extends": "annotable",
         "is_root": true,
         "has_description": true,
         "properties": [
@@ -240,6 +271,7 @@ export const SCHEMA_LIST = [
     {
         "name": "transformation",
         "description": "A transformation of consumed items into produced items at an actor",
+        "extends": "annotable",
         "properties": [
             {
                 "name": "display_name",
@@ -270,6 +302,7 @@ export const SCHEMA_LIST = [
     {
         "name": "transformation_line",
         "description": "One item consumed or produced by a transformation",
+        "extends": "annotable",
         "properties": [
             {
                 "name": "transformation",
@@ -294,6 +327,7 @@ export const SCHEMA_LIST = [
     {
         "name": "scope",
         "description": "A flat grouping of actors, a swim lane of the graph",
+        "extends": "annotable",
         "is_root": true,
         "properties": [
             {

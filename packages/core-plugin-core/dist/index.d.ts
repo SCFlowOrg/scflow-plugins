@@ -36,6 +36,8 @@ export interface CoreRuntime {
      * Run a registered action on an open document. Inside an open document
      * transaction (a handler of the shell), the action joins it and the caller
      * commits or rolls back; otherwise the action runs in a transaction of its own.
+     * An action declared `kind: "read"` runs outside any transaction, never
+     * commits or rolls back and notifies no `onChange` listener.
      */
     runModelAction<TResult = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<TResult>;
     createDocument(docId: string): Promise<string>;

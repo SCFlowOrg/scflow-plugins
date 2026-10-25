@@ -34,6 +34,13 @@ export interface ModelActionDefinition<TParams = Record<string, unknown>, TResul
     /** Formal schema of the accepted parameters. */
     readonly parameters: ModelActionParamsSchema;
     /**
+     * Kind of the action:
+     * - `"read"`: a query or an inspection that writes nothing; a host runs it
+     *   without opening an undo transaction.
+     * - `"action"` (default): a mutation; a host runs it inside an undo transaction.
+     */
+    readonly kind?: "read" | "action";
+    /**
      * Business logic of the action.
      * Runs the required MCL commands on the dataset designated by `locator`.
      */
