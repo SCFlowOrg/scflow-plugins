@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, createEdge, ensureGraph, placeActors, projectEdges, projectLegend, projectNodes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, createTagStyleFromPalette, projectTagStylePalette, createEdge, ensureGraph, placeActors, projectEdges, projectLegend, projectNodes } from "scflow-graph-core";
 
 const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] };
 const run = async (mcl: any, locator: string, cmd: unknown) => (await mcl.runCommand(locator, cmd as never)).after as any[];
@@ -47,4 +47,15 @@ test("legend has one section per type with tag-styled nodes, and a flows section
   expect([edges[0]!.color, edges[0]!.lineStyle]).toEqual(["#0000ff", "dashed"]);
   legend = await projectLegend(s.mcl, s.locator, nodes, edges, "en", "Flows");
   expect(legend.map((x) => x.title)).toEqual(["Customer", "Flows"]);
+});
+
+test("palette + creates tag styles with unique placeholder tags, listed in the palette", async () => {
+  const s = await setup();
+  const first = await createTagStyleFromPalette(s.mcl, s.locator, "tag_edge_style", "en");
+  const second = await createTagStyleFromPalette(s.mcl, s.locator, "tag_edge_style", "en");
+  const tiles = await projectTagStylePalette(s.mcl, s.locator, "tag_edge_style", "en");
+  expect(tiles.find((t) => t.id === first)!.label).toBe("new-tag");
+  expect(tiles.find((t) => t.id === second)!.label).toBe("new-tag-2");
+  const nodeTiles = await projectTagStylePalette(s.mcl, s.locator, "tag_node_style", "en");
+  expect(nodeTiles.map((t) => t.label)).toEqual(["Domestic customers", "VIP"]);
 });
