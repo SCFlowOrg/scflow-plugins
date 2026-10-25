@@ -39,6 +39,23 @@ scalar_types:
     extends: string
     enum: [solid, dashed, dotted]
 
+  # Tag style variants: "" means "keep the type look" (sparse override).
+  - name: tag_icon_variant
+    extends: string
+    enum: ["", outline, silhouette]
+
+  - name: tag_node_shape
+    extends: string
+    enum: ["", none, round-rectangle, rectangle, ellipse, diamond, hexagon]
+
+  - name: tag_label_position
+    extends: string
+    enum: ["", inside, above, below]
+
+  - name: tag_edge_line_style
+    extends: string
+    enum: ["", solid, dashed, dotted]
+
 schemas:
   - name: flow_graph
     description: A graph view of the flow network, e.g. physical or information flows
@@ -303,11 +320,14 @@ schemas:
       - name: icon
         type: string
       - name: icon_variant
-        type: graph_icon_variant
+        type: tag_icon_variant
+        default_value: ""
       - name: shape
-        type: graph_node_shape
+        type: tag_node_shape
+        default_value: ""
       - name: label_position
-        type: graph_label_position
+        type: tag_label_position
+        default_value: ""
 
   # Look override of flow edges carrying a tag; wins over per-graph edge looks.
   - name: tag_edge_style
@@ -323,4 +343,5 @@ schemas:
       - name: color
         type: string
       - name: line_style
-        type: graph_edge_line_style
+        type: tag_edge_line_style
+        default_value: ""
