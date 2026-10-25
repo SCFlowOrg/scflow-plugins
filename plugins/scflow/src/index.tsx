@@ -10,9 +10,12 @@ import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
 import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
 import { withGraphFollowUp } from "./actions";
 import { registerGraph } from "./graph";
+import { registerNotes } from "./notes";
+import { setReact } from "../../_runtime/react";
 
 const DOC_TYPE = "scflow-model";
 let disposeGraph: (() => void) | undefined;
+let disposeNotes: (() => void) | undefined;
 
 const AI_GUIDELINES = [
   "Prefer the scflow_* action tools (create_actor, connect_actors, define_process, ...) over apply_script: they resolve references by name, fill defaults and keep the model consistent. Use apply_script only for what no action covers.",
@@ -32,6 +35,7 @@ const plugin: PluginDefinition = {
   dependsOn: ["core-plugin", "documents"],
 
   async setup(ctx: PluginContext) {
+    setReact(ctx.react);
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
 
@@ -42,6 +46,7 @@ const plugin: PluginDefinition = {
     disposeGraph = registerGraph(ctx, core);
     core.registerModelActions(withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default")));
     await ctx.ui.load("ui.json");
+    disposeNotes = registerNotes(ctx, core);
 
     core.registerDocumentType({
       id: DOC_TYPE,
@@ -76,6 +81,8 @@ const plugin: PluginDefinition = {
   dispose() {
     disposeGraph?.();
     disposeGraph = undefined;
+    disposeNotes?.();
+    disposeNotes = undefined;
   },
 };
 
