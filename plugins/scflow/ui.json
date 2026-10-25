@@ -54,6 +54,8 @@
       "item.propertiesEmpty": "Select a row in the item table.",
       "actor_type.domains": "Domains",
       "graph.view": "Graph",
+      "scflow.legend.title": "Legend",
+      "scflow.legend.flows": "Flows",
       "graph.empty": "Drag actors from the actor table to place them here.",
       "graph.default": "Graph",
       "notes.title": "Notes",
@@ -209,6 +211,8 @@
       "item.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "actor_type.domains": "Domains",
       "graph.view": "Graphe",
+      "scflow.legend.title": "Légende",
+      "scflow.legend.flows": "Flux",
       "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
       "graph.default": "Graphe",
       "notes.title": "Notes",
@@ -937,6 +941,11 @@
         },
         "lanes": {
           "ref": "graphLanes"
+        },
+        "legend": {
+          "title": "scflow.legend.title",
+          "sections": { "ref": "graphLegend" },
+          "position": "bottom-right"
         },
         "emptyText": "graph.empty",
         "fitRequest": {

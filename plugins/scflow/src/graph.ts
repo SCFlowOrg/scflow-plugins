@@ -5,7 +5,7 @@
  */
 import type { GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { projectAnnotations, moveAnnotation, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -88,11 +88,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const loading = new Set<string>();
   // Language each document was projected in: labels follow the current locale.
   const projectedLocale = new Map<string, string>();
+  const legendCache = new Map<string, GraphLegendSectionView[]>();
   const refresh = async (docId: string) => {
     if (!core.isOpen(docId)) {
       clearStalePaletteSelections();
       cache.delete(docId);
       edgeCache.delete(docId);
+      legendCache.delete(docId);
       laneCache.delete(docId);
       annotationCache.delete(docId);
       actorTypePalette.delete(docId);
@@ -108,6 +110,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     directions.set(docId, graphId ? await graphDirection(core.mcl, locator, graphId) : "left-to-right");
     cache.set(docId, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     edgeCache.set(docId, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+    legendCache.set(docId, await projectLegend(core.mcl, locator, cache.get(docId) ?? [], edgeCache.get(docId) ?? [], ctx.i18n.locale, ctx.i18n.t("scflow.legend.flows")));
     laneCache.set(docId, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     annotationCache.set(docId, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     for (const [schema, source] of [
@@ -295,6 +298,17 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             group: l.group ? { id: l.group } : undefined,
             payload: { scopeId: l.scopeId },
           }));
+        },
+      },
+    },
+    graphLegend: {
+      graphLegend: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return (legendCache.get(docId) ?? []).map((section) => ({ ...section, translate: false }));
         },
       },
     },
