@@ -1075,6 +1075,11 @@ export async function createTagStyleFromPalette(mcl: MclAccess, locator: string,
   return String(created!.id);
 }
 
+/** Deletes tag styles (presentation only, no business cascade). */
+export async function deleteTagStyles(mcl: MclAccess, locator: string, schema: TagStyleSchema, ids: string[]): Promise<void> {
+  if (ids.length) await run(mcl, locator, { kind: "delete", schema, filters: { or: ids.map((id) => ({ id })) } });
+}
+
 // ---- notes shown in a graph ------------------------------------------------
 
 export type AnnotationTarget = { type: "node" | "edge" | "lane"; id: string };

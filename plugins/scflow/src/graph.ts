@@ -696,5 +696,29 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     await deleteTargets(core.mcl, core.locatorOf(docId), targets);
     for (const e of entries) ctx.selection.prune(e.kind, e.ids);
   });
+
+  // Palette trash button: deletes what is selected in that palette (types, scopes, tag styles, actors, items).
+  ctx.registerHandler<Payload & { scope?: string }>("scflow/palette.delete", async ({ payload, services }) => {
+    const scope = payload?.scope ?? "panel:scflow.type_palette";
+    const entries = ctx.selection.getAll(scope);
+    const docId = entries.map((e) => e.context?.docId).find((d): d is string => typeof d === "string" && core.isOpen(d));
+    if (!docId) return;
+    const locator = core.locatorOf(docId);
+    const tagEntries = entries.filter((e) => e.kind === "core-plugin:tag_node_style" || e.kind === "core-plugin:tag_edge_style");
+    const targets = targetsFromSelection(entries);
+    if (!targets.length && !tagEntries.some((e) => e.ids.length)) return;
+    if (targets.length) {
+      if (await confirmDelete(services.dialogs, docId, targets, false) !== "model") return;
+    } else {
+      const t = (key: string) => ctx.i18n.t(key);
+      const choice = await services.dialogs?.choose({ title: t("delete.title"), message: t("delete.tagStyleMessage"), choices: [{ id: "model", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
+      if (choice !== "model") return;
+    }
+    if (targets.length) await deleteTargets(core.mcl, locator, targets);
+    for (const e of tagEntries) await deleteTagStyles(core.mcl, locator, e.kind.slice("core-plugin:".length) as "tag_node_style" | "tag_edge_style", e.ids);
+    for (const e of entries) ctx.selection.prune(e.kind, e.ids);
+    ctx.selection.set(scope, null);
+    await refresh(docId).catch(() => undefined);
+  });
   return offLayout;
 }
