@@ -1725,36 +1725,9 @@
       "palette": {
         "columns": 3,
         "emptyText": "entityPalette.empty",
-        "sections": [
-          {
-            "id": "actors",
-            "title": "entityPalette.actors",
-            "items": {
-              "ref": "actorPaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/actor"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "translate": false
-          },
-          {
-            "id": "items",
-            "title": "entityPalette.items",
-            "items": {
-              "ref": "itemPaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/item"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "translate": false
-          }
-        ],
+        "sections": {
+          "ref": "entityPaletteSections"
+        },
         "selectedIds": {
           "ref": "paletteSelectedIds"
         },
