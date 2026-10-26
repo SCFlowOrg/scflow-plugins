@@ -75,7 +75,9 @@ test("edge look properties are projected with defaults and saved values", async 
     expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false });
     expect(edge!.color).toBeUndefined();
     expect(edge!.taxiTurn ?? 0.5).toBe(0.5);
-    await core.mcl.runCommand(locator, { kind: "update", schema: "graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", bidirectional: true, taxi_turn: 0.25 } } as never);
+    await core.mcl.runCommand(locator, { kind: "update", schema: "graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", taxi_turn: 0.25 } } as never);
+    // The two-way arrow comes from the flow itself, edited through scflow/update_flow.
+    await act("scflow/update_flow", { flow: edge!.flowId, bidirectional: true });
     expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ color: "#ff0000", lineStyle: "dashed", bidirectional: true, taxiTurn: 0.25 });
   } finally { await core.disposeDocument("doc"); }
 });

@@ -9,3 +9,4 @@
 - Presentation model actions (`GRAPH_ACTIONS`, actions.ts) edit type looks, edge looks, node positions, orientation and note callouts on a named graph or the document graph; registered without graph follow-up since they never create business entities.
 - Tag styles (`tag_node_style`, `tag_edge_style`) are sparse root overrides keyed by tag: the entity's first styled tag wins field by field over the type look (nodes) or the per-graph edge look (flows); empty enum value "" keeps the underlying look. The legend is projected (`projectLegend`): one section per actor/item type with tag-styled nodes in the graph, plus a flows section only when a shown flow is tag-styled.
 - A held item may have several nodes in one graph (each drop on an actor adds a node; the item_at_actor stays unique); actor and transformation nodes stay one per entity.
+- A flow's two-way arrow comes from `flow.bidirectional` (business, shown in every graph), never from graph_edge.
