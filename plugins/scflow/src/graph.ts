@@ -5,7 +5,7 @@
  */
 import type { DialogService, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { projectAnnotations, moveAnnotation, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPalette, setEdgeTaxiTurn, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -83,9 +83,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const scopePalette = new Map<string, PaletteNodeView[]>();
   const tagNodeStylePalette = new Map<string, PaletteNodeView[]>();
   const tagEdgeStylePalette = new Map<string, PaletteNodeView[]>();
-  // Entities palette: existing actors and items (all of them, placed or not).
-  const actorPalette = new Map<string, PaletteNodeView[]>();
-  const itemPalette = new Map<string, PaletteNodeView[]>();
+  // Entities palette: one section per type, item types first then actor types.
+  const entitySections = new Map<string, EntityPaletteSectionView[]>();
   // Checked palette domain filters (session only, all checked by default).
   let paletteDomains: string[] = [...FLOW_DOMAINS];
   const directions = new Map<string, FlowDirection>();
@@ -109,8 +108,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       scopePalette.delete(docId);
       tagNodeStylePalette.delete(docId);
       tagEdgeStylePalette.delete(docId);
-      actorPalette.delete(docId);
-      itemPalette.delete(docId);
+      entitySections.delete(docId);
       directions.delete(docId);
       return;
     }
@@ -140,8 +138,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       source.set(docId, next);
       if (removed.length) ctx.selection.prune(`core-plugin:${schema}`, removed);
     }
-    actorPalette.set(docId, await projectEntityPalette(core.mcl, locator, "actor", ctx.i18n.locale));
-    itemPalette.set(docId, await projectEntityPalette(core.mcl, locator, "item", ctx.i18n.locale));
+    entitySections.set(docId, await projectEntityPaletteSections(core.mcl, locator, ctx.i18n.locale));
     listeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
@@ -192,17 +189,18 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
   };
 
+  const toItem = (n: PaletteNodeView) => ({
+    id: n.id,
+    label: n.label || ctx.i18n.t("typePalette.unnamed"),
+    color: n.style.color,
+    shape: n.style.shape,
+    icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
+  });
   const paletteOf = (source: Map<string, PaletteNodeView[]>, _schema: string, context: unknown) => {
     const docId = docOf(context as Record<string, unknown>);
     if (!docId) return [];
     nodesOf(context);
-    return filterPaletteByDomains(source.get(docId) ?? [], paletteDomains).map((n) => ({
-      id: n.id,
-      label: n.label || ctx.i18n.t("typePalette.unnamed"),
-      color: n.style.color,
-      shape: n.style.shape,
-      icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
-    }));
+    return filterPaletteByDomains(source.get(docId) ?? [], paletteDomains).map(toItem);
   };
 
   ctx.ui.define({
@@ -232,8 +230,22 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, "transformation_type", context) },
       scopePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(scopePalette, "scope", context) },
       tagNodeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagNodeStylePalette, "tag_node_style", context) },
-      actorPaletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorPalette, "actor", context) },
-      itemPaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemPalette, "item", context) },
+      entityPaletteSections: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return (entitySections.get(docId) ?? []).map((section) => ({
+            id: section.id,
+            title: section.title,
+            translate: false,
+            items: filterPaletteByDomains(section.items, paletteDomains).map(toItem),
+            transfer: { export: { kind: section.schema === "item" ? ITEM_KIND : ACTOR_KIND } },
+            selectEvent: "scflow/palette.select",
+          }));
+        },
+      },
       tagEdgeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagEdgeStylePalette, "tag_edge_style", context) },
       paletteDomainOptions: {
         subscribe,
