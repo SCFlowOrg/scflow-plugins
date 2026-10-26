@@ -205,7 +205,8 @@
       "delete.impact.transformations": "transformation(s)",
       "delete.impact.transformationLines": "transformation line(s)",
       "delete.impact.notes": "note(s)",
-      "delete.tagStyleMessage": "Delete the selected tag style? Tagged entities keep their tags."
+      "delete.tagStyleMessage": "Delete the selected tag style? Tagged entities keep their tags.",
+      "tagStyle.override": "Override the type look"
     },
     "fr": {
       "name": "SCFLOW",
@@ -411,7 +412,8 @@
       "delete.impact.transformations": "transformation(s)",
       "delete.impact.transformationLines": "ligne(s) de transformation",
       "delete.impact.notes": "note(s)",
-      "delete.tagStyleMessage": "Supprimer le style de tag sélectionné ? Les entités gardent leurs tags."
+      "delete.tagStyleMessage": "Supprimer le style de tag sélectionné ? Les entités gardent leurs tags.",
+      "tagStyle.override": "Remplacer la valeur du type"
     }
   },
   "views": [
@@ -2679,92 +2681,107 @@
         },
         {
           "key": "color",
-          "type": "color",
+          "type": "scflow:override",
           "order": 30,
-          "label": "tag_node_style.color"
+          "label": "tag_node_style.color",
+          "config": {
+            "type": "color",
+            "default": "#64748b"
+          }
         },
         {
           "key": "icon",
-          "type": "icon",
+          "type": "scflow:override",
           "order": 40,
           "config": {
-            "allowEmpty": true
+            "type": "icon",
+            "default": "box",
+            "config": {}
           },
           "label": "tag_node_style.icon"
         },
         {
           "key": "icon_variant",
-          "type": "enum",
+          "type": "scflow:override",
           "config": {
-            "options": [
-              {
-                "value": "outline",
-                "label": "graph_icon_variant.outline"
-              },
-              {
-                "value": "silhouette",
-                "label": "graph_icon_variant.silhouette"
-              }
-            ],
-            "allowEmpty": true
+            "type": "enum",
+            "default": "outline",
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ]
+            }
           },
           "order": 50,
           "label": "tag_node_style.icon_variant"
         },
         {
           "key": "shape",
-          "type": "enum",
+          "type": "scflow:override",
           "config": {
-            "options": [
-              {
-                "value": "none",
-                "label": "graph_node_shape.none"
-              },
-              {
-                "value": "round-rectangle",
-                "label": "graph_node_shape.round-rectangle"
-              },
-              {
-                "value": "rectangle",
-                "label": "graph_node_shape.rectangle"
-              },
-              {
-                "value": "ellipse",
-                "label": "graph_node_shape.ellipse"
-              },
-              {
-                "value": "diamond",
-                "label": "graph_node_shape.diamond"
-              },
-              {
-                "value": "hexagon",
-                "label": "graph_node_shape.hexagon"
-              }
-            ],
-            "allowEmpty": true
+            "type": "enum",
+            "default": "round-rectangle",
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ]
+            }
           },
           "order": 60,
           "label": "tag_node_style.shape"
         },
         {
           "key": "label_position",
-          "type": "enum",
+          "type": "scflow:override",
           "config": {
-            "options": [
-              {
-                "value": "inside",
-                "label": "graph_label_position.inside"
-              },
-              {
-                "value": "above",
-                "label": "graph_label_position.above"
-              },
-              {
-                "value": "below",
-                "label": "graph_label_position.below"
-              }
-            ],
-            "allowEmpty": true
+            "type": "enum",
+            "default": "below",
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
+                }
+              ]
+            }
           },
           "order": 70,
           "label": "tag_node_style.label_position"
@@ -2814,29 +2831,36 @@
         },
         {
           "key": "color",
-          "type": "color",
+          "type": "scflow:override",
           "order": 30,
-          "label": "tag_edge_style.color"
+          "label": "tag_edge_style.color",
+          "config": {
+            "type": "color",
+            "default": "#64748b"
+          }
         },
         {
           "key": "line_style",
-          "type": "enum",
+          "type": "scflow:override",
           "config": {
-            "allowEmpty": true,
-            "options": [
-              {
-                "value": "solid",
-                "label": "graph_edge_line_style.solid"
-              },
-              {
-                "value": "dashed",
-                "label": "graph_edge_line_style.dashed"
-              },
-              {
-                "value": "dotted",
-                "label": "graph_edge_line_style.dotted"
-              }
-            ]
+            "type": "enum",
+            "default": "dashed",
+            "config": {
+              "options": [
+                {
+                  "value": "solid",
+                  "label": "graph_edge_line_style.solid"
+                },
+                {
+                  "value": "dashed",
+                  "label": "graph_edge_line_style.dashed"
+                },
+                {
+                  "value": "dotted",
+                  "label": "graph_edge_line_style.dotted"
+                }
+              ]
+            }
           },
           "order": 40,
           "label": "tag_edge_style.line_style"
