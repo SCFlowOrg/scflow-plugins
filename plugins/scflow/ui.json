@@ -186,6 +186,9 @@
       "typePalette.tagEdgeStyles": "Tag styles (flows)",
       "typePalette.addTagStyle": "New tag style",
       "entityPalette.title": "Entities",
+      "entityPalette.actors": "Actors",
+      "entityPalette.items": "Items",
+      "entityPalette.empty": "No actors or items yet.",
       "entityPalette.empty": "No actors or items yet.",
       "command.delete": "Delete selection",
       "delete.title": "Delete",
@@ -391,6 +394,9 @@
       "typePalette.tagEdgeStyles": "Styles de tags (flux)",
       "typePalette.addTagStyle": "Nouveau style de tag",
       "entityPalette.title": "Entités",
+      "entityPalette.actors": "Acteurs",
+      "entityPalette.items": "Items",
+      "entityPalette.empty": "Aucun acteur ni item pour l'instant.",
       "entityPalette.empty": "Aucun acteur ni item pour l'instant.",
       "command.delete": "Supprimer la sélection",
       "delete.title": "Supprimer",
@@ -1719,9 +1725,36 @@
       "palette": {
         "columns": 3,
         "emptyText": "entityPalette.empty",
-        "sections": {
-          "ref": "entityPaletteSections"
-        },
+        "sections": [
+          {
+            "id": "actors",
+            "title": "entityPalette.actors",
+            "items": {
+              "ref": "actorPaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/actor"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "translate": false
+          },
+          {
+            "id": "items",
+            "title": "entityPalette.items",
+            "items": {
+              "ref": "itemPaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/item"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "translate": false
+          }
+        ],
         "selectedIds": {
           "ref": "paletteSelectedIds"
         },

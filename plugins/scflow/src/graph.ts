@@ -246,6 +246,26 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           }));
         },
       },
+      // Flat entity lists: the shell palette does not take reactive sections
+      // yet, so the per-type projection is flattened until it does.
+      actorPaletteNodes: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return filterPaletteByDomains((entitySections.get(docId) ?? []).filter((s) => s.schema === "actor").flatMap((s) => s.items), paletteDomains).map(toItem);
+        },
+      },
+      itemPaletteNodes: {
+        subscribe,
+        get: (context: unknown) => {
+          const docId = docOf(context as Record<string, unknown>);
+          if (!docId) return [];
+          nodesOf(context);
+          return filterPaletteByDomains((entitySections.get(docId) ?? []).filter((s) => s.schema === "item").flatMap((s) => s.items), paletteDomains).map(toItem);
+        },
+      },
       tagEdgeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagEdgeStylePalette, "tag_edge_style", context) },
       paletteDomainOptions: {
         subscribe,
