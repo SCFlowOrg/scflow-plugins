@@ -467,6 +467,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", scopes: "scope",
     tag_node_styles: "tag_node_style", tag_edge_styles: "tag_edge_style", actors: "actor", items: "item",
   };
+  // Dynamic entity sections carry their type schema in the id (`item_type/<id>`).
+  const sectionSchemaOf = (sectionId: string): "actor" | "item" | undefined =>
+    sectionId.startsWith("item_type/") ? "item" : sectionId.startsWith("actor_type/") ? "actor" : undefined;
 
   // Palette domain checkboxes: the shell sends the whole checked set.
   ctx.registerHandler<Payload & { selectedIds?: string[] }>("scflow/palette.filter", ({ payload }) => {
@@ -494,7 +497,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   // Palette click: the type opens in the properties panel.
   ctx.registerHandler<Payload & { id?: string; sectionId?: string }>("scflow/palette.select", ({ payload }) => {
     const docId = docOf(payload);
-    const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] : undefined;
+    const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] ?? sectionSchemaOf(payload.sectionId) : undefined;
     if (docId && schema && payload.id) selectType(payload, docId, schema, payload.id);
   });
 
