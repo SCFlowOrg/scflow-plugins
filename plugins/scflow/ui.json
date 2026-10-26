@@ -2695,7 +2695,7 @@
           "order": 40,
           "config": {
             "type": "icon",
-            "default": "box",
+            "default": "tag",
             "config": {}
           },
           "label": "tag_node_style.icon"
