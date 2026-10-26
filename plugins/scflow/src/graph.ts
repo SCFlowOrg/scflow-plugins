@@ -203,6 +203,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     return filterPaletteByDomains(source.get(docId) ?? [], paletteDomains).map(toItem);
   };
 
+  const EMPTY_SECTIONS: unknown[] = [];
+  const sectionsMemo = new Map<string, { key: string; value: unknown[] }>();
+
   ctx.ui.define({
     icons,
     states: {
@@ -234,9 +237,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
         subscribe,
         get: (context: unknown) => {
           const docId = docOf(context as Record<string, unknown>);
-          if (!docId) return [];
+          if (!docId) return EMPTY_SECTIONS;
           nodesOf(context);
-          return (entitySections.get(docId) ?? []).map((section) => ({
+          const next = (entitySections.get(docId) ?? []).map((section) => ({
             id: section.id,
             title: section.title,
             translate: false,
@@ -244,6 +247,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             transfer: { export: { kind: section.schema === "item" ? ITEM_KIND : ACTOR_KIND } },
             selectEvent: "scflow/palette.select",
           }));
+          // The shell re-renders when the returned reference changes: return the
+          // previous array while the content is unchanged, or React loops forever.
+          const key = JSON.stringify(next);
+          const previous = sectionsMemo.get(docId);
+          if (previous && previous.key === key) return previous.value;
+          sectionsMemo.set(docId, { key, value: next });
+          return next;
         },
       },
       // Flat entity lists: the shell palette does not take reactive sections
