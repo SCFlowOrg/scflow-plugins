@@ -112,6 +112,8 @@ schemas:
         mandatory: true
         inverse_name: incoming_flows
         inverse_is_array: true
+      - name: bidirectional
+        type: boolean
       - name: tags
         type: tag
         is_array: true

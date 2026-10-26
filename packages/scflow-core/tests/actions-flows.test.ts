@@ -89,6 +89,35 @@ describe("scflow/connect_actors", () => {
     expect(await query("flow")).toHaveLength(0);
   });
 
+  it("creates bidirectional flows when asked, one-way flows otherwise", async () => {
+    const { run, query } = await withActors(["physical", "information"], ["physical", "information"]);
+
+    const plain = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+      source: "Source",
+      destination: "Target",
+      domains: ["physical"],
+    });
+    const both = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+      source: "Source",
+      destination: "Target",
+      domains: ["information"],
+      bidirectional: true,
+    });
+
+    expect(plain).toEqual([expect.objectContaining({ domain: "physical", bidirectional: false })]);
+    expect(both).toEqual([expect.objectContaining({ domain: "information", bidirectional: true })]);
+    expect((await query("flow", { id: both[0].id }))[0].bidirectional).toBe(true);
+  });
+
+  it("refuses a bidirectional parameter that is not a boolean and creates nothing", async () => {
+    const { run, query } = await withActors(["physical"], ["physical"]);
+
+    await expect(
+      run("scflow/connect_actors", { source: "Source", destination: "Target", bidirectional: "yes" }),
+    ).rejects.toThrow(/bidirectional/);
+    expect(await query("flow")).toHaveLength(0);
+  });
+
   it("returns an empty list when the actors share no domain", async () => {
     const { run, query } = await withActors(["physical"], ["service"]);
 
@@ -118,6 +147,80 @@ describe("scflow/connect_actors", () => {
       /destination/,
     );
     await expect(run("scflow/connect_actors", { source: "Source" })).rejects.toThrow(/destination/);
+  });
+});
+
+describe("scflow/update_flow", () => {
+  /** Two connected actors; returns the only flow between them. */
+  async function withFlow() {
+    const ctx = await withActors(["physical"], ["physical"]);
+    const [flow] = await ctx.run<Record<string, any>[]>("scflow/connect_actors", {
+      source: "Source",
+      destination: "Target",
+    });
+    return { ...ctx, flow };
+  }
+
+  it("is declared in the catalog", () => {
+    expect(ACTIONS.map((action) => action.id)).toContain("scflow/update_flow");
+  });
+
+  it("makes a flow bidirectional and one-way again, and returns it", async () => {
+    const { run, query, flow, source, target } = await withFlow();
+
+    const both = await run("scflow/update_flow", { flow: flow.id, bidirectional: true });
+
+    expect(both).toEqual({
+      id: flow.id,
+      domain: "physical",
+      source: source.id,
+      destination: target.id,
+      bidirectional: true,
+    });
+    expect((await query("flow", { id: flow.id }))[0].bidirectional).toBe(true);
+
+    const oneWay = await run<Record<string, unknown>>("scflow/update_flow", { flow: flow.id, bidirectional: false });
+    expect(oneWay.bidirectional).toBe(false);
+    expect((await query("flow", { id: flow.id }))[0].bidirectional).toBe(false);
+  });
+
+  it("changes the description and the tags", async () => {
+    const { run, query, flow } = await withFlow();
+
+    await run("scflow/update_flow", { flow: flow.id, description: "Weekly lane", tags: ["a", "b"] });
+
+    const stored = (await query("flow", { id: flow.id }))[0];
+    expect(stored.description).toEqual({ en: "Weekly lane" });
+    expect(stored.tags).toEqual(["a", "b"]);
+  });
+
+  it("leaves untouched what is not given", async () => {
+    const { run, query, flow, source, target } = await withFlow();
+    await run("scflow/update_flow", { flow: flow.id, bidirectional: true, tags: ["x"] });
+
+    await run("scflow/update_flow", { flow: flow.id, description: "Lane" });
+
+    const stored = (await query("flow", { id: flow.id }))[0];
+    expect(stored).toMatchObject({ bidirectional: true, tags: ["x"], source: source.id, destination: target.id });
+  });
+
+  it("refuses a call that gives no property to change", async () => {
+    const { run, flow } = await withFlow();
+
+    await expect(run("scflow/update_flow", { flow: flow.id })).rejects.toThrow(/at least one/);
+  });
+
+  it("refuses an unknown or missing flow and a bidirectional that is not a boolean", async () => {
+    const { run, query, flow } = await withFlow();
+
+    await expect(run("scflow/update_flow", { flow: "missing", bidirectional: true })).rejects.toThrow(
+      /flow.*not found/,
+    );
+    await expect(run("scflow/update_flow", { bidirectional: true })).rejects.toThrow(/flow/);
+    await expect(run("scflow/update_flow", { flow: flow.id, bidirectional: "yes" })).rejects.toThrow(
+      /bidirectional/,
+    );
+    expect((await query("flow", { id: flow.id }))[0].bidirectional).toBe(false);
   });
 });
 

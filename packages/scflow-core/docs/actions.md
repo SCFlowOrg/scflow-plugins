@@ -102,13 +102,24 @@ Creates a scope/lane boundary (e.g., SOURCE, MAKE, DELIVER, or geographic region
 ### 2.2. Flows & Connectivity
 
 #### `scflow/connect_actors`
-Establishes one or more directional flows between two actors.
+Establishes one or more flows between two actors, one-way from source to destination unless `bidirectional` is set.
 - **Behavior**: Computes the intersection of the two actor types' domains. Unless `domains` is explicitly constrained, creates one flow per common domain. When `domains` is given, every listed domain must be common to the two actors, otherwise the action fails and creates nothing; an empty list is an error. When the two actors share no domain and `domains` is omitted, no flow is created and the result is an empty list. Flows that already link the two actors are neither reused nor reported: each call creates new flows, with no item on flow.
 - **Parameters**:
   - `source` *(string, required)*: ID or name of the source actor.
   - `destination` *(string, required)*: ID or name of the destination actor.
   - `domains` *(flow_domain[], optional)*: Filter to specific flow domains.
-- **Returns**: List of created flows `[{ id, domain, source, destination }]`.
+  - `bidirectional` *(boolean, optional)*: Whether the created flows carry items in both directions; `false` when omitted. It applies to every created flow.
+- **Returns**: List of created flows `[{ id, domain, source, destination, bidirectional }]`.
+
+#### `scflow/update_flow`
+Changes the bidirectional flag, the description or the tags of a flow.
+- **Behavior**: Only the given properties change. A call that gives none of `bidirectional`, `description` and `tags` is an error. `description` follows the language rule of `scflow/update_actor`: each given language replaces the same language and the others are kept. `tags` replaces the whole list. The domain, the source and the destination of a flow never change: to reconnect, delete the flow and call `scflow/connect_actors` again.
+- **Parameters**:
+  - `flow` *(string, required)*: Flow ID (id only).
+  - `bidirectional` *(boolean, optional)*: Whether the flow carries items in both directions.
+  - `description` *(string | Record<string, string>, optional)*: New Markdown description.
+  - `tags` *(string[], optional)*: New tags; they replace the current ones.
+- **Returns**: The updated flow `{ id, domain, source, destination, bidirectional }`.
 
 #### `scflow/delete_flow`
 Removes a flow and any transit items assigned to it.

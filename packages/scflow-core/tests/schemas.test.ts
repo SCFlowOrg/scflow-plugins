@@ -428,6 +428,53 @@ describe("SCFLOW schemas", () => {
     expect(cleared.after[0].tags).toEqual([]);
   });
 
+  it("declares bidirectional as a boolean on flow", () => {
+    const schema = SCHEMAS.schemas.find((s) => s.name === "flow") as {
+      properties: { name: string; type: string }[];
+    };
+    expect(schema.properties.find((p) => p.name === "bidirectional")).toMatchObject({ type: "boolean" });
+  });
+
+  it("holds a flow that is not bidirectional by default and can be made bidirectional", async () => {
+    const { mcl, locator } = await setup();
+    const actorType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Site" }, domains: ["physical"] },
+    });
+    const actors = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: [
+        { display_name: { en: "A" }, type: actorType.after[0].id },
+        { display_name: { en: "B" }, type: actorType.after[0].id },
+      ],
+    });
+    const [a, b] = actors.after.map((actor) => actor.id);
+
+    const plain = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { domain: "physical", source: a, destination: b },
+    });
+    expect(plain.after[0].bidirectional).toBe(false);
+
+    const both = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { domain: "physical", source: a, destination: b, bidirectional: true },
+    });
+    expect(both.after[0].bidirectional).toBe(true);
+
+    const changed = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "flow",
+      filters: { id: plain.after[0].id },
+      input: { bidirectional: true },
+    });
+    expect(changed.after[0].bidirectional).toBe(true);
+  });
+
   async function createSiteType(mcl: any, locator: any): Promise<string> {
     const actorType = await mcl.runCommand(locator, {
       kind: "create",

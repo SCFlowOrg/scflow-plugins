@@ -38,7 +38,7 @@ export type {
   ScopeSummary,
   UpdateActorParams,
 } from "./actors.js";
-export type { ConnectActorsParams, DeleteFlowParams, FlowSummary } from "./flows.js";
+export type { ConnectActorsParams, DeleteFlowParams, FlowSummary, UpdateFlowParams } from "./flows.js";
 export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
 export type {
   AssignItemToFlowParams,

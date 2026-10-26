@@ -1063,6 +1063,16 @@ to display data-provided names literally (without namespacing or translation).
 Shapes and outline/silhouette/URL icons use the graph contracts.
 `columns` is 2 (default) or 3; `className` applies to the scrolling palette.
 
+**Reactive sections.** `"sections": { "ref": "paletteSections" }` (or a
+slice/context selector) replaces the array with a `ValueSource<PaletteSection[]>`
+that the panel re-reads whenever it notifies. It yields runtime section
+contracts, not manifest fragments: each section carries `items` as an array or
+an actual `ValueSource<PaletteItem[]>` (no nested `ref` selectors), plus the
+usual `transfer`, `defaultCollapsed`, `selectEvent`, `addEvent`, `addTitle` and
+`translate`. Runtime titles, `addTitle` and item texts are used as given: pass
+`ctx.i18n.key(...)` keys, or set `translate: false` to show the title and item
+texts literally. Keep section ids stable: the collapsed state is kept per id.
+
 **Filters.** `palette.filters` renders compact wrapping checkbox chips under the
 panel header and above the first section:
 
@@ -1265,12 +1275,12 @@ docs.registerExtension({ id: "tags", save: (doc) => value, load: (doc, value) =>
 Views join their document type right in their declaration — in ui.json:
 
 ```json
-{ "id": "tasks", "type": "table", "document": "note", "title": "tasks",
-  "config": { … } }
+{ "id": "graph", "type": "graph", "document": "note", "title": "graph",
+  "default": true, "config": { … } }
 ```
 
 or in code: `ctx.registerView({ id: "editor", component: Editor,
-document: "note", title: ctx.i18n.key("tree.text"), default: true })`.
+document: "note", title: ctx.i18n.key("tree.text") })`.
 
 - `document` ties the view to a document type: it appears in the **New view**
   menu of those documents only, and cannot be created elsewhere.

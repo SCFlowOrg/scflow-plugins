@@ -88,6 +88,18 @@ describe("createFlowsBetween", () => {
     expect(await queryFlows(mcl, locator)).toHaveLength(2);
   });
 
+  it("creates flows that are not bidirectional unless asked", async () => {
+    const { mcl, locator } = await setup();
+    const source = await createActor(mcl, locator, ["physical", "information"]);
+    const destination = await createActor(mcl, locator, ["physical", "information"]);
+
+    const plain = await createFlowsBetween(mcl, locator, { source, destination });
+    const both = await createFlowsBetween(mcl, locator, { source, destination, bidirectional: true });
+
+    expect(plain.map((f) => f.bidirectional)).toEqual([false, false]);
+    expect(both.map((f) => f.bidirectional)).toEqual([true, true]);
+  });
+
   it("creates only the flows of the given domains", async () => {
     const { mcl, locator } = await setup();
     const source = await createActor(mcl, locator, ["physical", "information"]);

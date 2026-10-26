@@ -749,6 +749,10 @@ export interface GraphNode {
 	icon?: GraphNodeIcon | undefined;
 	/** Where the label is rendered relative to the node body. */
 	labelPosition?: GraphNodeLabelPosition | undefined;
+	/** Body width in graph units (default: the standard node width). */
+	width?: number | undefined;
+	/** Body height in graph units (default: grows with the wrapped label). */
+	height?: number | undefined;
 	position?: GraphPosition | undefined;
 	x?: number | undefined;
 	y?: number | undefined;
@@ -1107,10 +1111,12 @@ export interface PaletteItem {
 	data?: Record<string, unknown>;
 }
 export interface PaletteSection {
+	/** Stable id: the panel keeps the section's collapsed state under it. */
 	id: string;
-	/** i18n key. */
+	/** i18n key, or literal text when `translate` is false. */
 	title: string;
-	items: ValueSource<PaletteItem[]>;
+	/** Items, or a source re-read whenever it notifies. */
+	items: PaletteItem[] | ValueSource<PaletteItem[]>;
 	transfer: {
 		export: {
 			kind: string;
@@ -1123,7 +1129,7 @@ export interface PaletteSection {
 	addEvent?: string;
 	/** i18n key for the add button tooltip. */
 	addTitle?: string;
-	/** False displays item labels/descriptions literally; defaults to true. */
+	/** False displays the title and item labels/descriptions literally; defaults to true. */
 	translate?: boolean;
 }
 export interface PaletteFilterOption {
@@ -1141,7 +1147,11 @@ export interface PaletteFilters {
 }
 export interface PaletteDefinition {
 	filters?: PaletteFilters;
-	sections: PaletteSection[];
+	/**
+	 * Fixed sections, or a source of runtime section contracts re-read whenever
+	 * it notifies (so a plugin can project sections from the active document).
+	 */
+	sections: PaletteSection[] | ValueSource<PaletteSection[]>;
 	selectedIds?: ValueSource<readonly string[] | null | undefined>;
 	/** Compact grid: 2 (default) or 3 columns. */
 	columns?: number;

@@ -10,6 +10,11 @@ export interface CreateFlowsBetweenInput {
      * the two actors do not share is ignored. All the common domains when absent.
      */
     domains?: string[];
+    /**
+     * Whether the created flows are bidirectional, that is carry items in both
+     * directions between the two actors. `false` when absent.
+     */
+    bidirectional?: boolean;
 }
 /**
  * Lists the flow domains common to two actors, without writing anything.
@@ -28,7 +33,8 @@ export declare function getCommonFlowDomains(mcl: MclAccess, locator: string, in
  * Creates one flow per flow domain common to two actors, in one command.
  *
  * The domains are those of {@link getCommonFlowDomains}, narrowed to
- * `input.domains` when it is given; each flow takes one of them as its `domain`.
+ * `input.domains` when it is given; each flow takes one of them as its `domain`
+ * and `input.bidirectional` as its `bidirectional` flag.
  * No item on flow is created, so each flow violates `flow_carries_item` until
  * items are added. Flows already linking the two actors are neither reused nor
  * reported: the flows are always created.

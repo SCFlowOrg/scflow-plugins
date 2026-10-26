@@ -170,6 +170,10 @@ export const SCHEMA_LIST = [
                 "inverse_is_array": true
             },
             {
+                "name": "bidirectional",
+                "type": "boolean"
+            },
+            {
                 "name": "tags",
                 "type": "tag",
                 "is_array": true

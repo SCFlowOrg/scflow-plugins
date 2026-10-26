@@ -4,6 +4,14 @@ export interface ConnectActorsParams {
     source: string;
     destination: string;
     domains?: string[];
+    bidirectional?: boolean;
+}
+/** Parameters of `scflow/update_flow`. */
+export interface UpdateFlowParams {
+    flow: string;
+    bidirectional?: boolean;
+    description?: string | Record<string, string>;
+    tags?: string[];
 }
 /** Parameters of `scflow/delete_flow`. */
 export interface DeleteFlowParams {
@@ -15,14 +23,17 @@ export interface FlowSummary {
     domain: string;
     source: string;
     destination: string;
+    bidirectional: boolean;
 }
 /** Connects two actors; see `scflow/connect_actors` in `docs/actions.md`. */
 export declare const connectActorsAction: ModelActionDefinition<ConnectActorsParams, FlowSummary[]>;
+/** Updates a flow; see `scflow/update_flow` in `docs/actions.md`. */
+export declare const updateFlowAction: ModelActionDefinition<UpdateFlowParams, FlowSummary>;
 /** Deletes a flow; see `scflow/delete_flow` in `docs/actions.md`. */
 export declare const deleteFlowAction: ModelActionDefinition<DeleteFlowParams, {
     id: string;
 }>;
 /** The actions of the lot flows and connectivity, in catalog order. */
-export declare const FLOW_ACTIONS: readonly [ModelActionDefinition<ConnectActorsParams, FlowSummary[]>, ModelActionDefinition<DeleteFlowParams, {
+export declare const FLOW_ACTIONS: readonly [ModelActionDefinition<ConnectActorsParams, FlowSummary[]>, ModelActionDefinition<UpdateFlowParams, FlowSummary>, ModelActionDefinition<DeleteFlowParams, {
     id: string;
 }>];
