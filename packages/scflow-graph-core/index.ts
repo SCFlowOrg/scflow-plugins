@@ -299,7 +299,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       routing: e.routing === "straight" ? "straight" : "taxi",
       color,
       lineStyle: line === "dashed" || line === "dotted" ? line : "solid",
-      bidirectional: e.bidirectional === true,
+      bidirectional: flow?.bidirectional === true,
       taxiTurn: typeof e.taxi_turn === "number" ? Math.min(1, Math.max(0, e.taxi_turn)) : undefined,
     };
   });
