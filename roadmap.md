@@ -25,4 +25,4 @@
 - [ ] AI assistant: verify a real conversation once the AI Support settings (model connection) are filled in
 - [x] Scopes as graph lanes: graph_lane_style extension on scope (color, group), one lane per scope (auto-created/pruned), lane move/resize/group events persisted, nodes join the lane of their actor's scope — 13 graph tests pass; browser verification pending
 
-- [ ] Entities palette: one section per type (item types first, then actor types) — projection, value and test ready in scflow-graph-core/plugins/scflow (`projectEntityPaletteSections`, `entityPaletteSections`); blocked on scflow-app-framework accepting reactive palette sections (`"sections": { "ref": ... }`), the shell validator currently requires an array.
+- [x] Entities palette: one section per type (item types first, then actor types) — wired to reactive framework sections; app loads without errors, section display with a real document not browser-verified.
