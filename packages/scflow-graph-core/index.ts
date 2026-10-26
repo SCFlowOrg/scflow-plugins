@@ -965,43 +965,70 @@ export async function projectMergedTypePalette(
   return nodes;
 }
 
+export interface EntityPaletteSectionView {
+  /** Section id: `<type schema>/<type id>`, stable across refreshes. */
+  id: string;
+  /** Entity schema of the items: "actor" or "item". */
+  schema: "actor" | "item";
+  /** Type name in the requested language, shown as the section title. */
+  title: string;
+  items: PaletteNodeView[];
+}
+
 /**
- * Existing actors or items as palette tiles (entities palette), sorted by label.
- * Look = type look overridden by the first styled tag; domains come from the
- * type so the shared domain filter applies. Never filtered by graph presence:
- * an item can be held by several actors.
+ * Entities grouped in one section per type: item types first, then actor
+ * types, sections and their items sorted by label. Look = type look
+ * overridden by the first styled tag; domains come from the type so the
+ * shared domain filter applies. Never filtered by graph presence: an item can
+ * be held by several actors. Types without entities keep their section.
  */
-export async function projectEntityPalette(
-  mcl: MclAccess,
-  locator: string,
-  schema: "actor" | "item",
-  language: string,
-): Promise<PaletteNodeView[]> {
-  const typeSchema = schema === "actor" ? "actor_type" : "item_type";
-  const [rows, types, tagRows] = await Promise.all([
-    run(mcl, locator, { kind: "query", schema }),
-    run(mcl, locator, { kind: "query", schema: typeSchema }),
+export async function projectEntityPaletteSections(mcl: MclAccess, locator: string, language: string): Promise<EntityPaletteSectionView[]> {
+  const [actors, items, actorTypes, itemTypes, tagRows] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "actor" }),
+    run(mcl, locator, { kind: "query", schema: "item" }),
+    run(mcl, locator, { kind: "query", schema: "actor_type" }),
+    run(mcl, locator, { kind: "query", schema: "item_type" }),
     run(mcl, locator, { kind: "query", schema: "tag_node_style" }),
   ]);
-  const typeById = new Map(types.map((t) => [String(t.id), t]));
   const tagStyles = tagStyleMap(tagRows);
-  const defaults = schema === "actor" ? DEFAULT_NODE_STYLE : ITEM_NODE_STYLE;
-  return rows
-    .map((r) => {
-      const type = typeById.get(refId(r.type) ?? "");
+  const group = (schema: "actor" | "item", typeSchema: string, rows: Row[], types: Row[], defaults: NodeStyle): EntityPaletteSectionView[] => {
+    const typeById = new Map(types.map((t) => [String(t.id), t]));
+    const itemsByType = new Map<string, PaletteNodeView[]>();
+    for (const r of rows) {
+      const typeId = refId(r.type) ?? "";
+      const type = typeById.get(typeId);
       const domains = schema === "actor"
         ? (Array.isArray(type?.domains) ? (type!.domains as string[]) : [])
         : (type?.domain ? [String(type.domain)] : []);
-      return {
+      const node: PaletteNodeView = {
         id: String(r.id),
         label: pick(r.display_name, language),
         names: namesOf(r.display_name),
         domains,
         style: toStyle(tagStyleOf(r.tags, tagStyles), toStyle(type, defaults)),
+        x: 0,
+        y: 0,
       };
-    })
-    .sort((a, b) => a.label.localeCompare(b.label, language))
-    .map((n) => ({ ...n, x: 0, y: 0 }));
+      const list = itemsByType.get(typeId);
+      if (list) list.push(node);
+      else itemsByType.set(typeId, [node]);
+    }
+    return types
+      .map((t) => {
+        const typeId = String(t.id);
+        return {
+          id: `${typeSchema}/${typeId}`,
+          schema,
+          title: pick(t.display_name, language) || String(t.name ?? typeId),
+          items: (itemsByType.get(typeId) ?? []).sort((a, b) => a.label.localeCompare(b.label, language)),
+        };
+      })
+      .sort((a, b) => a.title.localeCompare(b.title, language));
+  };
+  return [
+    ...group("item", "item_type", items, itemTypes, ITEM_NODE_STYLE),
+    ...group("actor", "actor_type", actors, actorTypes, DEFAULT_NODE_STYLE),
+  ];
 }
 
 /** Item or transformation types on a fixed grid, sorted by label. */
