@@ -204,7 +204,8 @@
       "delete.impact.carriedItems": "carried item(s)",
       "delete.impact.transformations": "transformation(s)",
       "delete.impact.transformationLines": "transformation line(s)",
-      "delete.impact.notes": "note(s)"
+      "delete.impact.notes": "note(s)",
+      "delete.tagStyleMessage": "Delete the selected tag style? Tagged entities keep their tags."
     },
     "fr": {
       "name": "SCFLOW",
@@ -409,7 +410,8 @@
       "delete.impact.carriedItems": "item(s) transporté(s)",
       "delete.impact.transformations": "transformation(s)",
       "delete.impact.transformationLines": "ligne(s) de transformation",
-      "delete.impact.notes": "note(s)"
+      "delete.impact.notes": "note(s)",
+      "delete.tagStyleMessage": "Supprimer le style de tag sélectionné ? Les entités gardent leurs tags."
     }
   },
   "views": [
@@ -1539,6 +1541,13 @@
       "title": "command.delete",
       "event": "scflow/delete",
       "icon": "trash"
+    },
+    {
+      "id": "deletePaletteSelection",
+      "title": "command.delete",
+      "event": "scflow/palette.delete",
+      "icon": "trash",
+      "hidden": true
     }
   ],
   "placements": [
@@ -1559,6 +1568,24 @@
       "toolbar": "view:scflow:graph",
       "group": "edit",
       "order": 40
+    },
+    {
+      "commandId": "deletePaletteSelection",
+      "toolbar": "scflow:type_palette",
+      "group": "edit",
+      "order": 10,
+      "payload": {
+        "scope": "panel:scflow.type_palette"
+      }
+    },
+    {
+      "commandId": "deletePaletteSelection",
+      "toolbar": "scflow:entity_palette",
+      "group": "edit",
+      "order": 10,
+      "payload": {
+        "scope": "panel:scflow.entity_palette"
+      }
     }
   ],
   "panels": [
@@ -1682,7 +1709,8 @@
           "changeEvent": "scflow/palette.filter",
           "mode": "multiple"
         }
-      }
+      },
+      "toolbar": "scflow:type_palette"
     },
     {
       "id": "entity_palette",
@@ -1736,7 +1764,8 @@
           "changeEvent": "scflow/palette.filter",
           "mode": "multiple"
         }
-      }
+      },
+      "toolbar": "scflow:entity_palette"
     }
   ],
   "propertyForms": [
