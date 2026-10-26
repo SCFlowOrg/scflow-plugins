@@ -11,6 +11,7 @@ import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_ACTIONS, GRAPH_
 import { withGraphFollowUp } from "./actions";
 import { registerGraph } from "./graph";
 import { registerNotes } from "./notes";
+import { registerOverrideType } from "./override";
 import { setReact } from "../../_runtime/react";
 
 const DOC_TYPE = "scflow-model";
@@ -37,6 +38,7 @@ const plugin: PluginDefinition = {
 
   async setup(ctx: PluginContext) {
     setReact(ctx.react);
+    registerOverrideType(ctx);
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
 
