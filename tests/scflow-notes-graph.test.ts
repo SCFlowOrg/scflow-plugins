@@ -71,7 +71,7 @@ test("a note on a conversion targets the conversion edge", async () => {
     const partId = String(part!.id);
     const nodes = await projectNodes(core.mcl, locator, graph, "en");
     const actorNode = nodes.find((n) => n.actorId === actor)!;
-    const container = (await resolveContainer(core.mcl, locator, graph, actorNode))!;
+    const container = (await resolveContainer(core.mcl, locator, graph, actorNode!.id))!;
     const [a, b] = await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [partId, partId] }, container, { x: 0, y: 0 });
     const inner = await projectNodes(core.mcl, locator, graph, "en");
     const na = inner.find((n) => n.itemAtActorId === a)!.id;
