@@ -1812,6 +1812,16 @@ then each step as its action title and `name: value` chips, references shown
 as `→ taskA.id`) and approves them all with one click, undone in one step.
 Action titles are shown as written, so they need no translation keys.
 
+Action IDs and function names are distinct: `scflow/create_item` is an action
+ID; `scflow_create_item` is its provider-safe function name. Individual calls
+use the function name; `actions_batch.steps[].action` uses the exact ID from
+its schema enum. Tool descriptions include this mapping. The AI adapter also
+accepts an unambiguous offered function name in a batch (or an offered action
+ID in a single call), without guessing by replacing underscores. It resolves
+all batch names before running any step, rejects unknown or ambiguous names,
+and never expands the assistant's `useActions` allowlist. Approval remains
+mandatory for mutations. Read actions retain their immediate execution behavior.
+
 ## AI assistant (`ai`) and AI help (`ai-help`)
 
 The built-in `ai` plugin owns the connection settings (API address, key, model,
