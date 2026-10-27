@@ -360,7 +360,8 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
     });
     return [String(edge!.id)];
   }
-  if ((await getCommonFlowDomains(mcl, locator, intent)).length === 0) return [];
+  const common = await getCommonFlowDomains(mcl, locator, intent);
+  if (common.length === 0) return [];
   // Flow edge records are stored between actor nodes; item endpoints are derived at projection.
   const actorNode = (actorId: string, fallback: string) => views.find((n) => n.kind === "actor" && n.actorId === actorId)?.id ?? fallback;
   const storedSource = actorNode(intent.source, source), storedTarget = actorNode(intent.destination, target);
@@ -376,7 +377,7 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
   }
   // Item gesture: reuse the existing flow of the item's domain between the actors, else create it.
   const domain = (await itemDomains(mcl, locator, [item])).get(item);
-  if (typeof domain !== "string") return [];
+  if (typeof domain !== "string" || !common.includes(domain)) return [];
   const existing = (await run(mcl, locator, { kind: "query", schema: "flow", filters: { source: intent.source, destination: intent.destination } }))
     .find((f) => f.domain === domain);
   const flow = existing ?? (await executeModelAction<Row[]>(mcl, locator, "scflow/connect_actors", { source: intent.source, destination: intent.destination, domains: [domain] }))[0];
