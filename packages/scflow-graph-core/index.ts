@@ -732,16 +732,17 @@ export async function scopeOfLane(mcl: MclAccess, locator: string, laneId: strin
   return refId(lane?.scope);
 }
 
-/** Ids of scopes, actors and flows, taken before a batch edit (e.g. an AI script). */
+/** Ids of scopes, actors, flows and held items before a batch edit (e.g. an AI script). */
 export interface ModelSnapshot {
   scopes: Set<string>;
   actors: Set<string>;
   flows: Set<string>;
+  heldItems: Set<string>;
 }
 
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema })).map((r) => String(r.id)));
-  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow") };
+  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor") };
 }
 
 /**
@@ -767,6 +768,7 @@ export async function applyDefaultScopes(mcl: MclAccess, locator: string, before
  * Shows in a graph what was created since `before`: one lane per new scope,
  * below existing lanes without overlap, one node per new actor
  * and one edge per new flow whose two actors have a node in that graph.
+ * New held items appear inside their displayed actor, never as floating nodes.
  * New nodes form one column right of the existing nodes: an actor whose scope
  * has a lane goes into that lane (stacked from its top, the lane grows to fit),
  * the others are stacked under the lanes.
@@ -840,7 +842,30 @@ export async function addCreatedToGraph(
     return source && target && !edged.has(String(f.id)) ? [{ graph: graphId, kind: "flow", source, target, flow: String(f.id) }] : [];
   });
   const edges = edgeInputs.length ? await run(mcl, locator, { kind: "create", schema: "graph_edge", input: edgeInputs }) : [];
-  return { nodes: createdNodes.map((n) => String(n.id)), edges: edges.map((e) => String(e.id)) };
+  const heldItems = (await run(mcl, locator, { kind: "query", schema: "item_at_actor" })).filter((h) => !before.heldItems.has(String(h.id)));
+  const contentNodes: string[] = [];
+  if (heldItems.length) {
+    const views = await projectNodes(mcl, locator, graphId, "en");
+    const containers = new Map(views.filter((n) => n.kind === "actor" && !n.parentId).map((n) => [n.actorId, n]));
+    const occupied = new Map<string, number>();
+    for (const view of views) {
+      if (view.parentId) occupied.set(view.parentId, (occupied.get(view.parentId) ?? 0) + 1);
+    }
+    const shown = new Set(nodes.map((n) => refId(n.item_at_actor)));
+    for (const held of heldItems) {
+      const id = String(held.id);
+      const container = containers.get(refId(held.actor));
+      if (!container || shown.has(id)) continue;
+      const offset = occupied.get(container.id) ?? 0;
+      contentNodes.push(...await placeContent(mcl, locator, graphId, "item_at_actor", [id], {
+        x: container.x + grid.padding + offset * grid.cell,
+        y: container.y + grid.padding,
+      }));
+      occupied.set(container.id, offset + 1);
+      shown.add(id);
+    }
+  }
+  return { nodes: [...createdNodes.map((n) => String(n.id)), ...contentNodes], edges: edges.map((e) => String(e.id)) };
 }
 
 // ---- containers: drops onto an actor create its content --------------------
