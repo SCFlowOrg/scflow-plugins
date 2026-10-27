@@ -67,11 +67,12 @@ test("a note on a conversion targets the conversion edge", async () => {
   const { core, locator, act, graph, actor, query } = await setup("notes-conversion");
   try {
     const { addItemsToActor, createEdge, projectAnnotations, projectEdges, projectNodes, resolveContainer } = await import("scflow-graph-core");
-    await core.mcl.runCommand(locator, { kind: "create", schema: "item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never);
+    const [part] = ((await core.mcl.runCommand(locator, { kind: "create", schema: "item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
+    const partId = String(part!.id);
     const nodes = await projectNodes(core.mcl, locator, graph, "en");
     const actorNode = nodes.find((n) => n.actorId === actor)!;
     const container = (await resolveContainer(core.mcl, locator, graph, actorNode))!;
-    const [a, b] = await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [0, 1] as never }, container, { x: 0, y: 0 });
+    const [a, b] = await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [partId, partId] }, container, { x: 0, y: 0 });
     const inner = await projectNodes(core.mcl, locator, graph, "en");
     const na = inner.find((n) => n.itemAtActorId === a)!.id;
     const nb = inner.find((n) => n.itemAtActorId === b)!.id;
