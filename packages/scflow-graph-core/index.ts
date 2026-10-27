@@ -732,15 +732,16 @@ export async function scopeOfLane(mcl: MclAccess, locator: string, laneId: strin
   return refId(lane?.scope);
 }
 
-/** Ids of actors and flows, taken before a batch edit (e.g. an AI script). */
+/** Ids of scopes, actors and flows, taken before a batch edit (e.g. an AI script). */
 export interface ModelSnapshot {
+  scopes: Set<string>;
   actors: Set<string>;
   flows: Set<string>;
 }
 
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema })).map((r) => String(r.id)));
-  return { actors: await ids("actor"), flows: await ids("flow") };
+  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow") };
 }
 
 /**
@@ -763,7 +764,8 @@ export async function applyDefaultScopes(mcl: MclAccess, locator: string, before
 }
 
 /**
- * Shows in a graph what was created since `before`: one node per new actor
+ * Shows in a graph what was created since `before`: one lane per new scope,
+ * below existing lanes without overlap, one node per new actor
  * and one edge per new flow whose two actors have a node in that graph.
  * New nodes form one column right of the existing nodes: an actor whose scope
  * has a lane goes into that lane (stacked from its top, the lane grows to fit),
@@ -779,9 +781,27 @@ export async function addCreatedToGraph(
   const actors = (await run(mcl, locator, { kind: "query", schema: "actor" })).filter((a) => !before.actors.has(String(a.id)));
   const flows = (await run(mcl, locator, { kind: "query", schema: "flow" })).filter((f) => !before.flows.has(String(f.id)));
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
-  const lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
+  let lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const fresh = actors.filter((a) => !placed.has(String(a.id)));
+  const scopes = (await run(mcl, locator, { kind: "query", schema: "scope" })).filter((s) => !before.scopes.has(String(s.id)));
+  const laneHeight = (scopeId: string | undefined) => Math.max(200, grid.padding * 2 + (fresh.filter((a) => refId(a.scope) === scopeId).length - 1) * grid.cell);
+  const laneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
+  let nextLaneY = Math.max(
+    0,
+    ...lanes.map((l) => (Number(l.y) || 0) + Math.max(Number(l.height) || 0, laneHeight(refId(l.scope))) + grid.padding),
+    ...nodes.map((n) => (Number(n.y) || 0) + grid.cell + grid.padding),
+  );
+  for (const scope of scopes) {
+    const scopeId = String(scope.id);
+    if (lanes.some((l) => refId(l.scope) === scopeId)) continue;
+    const [laneId] = await addScopeLanes(mcl, locator, graphId, [scopeId], { x: laneX, y: nextLaneY });
+    if (!laneId) continue;
+    const height = laneHeight(scopeId);
+    if (height > 200) await run(mcl, locator, { kind: "update", schema: "graph_lane", filters: { id: laneId }, input: { height } });
+    nextLaneY += height + grid.padding;
+  }
+  if (scopes.length) lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
   const minLaneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
   const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x) || 0)) + grid.cell : minLaneX + grid.padding * 2;
   const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), l]));

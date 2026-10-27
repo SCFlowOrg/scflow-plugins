@@ -7,7 +7,7 @@
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
-import { addCreatedToGraph, applyDefaultScopes, findGraph, GRAPH_ACTIONS, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
+import { addCreatedToGraph, applyDefaultScopes, ensureGraph, findGraph, GRAPH_ACTIONS, GRAPH_SCHEMAS, snapshotModel, type ModelSnapshot } from "scflow-graph-core";
 import { withGraphFollowUp } from "./actions";
 import { registerGraph } from "./graph";
 import { registerNotes } from "./notes";
@@ -24,7 +24,7 @@ const AI_GUIDELINES = [
   "The scope of an actor is NOT filled automatically by a script. When you create an actor and the user gave no scope, read its actor_type's default_scope (describe_dataset or a query) and, if it is set, put scope: <that scope id> explicitly in the actor's create input. Only tell the user an actor is in a scope when the script sets it.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
   "When the user asks for flows between actors without a domain, create one flow per domain their types have in common.",
-  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new actors and flows are added to the graph automatically, so never create graph_node or graph_edge yourself.",
+  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new scopes, actors and flows are added to the graph automatically. New scopes appear as lanes below existing scopes without overlap. Never create graph_lane, graph_node or graph_edge yourself.",
   "To change how the graph looks, use the graph action tools: scflow_style_actor_type / style_item_type / style_transformation_type (node color, icon, shape), scflow_style_scope (lane color), scflow_format_edge (edge color, line style, routing), scflow_set_graph_orientation, scflow_move_node, scflow_show_note_annotation / hide_note_annotation. Never edit graph records with apply_script.",
   "Write display_name in English and French when you can ({ en, fr }).",
 ];
@@ -61,13 +61,19 @@ const plugin: PluginDefinition = {
     // An event, not useApi: scflow must not depend on the assistant.
     const addGuidelines = () => {
       ctx.emit("ai-assistant/guidelines.add", { docTypeId: DOC_TYPE, guidelines: AI_GUIDELINES });
-      // Actors and flows the assistant creates also appear in the active graph.
+      // Scopes, actors and flows the assistant creates also appear in the graph.
       ctx.emit("ai-assistant/hook.add", {
         docTypeId: DOC_TYPE,
         before: (locator: string) => snapshotModel(core.mcl, locator),
         after: async (locator: string, _docId: string, before: ModelSnapshot) => {
           await applyDefaultScopes(core.mcl, locator, before);
-          const graphId = await findGraph(core.mcl, locator);
+          let graphId = await findGraph(core.mcl, locator);
+          if (!graphId) {
+            const after = await snapshotModel(core.mcl, locator);
+            if ([...after.scopes].some((id) => !before.scopes.has(id))) {
+              graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
+            }
+          }
           if (graphId) await addCreatedToGraph(core.mcl, locator, graphId, before);
         },
       });
