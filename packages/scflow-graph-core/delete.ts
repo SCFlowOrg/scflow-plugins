@@ -11,12 +11,13 @@ import type { GraphEdgeView, GraphNodeView } from "./index";
 
 export type DeleteSchema =
   | "actor" | "actor_type" | "scope" | "item" | "item_type"
-  | "flow" | "transformation" | "transformation_type" | "item_at_actor";
+  | "flow" | "conversion" | "transformation" | "transformation_type" | "item_at_actor";
 
 export interface DeleteTarget { schema: DeleteSchema; ref: string }
 
 const DELETE_ACTION: Record<DeleteSchema, { id: string; param: string }> = {
   flow: { id: "scflow/delete_flow", param: "flow" },
+  conversion: { id: "scflow/delete_conversion", param: "conversion" },
   item_at_actor: { id: "scflow/release_held_item", param: "item_at_actor" },
   transformation: { id: "scflow/delete_transformation", param: "transformation" },
   item: { id: "scflow/delete_item", param: "item" },
@@ -27,7 +28,7 @@ const DELETE_ACTION: Record<DeleteSchema, { id: string; param: string }> = {
   scope: { id: "scflow/delete_scope", param: "scope" },
 };
 /** Narrow entities first, so a wider cascade never deletes a later target. */
-const ORDER: DeleteSchema[] = ["flow", "item_at_actor", "transformation", "item", "actor", "transformation_type", "item_type", "actor_type", "scope"];
+const ORDER: DeleteSchema[] = ["flow", "conversion", "item_at_actor", "transformation", "item", "actor", "transformation_type", "item_type", "actor_type", "scope"];
 
 function dedupe(targets: DeleteTarget[]): DeleteTarget[] {
   const seen = new Set<string>();
@@ -54,6 +55,7 @@ export function targetsFromGraph(nodes: GraphNodeView[], edges: GraphEdgeView[],
   for (const id of edgeIds) {
     const e = byEdge.get(id);
     if (e?.kind === "flow" && e.flowId) out.push({ schema: "flow", ref: e.flowId });
+    else if (e?.kind === "conversion" && e.conversionId) out.push({ schema: "conversion", ref: e.conversionId });
   }
   return dedupe(out);
 }
