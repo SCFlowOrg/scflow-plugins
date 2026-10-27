@@ -63,6 +63,29 @@ test("a note whose entity is not in the graph is not drawn", async () => {
   } finally { await core.disposeDocument("doc"); }
 });
 
+test("a note on a conversion targets the conversion edge", async () => {
+  const { core, locator, act, graph, actor, query } = await setup("notes-conversion");
+  try {
+    const { addItemsToActor, createEdge, projectAnnotations, projectEdges, projectNodes, resolveContainer } = await import("scflow-graph-core");
+    await core.mcl.runCommand(locator, { kind: "create", schema: "item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never);
+    const nodes = await projectNodes(core.mcl, locator, graph, "en");
+    const actorNode = nodes.find((n) => n.actorId === actor)!;
+    const container = (await resolveContainer(core.mcl, locator, graph, actorNode))!;
+    const [a, b] = await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [0, 1] as never }, container, { x: 0, y: 0 });
+    const inner = await projectNodes(core.mcl, locator, graph, "en");
+    const na = inner.find((n) => n.itemAtActorId === a)!.id;
+    const nb = inner.find((n) => n.itemAtActorId === b)!.id;
+    expect((await createEdge(core.mcl, locator, graph, na, nb)).length).toBe(1);
+    const [conversion] = await query("conversion");
+    const [conversionEdge] = (await projectEdges(core.mcl, locator, graph, "en")).filter((e) => e.kind === "conversion");
+    const note = await act<{ id: string }>("scflow/add_note", { entity: String(conversion!.id), content: "Cook 5 min" });
+    await showNote(core.mcl, locator, graph, note.id);
+    const views = await projectAnnotations(core.mcl, locator, graph, "en");
+    expect(views).toHaveLength(1);
+    expect(views[0]).toMatchObject({ noteId: note.id, text: "Cook 5 min", target: { type: "edge", id: conversionEdge!.id } });
+  } finally { await core.disposeDocument("doc"); }
+});
+
 test("edge look properties are projected with defaults and saved values", async () => {
   const { core, locator, act, graph, actor, query } = await setup("edge-look");
   try {
