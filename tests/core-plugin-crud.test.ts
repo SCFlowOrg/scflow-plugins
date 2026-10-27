@@ -59,11 +59,11 @@ test("synthesized CRUD actions follow the schema: plugin prefix, required mandat
   const flow = synthesizeSchemaActions("scflow", properties.schemaDef("flow")!, deps);
   expect(flow.map((a) => a.id)).toEqual(["scflow/create_flow", "scflow/update_flow", "scflow/delete_flow"]);
   const create = flow.find((a) => a.op === "create")!;
-  expect([...(create.parameters.required ?? [])].sort()).toEqual(["destination", "domain", "source"]);
+  expect([...(create.parameters.required ?? [])].sort()).toEqual(["destination", "source"]);
   expect(create.parameters.properties.source).toMatchObject({ type: "string" });
   expect(create.parameters.properties.bidirectional).toMatchObject({ type: "boolean" });
   const update = flow.find((a) => a.op === "update")!;
-  expect(update.parameters.properties.domain).toBeUndefined();
+  expect(update.parameters.properties.source).toBeUndefined();
   expect(synthesizeSchemaActions("scflow", properties.schemaDef("annotable")!, deps)).toEqual([]);
 });
 

@@ -174,13 +174,13 @@ describe("graph edges", () => {
     expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
   });
 
-  test("a gesture creates one linked business flow per common domain", async () => {
+  test("a gesture creates one linked business flow when the actors share a domain", async () => {
     const { mcl, locator, graph, source, target, sourceActor, targetActor } = await pair(["physical", "information", "service"], ["physical", "information", "financial"]);
     expect(await getEdgeDomains(mcl, locator, graph, source, target)).toEqual(["physical", "information"]);
     expect(await run(mcl, locator, { kind: "query", schema: "flow" })).toEqual([]);
-    expect(await createEdge(mcl, locator, graph, source, target)).toHaveLength(2);
+    expect(await createEdge(mcl, locator, graph, source, target)).toHaveLength(1);
     const flows = await run(mcl, locator, { kind: "query", schema: "flow" });
-    expect(flows.map((flow) => flow.domain).sort()).toEqual(["information", "physical"]);
+    expect(flows).toHaveLength(1);
     for (const flow of flows) expect(flow).toMatchObject({ source: sourceActor.id, destination: targetActor.id });
     const edges = await projectEdges(mcl, locator, graph, "en");
     expect(edges.map((edge) => edge.flowId).sort()).toEqual(flows.map((flow) => flow.id).sort());
@@ -194,7 +194,7 @@ describe("graph edges", () => {
     expect(first).toHaveLength(1);
     expect(second).toHaveLength(1);
     expect(second[0]).not.toBe(first[0]);
-    expect((await run(mcl, locator, { kind: "query", schema: "flow" })).map((flow) => flow.domain)).toEqual(["physical", "physical"]);
+    expect((await run(mcl, locator, { kind: "query", schema: "flow" })).toHaveLength(2);
     expect(await projectEdges(mcl, locator, graph, "en")).toHaveLength(2);
     await removeNodes(mcl, locator, [source]);
     expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
