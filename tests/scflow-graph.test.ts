@@ -65,6 +65,30 @@ describe("scflow-graph-core", () => {
     const [a] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
     expect(typeof a.scope === "string" ? a.scope : a.scope?.id).toBe(s.id);
   });
+  test("a lane gives its scope to actors created, dropped or moved into it; leaving every lane detaches it", async () => {
+    const { mcl, locator } = await createTestDocument(ALL as never);
+    const scopeOf = async (actorId: string) => {
+      const [a] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
+      return typeof a.scope === "string" ? a.scope : a.scope?.id ?? null;
+    };
+    const [europe] = await run(mcl, locator, { kind: "create", schema: "scope", input: { display_name: { en: "Europe" } } });
+    const [asia] = await run(mcl, locator, { kind: "create", schema: "scope", input: { display_name: { en: "Asia" } } });
+    const [t] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"], default_scope: europe.id } });
+    const g = await ensureGraph(mcl, locator);
+    const [europeLane, asiaLane] = await addScopeLanes(mcl, locator, g, [String(europe.id), String(asia.id)], { x: 0, y: 0 });
+    // Created in the Asia lane: the lane's scope overrides the type's default.
+    const [createdId] = await createActorsFromTypes(mcl, locator, g, [String(t.id)], { x: 10, y: 10 }, asiaLane);
+    expect(await scopeOf(createdId!)).toBe(String(asia.id));
+    // Dropped into the Europe lane: the existing actor takes the lane's scope.
+    const [a] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Lyon" }, type: t.id } });
+    const [nodeId] = await placeActors(mcl, locator, g, [String(a.id)], { x: 20, y: 20 }, europeLane);
+    expect(await scopeOf(String(a.id))).toBe(String(europe.id));
+    // Moved to the Asia lane, then out of every lane.
+    await moveNode(mcl, locator, nodeId!, { x: 30, y: 30 }, asiaLane);
+    expect(await scopeOf(String(a.id))).toBe(String(asia.id));
+    await moveNode(mcl, locator, nodeId!, { x: 40, y: 40 }, null);
+    expect(await scopeOf(String(a.id))).toBeNull();
+  });
   test("actor type extension defaults and updates are shared by nodes in every graph", async () => {
     const { mcl, locator, actorId } = await withActor();
     const g = await ensureGraph(mcl, locator);

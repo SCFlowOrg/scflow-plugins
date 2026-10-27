@@ -70,9 +70,29 @@ export async function toggleGraphDirection(mcl: MclAccess, locator: string, grap
 }
 
 /**
+ * Gives an actor the scope of a lane; `null` detaches it from its scope.
+ * No-op when the actor already has that scope. A lane always has a scope:
+ * a lane without one is ignored.
+ */
+export async function syncActorScope(
+  mcl: MclAccess,
+  locator: string,
+  actorId: string,
+  laneId: string | null,
+): Promise<void> {
+  const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : null;
+  if (laneId && !scopeId) return;
+  const [actor] = await run(mcl, locator, { kind: "query", schema: "actor", filters: { id: actorId } });
+  if (!actor || (refId(actor.scope) ?? null) === scopeId) return;
+  await executeModelAction(mcl, locator, "scflow/update_actor", { actor: actorId, scope: scopeId });
+}
+
+/**
  * Places actors in a graph (once each); returns the ids of created nodes.
  * `laneId` forces the lane of the new nodes (`null` = no lane); when omitted,
  * each node joins the lane of its actor's scope when the graph has one.
+ * Dropping into a lane also gives the actors the scope of that lane,
+ * overriding the default scope of their type.
  */
 export async function placeActors(
   mcl: MclAccess,
@@ -113,14 +133,26 @@ export async function placeActors(
     placed.add(actorId);
     i += 1;
   }
+  if (laneId) {
+    for (const actorId of actorIds) await syncActorScope(mcl, locator, actorId, laneId);
+  }
   return created;
 }
 
-/** Moves a node; `laneId` (when passed) also changes its lane, `null` leaves every lane. */
+/**
+ * Moves a node; `laneId` (when passed) also changes its lane, `null` leaves
+ * every lane. Moving an actor node into a lane gives its actor the scope of
+ * that lane; moving it out of every lane detaches the actor from its scope.
+ */
 export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }, laneId?: string | null) {
   const input: Row = { x: position.x, y: position.y };
   if (laneId !== undefined) input.lane = laneId;
   await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input });
+  if (laneId !== undefined) {
+    const [node] = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { id: nodeId } });
+    const actorId = node?.kind === "actor" ? refId(node.actor) : undefined;
+    if (actorId) await syncActorScope(mcl, locator, actorId, laneId);
+  }
 }
 
 /** Removes nodes (and their edges) from the graph only; the actors stay. */
@@ -479,7 +511,8 @@ export async function createActorsFromTypes(
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
     if (!type) continue;
     const name = type.display_name && typeof type.display_name === "object" ? { ...(type.display_name as Row) } : { en: "Actor" };
-    // scflow-core applies the type's default_scope.
+    // scflow-core applies the type's default_scope; placeActors overrides it
+    // with the lane's scope when the drop targets a lane.
     const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name, type: typeId });
     actorIds.push(String(actor.id));
   }
