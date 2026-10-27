@@ -17,6 +17,9 @@ import { registerProperties, type SchemaInput } from "./properties";
 import { registerChildTables } from "./children";
 import { toFrameworkParameters, type JsonObjectSchema } from "./actionParams";
 
+/** Plugins whose schemas are already in the built-in model of each runtime. */
+const registeredSchemaPlugins = new WeakMap<object, Set<string>>();
+
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
  * "core-plugin:tableRows" }`. The schema name arrives with the view context
@@ -147,7 +150,14 @@ const plugin: PluginDefinition = {
       getModelActions: () => runtime.getModelActions(),
       runModelAction: (docId, actionId, params) => runtime.runModelAction(docId, actionId, params),
       async registerSchemas(pluginId, schemas) {
-        await runtime.registerSchemas(pluginId, schemas);
+        // The shared built-in model outlives a business plugin: when the plugin is
+        // disabled then enabled again, its schemas are already there and creating
+        // them twice fails ("scalar type ... already exists"). Register once.
+        const registered = registeredSchemaPlugins.get(runtime) ?? registeredSchemaPlugins.set(runtime, new Set()).get(runtime)!;
+        if (!registered.has(pluginId)) {
+          await runtime.registerSchemas(pluginId, schemas);
+          registered.add(pluginId);
+        }
         properties.trackSchemas(pluginId, schemas as unknown as SchemaInput);
         const input = schemas as unknown as SchemaInput;
         children.track(((Array.isArray(input) ? input : input.schemas) ?? []) as Record<string, unknown>[]);
