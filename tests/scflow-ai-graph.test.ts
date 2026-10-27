@@ -1,13 +1,50 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, addCreatedToGraph, ensureGraph, placeActors, snapshotModel } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, addCreatedToGraph, ensureGraph, placeActors, refId, snapshotModel } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
   schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
 };
 const run = async (mcl: any, locator: string, cmd: unknown) => (await mcl.runCommand(locator, cmd as never)).after as any[];
+
+test("AI script scopes appear below existing scopes without overlap or duplicates", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const graph = await ensureGraph(mcl, locator);
+  const [oldScope] = await run(mcl, locator, { kind: "create", schema: "scope", input: { display_name: { en: "Existing" } } });
+  const [oldLane] = await run(mcl, locator, { kind: "create", schema: "graph_lane", input: { graph, scope: oldScope.id, x: -100, y: 400, width: 800, height: 350 } });
+  const [type] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const before = await snapshotModel(mcl, locator);
+  const scopes = await run(mcl, locator, { kind: "create", schema: "scope", input: [{ display_name: { en: "New A" } }, { display_name: { en: "New B" } }] });
+  await run(mcl, locator, { kind: "create", schema: "actor", input: Array.from({ length: 4 }, (_, i) => ({ display_name: { en: `Plant ${i}` }, type: type.id, scope: scopes[0].id })) });
+  await addCreatedToGraph(mcl, locator, graph, before);
+  const lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph } });
+  expect(lanes).toHaveLength(3);
+  const first = lanes.find((lane) => refId(lane.scope) === scopes[0].id);
+  const second = lanes.find((lane) => refId(lane.scope) === scopes[1].id);
+  expect(first.y).toBeGreaterThan(oldLane.y + oldLane.height);
+  expect(second.y).toBeGreaterThan(first.y + first.height);
+  expect([first.x, second.x]).toEqual([-100, -100]);
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph } });
+  expect(nodes).toHaveLength(4);
+  for (const node of nodes) {
+    expect(refId(node.lane)).toBe(first.id);
+    expect(node.y + 50).toBeLessThanOrEqual(first.y + first.height);
+  }
+  await addCreatedToGraph(mcl, locator, graph, before);
+  expect(await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph } })).toHaveLength(3);
+  expect(lanes.find((lane) => lane.id === oldLane.id)).toMatchObject({ x: -100, y: 400, height: 350 });
+});
+
+test("AI follow-up does not place pre-existing scopes that were never in the graph", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const graph = await ensureGraph(mcl, locator);
+  await run(mcl, locator, { kind: "create", schema: "scope", input: { display_name: { en: "Palette only" } } });
+  const before = await snapshotModel(mcl, locator);
+  await addCreatedToGraph(mcl, locator, graph, before);
+  expect(await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph } })).toHaveLength(0);
+});
 
 test("actors and flows created by a script are added to the graph, once", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
