@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, ensureGraph, placeActors, addItemsToActor, createEdge, projectEdges, removeNodes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, ensureGraph, placeActors, addItemsToActor, createEdge, projectNodes, projectEdges, removeNodes } from "scflow-graph-core";
 
 const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] };
 
@@ -14,9 +14,12 @@ async function setup() {
   const [bolt] = await run({ kind: "create", schema: "item", input: { display_name: { en: "Bolt" }, type: itemType.id } });
   const graph = await ensureGraph(mcl, locator);
   const [a, b] = await placeActors(mcl, locator, graph, actors.map((x) => String(x.id)), { x: 0, y: 0 });
-  const [boltA] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(bolt.id)] }, { nodeId: a!, actorId: String(actors[0].id) }, { x: 10, y: 10 });
-  const [boltB] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(bolt.id)] }, { nodeId: b!, actorId: String(actors[1].id) }, { x: 10, y: 10 });
-  return { mcl, locator, run, graph, a: a!, b: b!, boltA: boltA!, boltB: boltB!, bolt: String(bolt.id) };
+  const [heldA] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(bolt.id)] }, { nodeId: a!, actorId: String(actors[0].id) }, { x: 10, y: 10 });
+  const [heldB] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(bolt.id)] }, { nodeId: b!, actorId: String(actors[1].id) }, { x: 10, y: 10 });
+  const views = await projectNodes(mcl, locator, graph, "en");
+  const boltA = views.find((n) => n.itemAtActorId === heldA)!.id;
+  const boltB = views.find((n) => n.itemAtActorId === heldB)!.id;
+  return { mcl, locator, run, graph, a: a!, b: b!, boltA, boltB, bolt: String(bolt.id) };
 }
 
 test("dragging between two held items makes the new flow carry the item", async () => {
