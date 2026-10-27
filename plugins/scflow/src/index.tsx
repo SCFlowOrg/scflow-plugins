@@ -21,7 +21,7 @@ let disposeGraph: (() => void) | undefined;
 let disposeNotes: (() => void) | undefined;
 
 const AI_GUIDELINES = [
-  "Use the scflow_* action tools for every change. Business actions (create_actor, connect_actors, define_process, ...) resolve references by name, fill defaults, keep the model consistent and add new entities to the graph; prefer them over the generic create_/update_/delete_<schema> actions, which take ids.",
+  "Use the scflow_* action tools for every change. Business actions (create_actor, create_flow, define_process, ...) resolve references by name, fill defaults, keep the model consistent and add new entities to the graph; prefer them over the generic create_/update_/delete_<schema> actions, which take ids.",
   "An actor always has a type (actor_type); by default its display_name is the display_name of its type. Create the actor_type first when it does not exist.",
   "When you create an actor and the user gave no scope, scflow_create_actor applies its actor_type's default_scope.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",

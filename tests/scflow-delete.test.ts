@@ -13,7 +13,7 @@ async function setup(area: string) {
   const type = await createTypeFromPalette(core.mcl, locator, "actor_type", "en");
   const graph = await ensureGraph(core.mcl, locator);
   const [a, b] = await createActorsFromTypes(core.mcl, locator, graph, [type, type], { x: 0, y: 0 });
-  await executeModelAction(core.mcl, locator, "scflow/connect_actors", { source: a, destination: b, domains: ["physical"] });
+  await executeModelAction(core.mcl, locator, "scflow/create_flow", { source: a, destination: b });
   return { core, locator, query, a: a!, b: b! };
 }
 
