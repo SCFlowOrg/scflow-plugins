@@ -165,9 +165,44 @@ export async function removeNodes(mcl: MclAccess, locator: string, nodeIds: stri
   await run(mcl, locator, { kind: "delete", schema: "graph_node", filters: { or: nodeIds.map((id) => ({ id })) } });
 }
 
+/** Separator of a derived per-item edge view id: `<template record id>~<item id>`. */
+const ITEM_EDGE_SEPARATOR = "~";
+
+/** The graph_edge record id behind an edge view id (derived per-item views share their template record). */
+export function edgeRecordId(viewId: string): string {
+  return viewId.split(ITEM_EDGE_SEPARATOR)[0]!;
+}
+
+/**
+ * Removes edges from the graph only. A flow is removed from the graph as a
+ * whole: every graph_edge of the same flow in the same graph goes too.
+ */
 export async function removeEdges(mcl: MclAccess, locator: string, edgeIds: string[]) {
   if (edgeIds.length === 0) return;
-  await run(mcl, locator, { kind: "delete", schema: "graph_edge", filters: { or: edgeIds.map((id) => ({ id })) } });
+  const ids = new Set(edgeIds.map(edgeRecordId));
+  const all = await run(mcl, locator, { kind: "query", schema: "graph_edge" });
+  const flowKeys = new Set(all.filter((e) => ids.has(String(e.id)) && e.kind === "flow" && refId(e.flow)).map((e) => `${refId(e.graph)}|${refId(e.flow)}`));
+  const doomed = all.filter((e) => ids.has(String(e.id)) || (e.kind === "flow" && flowKeys.has(`${refId(e.graph)}|${refId(e.flow)}`))).map((e) => String(e.id));
+  if (doomed.length) await run(mcl, locator, { kind: "delete", schema: "graph_edge", filters: { or: doomed.map((id) => ({ id })) } });
+}
+
+/**
+ * Returns the graph_edge record of an edge view, creating the per-item
+ * record (a copy of the template's look) the first time a derived item edge
+ * is edited, so each item line keeps its own route.
+ */
+export async function materializeEdge(mcl: MclAccess, locator: string, viewId: string): Promise<string> {
+  const [templateId, itemId] = viewId.split(ITEM_EDGE_SEPARATOR);
+  if (!itemId) return viewId;
+  const [template] = await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { id: templateId! } });
+  if (!template) return templateId!;
+  const siblings = await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: refId(template.graph)!, flow: refId(template.flow)! } });
+  const existing = siblings.find((e) => refId(e.item) === itemId);
+  if (existing) return String(existing.id);
+  const input: Row = { graph: refId(template.graph), kind: "flow", flow: refId(template.flow), item: itemId, source: refId(template.source), target: refId(template.target) };
+  for (const key of ["layout_depth", "routing", "color", "line_style", "taxi_turn", "curve_distance"]) if (template[key] !== undefined && template[key] !== null) input[key] = template[key];
+  const [created] = await run(mcl, locator, { kind: "create", schema: "graph_edge", input });
+  return String(created!.id);
 }
 
 /**
@@ -213,6 +248,8 @@ export interface GraphEdgeView {
   target: string;
   kind: "flow" | "containment" | "transformation_line" | "transformation";
   flowId?: string;
+  /** Item of a per-item flow edge (one edge per carried item with a visible box). */
+  itemId?: string;
   transformationLineId?: string;
   transformationId?: string;
   routing: "taxi" | "straight" | "curved";
