@@ -78,7 +78,7 @@ describe("graph containers", () => {
     expect((await projectNodes(s.mcl, s.locator, s.graph, "en")).some((n) => n.kind === "item_at_actor")).toBe(false);
   });
 
-  test("arrows: item -> transformation consumed, transformation -> item produced, item -> item implicit", async () => {
+  test("arrows: item -> transformation consumed, transformation -> item produced, item -> item conversion", async () => {
     const s = await setup();
     const [a, b] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part, s.part] }, s.container, at);
     const [t] = await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [s.assembly], s.container, at);
@@ -90,9 +90,14 @@ describe("graph containers", () => {
     const lines = await run(s.mcl, s.locator, { kind: "query", schema: "transformation_line" });
     expect(lines.map((l) => l.role).sort()).toEqual(["consumed", "produced"]);
     expect((await createEdge(s.mcl, s.locator, s.graph, na, nb)).length).toBe(1);
-    expect((await run(s.mcl, s.locator, { kind: "query", schema: "transformation" })).length).toBe(2);
-    const kinds = (await projectEdges(s.mcl, s.locator, s.graph, "en")).map((e) => e.kind).sort();
-    expect(kinds).toEqual(["transformation", "transformation_line", "transformation_line"]);
+    expect((await run(s.mcl, s.locator, { kind: "query", schema: "transformation" })).length).toBe(1);
+    const [conversion] = await run(s.mcl, s.locator, { kind: "query", schema: "conversion" });
+    const [itemA] = await run(s.mcl, s.locator, { kind: "query", schema: "item_at_actor", filters: { id: a } });
+    const [itemB] = await run(s.mcl, s.locator, { kind: "query", schema: "item_at_actor", filters: { id: b } });
+    expect(conversion).toMatchObject({ from_item: itemA!.item, to_item: itemB!.item });
+    const edges = await projectEdges(s.mcl, s.locator, s.graph, "en");
+    expect(edges.map((e) => e.kind).sort()).toEqual(["conversion", "transformation_line", "transformation_line"]);
+    expect(edges.find((e) => e.kind === "conversion")).toMatchObject({ conversionId: conversion!.id, source: na, target: nb });
   });
 
   test("arrows between items of different actors create flows; transformation to another actor is refused", async () => {
