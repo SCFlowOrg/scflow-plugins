@@ -225,7 +225,8 @@
       "conversion.view": "Conversion",
       "conversion.actor": "Actor",
       "conversion.properties": "Conversion",
-      "conversion.propertiesMany": "Conversions"
+      "conversion.propertiesMany": "Conversions",
+      "conversion.tags": "Tags"
     },
     "fr": {
       "name": "SCFLOW",
@@ -451,7 +452,8 @@
       "conversion.view": "Conversion",
       "conversion.actor": "Acteur",
       "conversion.properties": "Conversion",
-      "conversion.propertiesMany": "Conversions"
+      "conversion.propertiesMany": "Conversions",
+      "conversion.tags": "Tags"
     }
   },
   "views": [
@@ -858,6 +860,10 @@
                 {
                   "schema": "item",
                   "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
                 }
               ]
             },
@@ -974,6 +980,10 @@
                 {
                   "schema": "item",
                   "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
                 }
               ]
             },
@@ -1050,6 +1060,10 @@
                 },
                 {
                   "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
                   "key": "tags"
                 }
               ]
@@ -1564,7 +1578,6 @@
       "id": "conversion",
       "title": "conversion.view",
       "type": "table",
-      "generated": false,
       "config": {
         "rows": {
           "ref": "core-plugin:tableRows"
@@ -2208,6 +2221,10 @@
               {
                 "schema": "item",
                 "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
               }
             ]
           }
@@ -2346,6 +2363,33 @@
                 "title": "conversion.to_item",
                 "editable": true,
                 "order": 40
+              },
+              {
+                "key": "tags",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    }
+                  ]
+                },
+                "title": "conversion.tags",
+                "editable": true,
+                "order": 50
               }
             ]
           }
@@ -2438,6 +2482,10 @@
               {
                 "schema": "item",
                 "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
               }
             ]
           }
@@ -2480,7 +2528,6 @@
       "title": "conversion.properties",
       "titleMany": "conversion.propertiesMany",
       "order": 21,
-      "generated": false,
       "values": {
         "ref": "core-plugin:selectedRows"
       },
@@ -2577,6 +2624,10 @@
               },
               {
                 "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
                 "key": "tags"
               }
             ]
