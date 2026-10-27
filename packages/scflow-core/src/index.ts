@@ -13,8 +13,10 @@ export type {
   CarriedItemSummary,
   ConnectActorsParams,
   ConnectTransformationLineParams,
+  ConversionSummary,
   CreateActorParams,
   CreateActorTypeParams,
+  CreateConversionParams,
   CreateItemParams,
   CreateItemTypeParams,
   CreateScopeParams,
@@ -24,6 +26,7 @@ export type {
   DefinedProcess,
   DeleteActorParams,
   DeleteActorTypeParams,
+  DeleteConversionParams,
   DeleteFlowParams,
   DeleteImpactResult,
   DeleteItemParams,
@@ -48,6 +51,7 @@ export type {
   TransformationSummary,
   TransformationTypeSummary,
   UpdateActorParams,
+  UpdateConversionParams,
   UpdateNoteParams,
 } from "./actions/index.js";
 

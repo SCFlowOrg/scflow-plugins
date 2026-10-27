@@ -329,6 +329,40 @@ export const SCHEMA_LIST = [
         ]
     },
     {
+        "name": "conversion",
+        "description": "A conversion of one item into another item at an actor",
+        "extends": "annotable",
+        "properties": [
+            {
+                "name": "display_name",
+                "type": "localized_string"
+            },
+            {
+                "name": "description",
+                "type": "localized_markdown"
+            },
+            {
+                "name": "actor",
+                "type": "actor",
+                "owner": true,
+                "inverse_name": "conversions",
+                "inverse_is_array": true
+            },
+            {
+                "name": "from_item",
+                "type": "item",
+                "mandatory": true,
+                "constant": true
+            },
+            {
+                "name": "to_item",
+                "type": "item",
+                "mandatory": true,
+                "constant": true
+            }
+        ]
+    },
+    {
         "name": "scope",
         "description": "A flat grouping of actors, a swim lane of the graph",
         "extends": "annotable",

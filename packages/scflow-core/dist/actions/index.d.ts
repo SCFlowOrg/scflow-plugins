@@ -9,6 +9,7 @@ export type ScflowAction = ModelActionDefinition<any, any>;
  */
 export declare const ACTIONS: readonly ScflowAction[];
 export type { ActorSummary, ActorTypeSummary, CreateActorParams, CreateActorTypeParams, CreateScopeParams, DeleteActorParams, DeleteActorTypeParams, DeleteScopeParams, ScopeSummary, UpdateActorParams, } from "./actors.js";
+export type { ConversionSummary, CreateConversionParams, DeleteConversionParams, UpdateConversionParams, } from "./conversions.js";
 export type { ConnectActorsParams, DeleteFlowParams, FlowSummary, UpdateFlowParams } from "./flows.js";
 export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
 export type { AssignItemToFlowParams, CarriedItemSummary, CreateItemParams, CreateItemTypeParams, DeleteItemParams, DeleteItemTypeParams, HeldItemSummary, HoldItemParams, ItemSummary, ItemTypeSummary, ReleaseHeldItemParams, } from "./items.js";

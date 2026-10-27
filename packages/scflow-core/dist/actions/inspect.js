@@ -1,5 +1,5 @@
 import { addActorTrees, allIds, closeDeletionSet, loadSnapshot, newDeletionSet, notesOn, } from "./delete-impact.js";
-import { labelOf, resolveRef } from "./refs.js";
+import { labelOf, namesOf, resolveRef } from "./refs.js";
 /** The kinds of entity that `scflow/inspect_delete_impact` accepts as a target. */
 export const DELETE_TARGET_SCHEMAS = [
     "actor",
@@ -10,6 +10,7 @@ export const DELETE_TARGET_SCHEMAS = [
     "flow",
     "transformation",
     "transformation_type",
+    "conversion",
     "item_at_actor",
 ];
 /** Reports what a cascading delete would remove; see `scflow/inspect_delete_impact` in `docs/actions.md`. */
@@ -17,7 +18,7 @@ export const inspectDeleteImpactAction = {
     id: "scflow/inspect_delete_impact",
     title: "Inspect the impact of a delete",
     description: "Lists what deleting the given entities with cascade true would remove besides the entities themselves: actors, flows, items, " +
-        "held and carried items, transformations, transformation lines and notes, with counts. An entity reached from several targets " +
+        "held and carried items, transformations, transformation lines, conversions and notes, with counts. An entity reached from several targets " +
         "is counted once. It changes nothing.",
     kind: "read",
     parameters: {
@@ -114,6 +115,10 @@ function addTarget(snapshot, set, direct, schema, instance) {
         case "transformation_type":
             idsWhere(snapshot.transformations, "type", instance.id).forEach((id) => set.transformations.add(id));
             break;
+        case "conversion":
+            direct.conversions.add(instance.id);
+            set.conversions.add(instance.id);
+            break;
         case "item_at_actor":
             direct.held.add(instance.id);
             set.held.add(instance.id);
@@ -128,6 +133,8 @@ function labelTarget(snapshot, schema, instance) {
     switch (schema) {
         case "flow":
             return labelFlow(snapshot, instance);
+        case "conversion":
+            return labelConversion(snapshot, instance);
         case "item_at_actor":
             return `${labelIn(snapshot.items, instance.item)} at ${labelIn(snapshot.actors, instance.actor)}`;
         default:
@@ -136,6 +143,10 @@ function labelTarget(snapshot, schema, instance) {
 }
 function labelFlow(snapshot, flow) {
     return `${labelIn(snapshot.actors, flow.source)} → ${labelIn(snapshot.actors, flow.destination)} (${flow.domain})`;
+}
+/** The label of a conversion: its name, or its two items when it has none. */
+function labelConversion(snapshot, conversion) {
+    return namesOf(conversion)[0] ?? `${labelIn(snapshot.items, conversion.from_item)} → ${labelIn(snapshot.items, conversion.to_item)}`;
 }
 /** The label of the instance with the given id, or the id itself when it is not in the list. */
 function labelIn(instances, id) {
@@ -166,6 +177,10 @@ function describe(snapshot, set, direct, targets, notes) {
         label: labelOf(find(snapshot.transformations, id)),
     }));
     const transformationLines = set.lines.size;
+    const conversions = cascadedIds(set.conversions, direct.conversions).map((id) => ({
+        id,
+        label: labelConversion(snapshot, find(snapshot.conversions, id)),
+    }));
     const counts = {
         actors: actors.length,
         flows: flows.length,
@@ -174,6 +189,7 @@ function describe(snapshot, set, direct, targets, notes) {
         carriedItems: carriedItems.length,
         transformations: transformations.length,
         transformationLines,
+        conversions: conversions.length,
         notes,
         total: 0,
     };
@@ -185,10 +201,11 @@ function describe(snapshot, set, direct, targets, notes) {
             counts.carriedItems +
             counts.transformations +
             counts.transformationLines +
+            counts.conversions +
             counts.notes;
     return {
         targets,
-        cascaded: { actors, flows, items, heldItems, carriedItems, transformations, transformationLines, notes },
+        cascaded: { actors, flows, items, heldItems, carriedItems, transformations, transformationLines, conversions, notes },
         counts,
         hasSideEffects: counts.total > 0,
     };

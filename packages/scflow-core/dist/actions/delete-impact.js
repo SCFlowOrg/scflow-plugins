@@ -12,6 +12,7 @@ export async function loadSnapshot(access, locator) {
         carried: await all("item_on_flow"),
         transformations: await all("transformation"),
         lines: await all("transformation_line"),
+        conversions: await all("conversion"),
         notes: await all("note"),
     };
 }
@@ -25,6 +26,7 @@ export function newDeletionSet() {
         carried: new Set(),
         transformations: new Set(),
         lines: new Set(),
+        conversions: new Set(),
     };
 }
 /** Adds actors to the set, each with all its descendants through `parent_actor`. */
@@ -48,8 +50,8 @@ export function addActorTrees(snapshot, set, actorIds) {
 }
 /**
  * Adds to the set everything that depends on what it already holds: the flows of its actors, what
- * its flows carry, what its actors and items are held as, the transformations of its actors and
- * the lines of its transformations and held items.
+ * its flows carry, what its actors and items are held as, the transformations of its actors, the
+ * lines of its transformations and held items, and the conversions of its actors and items.
  *
  * One pass is enough: each kind depends only on the kinds computed before it.
  */
@@ -79,6 +81,13 @@ export function closeDeletionSet(snapshot, set) {
             set.lines.add(line.id);
         }
     }
+    for (const conversion of snapshot.conversions) {
+        if (set.actors.has(conversion.actor) ||
+            set.items.has(conversion.from_item) ||
+            set.items.has(conversion.to_item)) {
+            set.conversions.add(conversion.id);
+        }
+    }
 }
 /** Deletes items with the held and carried records that reference them and the lines of those records. */
 export async function deleteItems(access, locator, snapshot, itemIds) {
@@ -98,6 +107,14 @@ export async function deleteTransformations(access, locator, snapshot, transform
     closeDeletionSet(snapshot, set);
     await executeDeletion(access, locator, snapshot, set);
 }
+/** Deletes conversions. */
+export async function deleteConversions(access, locator, snapshot, conversionIds) {
+    const set = newDeletionSet();
+    for (const id of conversionIds) {
+        set.conversions.add(id);
+    }
+    await executeDeletion(access, locator, snapshot, set);
+}
 /** The ids of every instance of the set, whatever its kind. */
 export function allIds(set) {
     return new Set([
@@ -108,6 +125,7 @@ export function allIds(set) {
         ...set.carried,
         ...set.transformations,
         ...set.lines,
+        ...set.conversions,
     ]);
 }
 /** The notes that annotate one of the given entities. */
@@ -115,7 +133,7 @@ export function notesOn(snapshot, ids) {
     return snapshot.notes.filter((note) => ids.has(note.annotated));
 }
 /**
- * Deletes the instances of the set in dependency order: lines, carried items, held items,
+ * Deletes the instances of the set in dependency order: lines, conversions, carried items, held items,
  * transformations, flows, actors from the deepest to the root, then items. The notes of a deleted
  * instance go with it.
  */
@@ -126,6 +144,7 @@ export async function executeDeletion(access, locator, snapshot, set) {
         }
     };
     await remove("transformation_line", [...set.lines]);
+    await remove("conversion", [...set.conversions]);
     await remove("item_on_flow", [...set.carried]);
     await remove("item_at_actor", [...set.held]);
     await remove("transformation", [...set.transformations]);

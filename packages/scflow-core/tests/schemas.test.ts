@@ -22,6 +22,7 @@ describe("SCFLOW schemas", () => {
       "transformation_type",
       "transformation",
       "transformation_line",
+      "conversion",
       "scope",
     ]);
   });
@@ -646,6 +647,7 @@ describe("SCFLOW schemas", () => {
     "transformation_type",
     "transformation",
     "transformation_line",
+    "conversion",
     "scope",
   ];
 

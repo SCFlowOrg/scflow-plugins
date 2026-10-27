@@ -1,4 +1,5 @@
 import { ACTOR_ACTIONS } from "./actors.js";
+import { CONVERSION_ACTIONS } from "./conversions.js";
 import { FLOW_ACTIONS } from "./flows.js";
 import { INSPECT_ACTIONS } from "./inspect.js";
 import { ITEM_ACTIONS } from "./items.js";
@@ -16,6 +17,7 @@ export const ACTIONS = [
     ...FLOW_ACTIONS,
     ...ITEM_ACTIONS,
     ...TRANSFORMATION_ACTIONS,
+    ...CONVERSION_ACTIONS,
     ...NOTE_ACTIONS,
     ...TAG_ACTIONS,
     ...INSPECT_ACTIONS,

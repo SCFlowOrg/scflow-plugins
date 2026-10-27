@@ -72,6 +72,7 @@ describe("scflow/inspect_delete_impact", () => {
       carriedItems: 1,
       transformations: 2,
       transformationLines: 1,
+      conversions: 0,
       notes: 4,
       total: 14,
     });
@@ -100,6 +101,7 @@ describe("scflow/inspect_delete_impact", () => {
       carriedItems: 1,
       transformations: 2,
       transformationLines: 1,
+      conversions: 0,
       notes: 4,
       total: 12,
     });

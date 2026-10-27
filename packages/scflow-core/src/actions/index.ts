@@ -1,5 +1,6 @@
 import type { ModelActionDefinition } from "@scfloworg/core";
 import { ACTOR_ACTIONS } from "./actors.js";
+import { CONVERSION_ACTIONS } from "./conversions.js";
 import { FLOW_ACTIONS } from "./flows.js";
 import { INSPECT_ACTIONS } from "./inspect.js";
 import { ITEM_ACTIONS } from "./items.js";
@@ -21,6 +22,7 @@ export const ACTIONS: readonly ScflowAction[] = [
   ...FLOW_ACTIONS,
   ...ITEM_ACTIONS,
   ...TRANSFORMATION_ACTIONS,
+  ...CONVERSION_ACTIONS,
   ...NOTE_ACTIONS,
   ...TAG_ACTIONS,
   ...INSPECT_ACTIONS,
@@ -38,6 +40,12 @@ export type {
   ScopeSummary,
   UpdateActorParams,
 } from "./actors.js";
+export type {
+  ConversionSummary,
+  CreateConversionParams,
+  DeleteConversionParams,
+  UpdateConversionParams,
+} from "./conversions.js";
 export type { ConnectActorsParams, DeleteFlowParams, FlowSummary, UpdateFlowParams } from "./flows.js";
 export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
 export type {

@@ -276,9 +276,9 @@ export const deleteActorAction: ModelActionDefinition<DeleteActorParams, { id: s
   id: "scflow/delete_actor",
   title: "Delete an actor",
   description:
-    "Deletes an actor. It is refused while child actors, flows, held items or transformations reference the actor, unless cascade is true, " +
+    "Deletes an actor. It is refused while child actors, flows, held items, transformations or conversions reference the actor, unless cascade is true, " +
     "which deletes the child actors recursively, the flows incident to the actor and its descendants, the items they hold, " +
-    "their transformations and the notes of every deleted entity.",
+    "their transformations and conversions and the notes of every deleted entity.",
   parameters: {
     type: "object",
     properties: {
@@ -287,7 +287,7 @@ export const deleteActorAction: ModelActionDefinition<DeleteActorParams, { id: s
         type: "boolean",
         default: false,
         description:
-          "When true, also deletes the descendant actors, the incident flows, the held items, the transformations and the notes.",
+          "When true, also deletes the descendant actors, the incident flows, the held items, the transformations, the conversions and the notes.",
       },
     },
     required: ["actor"],
@@ -408,6 +408,7 @@ function assertUnreferenced(snapshot: Snapshot, actor: Instance): void {
     [snapshot.flows.filter((flow) => flow.source === actor.id || flow.destination === actor.id).length, "flow"],
     [snapshot.held.filter((record) => record.actor === actor.id).length, "held item"],
     [snapshot.transformations.filter((transformation) => transformation.actor === actor.id).length, "transformation"],
+    [snapshot.conversions.filter((conversion) => conversion.actor === actor.id).length, "conversion"],
   ]
     .filter(([n]) => (n as number) > 0)
     .map(([n, what]) => `${n} ${what}(s)`);

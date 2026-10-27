@@ -1,6 +1,6 @@
 import type { ModelActionDefinition } from "@scfloworg/core";
 /** The kinds of entity that `scflow/inspect_delete_impact` accepts as a target. */
-export declare const DELETE_TARGET_SCHEMAS: readonly ["actor", "actor_type", "scope", "item", "item_type", "flow", "transformation", "transformation_type", "item_at_actor"];
+export declare const DELETE_TARGET_SCHEMAS: readonly ["actor", "actor_type", "scope", "item", "item_type", "flow", "transformation", "transformation_type", "conversion", "item_at_actor"];
 /** The kind of a deletion target. */
 export type DeleteTargetSchema = (typeof DELETE_TARGET_SCHEMAS)[number];
 /** Parameters of `scflow/inspect_delete_impact`. */
@@ -50,6 +50,10 @@ export interface DeleteImpactResult {
             label: string;
         }>;
         transformationLines: number;
+        conversions: Array<{
+            id: string;
+            label: string;
+        }>;
         /** The notes of the targets and of every cascaded entity. */
         notes: number;
     };
@@ -61,6 +65,7 @@ export interface DeleteImpactResult {
         carriedItems: number;
         transformations: number;
         transformationLines: number;
+        conversions: number;
         notes: number;
         total: number;
     };

@@ -153,8 +153,9 @@ export const assignItemToFlowAction = {
 export const deleteItemAction = {
     id: "scflow/delete_item",
     title: "Delete an item",
-    description: "Deletes an item. It is refused while actors hold it or flows carry it, unless cascade is true, which deletes the held and " +
-        "carried records first, with the transformation lines that use the held records and the notes of every deleted entity.",
+    description: "Deletes an item. It is refused while actors hold it, flows carry it or conversions reference it, unless cascade is true, which " +
+        "deletes the held and carried records and the conversions first, with the transformation lines that use the held records and the " +
+        "notes of every deleted entity.",
     parameters: {
         type: "object",
         properties: {
@@ -162,7 +163,7 @@ export const deleteItemAction = {
             cascade: {
                 type: "boolean",
                 default: false,
-                description: "When true, also deletes the held records, the carried records, their transformation lines and the notes.",
+                description: "When true, also deletes the held records, the carried records, the conversions, the transformation lines and the notes.",
             },
         },
         required: ["item"],
@@ -176,6 +177,10 @@ export const deleteItemAction = {
             const references = [
                 [snapshot.held.filter((record) => record.item === item.id).length, "held item"],
                 [snapshot.carried.filter((record) => record.item === item.id).length, "carried item"],
+                [
+                    snapshot.conversions.filter((conversion) => conversion.from_item === item.id || conversion.to_item === item.id).length,
+                    "conversion",
+                ],
             ]
                 .filter(([n]) => n > 0)
                 .map(([n, what]) => `${n} ${what}(s)`);
@@ -265,7 +270,7 @@ export async function holdItem(access, locator, actor, item) {
     return after[0];
 }
 /** The flow domain of an item, which is the domain of its type. */
-async function domainOfItem(access, locator, item) {
+export async function domainOfItem(access, locator, item) {
     const type = await resolveRef(access, locator, "item_type", item.type, "item");
     return type.domain;
 }

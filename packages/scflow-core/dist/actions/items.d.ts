@@ -103,4 +103,6 @@ export declare function assertHoldable(access: MclAccess, locator: string, actor
  * actor does not hold the item yet. It checks nothing: call {@link assertHoldable} first.
  */
 export declare function holdItem(access: MclAccess, locator: string, actor: Instance, item: Instance): Promise<Instance>;
+/** The flow domain of an item, which is the domain of its type. */
+export declare function domainOfItem(access: MclAccess, locator: string, item: Instance): Promise<string>;
 export {};
