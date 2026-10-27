@@ -16,8 +16,12 @@ scalar_types:
 
 schemas:
   - name: annotable
-    description: The base schema of every entity that carries notes
+    description: The base schema of every entity that carries notes and tags
     is_root: true
+    properties:
+      - name: tags
+        type: tag
+        is_unique: true
 
   - name: note
     description: A free-form annotation of one entity, written in one or more languages
@@ -87,15 +91,14 @@ schemas:
         type: actor
         inverse_name: child_actors
         inverse_is_array: true
-      - name: tags
-        type: tag
-        is_array: true
 
   - name: flow
     description: A connection moving items from a source actor to a destination actor
     extends: annotable
     is_root: true
     properties:
+      - name: display_name
+        type: localized_string
       - name: description
         type: localized_markdown
       - name: domain
@@ -114,9 +117,6 @@ schemas:
         inverse_is_array: true
       - name: bidirectional
         type: boolean
-      - name: tags
-        type: tag
-        is_array: true
 
   - name: item
     description: A family of things the network moves and holds
@@ -134,9 +134,6 @@ schemas:
         constant: true
         inverse_name: items
         inverse_is_array: true
-      - name: tags
-        type: tag
-        is_array: true
 
   - name: item_at_actor
     description: An item held at an actor
@@ -241,9 +238,6 @@ schemas:
         type: item
         mandatory: true
         constant: true
-      - name: tags
-        type: tag
-        is_array: true
 
   - name: scope
     description: A flat grouping of actors, a swim lane of the graph

@@ -142,11 +142,11 @@ describe("SCFLOW schemas", () => {
     expect(after[0]).not.toHaveProperty("type");
   });
 
-  it("gives a flow a description but no display_name", () => {
+  it("gives a flow a description and a display_name", () => {
     const flow = SCHEMAS.schemas.find((s) => s.name === "flow") as { properties: { name: string }[] };
     const names = flow.properties.map((p) => p.name);
     expect(names).toContain("description");
-    expect(names).not.toContain("display_name");
+    expect(names).toContain("display_name");
   });
 
   it("refuses a flow domain outside the four flow domains", async () => {
@@ -367,16 +367,19 @@ describe("SCFLOW schemas", () => {
     expect(after[0].scope).toBe(scope.after[0].id);
   });
 
-  it("declares tags as an array of tag on actor, flow and item", () => {
+  it("declares tags once, on annotable, as a unique array of tag", () => {
     const tag = SCHEMAS.scalar_types.find((t) => t.name === "tag") as { extends: string };
     expect(tag.extends).toBe("string");
-    for (const name of ["actor", "flow", "item"]) {
-      const schema = SCHEMAS.schemas.find((s) => s.name === name) as {
-        properties: { name: string; type: string; is_array?: boolean; min_length?: number }[];
-      };
-      const tags = schema.properties.find((p) => p.name === "tags");
-      expect(tags).toMatchObject({ type: "tag", is_array: true });
-      expect(tags?.min_length).toBeUndefined();
+
+    const annotable = SCHEMAS.schemas.find((s) => s.name === "annotable") as {
+      properties: { name: string; type: string; is_unique?: boolean; min_length?: number }[];
+    };
+    const tags = annotable.properties.find((p) => p.name === "tags");
+    expect(tags).toMatchObject({ type: "tag", is_unique: true });
+    expect(tags?.min_length).toBeUndefined();
+
+    for (const schema of SCHEMAS.schemas.filter((s) => s.name !== "annotable")) {
+      expect((schema.properties ?? []).map((p) => p.name)).not.toContain("tags");
     }
   });
 
@@ -429,11 +432,69 @@ describe("SCFLOW schemas", () => {
     expect(cleared.after[0].tags).toEqual([]);
   });
 
+  it("holds tags on a scope and on every type, none by default", async () => {
+    const { mcl, locator } = await setup();
+    const create = async (schema: string, input: Record<string, unknown>) =>
+      (await mcl.runCommand(locator, { kind: "create", schema, input })).after[0];
+
+    const plain = await create("scope", { display_name: { en: "Plain" } });
+    expect(plain.tags).toEqual([]);
+
+    const scope = await create("scope", { display_name: { en: "North" }, tags: ["region"] });
+    const actorType = await create("actor_type", { display_name: { en: "Site" }, domains: ["physical"], tags: ["site"] });
+    const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical", tags: ["part"] });
+    const transformationType = await create("transformation_type", { display_name: { en: "Assembly" }, tags: ["make"] });
+
+    expect([scope.tags, actorType.tags, itemType.tags, transformationType.tags]).toEqual([
+      ["region"],
+      ["site"],
+      ["part"],
+      ["make"],
+    ]);
+  });
+
   it("declares bidirectional as a boolean on flow", () => {
     const schema = SCHEMAS.schemas.find((s) => s.name === "flow") as {
       properties: { name: string; type: string }[];
     };
     expect(schema.properties.find((p) => p.name === "bidirectional")).toMatchObject({ type: "boolean" });
+  });
+
+  it("declares display_name as an optional localized string on flow", () => {
+    const schema = SCHEMAS.schemas.find((s) => s.name === "flow") as {
+      properties: { name: string; type: string; mandatory?: boolean }[];
+    };
+    const property = schema.properties.find((p) => p.name === "display_name");
+    expect(property).toMatchObject({ type: "localized_string" });
+    expect(property?.mandatory).toBeFalsy();
+  });
+
+  it("holds a flow with no display_name and a flow with one", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    const actors = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: [
+        { display_name: { en: "A" }, type },
+        { display_name: { en: "B" }, type },
+      ],
+    });
+    const [a, b] = actors.after.map((actor) => actor.id);
+
+    const plain = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { domain: "physical", source: a, destination: b },
+    });
+    expect(plain.after[0].display_name ?? {}).toEqual({});
+
+    const named = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { domain: "physical", source: a, destination: b, display_name: { en: "Lane", fr: "Voie" } },
+    });
+    expect(named.after[0].display_name).toEqual({ en: "Lane", fr: "Voie" });
   });
 
   it("holds a flow that is not bidirectional by default and can be made bidirectional", async () => {
@@ -651,10 +712,10 @@ describe("SCFLOW schemas", () => {
     "scope",
   ];
 
-  it("makes every SCFLOW schema extend annotable, which owns the notes", () => {
+  it("makes every SCFLOW schema extend annotable, which owns the notes and holds the tags", () => {
     const annotable = SCHEMAS.schemas.find((s) => s.name === "annotable") as Record<string, unknown>;
     expect(annotable.extends).toBeUndefined();
-    expect(annotable.properties ?? []).toEqual([]);
+    expect(annotable.properties).toEqual([{ name: "tags", type: "tag", is_unique: true }]);
     for (const name of ANNOTATED) {
       expect(SCHEMAS.schemas.find((s) => s.name === name)).toMatchObject({ extends: "annotable" });
     }
@@ -734,18 +795,47 @@ describe("SCFLOW schemas", () => {
     expect(left.after.map((n: { id: string }) => n.id)).toEqual([kept]);
   });
 
-  it("does not reject a duplicate tag: the UI handles duplicates", async () => {
+  it("refuses a duplicate tag on create and on update, and keeps the stored tags", async () => {
     const { mcl, locator } = await setup();
     const actorType = await mcl.runCommand(locator, {
       kind: "create",
       schema: "actor_type",
       input: { display_name: { en: "Site" }, domains: ["physical"] },
     });
-    const { after } = await mcl.runCommand(locator, {
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "actor",
+        input: { display_name: { en: "A" }, type: actorType.after[0].id, tags: ["x", "x"] },
+      }),
+    ).rejects.toThrow(/more than once/);
+
+    const actor = await mcl.runCommand(locator, {
       kind: "create",
       schema: "actor",
-      input: { display_name: { en: "A" }, type: actorType.after[0].id, tags: ["x", "x"] },
+      input: { display_name: { en: "B" }, type: actorType.after[0].id, tags: ["x", "y"] },
     });
-    expect(after[0].tags).toEqual(["x", "x"]);
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "update",
+        schema: "actor",
+        filters: { id: actor.after[0].id },
+        input: { tags: ["y", "z", "y"] },
+      }),
+    ).rejects.toThrow(/more than once/);
+
+    const stored = await mcl.runCommand(locator, { kind: "query", schema: "actor", filters: { id: actor.after[0].id } });
+    expect(stored.after[0].tags).toEqual(["x", "y"]);
+  });
+
+  it("refuses a duplicate tag on a scope, whatever the schema that carries it", async () => {
+    const { mcl, locator } = await setup();
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "scope",
+        input: { display_name: { en: "North" }, tags: ["a", "b", "a"] },
+      }),
+    ).rejects.toThrow(/more than once/);
   });
 });

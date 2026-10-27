@@ -30,6 +30,7 @@ Rules:
   incompatible when a mandatory relation is added, or a property changes type or
   array-ness. Setting `is_set` on an array is compatible only for the instances
   whose stored value holds no duplicate; their stored order is not rewritten.
+  Setting `is_unique` follows the same rule.
 - `upgradeDataset` of an incompatible change fails with `incompatible_upgrade` and
   changes nothing. The host may migrate the data itself, then bump
   `model_major_version`.

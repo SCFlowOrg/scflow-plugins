@@ -68,7 +68,7 @@ export type {
   RemoveNoteParams,
   UpdateNoteParams,
 } from "./notes.js";
-export type { AddTagsParams, RemoveTagsParams, TaggableSchema, TaggedSummary } from "./tags.js";
+export type { AddTagsParams, RemoveTagsParams, TaggedSummary } from "./tags.js";
 export type {
   ConnectTransformationLineParams,
   CreateTransformationParams,

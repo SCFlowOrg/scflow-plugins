@@ -12,6 +12,13 @@ export function localizedTextParam(description) {
         description,
     };
 }
+/** JSON Schema of a text parameter that also accepts `null`, to remove the text. */
+export function nullableLocalizedTextParam(description) {
+    return {
+        anyOf: [{ type: "string" }, { type: "object", additionalProperties: { type: "string" } }, { type: "null" }],
+        description,
+    };
+}
 /** JSON Schema of a parameter that holds the id or the name of an entity. */
 export function refParam(description) {
     return { type: "string", description };

@@ -353,13 +353,17 @@ function computePropertyValue(prop, hasProvided, providedRaw, resolved, instance
     }
     return scalarDefaultValue(resolved);
 }
-/** Refuses a value of an `is_set` property that holds the same entry twice, with `constraint_violation`. */
+/** Whether the constraints of a property require its entries to be distinct: `is_set` and `is_unique`. */
+function requiresDistinct(constraints) {
+    return constraints.is_set === true || constraints.is_unique === true;
+}
+/** Refuses a value of an `is_set` or `is_unique` property that holds the same entry twice, with `constraint_violation`. */
 function assertDistinct(propName, values) {
     const seen = new Set();
     for (const v of values) {
         const entry = String(v);
         if (seen.has(entry)) {
-            throw modelError("constraint_violation", `"${propName}" is a set and holds ${JSON.stringify(v)} more than once`);
+            throw modelError("constraint_violation", `"${propName}" holds ${JSON.stringify(v)} more than once and its entries must be distinct`);
         }
         seen.add(entry);
     }
@@ -444,7 +448,7 @@ function validateInstance(schema, instance, resolvers, options) {
             if (typeof prop.constraints.max_length === "number" && Array.isArray(value) && value.length > prop.constraints.max_length) {
                 throw modelError("constraint_violation", `"${prop.name}" has more than ${prop.constraints.max_length} elements`);
             }
-            if (prop.constraints.is_set === true)
+            if (requiresDistinct(prop.constraints))
                 assertDistinct(prop.name, Array.isArray(value) ? value : []);
             for (const v of Array.isArray(value) ? value : [])
                 validateScalarValue(prop.name, resolved.base, v, eff);
@@ -1576,5 +1580,5 @@ async function executeDatasetCommand(impl, rest, command, resolvers, schema) {
             throw modelError("constraint_violation", `unknown command kind "${command.kind}"`);
     }
 }
-export { emptyResult, keyOf, clone, validateScalarValue, assertDistinct, validateMapValue, computePropertyValue };
+export { emptyResult, keyOf, clone, validateScalarValue, assertDistinct, requiresDistinct, validateMapValue, computePropertyValue };
 //# sourceMappingURL=command.js.map

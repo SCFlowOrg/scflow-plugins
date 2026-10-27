@@ -14,5 +14,5 @@ export type { ConnectActorsParams, DeleteFlowParams, FlowSummary, UpdateFlowPara
 export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
 export type { AssignItemToFlowParams, CarriedItemSummary, CreateItemParams, CreateItemTypeParams, DeleteItemParams, DeleteItemTypeParams, HeldItemSummary, HoldItemParams, ItemSummary, ItemTypeSummary, ReleaseHeldItemParams, } from "./items.js";
 export type { AddNoteParams, FindNotesParams, NoteSummary, RemoveNoteParams, UpdateNoteParams, } from "./notes.js";
-export type { AddTagsParams, RemoveTagsParams, TaggableSchema, TaggedSummary } from "./tags.js";
+export type { AddTagsParams, RemoveTagsParams, TaggedSummary } from "./tags.js";
 export type { ConnectTransformationLineParams, CreateTransformationParams, CreateTransformationTypeParams, DefineProcessParams, DefinedProcess, DeleteTransformationParams, DeleteTransformationTypeParams, TransformationLineSummary, TransformationSummary, TransformationTypeSummary, } from "./transformations.js";

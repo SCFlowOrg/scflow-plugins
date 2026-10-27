@@ -5,10 +5,12 @@ export interface ConnectActorsParams {
     destination: string;
     domains?: string[];
     bidirectional?: boolean;
+    name?: string | Record<string, string>;
 }
 /** Parameters of `scflow/update_flow`. */
 export interface UpdateFlowParams {
     flow: string;
+    name?: string | Record<string, string> | null;
     bidirectional?: boolean;
     description?: string | Record<string, string>;
     tags?: string[];
@@ -17,9 +19,10 @@ export interface UpdateFlowParams {
 export interface DeleteFlowParams {
     flow: string;
 }
-/** A flow as `scflow/connect_actors` returns it. */
+/** A flow as `scflow/connect_actors` returns it; `display_name` is absent when the flow has no name. */
 export interface FlowSummary {
     id: string;
+    display_name?: Record<string, string>;
     domain: string;
     source: string;
     destination: string;

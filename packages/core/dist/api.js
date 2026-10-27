@@ -1,5 +1,5 @@
 import * as YAML from "js-yaml";
-import { assertDistinct, computePropertyValue, resolveCommandForm, runCommand as runCommandEngine, validateMapValue, validateScalarValue } from "./command.js";
+import { assertDistinct, computePropertyValue, requiresDistinct, resolveCommandForm, runCommand as runCommandEngine, validateMapValue, validateScalarValue } from "./command.js";
 import { META_SCHEMAS } from "./builtins.js";
 import { modelError } from "./errors.js";
 import { isOwnProperty } from "./extensions.js";
@@ -210,7 +210,7 @@ function reconcileInstanceAgainstSchema(schema, instance, ctx, datasetValue, loc
             const isArray = prop.constraints.is_array === true;
             try {
                 if (isArray) {
-                    if (prop.constraints.is_set === true)
+                    if (requiresDistinct(prop.constraints))
                         assertDistinct(name, Array.isArray(value) ? value : []);
                     for (const v of Array.isArray(value) ? value : [])
                         validateScalarValue(name, resolved.base, v, eff);
@@ -713,7 +713,7 @@ function classifySchemaInstances(oldSchema, newSchema, instances, ctx) {
             const eff = { ...resolvedNew.constraints, ...newProp.constraints };
             try {
                 if (isArrayNew) {
-                    if (newProp.constraints.is_set === true)
+                    if (requiresDistinct(newProp.constraints))
                         assertDistinct(name, Array.isArray(currentValue) ? currentValue : []);
                     for (const v of Array.isArray(currentValue) ? currentValue : [])
                         validateScalarValue(name, resolvedNew.base, v, eff);

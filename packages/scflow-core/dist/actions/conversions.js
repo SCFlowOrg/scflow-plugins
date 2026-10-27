@@ -1,6 +1,6 @@
 import { deleteConversions, loadSnapshot } from "./delete-impact.js";
 import { domainOfItem } from "./items.js";
-import { localizedTextParam, optionalBoolean, optionalStringList, refParam, tagsParam, } from "./params.js";
+import { localizedTextParam, nullableLocalizedTextParam, optionalBoolean, optionalStringList, refParam, tagsParam, } from "./params.js";
 import { labelOf, resolveRef } from "./refs.js";
 import { toLocalized } from "./text.js";
 /** Creates a conversion; see `scflow/create_conversion` in `docs/actions.md`. */
@@ -118,13 +118,6 @@ export const deleteConversionAction = {
 };
 /** The actions of the lot conversions, in catalog order. */
 export const CONVERSION_ACTIONS = [createConversionAction, updateConversionAction, deleteConversionAction];
-/** JSON Schema of a text parameter that also accepts `null`, to remove the text. */
-function nullableLocalizedTextParam(description) {
-    return {
-        anyOf: [{ type: "string" }, { type: "object", additionalProperties: { type: "string" } }, { type: "null" }],
-        description,
-    };
-}
 function summarizeConversion(conversion) {
     const summary = {
         id: conversion.id,

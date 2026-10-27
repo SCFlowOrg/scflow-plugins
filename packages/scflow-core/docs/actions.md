@@ -16,7 +16,7 @@ The package exports them as `ACTIONS`, an array of `ModelActionDefinition` value
 ## 1. Principles & Conventions
 
 - **Identifiers**: `scflow/<action_name>` (lowercase with underscores).
-- **Flexible Reference Resolution (ID or Name)**: To streamline AI calling and human scripting, a reference to an entity that has a `display_name` (actor, actor type, scope, item, item type, transformation, transformation type, conversion) accepts either its id or its display name. The id is tried first; otherwise the name must match exactly the `display_name` of one entity, in any language. No match is an error, and several matches are an error that lists the candidate ids. A reference to an entity without a `display_name` (a flow, an `item_at_actor`, a conversion that has no name) is an id only. Each parameter below says which form it takes.
+- **Flexible Reference Resolution (ID or Name)**: To streamline AI calling and human scripting, a reference to an entity that has a `display_name` (actor, actor type, scope, item, item type, transformation, transformation type, conversion) accepts either its id or its display name. The id is tried first; otherwise the name must match exactly the `display_name` of one entity, in any language. No match is an error, and several matches are an error that lists the candidate ids. A reference to a flow (whose optional `display_name` is not unique), to an `item_at_actor` or to a conversion that has no name is an id only. Each parameter below says which form it takes.
 - **Atomic Transactions**: An action either succeeds completely or rolls back without leaving partial mutations in the model dataset. The action opens no transaction itself: the host runs it inside one.
 - **Multilingual Support**: Text fields (`display_name`, `description`) accept either a plain string or a localized map `Record<string, string>`. An action receives no active language, so a plain string `s` is stored as `{ en: s }`.
 - **Parameter validation**: The engine does not validate `parameters` against their JSON Schema, so each action checks its own parameters and throws an error that names the faulty one.
@@ -109,17 +109,19 @@ Establishes one or more flows between two actors, one-way from source to destina
   - `destination` *(string, required)*: ID or name of the destination actor.
   - `domains` *(flow_domain[], optional)*: Filter to specific flow domains.
   - `bidirectional` *(boolean, optional)*: Whether the created flows carry items in both directions; `false` when omitted. It applies to every created flow.
-- **Returns**: List of created flows `[{ id, domain, source, destination, bidirectional }]`.
+  - `name` *(string | Record<string, string>, optional)*: Display name of the created flows. It applies to every created flow, so flows of different domains between the same two actors share it.
+- **Returns**: List of created flows `[{ id, display_name?, domain, source, destination, bidirectional }]`; `display_name` is absent when a flow has no name.
 
 #### `scflow/update_flow`
-Changes the bidirectional flag, the description or the tags of a flow.
-- **Behavior**: Only the given properties change. A call that gives none of `bidirectional`, `description` and `tags` is an error. `description` follows the language rule of `scflow/update_actor`: each given language replaces the same language and the others are kept. `tags` replaces the whole list. The domain, the source and the destination of a flow never change: to reconnect, delete the flow and call `scflow/connect_actors` again.
+Changes the name, the bidirectional flag, the description or the tags of a flow.
+- **Behavior**: Only the given properties change. A call that gives none of `name`, `bidirectional`, `description` and `tags` is an error. `name` and `description` follow the language rule of `scflow/update_actor`: each given language replaces the same language and the others are kept; `null` removes every language of the name. `tags` replaces the whole list. The domain, the source and the destination of a flow never change: to reconnect, delete the flow and call `scflow/connect_actors` again.
 - **Parameters**:
   - `flow` *(string, required)*: Flow ID (id only).
+  - `name` *(string | Record<string, string> | null, optional)*: New display name; `null` removes it.
   - `bidirectional` *(boolean, optional)*: Whether the flow carries items in both directions.
   - `description` *(string | Record<string, string>, optional)*: New Markdown description.
   - `tags` *(string[], optional)*: New tags; they replace the current ones.
-- **Returns**: The updated flow `{ id, domain, source, destination, bidirectional }`.
+- **Returns**: The updated flow `{ id, display_name?, domain, source, destination, bidirectional }`; `display_name` is absent when the flow has no name.
 
 #### `scflow/delete_flow`
 Removes a flow and any transit items assigned to it.
@@ -316,25 +318,23 @@ Lists the notes of an entity.
 
 ### 2.7. Tags
 
-An actor, a flow, an item and a conversion carry a list of tags (`tags`). `scflow/create_actor`, `scflow/update_actor`, `scflow/create_item`, `scflow/create_conversion` and `scflow/update_conversion` set the whole list; the two actions below change it one tag at a time.
+Every entity carries a list of tags (`tags`), empty by default, whose entries are distinct. `scflow/create_actor`, `scflow/update_actor`, `scflow/create_item`, `scflow/create_conversion` and `scflow/update_conversion` set the whole list; the two actions below change it one tag at a time, on an entity of any kind (a scope, a type, a transformation or an item at actor included).
 
 #### `scflow/add_tags`
 Appends tags to an entity without touching its existing tags.
 - **Parameters**:
-  - `target` *(string, required)*: ID or name of the actor, the item or the conversion, or ID of the flow.
+  - `entity` *(string, required)*: Id of the entity, whatever its schema.
   - `tags` *(string[], required)*: Tags to add; at least one, each a non-empty string.
-  - `schema` *(`"actor"` | `"flow"` | `"item"` | `"conversion"`, optional)*: Kind of the target. When omitted, the target is looked up among the actors, the flows, the items and the conversions.
-- **Behavior**: Lookup without `schema`: the id is tried first, in all four kinds; otherwise the name must match exactly the `display_name` of one actor, one item or one conversion, in any language. A flow has no name, and a conversion may have none, so they are found by id only. No match is an error, and several matches are an error that lists the candidates. Duplicates in `tags` count once. A tag that the entity already carries is skipped, so the action is idempotent; the new tags follow the existing ones in the order given.
-- **Returns**: `{ id, schema, tags }`: the entity and its tags after the change.
+- **Behavior**: The entity is found by its id only, as in `scflow/add_note`; a name or an unknown id is an error. Duplicates in `tags` count once. A tag that the entity already carries is skipped, so the action is idempotent; the new tags follow the existing ones in the order given.
+- **Returns**: `{ id, tags }`: the entity and its tags after the change.
 
 #### `scflow/remove_tags`
 Removes the given tags from an entity.
 - **Parameters**:
-  - `target` *(string, required)*: As in `scflow/add_tags`.
+  - `entity` *(string, required)*: As in `scflow/add_tags`.
   - `tags` *(string[], required)*: Tags to remove; at least one, each a non-empty string.
-  - `schema` *(`"actor"` | `"flow"` | `"item"` | `"conversion"`, optional)*: As in `scflow/add_tags`.
-- **Behavior**: The target is found as in `scflow/add_tags`. Every occurrence of a given tag is removed and the other tags keep their order. A tag that the entity does not carry is ignored, so the action is idempotent.
-- **Returns**: `{ id, schema, tags }`: the entity and its tags after the change.
+- **Behavior**: The entity is found as in `scflow/add_tags`. Every given tag is removed and the other tags keep their order. A tag that the entity does not carry is ignored, so the action is idempotent.
+- **Returns**: `{ id, tags }`: the entity and its tags after the change.
 
 ---
 

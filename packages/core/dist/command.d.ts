@@ -36,7 +36,9 @@ declare function validateMapValue(propName: string, resolved: Extract<ResolvedTy
     kind: "map";
 }>, propConstraints: Record<string, TransientValue>, value: TransientValue | undefined): void;
 declare function computePropertyValue(prop: NormalizedProperty, hasProvided: boolean, providedRaw: TransientValue | undefined, resolved: ResolvedType, instanceSoFar: TransientObject, schema: NormalizedSchema, datasetValue: TransientValue): TransientValue;
-/** Refuses a value of an `is_set` property that holds the same entry twice, with `constraint_violation`. */
+/** Whether the constraints of a property require its entries to be distinct: `is_set` and `is_unique`. */
+declare function requiresDistinct(constraints: Record<string, TransientValue>): boolean;
+/** Refuses a value of an `is_set` or `is_unique` property that holds the same entry twice, with `constraint_violation`. */
 declare function assertDistinct(propName: string, values: TransientValue[]): void;
 declare function validateScalarValue(propName: string, base: string, value: TransientValue, eff: Record<string, TransientValue>): void;
 /**
@@ -46,4 +48,4 @@ declare function validateScalarValue(propName: string, base: string, value: Tran
  * on to runSchemaCommand.
  */
 export declare function runCommand(impl: PersistenceInterface, rest: string, command: Command, resolvers: Resolvers): Promise<CommandResult>;
-export { emptyResult, keyOf, clone, validateScalarValue, assertDistinct, validateMapValue, computePropertyValue };
+export { emptyResult, keyOf, clone, validateScalarValue, assertDistinct, requiresDistinct, validateMapValue, computePropertyValue };

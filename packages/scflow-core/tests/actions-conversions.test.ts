@@ -296,15 +296,15 @@ describe("conversion tags", () => {
       tags: ["a"],
     });
 
-    const added = await run<any>("scflow/add_tags", { target: conversion.id, tags: ["a", "b"] });
-    expect(added).toEqual({ id: conversion.id, schema: "conversion", tags: ["a", "b"] });
+    const added = await run<any>("scflow/add_tags", { entity: conversion.id, tags: ["a", "b"] });
+    expect(added).toEqual({ id: conversion.id, tags: ["a", "b"] });
 
-    const removed = await run<any>("scflow/remove_tags", { target: conversion.id, tags: ["a"], schema: "conversion" });
-    expect(removed).toEqual({ id: conversion.id, schema: "conversion", tags: ["b"] });
+    const removed = await run<any>("scflow/remove_tags", { entity: conversion.id, tags: ["a"] });
+    expect(removed).toEqual({ id: conversion.id, tags: ["b"] });
     expect((await query("conversion"))[0].tags).toEqual(["b"]);
   });
 
-  it("scflow/add_tags finds a named conversion and refuses an unknown kind", async () => {
+  it("scflow/add_tags refuses a conversion given by its name", async () => {
     const { run } = await world();
     await run("scflow/create_conversion", {
       actor: "Depot",
@@ -313,11 +313,8 @@ describe("conversion tags", () => {
       name: "Machining",
     });
 
-    const added = await run<any>("scflow/add_tags", { target: "Machining", tags: ["steel"] });
-    expect(added).toMatchObject({ schema: "conversion", tags: ["steel"] });
-
-    await expect(run("scflow/add_tags", { target: "Machining", tags: ["x"], schema: "scope" })).rejects.toThrow(
-      /schema/,
+    await expect(run("scflow/add_tags", { entity: "Machining", tags: ["steel"] })).rejects.toThrow(
+      /parameter "entity"/,
     );
   });
 });

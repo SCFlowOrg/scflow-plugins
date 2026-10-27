@@ -46,6 +46,32 @@ export async function resolveRef(
   throw new Error(`parameter "${param}": ${schema} name "${ref}" is ambiguous, it matches ${ids}`);
 }
 
+/**
+ * Finds the entity that an id designates, whatever its schema, by a query on the
+ * base schema `annotable`.
+ *
+ * `resolveRef` is not used: the entities carry a `display_name`, and the actions
+ * that act on any entity (notes, tags) designate it by its id alone.
+ *
+ * @param mcl The access to the dataset.
+ * @param locator The locator of the dataset.
+ * @param entity The id given by the caller.
+ * @param param The name of the parameter, quoted in the error message.
+ * @returns The instance.
+ * @throws When the id is not a non-empty string or matches no entity.
+ */
+export async function resolveEntity(mcl: MclAccess, locator: string, entity: unknown, param: string): Promise<Instance> {
+  if (typeof entity !== "string" || entity === "") {
+    throw new Error(`parameter "${param}": expected the id of an entity`);
+  }
+  const { after } = await mcl.runCommand(locator, { kind: "query", schema: "annotable", filters: { id: entity } });
+  const found = (after as unknown as Instance[])[0];
+  if (!found) {
+    throw new Error(`parameter "${param}": no entity with id "${entity}"`);
+  }
+  return found;
+}
+
 /** The names of an instance, one per language of its `display_name`. */
 export function namesOf(instance: Instance): string[] {
   const displayName = instance.display_name;

@@ -1,15 +1,5 @@
 import { optionalStringList, refParam, tagsParam } from "./params.js";
-import { namesOf, resolveRef } from "./refs.js";
-/** The schemas whose instances carry tags. */
-export const TAGGABLE_SCHEMAS = ["actor", "flow", "item", "conversion"];
-/** JSON Schema of the optional `schema` parameter. */
-function schemaParam() {
-    return {
-        type: "string",
-        enum: [...TAGGABLE_SCHEMAS],
-        description: "Kind of the target: actor, flow, item or conversion. Omit it to look the target up among the four.",
-    };
-}
+import { resolveEntity } from "./refs.js";
 /**
  * Reads the required list of tags.
  *
@@ -26,114 +16,63 @@ function requireTags(value) {
     }
     return tags;
 }
-/** Reads the optional `schema` parameter. */
-function optionalSchema(value) {
-    if (value === undefined) {
-        return undefined;
-    }
-    if (typeof value !== "string" || !TAGGABLE_SCHEMAS.includes(value)) {
-        throw new Error(`parameter "schema": expected one of ${TAGGABLE_SCHEMAS.join(", ")}`);
-    }
-    return value;
-}
-/**
- * Finds the entity that `target` designates.
- *
- * With `schema`, only that kind is searched, as `resolveRef` does. Without it, the id is
- * tried in the four kinds, then the name in the kinds that have a `display_name`.
- */
-async function resolveTarget(access, locator, target, schema) {
-    if (schema !== undefined) {
-        return { schema, instance: await resolveRef(access, locator, schema, target, "target") };
-    }
-    if (typeof target !== "string" || target === "") {
-        throw new Error('parameter "target": expected the id or the name of an actor, a flow, an item or a conversion');
-    }
-    const all = [];
-    for (const kind of TAGGABLE_SCHEMAS) {
-        const { after } = await access.runCommand(locator, { kind: "query", schema: kind });
-        for (const instance of after) {
-            all.push({ schema: kind, instance });
-        }
-    }
-    const byId = all.find((entry) => entry.instance.id === target);
-    if (byId) {
-        return byId;
-    }
-    const byName = all.filter((entry) => namesOf(entry.instance).includes(target));
-    if (byName.length === 1) {
-        return byName[0];
-    }
-    if (byName.length === 0) {
-        throw new Error(`parameter "target": no actor, flow, item or conversion "${target}" found`);
-    }
-    const candidates = byName.map((entry) => `${entry.schema} ${entry.instance.id}`).join(", ");
-    throw new Error(`parameter "target": name "${target}" is ambiguous, it matches ${candidates}`);
-}
 /** The tags of an instance. */
 function tagsOf(instance) {
     return Array.isArray(instance.tags) ? instance.tags : [];
 }
 /** Writes the tags of an entity, unless they did not change, and summarizes it. */
-async function writeTags(access, locator, entry, tags) {
-    const current = tagsOf(entry.instance);
-    if (tags.length !== current.length) {
+async function writeTags(access, locator, entity, tags) {
+    if (tags.length !== tagsOf(entity).length) {
         await access.runCommand(locator, {
             kind: "update",
-            schema: entry.schema,
-            filters: { id: entry.instance.id },
+            schema: "annotable",
+            filters: { id: entity.id },
             input: { tags },
         });
     }
-    return { id: entry.instance.id, schema: entry.schema, tags };
+    return { id: entity.id, tags };
 }
 /** Appends tags to an entity; see `scflow/add_tags` in `docs/actions.md`. */
 export const addTagsAction = {
     id: "scflow/add_tags",
     title: "Add tags",
-    description: "Appends tags to an actor, a flow, an item or a conversion without removing its existing tags, and returns { id, schema, tags }. " +
-        "Tags that the entity already carries are skipped. The target is an id or a name (a flow, or a conversion without a name: an id only); " +
-        "give schema when a name matches several kinds.",
+    description: "Appends tags to an entity of the model (actor, flow, item, scope, type, transformation, conversion...) without removing its existing tags, " +
+        "and returns { id, tags }. Tags that the entity already carries are skipped. The entity is given by its id.",
     parameters: {
         type: "object",
         properties: {
-            target: refParam("Id or name of the actor, the item or the conversion, or id of the flow."),
+            entity: refParam("Id of the entity to tag, whatever its kind."),
             tags: tagsParam("Tags to add, at least one."),
-            schema: schemaParam(),
         },
-        required: ["target", "tags"],
+        required: ["entity", "tags"],
         additionalProperties: false,
     },
     async execute(access, locator, params) {
-        const schema = optionalSchema(params.schema);
-        const entry = await resolveTarget(access, locator, params.target, schema);
+        const entity = await resolveEntity(access, locator, params.entity, "entity");
         const tags = requireTags(params.tags);
-        const current = tagsOf(entry.instance);
-        return writeTags(access, locator, entry, [...current, ...tags.filter((tag) => !current.includes(tag))]);
+        const current = tagsOf(entity);
+        return writeTags(access, locator, entity, [...current, ...tags.filter((tag) => !current.includes(tag))]);
     },
 };
 /** Removes tags from an entity; see `scflow/remove_tags` in `docs/actions.md`. */
 export const removeTagsAction = {
     id: "scflow/remove_tags",
     title: "Remove tags",
-    description: "Removes the given tags from an actor, a flow, an item or a conversion and returns { id, schema, tags }. " +
-        "Tags that the entity does not carry are ignored. The target is an id or a name (a flow, or a conversion without a name: an id only); " +
-        "give schema when a name matches several kinds.",
+    description: "Removes the given tags from an entity of the model (actor, flow, item, scope, type, transformation, conversion...) and returns { id, tags }. " +
+        "Tags that the entity does not carry are ignored. The entity is given by its id.",
     parameters: {
         type: "object",
         properties: {
-            target: refParam("Id or name of the actor, the item or the conversion, or id of the flow."),
+            entity: refParam("Id of the entity to untag, whatever its kind."),
             tags: tagsParam("Tags to remove, at least one."),
-            schema: schemaParam(),
         },
-        required: ["target", "tags"],
+        required: ["entity", "tags"],
         additionalProperties: false,
     },
     async execute(access, locator, params) {
-        const schema = optionalSchema(params.schema);
-        const entry = await resolveTarget(access, locator, params.target, schema);
+        const entity = await resolveEntity(access, locator, params.entity, "entity");
         const tags = requireTags(params.tags);
-        return writeTags(access, locator, entry, tagsOf(entry.instance).filter((tag) => !tags.includes(tag)));
+        return writeTags(access, locator, entity, tagsOf(entity).filter((tag) => !tags.includes(tag)));
     },
 };
 /** The actions of the lot tags, in catalog order. */

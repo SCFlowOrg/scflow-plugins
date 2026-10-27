@@ -104,8 +104,8 @@ export function processPropertyDescription(raw, inherited) {
     const constraints = collectConstraints(obj, PROPERTY_META_PROPS);
     if (isArray)
         constraints.is_array = true;
-    // a set is an array: the processed property carries both, so `min_length`, `max_length` and every reader of `is_array` apply unchanged
-    if (constraints.is_set === true)
+    // a set and a unique array are arrays: the processed property carries both, so `min_length`, `max_length` and every reader of `is_array` apply unchanged
+    if (constraints.is_set === true || constraints.is_unique === true)
         constraints.is_array = true;
     // an extension relation is mandatory and owner: the extended instance owns its extension instance
     if (constraints.extension === true) {
@@ -192,6 +192,7 @@ export function processSchemaDescription(raw, ctx) {
     // ownProperties list doesn't mention the parent's.
     validatePropertyRoles(obj.name, properties, ctx);
     validateSetProperties(obj.name, properties, ctx);
+    validateUniqueProperties(obj.name, properties, ctx);
     validateRelationsAreSingleValued(obj.name, properties, ctx);
     validateMapProperties(obj.name, properties, ctx);
     validateObservableConstraint(obj.name, constraints);
@@ -493,6 +494,22 @@ function validateSetProperties(schemaName, properties, ctx) {
         }
         if (!Array.isArray({ ...resolved.constraints, ...prop.constraints }.enum)) {
             throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "is_set" but its type ("${prop.type}") has no "enum" — a set holds values of an enum scalar type`);
+        }
+    }
+}
+/**
+ * `is_unique` marks an array property whose entries are distinct, in the order
+ * given. It needs a scalar property of any type, with no `enum`: a relation and
+ * a map are refused with `constraint_violation`. `is_array` is implied, see
+ * `processPropertyDescription`.
+ */
+function validateUniqueProperties(schemaName, properties, ctx) {
+    for (const prop of properties) {
+        if (prop.constraints.is_unique !== true || prop.constraints.__generated === true)
+            continue;
+        const resolved = resolveType(prop.type, ctx);
+        if (resolved.kind !== "scalar") {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "is_unique" but is a ${resolved.kind} — a unique array holds scalar values`);
         }
     }
 }

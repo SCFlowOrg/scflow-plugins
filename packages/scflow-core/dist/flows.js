@@ -20,7 +20,8 @@ export async function getCommonFlowDomains(mcl, locator, input) {
  *
  * The domains are those of {@link getCommonFlowDomains}, narrowed to
  * `input.domains` when it is given; each flow takes one of them as its `domain`
- * and `input.bidirectional` as its `bidirectional` flag.
+ * and `input.bidirectional` as its `bidirectional` flag; every flow takes
+ * `input.display_name` as its `display_name` when it is given.
  * No item on flow is created, so each flow violates `flow_carries_item` until
  * items are added. Flows already linking the two actors are neither reused nor
  * reported: the flows are always created.
@@ -29,7 +30,7 @@ export async function getCommonFlowDomains(mcl, locator, input) {
  * @throws When an actor does not exist.
  */
 export async function createFlowsBetween(mcl, locator, input) {
-    const { source, destination, domains, bidirectional = false } = input;
+    const { source, destination, domains, bidirectional = false, display_name } = input;
     const common = (await getCommonFlowDomains(mcl, locator, input)).filter((domain) => domains === undefined || domains.includes(domain));
     if (common.length === 0) {
         return [];
@@ -37,7 +38,13 @@ export async function createFlowsBetween(mcl, locator, input) {
     const { after } = await mcl.runCommand(locator, {
         kind: "create",
         schema: "flow",
-        input: common.map((domain) => ({ domain, source, destination, bidirectional })),
+        input: common.map((domain) => ({
+            domain,
+            source,
+            destination,
+            bidirectional,
+            ...(display_name === undefined ? {} : { display_name: { ...display_name } }),
+        })),
     });
     return after;
 }

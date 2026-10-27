@@ -1,5 +1,5 @@
 import { createFlowsBetween, getCommonFlowDomains } from "../flows.js";
-import { localizedTextParam, optionalBoolean, optionalDomains, optionalStringList, refParam, tagsParam } from "./params.js";
+import { localizedTextParam, nullableLocalizedTextParam, optionalBoolean, optionalDomains, optionalStringList, refParam, tagsParam, } from "./params.js";
 import { resolveRef } from "./refs.js";
 import { toLocalized } from "./text.js";
 /** Connects two actors; see `scflow/connect_actors` in `docs/actions.md`. */
@@ -9,6 +9,7 @@ export const connectActorsAction = {
     description: "Creates flows from a source actor to a destination actor, one per flow domain that the types of the two actors " +
         "share, and returns them. Give domains to create only some of them; each must be shared by both actors. " +
         "Set bidirectional to true so that the flows carry items in both directions; they are one-way otherwise. " +
+        "Give name to name every created flow; they have no name otherwise. " +
         "When the actors share no domain and domains is omitted, no flow is created.",
     parameters: {
         type: "object",
@@ -24,6 +25,7 @@ export const connectActorsAction = {
                 type: "boolean",
                 description: "Whether the flows carry items in both directions; false when omitted.",
             },
+            name: localizedTextParam("Display name of every created flow, a string or a map of language to string; the flows have no name when omitted."),
         },
         required: ["source", "destination"],
         additionalProperties: false,
@@ -33,6 +35,7 @@ export const connectActorsAction = {
         const destination = await resolveRef(access, locator, "actor", params.destination, "destination");
         const domains = optionalDomains(params.domains, "domains");
         const bidirectional = optionalBoolean(params.bidirectional, "bidirectional");
+        const display_name = params.name === undefined ? undefined : toLocalized(params.name, "name");
         if (domains !== undefined) {
             const common = await getCommonFlowDomains(access, locator, { source: source.id, destination: destination.id });
             const notCommon = domains.filter((domain) => !common.includes(domain));
@@ -46,26 +49,23 @@ export const connectActorsAction = {
             destination: destination.id,
             ...(domains === undefined ? {} : { domains }),
             ...(bidirectional === undefined ? {} : { bidirectional }),
+            ...(display_name === undefined ? {} : { display_name }),
         });
-        return flows.map((flow) => ({
-            id: flow.id,
-            domain: flow.domain,
-            source: flow.source,
-            destination: flow.destination,
-            bidirectional: flow.bidirectional,
-        }));
+        return flows.map(summarizeFlow);
     },
 };
 /** Updates a flow; see `scflow/update_flow` in `docs/actions.md`. */
 export const updateFlowAction = {
     id: "scflow/update_flow",
     title: "Update a flow",
-    description: "Changes the bidirectional flag, the description or the tags of a flow and returns it. Only the given properties change. " +
+    description: "Changes the name, the bidirectional flag, the description or the tags of a flow and returns it. Only the given properties change; " +
+        "null removes the name. " +
         "The domain, the source and the destination of a flow never change: delete the flow and connect the actors again.",
     parameters: {
         type: "object",
         properties: {
             flow: refParam("Id of the flow to update."),
+            name: nullableLocalizedTextParam("New display name; each given language replaces the same language, the others are kept. null removes the name."),
             bidirectional: {
                 type: "boolean",
                 description: "Whether the flow carries items in both directions.",
@@ -79,6 +79,9 @@ export const updateFlowAction = {
     async execute(access, locator, params) {
         const flow = await resolveRef(access, locator, "flow", params.flow, "flow");
         const patch = {};
+        if (params.name !== undefined) {
+            patch.display_name = params.name === null ? null : { set: toLocalized(params.name, "name") };
+        }
         const bidirectional = optionalBoolean(params.bidirectional, "bidirectional");
         if (bidirectional !== undefined) {
             patch.bidirectional = bidirectional;
@@ -91,7 +94,7 @@ export const updateFlowAction = {
             patch.tags = tags;
         }
         if (Object.keys(patch).length === 0) {
-            throw new Error('scflow/update_flow: give at least one property to change besides "flow" (bidirectional, description, tags)');
+            throw new Error('scflow/update_flow: give at least one property to change besides "flow" (name, bidirectional, description, tags)');
         }
         const { after } = await access.runCommand(locator, {
             kind: "update",
@@ -99,14 +102,7 @@ export const updateFlowAction = {
             filters: { id: flow.id },
             input: patch,
         });
-        const updated = after[0];
-        return {
-            id: updated.id,
-            domain: updated.domain,
-            source: updated.source,
-            destination: updated.destination,
-            bidirectional: updated.bidirectional,
-        };
+        return summarizeFlow(after[0]);
     },
 };
 /** Deletes a flow; see `scflow/delete_flow` in `docs/actions.md`. */
@@ -130,4 +126,18 @@ export const deleteFlowAction = {
 };
 /** The actions of the lot flows and connectivity, in catalog order. */
 export const FLOW_ACTIONS = [connectActorsAction, updateFlowAction, deleteFlowAction];
+function summarizeFlow(flow) {
+    const summary = {
+        id: flow.id,
+        domain: flow.domain,
+        source: flow.source,
+        destination: flow.destination,
+        bidirectional: flow.bidirectional,
+    };
+    const name = flow.display_name;
+    if (name && Object.keys(name).length > 0) {
+        summary.display_name = name;
+    }
+    return summary;
+}
 //# sourceMappingURL=flows.js.map

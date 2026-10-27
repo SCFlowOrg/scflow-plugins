@@ -1,26 +1,9 @@
 import { localizedTextParam, refParam } from "./params.js";
-import { resolveRef } from "./refs.js";
+import { resolveEntity, resolveRef } from "./refs.js";
 import { toLocalized } from "./text.js";
 /** The summary of a note instance. */
 function summarizeNote(note) {
     return { id: note.id, entity: note.annotated, content: note.content };
-}
-/**
- * Finds the entity that a note annotates, by id only.
- *
- * `resolveRef` is not used: the entities carry a `display_name`, and the spec of the
- * note actions designates an entity by its id alone.
- */
-async function resolveEntity(access, locator, entity) {
-    if (typeof entity !== "string" || entity === "") {
-        throw new Error('parameter "entity": expected the id of an entity');
-    }
-    const { after } = await access.runCommand(locator, { kind: "query", schema: "annotable", filters: { id: entity } });
-    const found = after[0];
-    if (!found) {
-        throw new Error(`parameter "entity": no entity with id "${entity}"`);
-    }
-    return found;
 }
 /** Adds a note to an entity; see `scflow/add_note` in `docs/actions.md`. */
 export const addNoteAction = {
@@ -38,7 +21,7 @@ export const addNoteAction = {
         additionalProperties: false,
     },
     async execute(access, locator, params) {
-        const entity = await resolveEntity(access, locator, params.entity);
+        const entity = await resolveEntity(access, locator, params.entity, "entity");
         const content = toLocalized(params.content, "content");
         const { after } = await access.runCommand(locator, {
             kind: "create",
@@ -109,7 +92,7 @@ export const findNotesAction = {
         additionalProperties: false,
     },
     async execute(access, locator, params) {
-        const entity = await resolveEntity(access, locator, params.entity);
+        const entity = await resolveEntity(access, locator, params.entity, "entity");
         const { after } = await access.runCommand(locator, {
             kind: "query",
             schema: "note",

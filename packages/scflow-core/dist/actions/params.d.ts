@@ -10,6 +10,8 @@ export declare const FLOW_DOMAINS: readonly ["physical", "information", "financi
  * the union is declared with `anyOf` and cast.
  */
 export declare function localizedTextParam(description: string): ParamProperty;
+/** JSON Schema of a text parameter that also accepts `null`, to remove the text. */
+export declare function nullableLocalizedTextParam(description: string): ParamProperty;
 /** JSON Schema of a parameter that holds the id or the name of an entity. */
 export declare function refParam(description: string): ParamProperty;
 /** JSON Schema of a reference parameter that also accepts `null`, to clear the relation. */

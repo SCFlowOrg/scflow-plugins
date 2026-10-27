@@ -118,6 +118,49 @@ describe("scflow/connect_actors", () => {
     expect(await query("flow")).toHaveLength(0);
   });
 
+  it("gives its name to every created flow, and no name when omitted", async () => {
+    const { run, query } = await withActors(["physical", "information"], ["physical", "information"]);
+
+    const unnamed = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+      source: "Source",
+      destination: "Target",
+      domains: ["physical"],
+    });
+    const named = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+      source: "Source",
+      destination: "Target",
+      name: { en: "Lane", fr: "Voie" },
+    });
+
+    expect(unnamed[0]).not.toHaveProperty("display_name");
+    expect(named).toHaveLength(2);
+    for (const flow of named) {
+      expect(flow.display_name).toEqual({ en: "Lane", fr: "Voie" });
+      expect((await query("flow", { id: flow.id }))[0].display_name).toEqual({ en: "Lane", fr: "Voie" });
+    }
+  });
+
+  it("stores a plain string name as English", async () => {
+    const { run } = await withActors(["physical"], ["physical"]);
+
+    const flows = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+      source: "Source",
+      destination: "Target",
+      name: "Lane",
+    });
+
+    expect(flows[0].display_name).toEqual({ en: "Lane" });
+  });
+
+  it("refuses a name that is neither a string nor a map and creates nothing", async () => {
+    const { run, query } = await withActors(["physical"], ["physical"]);
+
+    await expect(
+      run("scflow/connect_actors", { source: "Source", destination: "Target", name: 42 }),
+    ).rejects.toThrow(/name/);
+    expect(await query("flow")).toHaveLength(0);
+  });
+
   it("returns an empty list when the actors share no domain", async () => {
     const { run, query } = await withActors(["physical"], ["service"]);
 
@@ -192,6 +235,27 @@ describe("scflow/update_flow", () => {
     const stored = (await query("flow", { id: flow.id }))[0];
     expect(stored.description).toEqual({ en: "Weekly lane" });
     expect(stored.tags).toEqual(["a", "b"]);
+  });
+
+  it("sets the name, merges languages and removes the name with null", async () => {
+    const { run, query, flow } = await withFlow();
+
+    const named = await run<Record<string, unknown>>("scflow/update_flow", { flow: flow.id, name: "Lane" });
+    expect(named.display_name).toEqual({ en: "Lane" });
+
+    const merged = await run<Record<string, unknown>>("scflow/update_flow", { flow: flow.id, name: { fr: "Voie" } });
+    expect(merged.display_name).toEqual({ en: "Lane", fr: "Voie" });
+    expect((await query("flow", { id: flow.id }))[0].display_name).toEqual({ en: "Lane", fr: "Voie" });
+
+    const cleared = await run<Record<string, unknown>>("scflow/update_flow", { flow: flow.id, name: null });
+    expect(cleared).not.toHaveProperty("display_name");
+    expect((await query("flow", { id: flow.id }))[0].display_name ?? {}).toEqual({});
+  });
+
+  it("refuses a name that is neither a string, a map nor null", async () => {
+    const { run, flow } = await withFlow();
+
+    await expect(run("scflow/update_flow", { flow: flow.id, name: 42 })).rejects.toThrow(/name/);
   });
 
   it("leaves untouched what is not given", async () => {

@@ -26,8 +26,15 @@ export const SCALAR_TYPES = [
 export const SCHEMA_LIST = [
     {
         "name": "annotable",
-        "description": "The base schema of every entity that carries notes",
-        "is_root": true
+        "description": "The base schema of every entity that carries notes and tags",
+        "is_root": true,
+        "properties": [
+            {
+                "name": "tags",
+                "type": "tag",
+                "is_unique": true
+            }
+        ]
     },
     {
         "name": "note",
@@ -131,11 +138,6 @@ export const SCHEMA_LIST = [
                 "type": "actor",
                 "inverse_name": "child_actors",
                 "inverse_is_array": true
-            },
-            {
-                "name": "tags",
-                "type": "tag",
-                "is_array": true
             }
         ]
     },
@@ -145,6 +147,10 @@ export const SCHEMA_LIST = [
         "extends": "annotable",
         "is_root": true,
         "properties": [
+            {
+                "name": "display_name",
+                "type": "localized_string"
+            },
             {
                 "name": "description",
                 "type": "localized_markdown"
@@ -172,11 +178,6 @@ export const SCHEMA_LIST = [
             {
                 "name": "bidirectional",
                 "type": "boolean"
-            },
-            {
-                "name": "tags",
-                "type": "tag",
-                "is_array": true
             }
         ]
     },
@@ -202,11 +203,6 @@ export const SCHEMA_LIST = [
                 "constant": true,
                 "inverse_name": "items",
                 "inverse_is_array": true
-            },
-            {
-                "name": "tags",
-                "type": "tag",
-                "is_array": true
             }
         ]
     },
@@ -359,11 +355,6 @@ export const SCHEMA_LIST = [
                 "type": "item",
                 "mandatory": true,
                 "constant": true
-            },
-            {
-                "name": "tags",
-                "type": "tag",
-                "is_array": true
             }
         ]
     },

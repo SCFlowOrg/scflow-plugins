@@ -78,6 +78,7 @@ its doc comment states the rules.
 | `constant` | Fixed at creation |
 | `is_array`, `min_length`, `max_length` | Array of scalars, and its bounds |
 | `is_set` | Set of distinct values of an enum scalar type, in no meaningful order; implies `is_array` (see [Sets](#sets)) |
+| `is_unique` | Array of distinct scalar values, in the order given; implies `is_array` (see [Unique arrays](#unique-arrays)) |
 | `observable` | On a relation of an `observable` schema: a change of the target notifies the instance (see [observability.md](observability.md)) |
 | `ui_access` | Level of this property, never above the schema's |
 
@@ -110,6 +111,30 @@ order of the values carries no meaning.
   Filters).
 - Setting `is_set` on a property whose stored values hold a duplicate is an
   incompatible model change (see [model-upgrade.md](model-upgrade.md)).
+
+### Unique arrays
+
+A property declared `is_unique` holds an array of distinct scalar values that keeps
+the order given.
+
+```ts
+{ name: "tags", type: "string", is_array: true, is_unique: true }
+{ name: "codes", type: "[integer]", is_unique: true, max_length: 5 }
+```
+
+- `is_unique` needs a scalar property, of any type, with no `enum`. A relation or a
+  map is refused with `constraint_violation` when the schema is created or updated.
+- It implies `is_array`: the processed property carries both, so `min_length` and
+  `max_length` apply and count entries. The default is the empty array.
+- A `create` or `update` holding the same entry twice fails with
+  `constraint_violation`. Entries are compared as written: `"North"` and `"north"`
+  are two entries.
+- The entries are stored in the order given, unlike a set. A property that is both
+  `is_set` and `is_unique` behaves as a set.
+- A filter compares a unique array in order, like any array.
+- Setting `is_unique` on a property whose stored values hold a duplicate is an
+  incompatible model change for those instances (see
+  [model-upgrade.md](model-upgrade.md)).
 
 ### Map types
 

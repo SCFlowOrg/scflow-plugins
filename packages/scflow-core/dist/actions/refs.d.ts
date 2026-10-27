@@ -19,6 +19,21 @@ export type Instance = Record<string, unknown> & {
  * @throws When the reference is empty, matches no instance, or is a name shared by several instances (the error lists their ids).
  */
 export declare function resolveRef(mcl: MclAccess, locator: string, schema: string, ref: unknown, param: string): Promise<Instance>;
+/**
+ * Finds the entity that an id designates, whatever its schema, by a query on the
+ * base schema `annotable`.
+ *
+ * `resolveRef` is not used: the entities carry a `display_name`, and the actions
+ * that act on any entity (notes, tags) designate it by its id alone.
+ *
+ * @param mcl The access to the dataset.
+ * @param locator The locator of the dataset.
+ * @param entity The id given by the caller.
+ * @param param The name of the parameter, quoted in the error message.
+ * @returns The instance.
+ * @throws When the id is not a non-empty string or matches no entity.
+ */
+export declare function resolveEntity(mcl: MclAccess, locator: string, entity: unknown, param: string): Promise<Instance>;
 /** The names of an instance, one per language of its `display_name`. */
 export declare function namesOf(instance: Instance): string[];
 /**

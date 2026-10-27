@@ -15,6 +15,11 @@ export interface CreateFlowsBetweenInput {
      * directions between the two actors. `false` when absent.
      */
     bidirectional?: boolean;
+    /**
+     * Display name given to every created flow, one entry per language. The
+     * created flows have no name when absent.
+     */
+    display_name?: Record<string, string>;
 }
 /**
  * Lists the flow domains common to two actors, without writing anything.
@@ -34,7 +39,8 @@ export declare function getCommonFlowDomains(mcl: MclAccess, locator: string, in
  *
  * The domains are those of {@link getCommonFlowDomains}, narrowed to
  * `input.domains` when it is given; each flow takes one of them as its `domain`
- * and `input.bidirectional` as its `bidirectional` flag.
+ * and `input.bidirectional` as its `bidirectional` flag; every flow takes
+ * `input.display_name` as its `display_name` when it is given.
  * No item on flow is created, so each flow violates `flow_carries_item` until
  * items are added. Flows already linking the two actors are neither reused nor
  * reported: the flows are always created.

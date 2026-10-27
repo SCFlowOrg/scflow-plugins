@@ -3,11 +3,11 @@ import { deleteConversions, loadSnapshot } from "./delete-impact.js";
 import { domainOfItem } from "./items.js";
 import {
   localizedTextParam,
+  nullableLocalizedTextParam,
   optionalBoolean,
   optionalStringList,
   refParam,
   tagsParam,
-  type ParamProperty,
 } from "./params.js";
 import { labelOf, resolveRef, type Instance } from "./refs.js";
 import { toLocalized } from "./text.js";
@@ -183,14 +183,6 @@ export const deleteConversionAction: ModelActionDefinition<DeleteConversionParam
 
 /** The actions of the lot conversions, in catalog order. */
 export const CONVERSION_ACTIONS = [createConversionAction, updateConversionAction, deleteConversionAction] as const;
-
-/** JSON Schema of a text parameter that also accepts `null`, to remove the text. */
-function nullableLocalizedTextParam(description: string): ParamProperty {
-  return {
-    anyOf: [{ type: "string" }, { type: "object", additionalProperties: { type: "string" } }, { type: "null" }],
-    description,
-  } as unknown as ParamProperty;
-}
 
 function summarizeConversion(conversion: Instance): ConversionSummary {
   const summary: ConversionSummary = {

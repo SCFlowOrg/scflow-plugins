@@ -1,6 +1,6 @@
 import type { ModelActionDefinition } from "@scfloworg/core";
 import { localizedTextParam, refParam } from "./params.js";
-import { resolveRef, type Instance } from "./refs.js";
+import { resolveEntity, resolveRef, type Instance } from "./refs.js";
 import { toLocalized } from "./text.js";
 
 /** Parameters of `scflow/add_note`. */
@@ -37,28 +37,6 @@ function summarizeNote(note: Instance): NoteSummary {
   return { id: note.id, entity: note.annotated as string, content: note.content as Record<string, string> };
 }
 
-/**
- * Finds the entity that a note annotates, by id only.
- *
- * `resolveRef` is not used: the entities carry a `display_name`, and the spec of the
- * note actions designates an entity by its id alone.
- */
-async function resolveEntity(
-  access: Parameters<ModelActionDefinition["execute"]>[0],
-  locator: string,
-  entity: unknown,
-): Promise<Instance> {
-  if (typeof entity !== "string" || entity === "") {
-    throw new Error('parameter "entity": expected the id of an entity');
-  }
-  const { after } = await access.runCommand(locator, { kind: "query", schema: "annotable", filters: { id: entity } });
-  const found = (after as unknown as Instance[])[0];
-  if (!found) {
-    throw new Error(`parameter "entity": no entity with id "${entity}"`);
-  }
-  return found;
-}
-
 /** Adds a note to an entity; see `scflow/add_note` in `docs/actions.md`. */
 export const addNoteAction: ModelActionDefinition<AddNoteParams, NoteSummary> = {
   id: "scflow/add_note",
@@ -76,7 +54,7 @@ export const addNoteAction: ModelActionDefinition<AddNoteParams, NoteSummary> = 
     additionalProperties: false,
   },
   async execute(access, locator, params) {
-    const entity = await resolveEntity(access, locator, params.entity);
+    const entity = await resolveEntity(access, locator, params.entity, "entity");
     const content = toLocalized(params.content, "content");
 
     const { after } = await access.runCommand(locator, {
@@ -154,7 +132,7 @@ export const findNotesAction: ModelActionDefinition<FindNotesParams, NoteSummary
     additionalProperties: false,
   },
   async execute(access, locator, params) {
-    const entity = await resolveEntity(access, locator, params.entity);
+    const entity = await resolveEntity(access, locator, params.entity, "entity");
     const { after } = await access.runCommand(locator, {
       kind: "query",
       schema: "note",
