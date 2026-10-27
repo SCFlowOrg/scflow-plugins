@@ -511,7 +511,8 @@ export async function createActorsFromTypes(
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
     if (!type) continue;
     const name = type.display_name && typeof type.display_name === "object" ? { ...(type.display_name as Row) } : { en: "Actor" };
-    // scflow-core applies the type's default_scope.
+    // scflow-core applies the type's default_scope; placeActors overrides it
+    // with the lane's scope when the drop targets a lane.
     const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name, type: typeId });
     actorIds.push(String(actor.id));
   }
