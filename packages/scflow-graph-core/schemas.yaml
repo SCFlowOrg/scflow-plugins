@@ -33,7 +33,7 @@ scalar_types:
 
   - name: graph_edge_routing
     extends: string
-    enum: [taxi, straight]
+    enum: [taxi, straight, curved]
 
   - name: graph_edge_line_style
     extends: string
@@ -188,6 +188,11 @@ schemas:
         default_value: 0.5
         minimum: 0
         maximum: 1
+      # Signed offset in graph pixels of a curved edge's control point from the
+      # chord midpoint; edited only through the canvas handle.
+      - name: curve_distance
+        type: number
+        default_value: 40
 
   # A note shown in one graph. The target (node, edge or lane) is derived from
   # the note's entity, never stored; a missing note hides the annotation.

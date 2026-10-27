@@ -5,7 +5,7 @@
  */
 import type { DialogService, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -395,6 +395,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
             lineStyle: e.lineStyle,
             bidirectional: e.bidirectional,
             taxiTurn: e.taxiTurn,
+            curveDistance: e.curveDistance,
             payload: { flowId: e.flowId, transformationLineId: e.transformationLineId, transformationId: e.transformationId },
           }));
         },
@@ -643,12 +644,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   };
   ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload }) => selectNodes(payload));
 
-  // Taxi bend handle dragged: the turn is saved on the graph edge (per graph).
-  ctx.registerHandler<Payload & { edgeId?: string; taxiTurn?: number; route?: { taxiTurn?: number } }>("scflow/graph.edge.route", async ({ payload }) => {
+  // Taxi bend or curve handle dragged: the route is saved on the graph edge (per graph).
+  ctx.registerHandler<Payload & { edgeId?: string; taxiTurn?: number; curveDistance?: number; route?: { taxiTurn?: number; curveDistance?: number } }>("scflow/graph.edge.route", async ({ payload }) => {
     const docId = docOf(payload);
-    const turn = payload?.route?.taxiTurn ?? payload?.taxiTurn;
-    if (!docId || !payload?.edgeId || typeof turn !== "number") return;
-    await setEdgeTaxiTurn(core.mcl, core.locatorOf(docId), payload.edgeId, turn);
+    if (!docId || !payload?.edgeId) return;
+    const locator = core.locatorOf(docId);
+    const turn = payload.route?.taxiTurn ?? payload.taxiTurn;
+    const curve = payload.route?.curveDistance ?? payload.curveDistance;
+    if (typeof turn === "number") await setEdgeTaxiTurn(core.mcl, locator, payload.edgeId, turn);
+    if (typeof curve === "number") await setEdgeCurveDistance(core.mcl, locator, payload.edgeId, curve);
   });
 
   const selectEdges = (payload: Payload & { edgeId?: string; edgeIds?: string[] }) => {
