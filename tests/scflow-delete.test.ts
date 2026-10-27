@@ -35,17 +35,17 @@ test("a held item selected with its item deletes the presence only", () => {
 async function conversionSetup(area: string) {
   const s = await setup(area);
   const graph = await ensureGraph(s.core.mcl, s.locator);
-  const actorNode = (await projectNodes(s.core.mcl, s.locator, graph)).find((n) => n.actorId === s.a);
+  const actorNode = (await projectNodes(s.core.mcl, s.locator, graph, "en")).find((n) => n.actorId === s.a);
   if (!actorNode) throw new Error("Actor node missing");
   const container = await resolveContainer(s.core.mcl, s.locator, graph, actorNode.id);
   if (!container) throw new Error("Actor container missing");
   const type = await createTypeFromPalette(s.core.mcl, s.locator, "item_type", "en");
   await addItemsToActor(s.core.mcl, s.locator, graph, { itemTypeIds: [type, type] }, container, { x: 0, y: 0 });
-  const nodes = await projectNodes(s.core.mcl, s.locator, graph);
+  const nodes = await projectNodes(s.core.mcl, s.locator, graph, "en");
   const [from, to] = nodes.filter((n) => n.itemAtActorId);
   if (!from || !to) throw new Error("Item nodes missing");
   const edgeIds = await createEdge(s.core.mcl, s.locator, graph, from.id, to.id);
-  const edges = await projectEdges(s.core.mcl, s.locator, graph);
+  const edges = await projectEdges(s.core.mcl, s.locator, graph, "en");
   const edge = edges.find((e) => e.kind === "conversion");
   if (!edge?.conversionId) throw new Error("Conversion edge missing");
   return { ...s, graph, nodes, edges, edgeIds, conversionId: edge.conversionId };
@@ -64,12 +64,12 @@ test("deleting a conversion arrow resolves and deletes its model entity without 
   expect(await s.query("item")).toHaveLength(2);
   expect(await s.query("item_at_actor")).toHaveLength(2);
   expect(await s.query("actor")).toHaveLength(2);
-  expect(await projectEdges(s.core.mcl, s.locator, s.graph)).toHaveLength(0);
+  expect(await projectEdges(s.core.mcl, s.locator, s.graph, "en")).toHaveLength(0);
 });
 
 test("removing a conversion arrow from the graph only preserves its model entity", async () => {
   const s = await conversionSetup("delete-conversion-graph-only");
   await removeEdges(s.core.mcl, s.locator, s.edgeIds);
   expect((await s.query("conversion")).map((c) => c.id)).toEqual([s.conversionId]);
-  expect(await projectEdges(s.core.mcl, s.locator, s.graph)).toHaveLength(0);
+  expect(await projectEdges(s.core.mcl, s.locator, s.graph, "en")).toHaveLength(0);
 });
