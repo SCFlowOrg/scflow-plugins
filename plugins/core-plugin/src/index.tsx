@@ -93,7 +93,24 @@ const plugin: PluginDefinition = {
     /** Ids of synthesized actions already offered to the framework. */
     const exposed = new Set<string>();
     runtime.registerModelActions(recordActions(properties.schemaDef, properties.createInput));
-    writerRef.current = createCrudWriter({
+    /** Shows a refused edit to the user: event log plus a modal error box when interactive. */
+    const reportRefusal = (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[core-plugin] edit refused", error);
+      const services = ctx.getServices();
+      void services.notifications.notify("Change refused", message);
+      void services.dialogs?.choose({ title: "Change refused", message, choices: [{ id: "ok", label: "OK" }] });
+    };
+    /** Wraps a writer method so every UI edit path (properties, tables, child lists) reports refusals, then rethrows. */
+    const reporting = <A extends unknown[], R>(fn: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+      try {
+        return await fn(...args);
+      } catch (error) {
+        reportRefusal(error);
+        throw error;
+      }
+    };
+    const baseWriter = createCrudWriter({
       schemaDef: properties.schemaDef,
       ownerOf: (schema) => schemaOwners.get(schema),
       createInput: properties.createInput,
@@ -104,6 +121,12 @@ const plugin: PluginDefinition = {
       explicitAction: (id) => explicit.get(id),
       runModelAction: (docId, actionId, params) => runtime.runModelAction(docId, actionId, params),
     });
+    writerRef.current = {
+      ...baseWriter,
+      setProperty: reporting(baseWriter.setProperty),
+      createRow: reporting(baseWriter.createRow),
+      deleteRows: reporting(baseWriter.deleteRows),
+    };
     const writer = writerRef.current;
 
     /** Offer synthesized actions for schemas without an explicit action of the same id. */
@@ -144,19 +167,9 @@ const plugin: PluginDefinition = {
       if (exposeTimer === undefined) exposeTimer = setTimeout(exposeCrud, 0);
     };
 
-    /** Runs an edit; a refused edit is shown to the user, then rethrown so the transaction rolls back. */
+    /** Runs an edit; the writer already reported a refusal, so only rethrow to roll back. */
     const guarded = async (work: () => Promise<unknown>) => {
-      try {
-        await work();
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error("[core-plugin] edit refused", error);
-        const services = ctx.getServices();
-        void services.notifications.notify("Change refused", message);
-        // Interactive runs also get a modal error box; headless runs keep the notification only.
-        void services.dialogs?.choose({ title: "Change refused", message, choices: [{ id: "ok", label: "OK" }] });
-        throw error;
-      }
+      await work();
     };
 
     // Universal CRUD handlers for tables bound to "core-plugin:tableRows".
