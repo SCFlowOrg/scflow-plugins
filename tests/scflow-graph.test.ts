@@ -194,7 +194,7 @@ describe("graph edges", () => {
     expect(first).toHaveLength(1);
     expect(second).toHaveLength(1);
     expect(second[0]).not.toBe(first[0]);
-    expect((await run(mcl, locator, { kind: "query", schema: "flow" })).toHaveLength(2);
+    expect(await run(mcl, locator, { kind: "query", schema: "flow" })).toHaveLength(2);
     expect(await projectEdges(mcl, locator, graph, "en")).toHaveLength(2);
     await removeNodes(mcl, locator, [source]);
     expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
