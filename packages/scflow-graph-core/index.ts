@@ -1433,15 +1433,15 @@ export interface GraphAnnotationView {
 
 /**
  * Graph element showing an entity: the node of an actor, held item or
- * transformation, the flow edge of a flow, the lane of a scope. Null when the
- * graph does not show it.
+ * transformation, the flow or conversion edge of a flow or conversion, the lane
+ * of a scope. Null when the graph does not show it.
  */
 export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: string, entityId: string): Promise<AnnotationTarget | null> {
   const nodes = await projectNodes(mcl, locator, graphId, "en");
   const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.itemAtActorId === entityId || n.transformationId === entityId);
   if (node) return { type: "node", id: node.id };
   const edges = await projectEdges(mcl, locator, graphId, "en");
-  const edge = edges.find((e) => e.kind === "flow" && e.flowId === entityId);
+  const edge = edges.find((e) => (e.kind === "flow" && e.flowId === entityId) || (e.kind === "conversion" && e.conversionId === entityId));
   if (edge) return { type: "edge", id: edge.id };
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
   const lane = lanes.find((l) => refId(l.scope) === entityId);
