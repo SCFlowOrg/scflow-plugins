@@ -168,7 +168,7 @@ const schemas: Json[] = all.filter((s) => primaryNames.has(s.name));
 const scalars = new Map<string, Json>([...(model.scalar_types ?? []), ...included.flatMap((pkg) => pkg.scalar_types ?? [])].map((s: Json) => [s.name, s]));
 const schemaNames = new Set(all.filter((s) => !s.properties?.some((p) => p.extension === true)).map((s) => s.name));
 // Every property typed with a scalar extending `tag`: suggestion sources of the tag editor.
-const tagSources: Json[] = all.flatMap((s) =>
+const tagSources: Json[] = all.filter((s) => !all.some((o) => o.extends === s.name)).flatMap((s) =>
   (s.properties ?? []).filter((p: Json) => (p.is_array || p.is_set) && isTagType(String(p.type ?? ""), scalars)).map((p: Json) => ({ schema: s.name, key: p.name })),
 );
 
@@ -180,7 +180,11 @@ ui.messages.en ??= {};
 ui.messages.fr ??= {};
 
 const report: string[] = [];
+// Abstract bases (extended by other schemas, e.g. `annotable`) never get a view or panel:
+// their properties are shown on every concrete schema that inherits them.
+const baseNames = new Set(all.map((s) => s.extends).filter(Boolean));
 for (const schema of schemas) {
+  if (baseNames.has(schema.name)) continue;
   if (!schema.is_root || schema.embedded || schema.ui_access === "hidden" || schema.properties?.some((p: Json) => p.extension === true)) continue;
   const singleton = schema.singleton === true;
   const readOnly = schema.ui_access === "read_only";
