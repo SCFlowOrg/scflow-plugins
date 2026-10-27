@@ -337,6 +337,9 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
         existing.type = f.type;
         if (f.config) existing.config = f.config;
         else delete existing.config;
+        // Editability follows the schema: a property that stopped being constant becomes editable.
+        if (f.readonly) existing.readonly = true;
+        else delete existing.readonly;
         mergeMissing(existing, f);
       }
     }
