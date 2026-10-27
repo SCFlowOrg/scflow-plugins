@@ -223,7 +223,9 @@
       "actor.conversions": "Conversions",
       "conversion.empty": "No row.",
       "conversion.view": "Conversion",
-      "conversion.actor": "Actor"
+      "conversion.actor": "Actor",
+      "conversion.properties": "Conversion",
+      "conversion.propertiesMany": "Conversions"
     },
     "fr": {
       "name": "SCFLOW",
@@ -447,7 +449,9 @@
       "actor.conversions": "Conversions",
       "conversion.empty": "Aucune ligne.",
       "conversion.view": "Conversion",
-      "conversion.actor": "Acteur"
+      "conversion.actor": "Acteur",
+      "conversion.properties": "Conversion",
+      "conversion.propertiesMany": "Conversions"
     }
   },
   "views": [
@@ -2466,6 +2470,59 @@
                 "order": 10
               }
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "conversion",
+      "selection": "core-plugin:conversion",
+      "title": "conversion.properties",
+      "titleMany": "conversion.propertiesMany",
+      "order": 21,
+      "generated": false,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "actor",
+          "type": "core-plugin:relation",
+          "label": "conversion.actor",
+          "order": 5,
+          "config": {
+            "targetSchema": "actor"
+          }
+        },
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "conversion.display_name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "conversion.description",
+          "order": 20
+        },
+        {
+          "key": "from_item",
+          "type": "core-plugin:relation",
+          "label": "conversion.from_item",
+          "order": 30,
+          "config": {
+            "targetSchema": "item"
+          }
+        },
+        {
+          "key": "to_item",
+          "type": "core-plugin:relation",
+          "label": "conversion.to_item",
+          "order": 40,
+          "config": {
+            "targetSchema": "item"
           }
         }
       ]
