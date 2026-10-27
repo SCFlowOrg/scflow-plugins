@@ -936,11 +936,12 @@ export interface ModelSnapshot {
   actors: Set<string>;
   flows: Set<string>;
   heldItems: Set<string>;
+  conversions: Set<string>;
 }
 
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema })).map((r) => String(r.id)));
-  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor") };
+  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion") };
 }
 
 /**
@@ -1063,7 +1064,37 @@ export async function addCreatedToGraph(
       shown.add(id);
     }
   }
-  return { nodes: [...createdNodes.map((n) => String(n.id)), ...contentNodes], edges: edges.map((e) => String(e.id)) };
+  // New conversions: draw them between the item boxes of their actor, placing missing boxes.
+  const conversions = (await run(mcl, locator, { kind: "query", schema: "conversion" })).filter((c) => !before.conversions?.has(String(c.id)));
+  const conversionEdges: string[] = [];
+  if (conversions.length) {
+    const held = await run(mcl, locator, { kind: "query", schema: "item_at_actor" });
+    const heldOf = (actor: string, item: string) => held.find((h) => refId(h.actor) === actor && refId(h.item) === item);
+    for (const c of conversions) {
+      const actor = refId(c.actor);
+      const ends: string[] = [];
+      for (const item of [refId(c.from_item), refId(c.to_item)]) {
+        const h = actor && item ? heldOf(actor, item) : undefined;
+        if (!h) break;
+        let views = await projectNodes(mcl, locator, graphId, "en");
+        let node = views.find((v) => v.kind === "item_at_actor" && v.itemAtActorId === String(h.id));
+        const container = views.find((v) => v.kind === "actor" && v.actorId === actor && !v.parentId);
+        if (!node && container) {
+          const offset = views.filter((v) => v.parentId === container.id).length;
+          const [id] = await placeContent(mcl, locator, graphId, "item_at_actor", [String(h.id)], {
+            x: container.x + grid.padding + offset * grid.cell,
+            y: container.y + grid.padding,
+          });
+          if (id) { contentNodes.push(id); ends.push(id); continue; }
+        }
+        if (node) ends.push(node.id);
+      }
+      if (ends.length !== 2) continue;
+      const [e] = await run(mcl, locator, { kind: "create", schema: "graph_edge", input: { graph: graphId, kind: "conversion", source: ends[0], target: ends[1], conversion: String(c.id), routing: "straight" } });
+      if (e) conversionEdges.push(String(e.id));
+    }
+  }
+  return { nodes: [...createdNodes.map((n) => String(n.id)), ...contentNodes], edges: [...edges.map((e) => String(e.id)), ...conversionEdges] };
 }
 
 // ---- containers: drops onto an actor create its content --------------------

@@ -221,7 +221,9 @@
       "conversion.from_item": "From item",
       "conversion.to_item": "To item",
       "actor.conversions": "Conversions",
-      "conversion.empty": "No row."
+      "conversion.empty": "No row.",
+      "conversion.view": "Conversion",
+      "conversion.actor": "Actor"
     },
     "fr": {
       "name": "SCFLOW",
@@ -443,7 +445,9 @@
       "conversion.from_item": "From item",
       "conversion.to_item": "To item",
       "actor.conversions": "Conversions",
-      "conversion.empty": "Aucune ligne."
+      "conversion.empty": "Aucune ligne.",
+      "conversion.view": "Conversion",
+      "conversion.actor": "Acteur"
     }
   },
   "views": [
