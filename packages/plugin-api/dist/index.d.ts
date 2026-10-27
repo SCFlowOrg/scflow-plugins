@@ -733,7 +733,13 @@ export type GraphNodeIcon = {
 	variant?: GraphNodeIconVariant | undefined;
 };
 export type GraphNodeLabelPosition = "inside" | "above" | "below";
-export type GraphEdgeRouting = "straight" | "taxi";
+export type GraphEdgeRouting = "straight" | "taxi" | "curved";
+/**
+ * Axis of a taxi edge's middle segment. `horizontal` leaves/enters on the
+ * left/right sides, `vertical` on top/bottom. Default `auto`: Cytoscape picks
+ * the axis from the relative position of the two nodes.
+ */
+export type GraphEdgeTaxiDirection = "auto" | "horizontal" | "vertical";
 /** Stroke pattern of an edge line. */
 export type GraphEdgeLineStyle = "solid" | "dashed" | "dotted";
 export interface GraphNode {
@@ -781,6 +787,10 @@ export interface GraphEdge {
 	bidirectional?: boolean | undefined;
 	/** Relative position of a taxi edge's middle segment, from 0 to 1. */
 	taxiTurn?: number | undefined;
+	/** Axis/direction of a taxi edge (ignored for other routings). */
+	taxiDirection?: GraphEdgeTaxiDirection | undefined;
+	/** Signed bend of a curved edge in graph pixels (default 40; ignored otherwise). */
+	curveDistance?: number | undefined;
 	payload?: Record<string, unknown> | undefined;
 }
 /**
@@ -949,7 +959,8 @@ export interface GraphProps {
 	/** Side of the hover link handle, read when it appears (default right). */
 	linkHandleSide?: (() => "left" | "right" | undefined) | undefined;
 	onEdgeRouteChange?: ((edgeId: string, route: {
-		taxiTurn: number;
+		taxiTurn?: number;
+		curveDistance?: number;
 	}) => void) | undefined;
 	/**
 	 * Node tap (null = empty canvas). `ids` is the whole node selection after

@@ -696,6 +696,16 @@ const { Graph } = ctx.ui;
   proportion from `0` to `1`, defaulting to `0.5`.
 - Nodes accept an optional `subtitle`, drawn on a second line under `label`.
   Edges accept `lineStyle`: `solid` (default), `dashed` or `dotted`.
+- Taxi edges accept `taxiDirection`: `auto` (default), `horizontal` or
+  `vertical`. `taxiTurn` strictly between 0 and 1 is a Z route whose break
+  sits at that ratio between the node centres; exactly 0 or 1 is an L route
+  with one corner (axis x: 1 → corner at (target.x, source.y), 0 → at
+  (source.x, target.y); axis y the other way round). The shell resolves the
+  drawn route from the rendered node boxes (`resolveTaxiRoute` in
+  `src/kernel/graph-taxi.ts`): a Z break is kept inside the free gap between
+  the nodes; when no gap exists on that axis an automatic direction uses the
+  other axis, otherwise the nearest L is drawn; intersecting nodes get a
+  straight line, so a route is never hidden inside a node.
 - Shared icons include business objects (`ship`, `plane`, `train`, `truck`,
   `warehouse`, `factory`, `cpu`, `package`, `container`, `globe`, `store`,
   `shoppingCart`, `handshake`, `banknote`…); silhouettes add `ship`,
@@ -847,10 +857,21 @@ string | null })[], nodeMoves }` to apply as-is. Resizing a grouped lane gives
 every lane of the group the new height and shifts the lanes on its right;
 `onLaneResize(laneId, size, layout)` carries the same kind of layout.
 The shell persists nothing; groups are plugin data.
-When `onEdgeRouteChange` is present, every identified taxi edge has a draggable
-handle on its middle segment. Releasing it reports `(edgeId, { taxiTurn })`.
+When `onEdgeRouteChange` is present, the selected taxi edge shows a handle:
+round on a Z break, square on an L corner. A Z break follows the pointer inside
+the gap and stops at the borders; moving 24 screen px past a border switches to
+the nearest L corner, and moving 24 px inside the gap switches back to a Z (the
+hysteresis avoids jumps). Double-clicking the handle toggles Z ↔ nearest L.
+Releasing a drag reports `(edgeId, { taxiTurn })`; a plain click reports nothing.
 Declarative graphs emit `{ edgeId, taxiTurn, context, ...params }` through
 `edgeRouteEvent`; the plugin remains responsible for storing the new route.
+
+Curved edges (`routing: "curved"`, drawn as a Cytoscape unbundled bezier) carry
+`curveDistance`: the signed offset in graph pixels of the single control point
+from the chord midpoint (default 40; geometry in `src/kernel/graph-curve.ts`).
+The selected edge shows a round handle on the curve's middle; dragging it
+reports `(edgeId, { curveDistance })` through the same `edgeRouteEvent`, and a
+double-click flips the bend to the other side.
 
 Edges with an `id` are selectable: a tap emits `edgeSelectEvent` with `{ edgeId }`, and `selectedId` may hold a node or an edge id. Enum `config.options[].label` values in tables, forms and widgets are plugin i18n keys, like field labels.
   (`serializeNoteFile` / `parseNoteFile`). Opening a plain `.txt`/`.md` file
