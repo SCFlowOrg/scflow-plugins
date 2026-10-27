@@ -946,33 +946,6 @@
             "order": 60
           },
           {
-            "key": "domain",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "physical",
-                  "label": "flow_domain.physical"
-                },
-                {
-                  "value": "information",
-                  "label": "flow_domain.information"
-                },
-                {
-                  "value": "financial",
-                  "label": "flow_domain.financial"
-                },
-                {
-                  "value": "service",
-                  "label": "flow_domain.service"
-                }
-              ]
-            },
-            "title": "flow.domain",
-            "editable": true,
-            "order": 20
-          },
-          {
             "key": "tags",
             "type": "text",
             "title": "flow.tags",
@@ -2519,33 +2492,6 @@
           "type": "core-plugin:localized_markdown",
           "label": "flow.description",
           "order": 20
-        },
-        {
-          "key": "domain",
-          "type": "enum",
-          "label": "flow.domain",
-          "order": 20,
-          "config": {
-            "options": [
-              {
-                "value": "physical",
-                "label": "flow_domain.physical"
-              },
-              {
-                "value": "information",
-                "label": "flow_domain.information"
-              },
-              {
-                "value": "financial",
-                "label": "flow_domain.financial"
-              },
-              {
-                "value": "service",
-                "label": "flow_domain.service"
-              }
-            ]
-          },
-          "readonly": true
         },
         {
           "key": "bidirectional",
