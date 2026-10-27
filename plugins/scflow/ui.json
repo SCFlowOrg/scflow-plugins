@@ -1376,6 +1376,10 @@
                 {
                   "schema": "item",
                   "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
                 }
               ]
             }
@@ -1528,6 +1532,10 @@
                 {
                   "schema": "item",
                   "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
                 }
               ]
             }
@@ -1632,6 +1640,33 @@
             "title": "conversion.to_item",
             "editable": true,
             "order": 40
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "conversion.tags",
+            "editable": true,
+            "order": 60
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -1639,7 +1674,8 @@
           "ref": "core-plugin:selectedId"
         }
       },
-      "document": "scflow-model"
+      "document": "scflow-model",
+      "generated": false
     }
   ],
   "commands": [
@@ -2571,8 +2607,35 @@
           "config": {
             "targetSchema": "item"
           }
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "config": {
+            "sources": [
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              }
+            ]
+          },
+          "label": "conversion.tags",
+          "order": 60
         }
-      ]
+      ],
+      "generated": false
     },
     {
       "id": "item",
@@ -2911,6 +2974,10 @@
               {
                 "schema": "item",
                 "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
               }
             ]
           }
@@ -3060,6 +3127,10 @@
               },
               {
                 "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
                 "key": "tags"
               }
             ]
