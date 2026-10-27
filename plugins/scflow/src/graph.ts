@@ -5,7 +5,7 @@
  */
 import type { DialogService, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -720,20 +720,30 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     return choice === "model" ? "model" : null;
   };
 
-  ctx.registerHandler<Payload & { edgeIds?: string[] }>("scflow/graph.remove", async ({ payload, services }) => {
+  ctx.registerHandler<Payload & { edgeIds?: string[]; laneIds?: string[] }>("scflow/graph.remove", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId) return;
     const nodeIds = payload?.nodeIds ?? [];
     const edgeIds = payload?.edgeIds ?? [];
-    if (!nodeIds.length && !edgeIds.length) return;
-    const targets = targetsFromGraph(cache.get(docId) ?? [], edgeCache.get(docId) ?? [], nodeIds, edgeIds);
+    // Lanes: explicit ids, or the scope selected by a lane header click.
+    const lanes = laneCache.get(docId) ?? [];
+    let laneIds = payload?.laneIds ?? [];
+    if (!laneIds.length && !nodeIds.length && !edgeIds.length) {
+      const scopeIds = new Set(ctx.selection.currentAll.get().filter((e) => e.kind === SCOPE_SELECTION && e.context?.docId === docId).flatMap((e) => e.ids));
+      laneIds = lanes.filter((l) => l.scopeId && scopeIds.has(l.scopeId)).map((l) => l.id);
+    }
+    if (!nodeIds.length && !edgeIds.length && !laneIds.length) return;
+    const scopeTargets: DeleteTarget[] = lanes.filter((l) => laneIds.includes(l.id) && l.scopeId).map((l) => ({ schema: "scope", ref: l.scopeId! }));
+    const targets = [...targetsFromGraph(cache.get(docId) ?? [], edgeCache.get(docId) ?? [], nodeIds, edgeIds), ...scopeTargets];
     const mode = await confirmDelete(services.dialogs, docId, targets, true);
     if (!mode) return;
     const locator = core.locatorOf(docId);
     if (mode === "model") await deleteTargets(core.mcl, locator, targets);
+    await removeLanes(core.mcl, locator, laneIds).catch(() => undefined);
     await removeEdges(core.mcl, locator, edgeIds).catch(() => undefined);
-    await removeNodes(core.mcl, locator, nodeIds);
+    await removeNodes(core.mcl, locator, nodeIds).catch(() => undefined);
     ctx.selection.set(payload as never, null);
+    for (const t of scopeTargets) ctx.selection.prune(SCOPE_SELECTION, [t.ref]);
   });
 
   ctx.registerHandler<Payload>("scflow/delete", async ({ services }) => {

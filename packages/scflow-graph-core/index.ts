@@ -170,6 +170,43 @@ export async function removeEdges(mcl: MclAccess, locator: string, edgeIds: stri
   await run(mcl, locator, { kind: "delete", schema: "graph_edge", filters: { or: edgeIds.map((id) => ({ id })) } });
 }
 
+/**
+ * Cascade removal of lanes from their graph only: the lanes, the nodes of
+ * the actors of their scopes (and of nested actors), the held-item and
+ * transformation nodes inside them, and every edge touching those nodes.
+ * Business records (scope, actors, flows, items) stay in the model.
+ */
+export async function removeLanes(mcl: MclAccess, locator: string, laneIds: string[]) {
+  if (laneIds.length === 0) return;
+  const laneSet = new Set(laneIds);
+  const lanes = (await run(mcl, locator, { kind: "query", schema: "graph_lane" })).filter((l) => laneSet.has(String(l.id)));
+  if (!lanes.length) return;
+  const graphs = new Set(lanes.map((l) => refId(l.graph)).filter(Boolean));
+  const scopes = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
+  const [actors, held, transformations, nodes] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "actor" }),
+    run(mcl, locator, { kind: "query", schema: "item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "transformation" }),
+    run(mcl, locator, { kind: "query", schema: "graph_node" }),
+  ]);
+  const actorSet = new Set(actors.filter((a) => scopes.has(refId(a.scope))).map((a) => String(a.id)));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const a of actors) {
+      const id = String(a.id);
+      if (!actorSet.has(id) && actorSet.has(refId(a.parent_actor) ?? "")) { actorSet.add(id); grew = true; }
+    }
+  }
+  const heldSet = new Set(held.filter((h) => actorSet.has(refId(h.actor) ?? "")).map((h) => String(h.id)));
+  const trSet = new Set(transformations.filter((t) => actorSet.has(refId(t.actor) ?? "")).map((t) => String(t.id)));
+  const doomed = nodes.filter((n) => graphs.has(refId(n.graph)) && (
+    laneSet.has(refId(n.lane) ?? "") || actorSet.has(refId(n.actor) ?? "")
+    || heldSet.has(refId(n.item_at_actor) ?? "") || trSet.has(refId(n.transformation) ?? "")
+  )).map((n) => String(n.id));
+  await removeNodes(mcl, locator, doomed);
+  await run(mcl, locator, { kind: "delete", schema: "graph_lane", filters: { or: laneIds.map((id) => ({ id })) } });
+}
+
 export interface GraphEdgeView {
   id: string;
   source: string;
