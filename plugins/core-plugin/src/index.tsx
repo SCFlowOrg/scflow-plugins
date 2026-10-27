@@ -151,7 +151,7 @@ const plugin: PluginDefinition = {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error("[core-plugin] edit refused", error);
-        void ctx.getServices().notifications.notify(ctx.i18n.t("core-plugin.editRefused"), message);
+        void ctx.getServices().notifications.notify("Change refused", message);
         throw error;
       }
     };
