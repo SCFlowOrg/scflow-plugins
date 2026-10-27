@@ -5,8 +5,8 @@
  *   (emitted by generated tables).
  * - Bindings `core-plugin:selectedId`, `core-plugin:selected_<schema>` and
  *   `core-plugin:singleton_<schema>` feed right-panel forms.
- * - `core-plugin/<schema>.property.set` commits one field through MCL `update` inside the
- *   document session (validation, dirty flag and undo / redo for free).
+ * - `core-plugin/<schema>.property.set` commits one field through a model action
+ *   (crud.ts): the domain action when it covers the field, else the generic record update.
  * - Singleton schemas (`singleton: true`) are seeded when a document is created.
  *
  * MCL is async while bindings are sync: values are cached and refreshed on
@@ -14,7 +14,8 @@
  */
 import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
 import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
-import { effectiveSchemas, missingExtensionDefaults } from "../../../scripts/schema-properties";
+import { effectiveSchemas } from "../../../scripts/schema-properties";
+import type { CrudWriter } from "./crud";
 
 type Runtime = ReturnType<typeof createCoreRuntime>;
 type Row = Record<string, unknown>;
@@ -306,8 +307,7 @@ export function registerProperties(
     const docId = payload?.context?.docId ?? payload?.docId;
     const schema = payload?.context?.schema ?? payload?.schema;
     if (typeof docId !== "string" || typeof schema !== "string" || !runtime.isOpen(docId) || !payload?.key) return;
-    const locator = runtime.locatorOf(docId);
-    for (const id of payload.ids ?? []) await updateProperty(locator, schema, id, payload.key, payload.value);
+    for (const id of payload.ids ?? []) await updateProperty(docId, schema, id, payload.key, payload.value);
   });
 
   type PropertyPayload = { key?: string; value?: unknown };
@@ -323,9 +323,20 @@ export function registerProperties(
       if (singleton) id = (await query(docId, schema))[0]?.id;
       else if (selection && selection.docId === docId && selection.schema === schema) id = selection.id;
       if (typeof id !== "string") return;
-      await updateProperty(runtime.locatorOf(docId), schema, id, payload.key, payload.value);
+      await updateProperty(docId, schema, id, payload.key, payload.value);
     });
   }
 
-  return { trackSchemas, seedSingletons, defaultsFor, createInput, updateProperty };
+  return {
+    trackSchemas,
+    seedSingletons,
+    defaultsFor,
+    createInput,
+    updateProperty,
+    enumOf,
+    isLocalizedType,
+    baseOf,
+    schemaDef: (name: string) => schemaDefs.get(name),
+    schemaNames: () => [...schemaDefs.keys()],
+  };
 }
