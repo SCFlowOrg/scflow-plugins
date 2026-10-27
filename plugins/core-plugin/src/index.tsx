@@ -151,7 +151,10 @@ const plugin: PluginDefinition = {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error("[core-plugin] edit refused", error);
-        void ctx.getServices().notifications.notify("Change refused", message);
+        const services = ctx.getServices();
+        void services.notifications.notify("Change refused", message);
+        // Interactive runs also get a modal error box; headless runs keep the notification only.
+        void services.dialogs?.choose({ title: "Change refused", message, choices: [{ id: "ok", label: "OK" }] });
         throw error;
       }
     };
