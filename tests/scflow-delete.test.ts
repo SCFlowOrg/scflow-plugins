@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createCoreRuntime } from "@scfloworg/core-plugin-core";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, createActorsFromTypes, createTypeFromPalette, ensureGraph, deleteTargets, impactLines, inspectDelete, targetsFromSelection } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, addItemsToActor, createEdge, createActorsFromTypes, createTypeFromPalette, ensureGraph, deleteTargets, impactLines, inspectDelete, projectEdges, projectNodes, removeEdges, resolveContainer, targetsFromGraph, targetsFromSelection } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 
 async function setup(area: string) {
@@ -30,4 +30,46 @@ test("deleting an actor reports and removes its flow", async () => {
 
 test("a held item selected with its item deletes the presence only", () => {
   expect(targetsFromSelection([{ kind: "core-plugin:item", ids: ["i"] }, { kind: "core-plugin:item_at_actor", ids: ["h"] }])).toEqual([{ schema: "item_at_actor", ref: "h" }]);
+});
+
+async function conversionSetup(area: string) {
+  const s = await setup(area);
+  const graph = await ensureGraph(s.core.mcl, s.locator);
+  const actorNode = (await projectNodes(s.core.mcl, s.locator, graph)).find((n) => n.actorId === s.a);
+  if (!actorNode) throw new Error("Actor node missing");
+  const container = await resolveContainer(s.core.mcl, s.locator, graph, actorNode.id);
+  if (!container) throw new Error("Actor container missing");
+  const type = await createTypeFromPalette(s.core.mcl, s.locator, "item_type", "en");
+  await addItemsToActor(s.core.mcl, s.locator, graph, { itemTypeIds: [type, type] }, container, { x: 0, y: 0 });
+  const nodes = await projectNodes(s.core.mcl, s.locator, graph);
+  const [from, to] = nodes.filter((n) => n.itemAtActorId);
+  if (!from || !to) throw new Error("Item nodes missing");
+  const edgeIds = await createEdge(s.core.mcl, s.locator, graph, from.id, to.id);
+  const edges = await projectEdges(s.core.mcl, s.locator, graph);
+  const edge = edges.find((e) => e.kind === "conversion");
+  if (!edge?.conversionId) throw new Error("Conversion edge missing");
+  return { ...s, graph, nodes, edges, edgeIds, conversionId: edge.conversionId };
+}
+
+test("deleting a conversion arrow resolves and deletes its model entity without deleting items or actors", async () => {
+  const s = await conversionSetup("delete-conversion-model");
+  const targets = targetsFromGraph(s.nodes, s.edges, [], s.edgeIds);
+  expect(targets).toEqual([{ schema: "conversion", ref: s.conversionId }]);
+  expect(targetsFromSelection([{ kind: "core-plugin:conversion", ids: [s.conversionId] }])).toEqual(targets);
+  const impact = await inspectDelete(s.core.mcl, s.locator, targets);
+  expect(impact.targets.map((t) => t.id)).toEqual([s.conversionId]);
+  await deleteTargets(s.core.mcl, s.locator, targets);
+  await removeEdges(s.core.mcl, s.locator, s.edgeIds);
+  expect(await s.query("conversion")).toHaveLength(0);
+  expect(await s.query("item")).toHaveLength(2);
+  expect(await s.query("item_at_actor")).toHaveLength(2);
+  expect(await s.query("actor")).toHaveLength(2);
+  expect(await projectEdges(s.core.mcl, s.locator, s.graph)).toHaveLength(0);
+});
+
+test("removing a conversion arrow from the graph only preserves its model entity", async () => {
+  const s = await conversionSetup("delete-conversion-graph-only");
+  await removeEdges(s.core.mcl, s.locator, s.edgeIds);
+  expect((await s.query("conversion")).map((c) => c.id)).toEqual([s.conversionId]);
+  expect(await projectEdges(s.core.mcl, s.locator, s.graph)).toHaveLength(0);
 });
