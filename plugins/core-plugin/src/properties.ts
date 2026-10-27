@@ -33,6 +33,7 @@ interface SchemaDef {
 }
 
 const LOCALIZED_TYPES = new Set(["localized_string", "localized_markdown"]);
+const BASE_SCALARS = new Set(["string", "number", "integer", "boolean"]);
 /** Seed language for required localized properties (`min_length` on the map = at least one entry). */
 const SEED_LANGUAGE = "en";
 
@@ -47,6 +48,7 @@ export function registerProperties(
   ctx: PluginContext,
   runtime: Runtime,
   docsModel: Readable<{ activeDocId: string | null }>,
+  writer: { current: CrudWriter | null },
 ) {
   /** pluginId -> singleton schema names (from registerSchemas). */
   const singletonsByPlugin = new Map<string, string[]>();
@@ -198,14 +200,21 @@ export function registerProperties(
     return out;
   }
 
-  /** Old files may predate an extension. Complete its missing defaults in the same edit transaction. */
-  async function updateProperty(locator: string, schema: string, id: string, key: string, value: unknown) {
-    const result = await runtime.mcl.runCommand(locator, { kind: "query", schema, filters: { id } } as never);
-    const row = result.after[0] as Row | undefined;
-    if (!row) return;
-    const defaults = missingExtensionDefaults(schemaDefs.get(schema), row);
-    await runtime.mcl.runCommand(locator, { kind: "update", schema, filters: { id }, input: { ...defaults, [key]: value } } as never);
+  /** One property edit, routed through a model action by the CRUD writer (bound by core-plugin). */
+  async function updateProperty(docId: string, schema: string, id: string, key: string, value: unknown) {
+    if (!writer.current) throw new Error("core-plugin: CRUD writer not ready");
+    await writer.current.setProperty(docId, schema, id, key, value);
   }
+
+  /** Base scalar (`string`, `number`, `integer`, `boolean`) of a scalar type, following `extends`. */
+  const baseOf = (type: string): string | undefined => {
+    let current = type;
+    for (let i = 0; i < 16 && current; i++) {
+      if (BASE_SCALARS.has(current)) return current;
+      current = scalarExtends.get(current) ?? "";
+    }
+    return undefined;
+  };
 
   /** Seed the singletons of `pluginId` in a fresh document. */
   async function seedSingletons(pluginId: string | undefined, locator: string) {
