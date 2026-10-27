@@ -27,3 +27,4 @@
 
 - [x] Entities palette: one section per type (item types first, then actor types) — wired to reactive framework sections; app loads without errors, section display with a real document not browser-verified.
 - [x] Consecutive Undo/Redo: core-plugin adapter rebases delta versions before revert (plugins/core-plugin/src/history.ts); test 2 edits → 2 undo → 2 redo passes. Browser not yet checked.
+- [ ] Add AI-created scopes to the graph below existing scopes through shared action/script follow-up; cover non-overlap and duplicate prevention.
