@@ -118,15 +118,16 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
         graph: graphParam,
         color: { type: "string", description: "CSS color; empty string = graph default." },
         line_style: { type: "string", enum: ["solid", "dashed", "dotted"] },
-        routing: { type: "string", enum: ["taxi", "straight"] },
+        routing: { type: "string", enum: ["taxi", "straight", "curved"] },
         taxi_turn: { type: "number", minimum: 0, maximum: 1, description: "Position of the middle segment of a taxi edge, 0 to 1 (0.5 = centred)." },
+        curve_distance: { type: "number", description: "Signed bend of a curved edge in graph pixels (default 40)." },
       },
       required: ["flow"],
       additionalProperties: false,
     },
     async execute(mcl, locator, params: Row) {
       const graphId = await graphOf(mcl, locator, params.graph);
-      const input = changes(params, ["color", "line_style", "routing", "taxi_turn"]);
+      const input = changes(params, ["color", "line_style", "routing", "taxi_turn", "curve_distance"]);
       if (input.taxi_turn !== undefined) {
         const turn = Number(input.taxi_turn);
         if (!Number.isFinite(turn) || turn < 0 || turn > 1) throw new Error('parameter "taxi_turn": expected a number from 0 to 1');

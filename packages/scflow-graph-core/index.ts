@@ -178,13 +178,14 @@ export interface GraphEdgeView {
   flowId?: string;
   transformationLineId?: string;
   transformationId?: string;
-  routing: "taxi" | "straight";
+  routing: "taxi" | "straight" | "curved";
   label: string;
   depth: number;
   color?: string;
   lineStyle: "solid" | "dashed" | "dotted";
   bidirectional: boolean;
   taxiTurn?: number;
+  curveDistance?: number;
   /** Tag style applied to a flow edge, if any. */
   tagStyleId?: string;
 }
@@ -328,11 +329,12 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       flowId,
       label: flow ? pick(flow.display_name, language) || (flow.domain === "physical" ? "" : String(flow.domain ?? "")) : transformation ? pick(transformation.display_name, language) : "",
       depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
-      routing: e.routing === "straight" ? "straight" : "taxi",
+      routing: e.routing === "straight" || e.routing === "curved" ? e.routing : "taxi",
       color,
       lineStyle: line === "dashed" || line === "dotted" ? line : "solid",
       bidirectional: flow?.bidirectional === true,
       taxiTurn: typeof e.taxi_turn === "number" ? Math.min(1, Math.max(0, e.taxi_turn)) : undefined,
+      curveDistance: typeof e.curve_distance === "number" ? e.curve_distance : undefined,
     };
   });
 }
@@ -1301,5 +1303,11 @@ export async function setEdgeTaxiTurn(mcl: MclAccess, locator: string, edgeId: s
   if (!Number.isFinite(taxiTurn)) return;
   const value = Math.min(1, Math.max(0, taxiTurn));
   await run(mcl, locator, { kind: "update", schema: "graph_edge", filters: { id: edgeId }, input: { taxi_turn: value } });
+}
+
+/** Save the signed bend (graph px) of one curved graph edge (per graph). */
+export async function setEdgeCurveDistance(mcl: MclAccess, locator: string, edgeId: string, curveDistance: number): Promise<void> {
+  if (!Number.isFinite(curveDistance)) return;
+  await run(mcl, locator, { kind: "update", schema: "graph_edge", filters: { id: edgeId }, input: { curve_distance: curveDistance } });
 }
 export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema } from "./delete";
