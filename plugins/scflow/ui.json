@@ -1551,6 +1551,74 @@
         ]
       },
       "document": "scflow-model"
+    },
+    {
+      "id": "conversion",
+      "title": "conversion.view",
+      "type": "table",
+      "generated": false,
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "conversion.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "columns": [
+          {
+            "key": "actor",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor"
+            },
+            "title": "conversion.actor",
+            "editable": true,
+            "order": 5
+          },
+          {
+            "key": "display_name",
+            "type": "core-plugin:localized_string",
+            "title": "conversion.display_name",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "conversion.description",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "from_item",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item"
+            },
+            "title": "conversion.from_item",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "to_item",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item"
+            },
+            "title": "conversion.to_item",
+            "editable": true,
+            "order": 40
+          }
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
+      },
+      "document": "scflow-model"
     }
   ],
   "commands": [
