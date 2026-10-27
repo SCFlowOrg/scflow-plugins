@@ -11,3 +11,4 @@
 - A held item may have several nodes in one graph (each drop on an actor adds a node; the item_at_actor stays unique); actor and transformation nodes stay one per entity.
 - Shared action/script follow-up places newly created held-item relationships once inside their visible root actor; absent or nested actors are not auto-placed for items, preserving the graph's one-level containment contract.
 - A flow's two-way arrow comes from `flow.bidirectional` (business, shown in every graph), never from graph_edge.
+- Flow edge endpoints are derived at projection (`flowEndpoint`): a visible node of an item the flow carries (item_on_flow) inside the source/destination actor, else the actor node; dragging from/to held items calls `scflow/assign_item_to_flow` for matching-domain items in the gesture transaction.
