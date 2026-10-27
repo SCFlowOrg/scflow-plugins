@@ -161,6 +161,12 @@ schemas:
         type: flow
         inverse_name: graph_edges
         inverse_is_array: true
+      # Per-item line of a flow: this record holds the route/look of the edge
+      # drawn for one carried item; empty = the flow's actor-to-actor edge.
+      - name: item
+        type: item
+        inverse_name: graph_edges
+        inverse_is_array: true
       - name: transformation_line
         type: transformation_line
         inverse_name: graph_edges

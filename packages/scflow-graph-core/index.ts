@@ -159,9 +159,32 @@ export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, 
 export async function removeNodes(mcl: MclAccess, locator: string, nodeIds: string[]) {
   if (nodeIds.length === 0) return;
   const ids = new Set(nodeIds);
-  const edges = await run(mcl, locator, { kind: "query", schema: "graph_edge" });
-  const doomed = edges.filter((e) => ids.has(refId(e.source) ?? "") || ids.has(refId(e.target) ?? ""));
-  if (doomed.length) await removeEdges(mcl, locator, doomed.map((e) => String(e.id)));
+  const [edges, nodes, held] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "graph_edge" }),
+    run(mcl, locator, { kind: "query", schema: "graph_node" }),
+    run(mcl, locator, { kind: "query", schema: "item_at_actor" }),
+  ]);
+  // A flow edge stored on a removed held-item box moves to the box's actor node
+  // (endpoints are derived anyway); other touching edges are removed.
+  const actorOfHeld = new Map(held.map((h) => [String(h.id), refId(h.actor)]));
+  const rehome = (nodeId: string, graph: string | undefined): string | undefined => {
+    const node = nodes.find((n) => String(n.id) === nodeId);
+    if (node?.kind !== "item_at_actor") return undefined;
+    const actor = actorOfHeld.get(refId(node.item_at_actor) ?? "");
+    const target = nodes.find((n) => n.kind === "actor" && refId(n.actor) === actor && refId(n.graph) === graph && !ids.has(String(n.id)));
+    return target ? String(target.id) : undefined;
+  };
+  const doomed: string[] = [];
+  for (const e of edges) {
+    const s = refId(e.source) ?? "", t = refId(e.target) ?? "";
+    if (!ids.has(s) && !ids.has(t)) continue;
+    if (e.kind === "flow") {
+      const ns = ids.has(s) ? rehome(s, refId(e.graph)) : s, nt = ids.has(t) ? rehome(t, refId(e.graph)) : t;
+      if (ns && nt) { await run(mcl, locator, { kind: "update", schema: "graph_edge", filters: { id: String(e.id) }, input: { source: ns, target: nt } }); continue; }
+    }
+    doomed.push(String(e.id));
+  }
+  if (doomed.length) await run(mcl, locator, { kind: "delete", schema: "graph_edge", filters: { or: doomed.map((id) => ({ id })) } });
   await run(mcl, locator, { kind: "delete", schema: "graph_node", filters: { or: nodeIds.map((id) => ({ id })) } });
 }
 
