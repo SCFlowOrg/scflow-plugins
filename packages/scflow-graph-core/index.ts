@@ -1069,15 +1069,17 @@ export async function addCreatedToGraph(
   const conversionEdges: string[] = [];
   if (conversions.length) {
     const held = await run(mcl, locator, { kind: "query", schema: "item_at_actor" });
+    const drawn = new Set((await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } })).map((e) => refId(e.conversion)).filter(Boolean));
     const heldOf = (actor: string, item: string) => held.find((h) => refId(h.actor) === actor && refId(h.item) === item);
     for (const c of conversions) {
+      if (drawn.has(String(c.id))) continue;
       const actor = refId(c.actor);
       const ends: string[] = [];
       for (const item of [refId(c.from_item), refId(c.to_item)]) {
         const h = actor && item ? heldOf(actor, item) : undefined;
         if (!h) break;
-        let views = await projectNodes(mcl, locator, graphId, "en");
-        let node = views.find((v) => v.kind === "item_at_actor" && v.itemAtActorId === String(h.id));
+        const views = await projectNodes(mcl, locator, graphId, "en");
+        const node = views.find((v) => v.kind === "item_at_actor" && v.itemAtActorId === String(h.id));
         const container = views.find((v) => v.kind === "actor" && v.actorId === actor && !v.parentId);
         if (!node && container) {
           const offset = views.filter((v) => v.parentId === container.id).length;
