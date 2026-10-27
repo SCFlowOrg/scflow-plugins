@@ -17,7 +17,8 @@ export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = 
       const created =
         [...after.scopes].some((id) => !before.scopes.has(id)) ||
         [...after.actors].some((id) => !before.actors.has(id)) || [...after.flows].some((id) => !before.flows.has(id)) ||
-        [...after.heldItems].some((id) => !before.heldItems.has(id));
+        [...after.heldItems].some((id) => !before.heldItems.has(id)) ||
+        [...after.conversions].some((id) => !before.conversions.has(id));
       if (created) {
         const graphId = (await findGraph(mcl, locator)) ?? (await ensureGraph(mcl, locator, graphName));
         await addCreatedToGraph(mcl, locator, graphId, before);
