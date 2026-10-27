@@ -274,7 +274,7 @@ function flowActorOf(node: GraphNodeView | undefined): string | undefined {
 
 /** What a gesture from `source` to `target` creates; null when refused. */
 export type EdgeIntent =
-  | { kind: "flow"; source: string; destination: string }
+  | { kind: "flow"; source: string; destination: string; item?: string }
   | { kind: "transformation_line"; role: "consumed" | "produced"; transformation: string; heldItem: string }
   | { kind: "transformation"; actor: string; from: string; to: string };
 
@@ -295,7 +295,11 @@ export function classifyEdge(nodes: GraphNodeView[], source: string, target: str
   }
   const a = flowActorOf(from);
   const b = flowActorOf(to);
-  return a && b && a !== b ? { kind: "flow", source: a, destination: b } : null;
+  if (!a || !b || a === b) return null;
+  // A flow moves items without changing them: two different items cannot be linked.
+  const items = [...new Set([from.itemId, to.itemId].filter((i): i is string => !!i))];
+  if (items.length > 1) return null;
+  return items[0] ? { kind: "flow", source: a, destination: b, item: items[0] } : { kind: "flow", source: a, destination: b };
 }
 
 async function edgeIntent(mcl: MclAccess, locator: string, graphId: string, source: string, target: string) {
@@ -357,23 +361,37 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
     return [String(edge!.id)];
   }
   if ((await getCommonFlowDomains(mcl, locator, intent)).length === 0) return [];
-  const flows = await executeModelAction<Row[]>(mcl, locator, "scflow/connect_actors", { source: intent.source, destination: intent.destination });
-  if (flows.length === 0) return [];
-  // Item endpoints: each flow carries the dragged items of its domain.
-  const items = [...new Set([source, target].map((id) => views.find((n) => n.id === id)?.itemId).filter((i): i is string => !!i))];
-  if (items.length) {
-    const domains = await itemDomains(mcl, locator, items);
-    for (const flow of flows) {
-      for (const item of items) {
-        if (domains.get(item) === flow.domain) await executeModelAction(mcl, locator, "scflow/assign_item_to_flow", { flow: String(flow.id), item });
-      }
-    }
+  // Flow edge records are stored between actor nodes; item endpoints are derived at projection.
+  const actorNode = (actorId: string, fallback: string) => views.find((n) => n.kind === "actor" && n.actorId === actorId)?.id ?? fallback;
+  const storedSource = actorNode(intent.source, source), storedTarget = actorNode(intent.destination, target);
+  const item = intent.item;
+  if (!item) {
+    const flows = await executeModelAction<Row[]>(mcl, locator, "scflow/connect_actors", { source: intent.source, destination: intent.destination });
+    if (flows.length === 0) return [];
+    const edges = await run(mcl, locator, {
+      kind: "create", schema: "graph_edge",
+      input: flows.map((flow) => ({ graph: graphId, kind: "flow", source: storedSource, target: storedTarget, flow: String(flow.id) })),
+    });
+    return edges.map((edge) => String(edge.id));
   }
-  const edges = await run(mcl, locator, {
+  // Item gesture: reuse the existing flow of the item's domain between the actors, else create it.
+  const domain = (await itemDomains(mcl, locator, [item])).get(item);
+  if (typeof domain !== "string") return [];
+  const existing = (await run(mcl, locator, { kind: "query", schema: "flow", filters: { source: intent.source, destination: intent.destination } }))
+    .find((f) => f.domain === domain);
+  const flow = existing ?? (await executeModelAction<Row[]>(mcl, locator, "scflow/connect_actors", { source: intent.source, destination: intent.destination, domains: [domain] }))[0];
+  if (!flow) return [];
+  const flowId = String(flow.id);
+  await executeModelAction(mcl, locator, "scflow/assign_item_to_flow", { flow: flowId, item });
+  const records = await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId, flow: flowId } });
+  const own = records.find((e) => refId(e.item) === item);
+  if (own) return [String(own.id)];
+  if (records.length) return [`${records[0]!.id}${ITEM_EDGE_SEPARATOR}${item}`];
+  const [edge] = await run(mcl, locator, {
     kind: "create", schema: "graph_edge",
-    input: flows.map((flow) => ({ graph: graphId, kind: "flow", source, target, flow: String(flow.id) })),
+    input: { graph: graphId, kind: "flow", source: storedSource, target: storedTarget, flow: flowId, item },
   });
-  return edges.map((edge) => String(edge.id));
+  return [String(edge!.id)];
 }
 
 /** Flow domain of each item, through its item type. */
