@@ -316,9 +316,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
         get: (context: unknown) => {
           // Compound selections (item + item_at_actor, flow + graph_edge): highlight from every entry.
           const out = new Set<string>();
-          for (const selection of ctx.selection.getAll(context as never)) {
-            if (selection.kind === GRAPH_EDGE_SELECTION) { selection.ids.forEach((id) => out.add(id)); continue; }
+          const all = ctx.selection.getAll(context as never);
+          // Edges tapped in the graph: highlight exactly those views, never every
+          // edge of their flow, so a single tapped edge keeps its bend/curve handle
+          // (the graph shows handles only on a single selected edge).
+          const tapped = all.flatMap((s) => s.kind === GRAPH_EDGE_SELECTION && Array.isArray(s.context?.graphEdgeIds) ? s.context.graphEdgeIds as string[] : []);
+          tapped.forEach((id) => out.add(id));
+          for (const selection of all) {
+            if (selection.kind === GRAPH_EDGE_SELECTION) { if (!tapped.length) selection.ids.forEach((id) => out.add(id)); continue; }
             if (selection.kind === EDGE_SELECTION) {
+              if (tapped.length) continue;
               const docId = docOf(context as Record<string, unknown>);
               const flows = new Set(selection.ids);
               for (const edge of docId ? edgeCache.get(docId) ?? [] : []) if (edge.flowId && flows.has(edge.flowId)) out.add(edge.id);
@@ -679,7 +686,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { docId, schema: "transformation" } }] : []),
       ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "transformation_line" } }] : []),
       // Derived per-item edges edit their template record until they get their own.
-      { kind: GRAPH_EDGE_SELECTION, ids: [...new Set(edges.map((e) => edgeRecordId(e.id)))], context: { docId, schema: "graph_edge" } },
+      { kind: GRAPH_EDGE_SELECTION, ids: [...new Set(edges.map((e) => edgeRecordId(e.id)))], context: { docId, schema: "graph_edge", graphEdgeIds: edges.map((e) => e.id) } },
     ];
     ctx.selection.set(payload as never, entries);
   };
