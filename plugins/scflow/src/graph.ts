@@ -5,7 +5,7 @@
  */
 import type { DialogService, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, edgeRecordId, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -651,8 +651,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const locator = core.locatorOf(docId);
     const turn = payload.route?.taxiTurn ?? payload.taxiTurn;
     const curve = payload.route?.curveDistance ?? payload.curveDistance;
-    if (typeof turn === "number") await setEdgeTaxiTurn(core.mcl, locator, payload.edgeId, turn);
-    if (typeof curve === "number") await setEdgeCurveDistance(core.mcl, locator, payload.edgeId, curve);
+    if (typeof turn !== "number" && typeof curve !== "number") return;
+    // A derived per-item edge gets its own record on first edit.
+    const edgeId = await materializeEdge(core.mcl, locator, payload.edgeId);
+    if (typeof turn === "number") await setEdgeTaxiTurn(core.mcl, locator, edgeId, turn);
+    if (typeof curve === "number") await setEdgeCurveDistance(core.mcl, locator, edgeId, curve);
+    if (edgeId !== payload.edgeId) await refresh(docId);
   });
 
   const selectEdges = (payload: Payload & { edgeId?: string; edgeIds?: string[] }) => {
@@ -671,7 +675,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "flow" } }] : []),
       ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { docId, schema: "transformation" } }] : []),
       ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "transformation_line" } }] : []),
-      { kind: GRAPH_EDGE_SELECTION, ids: edges.map((e) => e.id), context: { docId, schema: "graph_edge" } },
+      // Derived per-item edges edit their template record until they get their own.
+      { kind: GRAPH_EDGE_SELECTION, ids: [...new Set(edges.map((e) => edgeRecordId(e.id)))], context: { docId, schema: "graph_edge" } },
     ];
     ctx.selection.set(payload as never, entries);
   };
