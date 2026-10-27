@@ -10,6 +10,7 @@
  */
 import type { PluginContext, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
 import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import type { CrudWriter } from "./crud";
 
 type Runtime = ReturnType<typeof createCoreRuntime>;
 type Row = Record<string, unknown>;
@@ -24,8 +25,9 @@ export function registerChildTables(
   helpers: {
     defaultsFor(schema: string): Row;
     createInput(schema: string, values: Row | undefined): Row;
-    updateProperty(locator: string, schema: string, id: string, key: string, value: unknown): Promise<void>;
+    updateProperty(docId: string, schema: string, id: string, key: string, value: unknown): Promise<void>;
   },
+  writer: { current: CrudWriter | null },
 ) {
   const tables: Record<string, TableDataProvider> = { ...baseTables };
   const done = new Set<string>();
@@ -68,18 +70,18 @@ export function registerChildTables(
     ctx.registerHandler<P>(childEvent(child, key, "create"), async ({ payload }) => {
       const p = parentOf(payload?.context ?? payload);
       if (!p) return;
-      await run(p.docId, { kind: "create", schema: child, input: { ...helpers.createInput(child, payload?.values as never), [key]: p.parentId } });
+      await writer.current?.createRow(p.docId, child, { ...(payload?.values ?? {}), [key]: p.parentId });
     });
     ctx.registerHandler<P>(childEvent(child, key, "update"), async ({ payload }) => {
       const p = parentOf(payload?.context ?? payload);
       if (!p || !payload?.rowId || !payload.key || payload.key === key) return;
-      await helpers.updateProperty(runtime.locatorOf(p.docId), child, payload.rowId, payload.key, payload.value);
+      await helpers.updateProperty(p.docId, child, payload.rowId, payload.key, payload.value);
     });
     ctx.registerHandler<P>(childEvent(child, key, "delete"), async ({ payload }) => {
       const p = parentOf(payload?.context ?? payload);
       const ids = payload?.rowIds ?? [];
       if (!p || ids.length === 0) return;
-      await run(p.docId, { kind: "delete", schema: child, filters: { or: ids.map((i) => ({ id: i })) } });
+      await writer.current?.deleteRows(p.docId, child, ids);
     });
   }
 

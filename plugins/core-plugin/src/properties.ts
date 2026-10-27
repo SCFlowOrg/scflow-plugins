@@ -5,8 +5,8 @@
  *   (emitted by generated tables).
  * - Bindings `core-plugin:selectedId`, `core-plugin:selected_<schema>` and
  *   `core-plugin:singleton_<schema>` feed right-panel forms.
- * - `core-plugin/<schema>.property.set` commits one field through MCL `update` inside the
- *   document session (validation, dirty flag and undo / redo for free).
+ * - `core-plugin/<schema>.property.set` commits one field through a model action
+ *   (crud.ts): the domain action when it covers the field, else the generic record update.
  * - Singleton schemas (`singleton: true`) are seeded when a document is created.
  *
  * MCL is async while bindings are sync: values are cached and refreshed on
@@ -14,7 +14,8 @@
  */
 import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
 import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
-import { effectiveSchemas, missingExtensionDefaults } from "../../../scripts/schema-properties";
+import { effectiveSchemas } from "../../../scripts/schema-properties";
+import type { CrudWriter } from "./crud";
 
 type Runtime = ReturnType<typeof createCoreRuntime>;
 type Row = Record<string, unknown>;
@@ -33,6 +34,7 @@ interface SchemaDef {
 }
 
 const LOCALIZED_TYPES = new Set(["localized_string", "localized_markdown"]);
+const BASE_SCALARS = new Set(["string", "number", "integer", "boolean"]);
 /** Seed language for required localized properties (`min_length` on the map = at least one entry). */
 const SEED_LANGUAGE = "en";
 
@@ -47,6 +49,7 @@ export function registerProperties(
   ctx: PluginContext,
   runtime: Runtime,
   docsModel: Readable<{ activeDocId: string | null }>,
+  writer: { current: CrudWriter | null },
 ) {
   /** pluginId -> singleton schema names (from registerSchemas). */
   const singletonsByPlugin = new Map<string, string[]>();
@@ -198,14 +201,21 @@ export function registerProperties(
     return out;
   }
 
-  /** Old files may predate an extension. Complete its missing defaults in the same edit transaction. */
-  async function updateProperty(locator: string, schema: string, id: string, key: string, value: unknown) {
-    const result = await runtime.mcl.runCommand(locator, { kind: "query", schema, filters: { id } } as never);
-    const row = result.after[0] as Row | undefined;
-    if (!row) return;
-    const defaults = missingExtensionDefaults(schemaDefs.get(schema), row);
-    await runtime.mcl.runCommand(locator, { kind: "update", schema, filters: { id }, input: { ...defaults, [key]: value } } as never);
+  /** One property edit, routed through a model action by the CRUD writer (bound by core-plugin). */
+  async function updateProperty(docId: string, schema: string, id: string, key: string, value: unknown) {
+    if (!writer.current) throw new Error("core-plugin: CRUD writer not ready");
+    await writer.current.setProperty(docId, schema, id, key, value);
   }
+
+  /** Base scalar (`string`, `number`, `integer`, `boolean`) of a scalar type, following `extends`. */
+  const baseOf = (type: string): string | undefined => {
+    let current = type;
+    for (let i = 0; i < 16 && current; i++) {
+      if (BASE_SCALARS.has(current)) return current;
+      current = scalarExtends.get(current) ?? "";
+    }
+    return undefined;
+  };
 
   /** Seed the singletons of `pluginId` in a fresh document. */
   async function seedSingletons(pluginId: string | undefined, locator: string) {
@@ -297,8 +307,7 @@ export function registerProperties(
     const docId = payload?.context?.docId ?? payload?.docId;
     const schema = payload?.context?.schema ?? payload?.schema;
     if (typeof docId !== "string" || typeof schema !== "string" || !runtime.isOpen(docId) || !payload?.key) return;
-    const locator = runtime.locatorOf(docId);
-    for (const id of payload.ids ?? []) await updateProperty(locator, schema, id, payload.key, payload.value);
+    for (const id of payload.ids ?? []) await updateProperty(docId, schema, id, payload.key, payload.value);
   });
 
   type PropertyPayload = { key?: string; value?: unknown };
@@ -314,9 +323,20 @@ export function registerProperties(
       if (singleton) id = (await query(docId, schema))[0]?.id;
       else if (selection && selection.docId === docId && selection.schema === schema) id = selection.id;
       if (typeof id !== "string") return;
-      await updateProperty(runtime.locatorOf(docId), schema, id, payload.key, payload.value);
+      await updateProperty(docId, schema, id, payload.key, payload.value);
     });
   }
 
-  return { trackSchemas, seedSingletons, defaultsFor, createInput, updateProperty };
+  return {
+    trackSchemas,
+    seedSingletons,
+    defaultsFor,
+    createInput,
+    updateProperty,
+    enumOf,
+    isLocalizedType,
+    baseOf,
+    schemaDef: (name: string) => schemaDefs.get(name),
+    schemaNames: () => [...schemaDefs.keys()],
+  };
 }

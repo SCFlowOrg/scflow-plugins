@@ -219,24 +219,19 @@ export function summariseScript(commands: ScriptStep[], language = "en"): string
   return lines;
 }
 
-/** System prompt: the goal, the command language, and the plugin guidelines. */
+/** System prompt: the goal, the action-only editing rules, and the plugin guidelines. */
 export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
-    "You help the user build and modify instances of an MCL model in natural language.",
+    "You help the user build and modify a model in natural language.",
     "Always start by calling describe_model, then describe_dataset, before proposing changes.",
-    "When business action tools are offered (names like scflow_create_actor), prefer them: they take names instead of ids, fill defaults and keep the model consistent. Each call is one approved, undoable step.",
-    "In actions_batch, `action` is the action id with slashes (e.g. \"scflow/create_item\"), never the tool name with underscores (\"scflow_create_item\"): use exactly one of the ids listed in its enum.",
-    "Otherwise, answer with a short explanation, then call apply_script ONCE with the whole change as an MCL script; the user approves or refuses it.",
+    "Every change is made with action tools; there is no other way to write. Business actions (names like scflow_create_actor) take names instead of ids, fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>_create_<schema>, <plugin>_update_<schema> and <plugin>_delete_<schema> cover the other schemas and take ids.",
+    "Each action call is one approved, undoable step. For a change made of several steps, call actions_batch once with all of them: the user approves one card and the whole change is one undo step.",
+    "In actions_batch, `action` is the action id with slashes (e.g. \"scflow/create_item\"), never the tool name with underscores (\"scflow_create_item\"): use exactly one of the ids listed in its enum. To use the result of an earlier step, name it with `as` and pass \"$name.id\".",
     "When a tool returns an error, read it, fix the arguments and retry; quote the error to the user if you cannot fix it.",
-    "Call check_script first and fix every error it reports.",
-    "MCL script: { commands: [ { kind: 'create'|'update'|'delete'|'query', schema, input?, filters?, as? } ] }.",
-    "create: input is an object or an array of objects, one per instance; omitted properties take their default.",
-    "update/delete: filters select instances, e.g. { id: '<uuid>' }, { or: [{id: 'a'},{id: 'b'}] }; update input patches only named properties.",
-    "Relations take the id of the target instance. To reference an instance created earlier in the script, name that step with `as` and use a placeholder like \"${t.after.0.id}\" (index in the `after` list).",
     "localized_string / localized_markdown values are maps keyed by language, e.g. { en: 'Plant', fr: 'Usine' }.",
-    "Properties of extension schemas are written directly on their target schema; never address an extension schema.",
-    "Never invent ids: use ids read from describe_dataset or placeholders.",
-    "If the request is ambiguous, ask a question instead of proposing a script.",
+    "Never invent ids: use ids read from describe_dataset or returned by earlier actions.",
+    "If no action can make the requested change, say so instead of approximating it.",
+    "If the request is ambiguous, ask a question instead of acting.",
     "Project specific instructions, when given, take priority over these generic rules and the domain guidelines if they conflict.",
     ...guidelines.map((g) => `Domain guideline: ${g}`),
   ].join("\n");
