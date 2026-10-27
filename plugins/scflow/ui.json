@@ -227,7 +227,6 @@
       "conversion.properties": "Conversion",
       "conversion.propertiesMany": "Conversions",
       "conversion.tags": "Tags",
-      "annotable.tags": "Tags",
       "actor_type.tags": "Tags",
       "item_type.tags": "Tags",
       "transformation_type.tags": "Tags",
@@ -462,7 +461,6 @@
       "conversion.properties": "Conversion",
       "conversion.propertiesMany": "Conversions",
       "conversion.tags": "Tags",
-      "annotable.tags": "Tags",
       "actor_type.tags": "Tags",
       "item_type.tags": "Tags",
       "transformation_type.tags": "Tags",
@@ -1667,36 +1665,6 @@
       },
       "document": "scflow-model",
       "generated": false
-    },
-    {
-      "id": "annotable",
-      "title": "annotable.view",
-      "type": "table",
-      "config": {
-        "rows": {
-          "ref": "core-plugin:tableRows"
-        },
-        "creatable": true,
-        "deletable": true,
-        "emptyText": "annotable.empty",
-        "createEvent": "core-plugin/row.create",
-        "commitEvent": "core-plugin/row.update",
-        "deleteEvent": "core-plugin/row.delete",
-        "selectEvent": "core-plugin/row.select",
-        "activeId": {
-          "ref": "core-plugin:selectedId"
-        },
-        "columns": [
-          {
-            "key": "tags",
-            "type": "text",
-            "title": "annotable.tags",
-            "editable": true,
-            "order": 10
-          }
-        ]
-      },
-      "document": "scflow-model"
     }
   ],
   "commands": [
@@ -3183,12 +3151,6 @@
       },
       "event": "core-plugin/property.set",
       "fields": [
-        {
-          "key": "tags",
-          "type": "text",
-          "label": "annotable.tags",
-          "order": 10
-        },
         {
           "key": "notes",
           "type": "table",
