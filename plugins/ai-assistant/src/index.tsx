@@ -3,45 +3,21 @@
  *
  * Generic over every schema registered with core-plugin. The conversation,
  * LLM connection and approval UI come from the framework's `ai` plugin; this
- * plugin only contributes tools (describe the model and the active document,
- * check a script, apply it after approval) and one assistant panel. Business
- * plugins add domain guidelines per document type through `addGuidelines`.
+ * plugin only contributes read tools (describe the model and the active
+ * document) and one assistant panel. Every change goes through model actions
+ * (business actions or core-plugin's synthesized CRUD actions): the assistant
+ * never writes MCL. Business plugins add domain guidelines per document type
+ * through `addGuidelines`.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import {
-  buildSystemPrompt,
-  checkScript,
-  describeDataset,
-  describeModel,
-  normaliseStep,
-  summariseScript,
-  type ScriptStep,
-} from "ai-assistant-core";
+import { buildSystemPrompt, describeDataset, describeModel } from "ai-assistant-core";
 import "../../core-plugin/src/api";
 import type { AiApi, AiAssistantApi } from "./ai";
 
 /** Built-in dataset holding every registered schema (core-plugin area `app`). */
 const BUILTIN = "js:app";
 
-const TOOLS = ["describe_model", "describe_dataset", "check_script", "apply_script"];
-
-const commandsParam = {
-  type: "array",
-  description: "MCL script commands: { kind, schema, input?, filters?, as? }",
-  items: { type: "object" },
-};
-
-type ApplyPayload = { docId: string; commands: ScriptStep[]; done: (result: unknown) => void };
-
-/**
- * Business follow-up of an applied script, run in the same undo step.
- * `before` runs ahead of the script, `after` receives its result.
- */
-export interface ApplyHook<S = unknown> {
-  docTypeId: string;
-  before(locator: string, docId: string): Promise<S>;
-  after(locator: string, docId: string, state: S): Promise<void>;
-}
+const TOOLS = ["describe_model", "describe_dataset"];
 
 const plugin: PluginDefinition = {
   id: "ai-assistant",
@@ -66,12 +42,6 @@ const plugin: PluginDefinition = {
       },
     };
     ctx.provideApi(api);
-    const hooks = new Set<ApplyHook>();
-    ctx.registerHandler<ApplyHook>("ai-assistant/hook.add", ({ payload }) => {
-      if (payload?.docTypeId && typeof payload.before === "function" && typeof payload.after === "function") hooks.add(payload);
-    });
-    const typeOf = (docId: string) => docs.model.get().documents.find((d) => d.id === docId)?.typeId;
-
     ctx.registerHandler<{ docTypeId: string; guidelines: string[] }>("ai-assistant/guidelines.add", ({ payload }) => {
       if (payload?.docTypeId && Array.isArray(payload.guidelines)) api.addGuidelines(payload.docTypeId, payload.guidelines);
     });
@@ -84,23 +54,6 @@ const plugin: PluginDefinition = {
       return { id, typeId: meta.typeId, locator: core.locatorOf(id) };
     };
     const noDoc = { error: "No MCL document is active: open or create one first." };
-
-    // Apply inside a handler so the whole script is one undoable step.
-    ctx.registerHandler<ApplyPayload>("ai-assistant/apply", async ({ payload }) => {
-      try {
-        const commands = payload.commands.map(normaliseStep);
-        const locator = core.locatorOf(payload.docId);
-        const mine = [...hooks].filter((h) => h.docTypeId === typeOf(payload.docId));
-        const states = await Promise.all(mine.map((h) => h.before(locator, payload.docId)));
-        await core.mcl.runScript(locator, { commands } as never);
-        for (const [i, h] of mine.entries()) await h.after(locator, payload.docId, states[i]);
-        payload.done({ ok: true, applied: summariseScript(commands, ctx.i18n.locale) });
-      } catch (error) {
-        // Full error in the browser console: chat cards may truncate it.
-        console.error("[ai-assistant] apply_script failed", { commands: payload.commands, error });
-        payload.done({ ok: false, error: error instanceof Error ? error.message : String(error) });
-      }
-    });
 
     const ai = ctx.useApi<AiApi>("ai");
     if (!ai) return;
@@ -132,45 +85,6 @@ const plugin: PluginDefinition = {
             ? schemas.map(String)
             : (await describeModel(core.mcl, BUILTIN)).schemas.map((s) => s.name);
           return describeDataset(core.mcl, doc.locator, names);
-        },
-      },
-      {
-        name: "check_script",
-        description: "Check a proposed MCL script against the schemas without running it. Returns the errors to fix.",
-        kind: "read",
-        parameters: { type: "object", properties: { commands: commandsParam }, required: ["commands"] },
-        execute: async ({ commands }) => {
-          const errors = checkScript(commands, await describeModel(core.mcl, BUILTIN));
-          return errors.length ? { ok: false, errors } : { ok: true, summary: summariseScript(commands as ScriptStep[], ctx.i18n.locale) };
-        },
-      },
-      {
-        name: "apply_script",
-        description: "Apply an MCL script to the active document, as one undoable step, after the user approves it.",
-        kind: "action",
-        parameters: {
-          type: "object",
-          properties: {
-            summary: { type: "string", description: "One line per change, for the user" },
-            commands: commandsParam,
-          },
-          required: ["summary", "commands"],
-        },
-        // Numbered, human-readable list on the approval card instead of raw JSON.
-        formatSummary: (args) => {
-          const commands = Array.isArray(args.commands) ? (args.commands as ScriptStep[]) : [];
-          return summariseScript(commands, ctx.i18n.locale)
-            .map((line, i) => `${i + 1}. ${line}`)
-            .join("\n");
-        },
-        execute: async ({ commands }) => {
-          const doc = activeDoc();
-          if (!doc) return noDoc;
-          const errors = checkScript(commands, await describeModel(core.mcl, BUILTIN));
-          if (errors.length) return { ok: false, errors };
-          return new Promise((done) =>
-            ctx.emit("ai-assistant/apply", { docId: doc.id, commands: commands as ScriptStep[], done } satisfies ApplyPayload),
-          );
         },
       },
     ]);
