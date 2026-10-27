@@ -8,12 +8,14 @@ export interface CreateConversionParams {
     to_item: string;
     name?: Text;
     description?: Text;
+    tags?: string[];
 }
 /** Parameters of `scflow/update_conversion`. */
 export interface UpdateConversionParams {
     conversion: string;
     name?: Text | null;
     description?: Text | null;
+    tags?: string[];
 }
 /** Parameters of `scflow/delete_conversion`. */
 export interface DeleteConversionParams {
@@ -31,7 +33,7 @@ export interface ConversionSummary {
 }
 /** Creates a conversion; see `scflow/create_conversion` in `docs/actions.md`. */
 export declare const createConversionAction: ModelActionDefinition<CreateConversionParams, ConversionSummary>;
-/** Updates the name and the description of a conversion; see `scflow/update_conversion` in `docs/actions.md`. */
+/** Updates the name, the description and the tags of a conversion; see `scflow/update_conversion` in `docs/actions.md`. */
 export declare const updateConversionAction: ModelActionDefinition<UpdateConversionParams, ConversionSummary>;
 /** Deletes a conversion; see `scflow/delete_conversion` in `docs/actions.md`. */
 export declare const deleteConversionAction: ModelActionDefinition<DeleteConversionParams, {

@@ -1,6 +1,6 @@
 import type { ModelActionDefinition } from "@scfloworg/core";
 /** The schemas whose instances carry tags. */
-export declare const TAGGABLE_SCHEMAS: readonly ["actor", "flow", "item"];
+export declare const TAGGABLE_SCHEMAS: readonly ["actor", "flow", "item", "conversion"];
 /** A schema whose instances carry tags. */
 export type TaggableSchema = (typeof TAGGABLE_SCHEMAS)[number];
 /** Parameters of `scflow/add_tags`. */

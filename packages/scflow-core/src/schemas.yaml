@@ -241,6 +241,9 @@ schemas:
         type: item
         mandatory: true
         constant: true
+      - name: tags
+        type: tag
+        is_array: true
 
   - name: scope
     description: A flat grouping of actors, a swim lane of the graph

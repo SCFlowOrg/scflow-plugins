@@ -245,7 +245,7 @@ Deletes a transformation type.
 
 ### 2.5. Conversions
 
-A conversion turns one item into another item at an actor, the way a flow moves an item from one actor to another. It is owned by its actor, has an optional name and an optional description, and references two items of the same flow domain, the item that is converted (`from_item`) and the item that results (`to_item`). The actor and the two items never change after creation.
+A conversion turns one item into another item at an actor, the way a flow moves an item from one actor to another. It is owned by its actor, has an optional name, an optional description and tags, and references two items of the same flow domain, the item that is converted (`from_item`) and the item that results (`to_item`). The actor and the two items never change after creation.
 
 #### `scflow/create_conversion`
 Creates a conversion at an actor.
@@ -256,15 +256,17 @@ Creates a conversion at an actor.
   - `to_item` *(string, required)*: ID or name of the item that results.
   - `name` *(string | Record<string, string>, optional)*: Display name of the conversion.
   - `description` *(string | Record<string, string>, optional)*: Markdown description.
+  - `tags` *(string[], optional)*: Tags of the conversion; duplicates count once.
 - **Returns**: The created conversion `{ id, display_name?, actor, from_item, to_item }`; `display_name` is absent when the conversion has no name.
 
 #### `scflow/update_conversion`
-Changes the name or the description of a conversion.
+Changes the name, the description or the tags of a conversion.
 - **Parameters**:
   - `conversion` *(string, required)*: ID or name of the conversion.
   - `name` *(string | Record<string, string> | null, optional)*: New display name.
   - `description` *(string | Record<string, string> | null, optional)*: New Markdown description.
-- **Behavior**: Only the given properties change, and at least one must be given. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept; `null` removes every language. The actor and the two items of a conversion never change: to change them, delete the conversion and create another.
+  - `tags` *(string[], optional)*: New tags; they replace the current ones.
+- **Behavior**: Only the given properties change, and at least one must be given. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept; `null` removes every language. `tags` replaces the whole list. The actor and the two items of a conversion never change: to change them, delete the conversion and create another.
 - **Returns**: The updated conversion, as in `scflow/create_conversion`.
 
 #### `scflow/delete_conversion`
@@ -314,15 +316,15 @@ Lists the notes of an entity.
 
 ### 2.7. Tags
 
-An actor, a flow and an item carry a list of tags (`tags`). `scflow/create_actor`, `scflow/update_actor` and `scflow/create_item` set the whole list; the two actions below change it one tag at a time.
+An actor, a flow, an item and a conversion carry a list of tags (`tags`). `scflow/create_actor`, `scflow/update_actor`, `scflow/create_item`, `scflow/create_conversion` and `scflow/update_conversion` set the whole list; the two actions below change it one tag at a time.
 
 #### `scflow/add_tags`
 Appends tags to an entity without touching its existing tags.
 - **Parameters**:
-  - `target` *(string, required)*: ID or name of the actor or the item, or ID of the flow.
+  - `target` *(string, required)*: ID or name of the actor, the item or the conversion, or ID of the flow.
   - `tags` *(string[], required)*: Tags to add; at least one, each a non-empty string.
-  - `schema` *(`"actor"` | `"flow"` | `"item"`, optional)*: Kind of the target. When omitted, the target is looked up among the actors, the flows and the items.
-- **Behavior**: Lookup without `schema`: the id is tried first, in all three kinds; otherwise the name must match exactly the `display_name` of one actor or one item, in any language. A flow has no name, so it is found by id only. No match is an error, and several matches are an error that lists the candidates. Duplicates in `tags` count once. A tag that the entity already carries is skipped, so the action is idempotent; the new tags follow the existing ones in the order given.
+  - `schema` *(`"actor"` | `"flow"` | `"item"` | `"conversion"`, optional)*: Kind of the target. When omitted, the target is looked up among the actors, the flows, the items and the conversions.
+- **Behavior**: Lookup without `schema`: the id is tried first, in all four kinds; otherwise the name must match exactly the `display_name` of one actor, one item or one conversion, in any language. A flow has no name, and a conversion may have none, so they are found by id only. No match is an error, and several matches are an error that lists the candidates. Duplicates in `tags` count once. A tag that the entity already carries is skipped, so the action is idempotent; the new tags follow the existing ones in the order given.
 - **Returns**: `{ id, schema, tags }`: the entity and its tags after the change.
 
 #### `scflow/remove_tags`
@@ -330,7 +332,7 @@ Removes the given tags from an entity.
 - **Parameters**:
   - `target` *(string, required)*: As in `scflow/add_tags`.
   - `tags` *(string[], required)*: Tags to remove; at least one, each a non-empty string.
-  - `schema` *(`"actor"` | `"flow"` | `"item"`, optional)*: As in `scflow/add_tags`.
+  - `schema` *(`"actor"` | `"flow"` | `"item"` | `"conversion"`, optional)*: As in `scflow/add_tags`.
 - **Behavior**: The target is found as in `scflow/add_tags`. Every occurrence of a given tag is removed and the other tags keep their order. A tag that the entity does not carry is ignored, so the action is idempotent.
 - **Returns**: `{ id, schema, tags }`: the entity and its tags after the change.
 

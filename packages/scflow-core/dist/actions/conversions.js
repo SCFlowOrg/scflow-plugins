@@ -1,6 +1,6 @@
 import { deleteConversions, loadSnapshot } from "./delete-impact.js";
 import { domainOfItem } from "./items.js";
-import { localizedTextParam, optionalBoolean, refParam } from "./params.js";
+import { localizedTextParam, optionalBoolean, optionalStringList, refParam, tagsParam, } from "./params.js";
 import { labelOf, resolveRef } from "./refs.js";
 import { toLocalized } from "./text.js";
 /** Creates a conversion; see `scflow/create_conversion` in `docs/actions.md`. */
@@ -8,7 +8,7 @@ export const createConversionAction = {
     id: "scflow/create_conversion",
     title: "Create a conversion",
     description: "Creates a conversion, which turns one item into another item at an actor, and returns it. The two items must be in the " +
-        "same flow domain, and they cannot change afterwards. The name and the description are optional.",
+        "same flow domain, and they cannot change afterwards. The name, the description and the tags are optional.",
     parameters: {
         type: "object",
         properties: {
@@ -17,6 +17,7 @@ export const createConversionAction = {
             to_item: refParam("Id or name of the item that results; it has the domain of from_item."),
             name: localizedTextParam("Display name of the conversion, a string or a map of language to string."),
             description: localizedTextParam("Markdown description of the conversion."),
+            tags: tagsParam("Tags of the conversion."),
         },
         required: ["actor", "from_item", "to_item"],
         additionalProperties: false,
@@ -37,15 +38,20 @@ export const createConversionAction = {
         if (params.description !== undefined) {
             input.description = toLocalized(params.description, "description");
         }
+        const tags = optionalStringList(params.tags, "tags");
+        if (tags !== undefined) {
+            input.tags = tags;
+        }
         const { after } = await access.runCommand(locator, { kind: "create", schema: "conversion", input });
         return summarizeConversion(after[0]);
     },
 };
-/** Updates the name and the description of a conversion; see `scflow/update_conversion` in `docs/actions.md`. */
+/** Updates the name, the description and the tags of a conversion; see `scflow/update_conversion` in `docs/actions.md`. */
 export const updateConversionAction = {
     id: "scflow/update_conversion",
     title: "Update a conversion",
-    description: "Changes the name or the description of a conversion and returns it. Only the given properties change; null clears one. " +
+    description: "Changes the name, the description or the tags of a conversion and returns it. Only the given properties change; null clears " +
+        "a name or a description, and tags replaces the whole list. " +
         "The actor and the two items of a conversion never change: to change them, delete the conversion and create another.",
     parameters: {
         type: "object",
@@ -53,6 +59,7 @@ export const updateConversionAction = {
             conversion: refParam("Id or name of the conversion to update."),
             name: nullableLocalizedTextParam("New display name; each given language replaces the same language, the others are kept. null removes the name."),
             description: nullableLocalizedTextParam("New Markdown description; same language rule as name. null removes the description."),
+            tags: tagsParam("New tags; they replace the current ones."),
         },
         required: ["conversion"],
         additionalProperties: false,
@@ -66,8 +73,12 @@ export const updateConversionAction = {
         if (params.description !== undefined) {
             patch.description = params.description === null ? null : { set: toLocalized(params.description, "description") };
         }
+        const tags = optionalStringList(params.tags, "tags");
+        if (tags !== undefined) {
+            patch.tags = tags;
+        }
         if (Object.keys(patch).length === 0) {
-            throw new Error('scflow/update_conversion: give at least one property to change besides "conversion" (name, description)');
+            throw new Error('scflow/update_conversion: give at least one property to change besides "conversion" (name, description, tags)');
         }
         const { after } = await access.runCommand(locator, {
             kind: "update",

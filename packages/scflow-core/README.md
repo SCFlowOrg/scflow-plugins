@@ -25,7 +25,7 @@ The model is stated in the `scflow_model` document of the `core` dataset.
   `create_actor`, `update_actor`, `delete_actor`, `create_actor_type`, `create_scope`,
   `connect_actors`, `delete_flow`, `create_item_type`, `create_item`, `hold_item`,
   `release_held_item`, `assign_item_to_flow`, `create_transformation_type`,
-  `create_transformation`, `connect_transformation_line`, `define_process`, `create_conversion`, `update_conversion`, `add_note`, `update_note`, `remove_note`,
+  `create_transformation`, `connect_transformation_line`, `define_process`, `create_conversion`, `update_conversion`, `add_tags`, `remove_tags`, `add_note`, `update_note`, `remove_note`,
   `find_notes` and `inspect_delete_impact` (these two are `kind: "read"` actions), and the cascading deletes `delete_actor_type`,
   `delete_scope`, `delete_item`, `delete_item_type`, `delete_transformation`, `delete_transformation_type` and `delete_conversion`; the
   catalog, the parameters and the conventions (ID or name references, localized text) are in

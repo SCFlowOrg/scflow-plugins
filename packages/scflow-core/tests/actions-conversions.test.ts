@@ -246,3 +246,78 @@ describe("deletions that reach conversions", () => {
     expect(direct.hasSideEffects).toBe(false);
   });
 });
+
+describe("conversion tags", () => {
+  it("scflow/create_conversion stores the given tags, without duplicates", async () => {
+    const { run, query } = await world();
+
+    await run("scflow/create_conversion", {
+      actor: "Depot",
+      from_item: "Bolt",
+      to_item: "Nut",
+      tags: ["machining", "steel", "steel"],
+    });
+
+    expect((await query("conversion"))[0].tags).toEqual(["machining", "steel"]);
+  });
+
+  it("scflow/create_conversion refuses tags that are not a list of non-empty strings", async () => {
+    const { run, query } = await world();
+
+    await expect(
+      run("scflow/create_conversion", { actor: "Depot", from_item: "Bolt", to_item: "Nut", tags: "steel" }),
+    ).rejects.toThrow(/tags/);
+
+    expect(await query("conversion")).toHaveLength(0);
+  });
+
+  it("scflow/update_conversion replaces the tags and clears them with an empty list", async () => {
+    const { run, query } = await world();
+    const conversion = await run("scflow/create_conversion", {
+      actor: "Depot",
+      from_item: "Bolt",
+      to_item: "Nut",
+      tags: ["a", "b"],
+    });
+
+    await run("scflow/update_conversion", { conversion: conversion.id, tags: ["c"] });
+    expect((await query("conversion"))[0].tags).toEqual(["c"]);
+
+    await run("scflow/update_conversion", { conversion: conversion.id, tags: [] });
+    expect((await query("conversion"))[0].tags ?? []).toEqual([]);
+  });
+
+  it("scflow/add_tags and scflow/remove_tags work on a conversion, found by its id", async () => {
+    const { run, query } = await world();
+    const conversion = await run("scflow/create_conversion", {
+      actor: "Depot",
+      from_item: "Bolt",
+      to_item: "Nut",
+      tags: ["a"],
+    });
+
+    const added = await run<any>("scflow/add_tags", { target: conversion.id, tags: ["a", "b"] });
+    expect(added).toEqual({ id: conversion.id, schema: "conversion", tags: ["a", "b"] });
+
+    const removed = await run<any>("scflow/remove_tags", { target: conversion.id, tags: ["a"], schema: "conversion" });
+    expect(removed).toEqual({ id: conversion.id, schema: "conversion", tags: ["b"] });
+    expect((await query("conversion"))[0].tags).toEqual(["b"]);
+  });
+
+  it("scflow/add_tags finds a named conversion and refuses an unknown kind", async () => {
+    const { run } = await world();
+    await run("scflow/create_conversion", {
+      actor: "Depot",
+      from_item: "Bolt",
+      to_item: "Nut",
+      name: "Machining",
+    });
+
+    const added = await run<any>("scflow/add_tags", { target: "Machining", tags: ["steel"] });
+    expect(added).toMatchObject({ schema: "conversion", tags: ["steel"] });
+
+    await expect(run("scflow/add_tags", { target: "Machining", tags: ["x"], schema: "scope" })).rejects.toThrow(
+      /schema/,
+    );
+  });
+});

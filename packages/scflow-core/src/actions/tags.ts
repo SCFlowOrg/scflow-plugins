@@ -3,7 +3,7 @@ import { optionalStringList, refParam, tagsParam, type ParamProperty } from "./p
 import { namesOf, resolveRef, type Instance } from "./refs.js";
 
 /** The schemas whose instances carry tags. */
-export const TAGGABLE_SCHEMAS = ["actor", "flow", "item"] as const;
+export const TAGGABLE_SCHEMAS = ["actor", "flow", "item", "conversion"] as const;
 
 /** A schema whose instances carry tags. */
 export type TaggableSchema = (typeof TAGGABLE_SCHEMAS)[number];
@@ -34,7 +34,7 @@ function schemaParam(): ParamProperty {
   return {
     type: "string",
     enum: [...TAGGABLE_SCHEMAS],
-    description: "Kind of the target: actor, flow or item. Omit it to look the target up among the three.",
+    description: "Kind of the target: actor, flow, item or conversion. Omit it to look the target up among the four.",
   } as unknown as ParamProperty;
 }
 
@@ -70,7 +70,7 @@ function optionalSchema(value: unknown): TaggableSchema | undefined {
  * Finds the entity that `target` designates.
  *
  * With `schema`, only that kind is searched, as `resolveRef` does. Without it, the id is
- * tried in the three kinds, then the name in the kinds that have a `display_name`.
+ * tried in the four kinds, then the name in the kinds that have a `display_name`.
  */
 async function resolveTarget(
   access: MclAccess,
@@ -82,7 +82,7 @@ async function resolveTarget(
     return { schema, instance: await resolveRef(access, locator, schema, target, "target") };
   }
   if (typeof target !== "string" || target === "") {
-    throw new Error('parameter "target": expected the id or the name of an actor, a flow or an item');
+    throw new Error('parameter "target": expected the id or the name of an actor, a flow, an item or a conversion');
   }
 
   const all: { schema: TaggableSchema; instance: Instance }[] = [];
@@ -102,7 +102,7 @@ async function resolveTarget(
     return byName[0];
   }
   if (byName.length === 0) {
-    throw new Error(`parameter "target": no actor, flow or item "${target}" found`);
+    throw new Error(`parameter "target": no actor, flow, item or conversion "${target}" found`);
   }
   const candidates = byName.map((entry) => `${entry.schema} ${entry.instance.id}`).join(", ");
   throw new Error(`parameter "target": name "${target}" is ambiguous, it matches ${candidates}`);
@@ -137,13 +137,13 @@ export const addTagsAction: ModelActionDefinition<AddTagsParams, TaggedSummary> 
   id: "scflow/add_tags",
   title: "Add tags",
   description:
-    "Appends tags to an actor, a flow or an item without removing its existing tags, and returns { id, schema, tags }. " +
-    "Tags that the entity already carries are skipped. The target is an id or a name (a flow: an id only); " +
+    "Appends tags to an actor, a flow, an item or a conversion without removing its existing tags, and returns { id, schema, tags }. " +
+    "Tags that the entity already carries are skipped. The target is an id or a name (a flow, or a conversion without a name: an id only); " +
     "give schema when a name matches several kinds.",
   parameters: {
     type: "object",
     properties: {
-      target: refParam("Id or name of the actor or the item, or id of the flow."),
+      target: refParam("Id or name of the actor, the item or the conversion, or id of the flow."),
       tags: tagsParam("Tags to add, at least one."),
       schema: schemaParam(),
     },
@@ -165,13 +165,13 @@ export const removeTagsAction: ModelActionDefinition<RemoveTagsParams, TaggedSum
   id: "scflow/remove_tags",
   title: "Remove tags",
   description:
-    "Removes the given tags from an actor, a flow or an item and returns { id, schema, tags }. " +
-    "Tags that the entity does not carry are ignored. The target is an id or a name (a flow: an id only); " +
+    "Removes the given tags from an actor, a flow, an item or a conversion and returns { id, schema, tags }. " +
+    "Tags that the entity does not carry are ignored. The target is an id or a name (a flow, or a conversion without a name: an id only); " +
     "give schema when a name matches several kinds.",
   parameters: {
     type: "object",
     properties: {
-      target: refParam("Id or name of the actor or the item, or id of the flow."),
+      target: refParam("Id or name of the actor, the item or the conversion, or id of the flow."),
       tags: tagsParam("Tags to remove, at least one."),
       schema: schemaParam(),
     },

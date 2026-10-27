@@ -359,6 +359,11 @@ export const SCHEMA_LIST = [
                 "type": "item",
                 "mandatory": true,
                 "constant": true
+            },
+            {
+                "name": "tags",
+                "type": "tag",
+                "is_array": true
             }
         ]
     },
