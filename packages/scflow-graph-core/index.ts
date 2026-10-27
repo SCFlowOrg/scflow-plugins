@@ -353,7 +353,7 @@ export async function defaultTransformationType(mcl: MclAccess, locator: string,
 }
 
 /**
- * Creates what the endpoints imply: flows (one edge per common domain), a
+ * Creates what the endpoints imply: one flow (when the actors share a domain), a
  * transformation line, or a conversion (item -> item in one actor).
  */
 export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
@@ -388,20 +388,23 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
   const storedSource = actorNode(intent.source, source), storedTarget = actorNode(intent.destination, target);
   const item = intent.item;
   if (!item) {
-    const flows = await executeModelAction<Row[]>(mcl, locator, "scflow/connect_actors", { source: intent.source, destination: intent.destination });
-    if (flows.length === 0) return [];
-    const edges = await run(mcl, locator, {
+    const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", { source: intent.source, destination: intent.destination });
+    const [edge] = await run(mcl, locator, {
       kind: "create", schema: "graph_edge",
-      input: flows.map((flow) => ({ graph: graphId, kind: "flow", source: storedSource, target: storedTarget, flow: String(flow.id) })),
+      input: { graph: graphId, kind: "flow", source: storedSource, target: storedTarget, flow: String(flow.id) },
     });
-    return edges.map((edge) => String(edge.id));
+    return [String(edge!.id)];
   }
-  // Item gesture: reuse the existing flow of the item's domain between the actors, else create it.
+  // Item gesture: reuse a flow already carrying the item between the actors, else
+  // the first flow between them, else create one; the assignment checks domains.
   const domain = (await itemDomains(mcl, locator, [item])).get(item);
   if (typeof domain !== "string" || !common.includes(domain)) return [];
-  const existing = (await run(mcl, locator, { kind: "query", schema: "flow", filters: { source: intent.source, destination: intent.destination } }))
-    .find((f) => f.domain === domain);
-  const flow = existing ?? (await executeModelAction<Row[]>(mcl, locator, "scflow/connect_actors", { source: intent.source, destination: intent.destination, domains: [domain] }))[0];
+  const between = await run(mcl, locator, { kind: "query", schema: "flow", filters: { source: intent.source, destination: intent.destination } });
+  const carrying = between.length
+    ? new Set((await run(mcl, locator, { kind: "query", schema: "item_on_flow", filters: { item } })).map((r) => refId(r.flow)))
+    : new Set<string | undefined>();
+  const existing = between.find((f) => carrying.has(String(f.id))) ?? between[0];
+  const flow = existing ?? (await executeModelAction<Row>(mcl, locator, "scflow/create_flow", { source: intent.source, destination: intent.destination }));
   if (!flow) return [];
   const flowId = String(flow.id);
   await executeModelAction(mcl, locator, "scflow/assign_item_to_flow", { flow: flowId, item });
@@ -525,7 +528,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
       flowId,
       itemId,
-      label: flow ? pick(flow.display_name, language) || (flow.domain === "physical" ? "" : String(flow.domain ?? "")) : transformation ? pick(transformation.display_name, language) : conversion ? pick(conversion.display_name, language) : "",
+      label: flow ? pick(flow.display_name, language) : transformation ? pick(transformation.display_name, language) : conversion ? pick(conversion.display_name, language) : "",
       depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
       routing: e.routing === "straight" || e.routing === "curved" ? e.routing : "taxi",
       color,

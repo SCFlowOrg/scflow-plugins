@@ -57,7 +57,7 @@ test("each repeated item drop selects only the new representation, with item pro
   } finally { await s.core.disposeDocument("doc"); }
 });
 
-test("edge creation replaces node selection with every new flow and graph edge", async () => {
+test("edge creation replaces node selection with the new flow and graph edge", async () => {
   const s = await setup("new-edge-selection");
   try {
     const [type] = await s.query({ kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical", "information"] } });
@@ -67,12 +67,12 @@ test("edge creation replaces node selection with every new flow and graph edge",
     await s.invoke("scflow/graph.select", { nodeId: source });
     await s.invoke("scflow/graph.edge.create", { source, target });
     const edges = await projectEdges(s.core.mcl, s.locator, graph, "en");
-    expect(edges).toHaveLength(2);
+    expect(edges).toHaveLength(1);
     expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:flow", "core-plugin:graph_edge"]);
     expect(s.selected()[0].ids.sort()).toEqual(edges.map((edge) => edge.flowId).sort());
     expect(s.highlighted().sort()).toEqual(edges.map((edge) => edge.id).sort());
     await s.invoke("scflow/graph.edge.create", { source, target });
-    expect(s.highlighted()).toHaveLength(2);
+    expect(s.highlighted()).toHaveLength(1);
     expect(s.highlighted().some((id: string) => edges.some((edge) => edge.id === id))).toBe(false);
   } finally { await s.core.disposeDocument("doc"); }
 });

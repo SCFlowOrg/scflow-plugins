@@ -93,7 +93,7 @@ test("edge look properties are projected with defaults and saved values", async 
     const { addCreatedToGraph, projectEdges, snapshotModel } = await import("scflow-graph-core");
     const before = await snapshotModel(core.mcl, locator);
     const other = await act<{ id: string }>("scflow/create_actor", { name: "Depot", type: (await query("actor_type"))[0]!.id });
-    await act("scflow/connect_actors", { source: actor, destination: other.id });
+    await act("scflow/create_flow", { source: actor, destination: other.id });
     await addCreatedToGraph(core.mcl, locator, graph, before);
     const [edge] = await projectEdges(core.mcl, locator, graph, "en");
     expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false });

@@ -48,7 +48,7 @@ test("deleting a table row uses the domain delete action, which refuses an actor
   await run("scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
   const a = await run("scflow/create_actor", { name: "A", type: "Plant" });
   const b = await run("scflow/create_actor", { name: "B", type: "Plant" });
-  await run("scflow/connect_actors", { source: a.id, destination: b.id });
+  await run("scflow/create_flow", { source: a.id, destination: b.id });
   await expect(writer.deleteRows(docId, "actor", [a.id])).rejects.toThrow();
   expect(await read("actor")).toHaveLength(2);
 });
@@ -59,11 +59,10 @@ test("synthesized CRUD actions follow the schema: plugin prefix, required mandat
   const flow = synthesizeSchemaActions("scflow", properties.schemaDef("flow")!, deps);
   expect(flow.map((a) => a.id)).toEqual(["scflow/create_flow", "scflow/update_flow", "scflow/delete_flow"]);
   const create = flow.find((a) => a.op === "create")!;
-  expect([...(create.parameters.required ?? [])].sort()).toEqual(["destination", "domain", "source"]);
+  expect([...(create.parameters.required ?? [])].sort()).toEqual(["destination", "source"]);
   expect(create.parameters.properties.source).toMatchObject({ type: "string" });
   expect(create.parameters.properties.bidirectional).toMatchObject({ type: "boolean" });
   const update = flow.find((a) => a.op === "update")!;
-  expect(update.parameters.properties.domain).toBeUndefined();
   expect(synthesizeSchemaActions("scflow", properties.schemaDef("annotable")!, deps)).toEqual([]);
 });
 
