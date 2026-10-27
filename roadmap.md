@@ -26,4 +26,4 @@
 - [x] Scopes as graph lanes: graph_lane_style extension on scope (color, group), one lane per scope (auto-created/pruned), lane move/resize/group events persisted, nodes join the lane of their actor's scope — 13 graph tests pass; browser verification pending
 
 - [x] Entities palette: one section per type (item types first, then actor types) — wired to reactive framework sections; app loads without errors, section display with a real document not browser-verified.
-- [ ] Fix consecutive Undo in the upstream core engine: reproduced with two transactions on one graph_edge (routing taxi → curved, then curve_distance 40 → 100); the first revert restores 40, but the second throws stale_delta because revert advances data_minor_version and the older delta expects the earlier version. Blocked by the synced core/core-plugin-core boundary; fix the supported history/version contract upstream without bypassing stale-delta validation, and cover two undo steps followed by two redo steps.
+- [x] Consecutive Undo/Redo: core-plugin adapter rebases delta versions before revert (plugins/core-plugin/src/history.ts); test 2 edits → 2 undo → 2 redo passes. Browser not yet checked.
