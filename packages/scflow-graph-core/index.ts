@@ -133,14 +133,26 @@ export async function placeActors(
     placed.add(actorId);
     i += 1;
   }
+  if (laneId) {
+    for (const actorId of actorIds) await syncActorScope(mcl, locator, actorId, laneId);
+  }
   return created;
 }
 
-/** Moves a node; `laneId` (when passed) also changes its lane, `null` leaves every lane. */
+/**
+ * Moves a node; `laneId` (when passed) also changes its lane, `null` leaves
+ * every lane. Moving an actor node into a lane gives its actor the scope of
+ * that lane; moving it out of every lane detaches the actor from its scope.
+ */
 export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }, laneId?: string | null) {
   const input: Row = { x: position.x, y: position.y };
   if (laneId !== undefined) input.lane = laneId;
   await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input });
+  if (laneId !== undefined) {
+    const [node] = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { id: nodeId } });
+    const actorId = node?.kind === "actor" ? refId(node.actor) : undefined;
+    if (actorId) await syncActorScope(mcl, locator, actorId, laneId);
+  }
 }
 
 /** Removes nodes (and their edges) from the graph only; the actors stay. */
