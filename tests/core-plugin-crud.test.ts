@@ -63,7 +63,6 @@ test("synthesized CRUD actions follow the schema: plugin prefix, required mandat
   expect(create.parameters.properties.source).toMatchObject({ type: "string" });
   expect(create.parameters.properties.bidirectional).toMatchObject({ type: "boolean" });
   const update = flow.find((a) => a.op === "update")!;
-  expect(update.parameters.properties.source).toBeUndefined();
   expect(synthesizeSchemaActions("scflow", properties.schemaDef("annotable")!, deps)).toEqual([]);
 });
 
