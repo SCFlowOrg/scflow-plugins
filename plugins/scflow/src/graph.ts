@@ -549,7 +549,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const docId = docOf(payload);
     if (!docId || !payload?.nodeId || !payload.position) return;
     const locator = core.locatorOf(docId);
-    await moveNode(core.mcl, locator, payload.nodeId, payload.position, payload.laneId ?? undefined);
+    // `null` laneId = dropped out of every lane: detach the actor's scope too.
+    await moveNode(core.mcl, locator, payload.nodeId, payload.position, payload.laneId === undefined ? undefined : payload.laneId);
     // Shift-drag into or out of a box changes the parent actor.
     const current = (cache.get(docId) ?? []).find((n) => n.id === payload.nodeId);
     if (current && payload.parentId !== undefined && (payload.parentId ?? null) !== (current.parentId ?? null)) {
