@@ -47,7 +47,7 @@ const plugin: PluginDefinition = {
     await core.registerSchemas("scflow", {
       scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
       schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
-    } as never, { crudHidden: PRESENTATION_SCHEMAS } as never);
+    } as never, { crudHidden: PRESENTATION_SCHEMAS });
     disposeGraph = registerGraph(ctx, core);
     core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default")), ...GRAPH_ACTIONS]);
     await ctx.ui.load("ui.json");
