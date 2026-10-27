@@ -4,6 +4,7 @@
  * Bridges `core-plugin-core` (datasets, schemas, transactions, filtered
  * MclAccess) to the `documents` plugin. No UI of its own.
  */
+import { stackSafeHistory } from "./history";
 import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
 import { createCoreRuntime, type CorePluginApi } from "@scfloworg/core-plugin-core";
 import "./api";
@@ -169,7 +170,7 @@ const plugin: PluginDefinition = {
           },
           save: (docId) => runtime.saveDocument(docId),
           dispose: (docId) => runtime.disposeDocument(docId),
-          history: runtime.history,
+          history: stackSafeHistory(runtime),
         });
       },
     };
