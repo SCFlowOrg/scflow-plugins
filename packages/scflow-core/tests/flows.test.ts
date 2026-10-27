@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
-import { SCHEMAS, createFlowsBetween, getCommonFlowDomains } from "../src/index.js";
+import { SCHEMAS, createFlow, getCommonFlowDomains } from "../src/index.js";
 
 async function setup() {
   return createTestDocument(SCHEMAS);
@@ -73,81 +73,79 @@ describe("getCommonFlowDomains", () => {
   });
 });
 
-describe("createFlowsBetween", () => {
-  it("creates one flow per flow domain common to the two actors", async () => {
-    const { mcl, locator } = await setup();
-    const source = await createActor(mcl, locator, ["physical", "information", "financial"]);
-    const destination = await createActor(mcl, locator, ["physical", "information", "service"]);
-
-    const flows = await createFlowsBetween(mcl, locator, { source, destination });
-
-    expect(flows.map((f) => f.domain).sort()).toEqual(["information", "physical"]);
-    for (const flow of flows) {
-      expect(flow).toMatchObject({ source, destination });
-    }
-    expect(await queryFlows(mcl, locator)).toHaveLength(2);
-  });
-
-  it("creates flows that are not bidirectional unless asked", async () => {
+describe("createFlow", () => {
+  it("creates one flow from the source to the destination, and returns it", async () => {
     const { mcl, locator } = await setup();
     const source = await createActor(mcl, locator, ["physical", "information"]);
     const destination = await createActor(mcl, locator, ["physical", "information"]);
 
-    const plain = await createFlowsBetween(mcl, locator, { source, destination });
-    const both = await createFlowsBetween(mcl, locator, { source, destination, bidirectional: true });
+    const flow = await createFlow(mcl, locator, { source, destination });
 
-    expect(plain.map((f) => f.bidirectional)).toEqual([false, false]);
-    expect(both.map((f) => f.bidirectional)).toEqual([true, true]);
-  });
-
-  it("creates only the flows of the given domains", async () => {
-    const { mcl, locator } = await setup();
-    const source = await createActor(mcl, locator, ["physical", "information"]);
-    const destination = await createActor(mcl, locator, ["physical", "information"]);
-
-    const flows = await createFlowsBetween(mcl, locator, { source, destination, domains: ["information"] });
-
-    expect(flows.map((f) => f.domain)).toEqual(["information"]);
+    expect(flow).toMatchObject({ source, destination });
+    expect(flow).not.toHaveProperty("domain");
     expect(await queryFlows(mcl, locator)).toHaveLength(1);
   });
 
-  it("ignores a given domain that the two actors do not share", async () => {
+  it("creates a flow that is not bidirectional unless asked", async () => {
     const { mcl, locator } = await setup();
-    const source = await createActor(mcl, locator, ["physical", "financial"]);
-    const destination = await createActor(mcl, locator, ["physical", "service"]);
+    const source = await createActor(mcl, locator, ["physical"]);
+    const destination = await createActor(mcl, locator, ["physical"]);
 
-    const flows = await createFlowsBetween(mcl, locator, { source, destination, domains: ["physical", "service"] });
+    const plain = await createFlow(mcl, locator, { source, destination });
+    const both = await createFlow(mcl, locator, { source, destination, bidirectional: true });
 
-    expect(flows.map((f) => f.domain)).toEqual(["physical"]);
+    expect(plain.bidirectional).toBe(false);
+    expect(both.bidirectional).toBe(true);
   });
 
-  it("creates a flow when the two actors have a single flow domain in common", async () => {
+  it("gives the name, the description and the tags it is given", async () => {
     const { mcl, locator } = await setup();
-    const source = await createActor(mcl, locator, ["physical", "financial"]);
-    const destination = await createActor(mcl, locator, ["financial", "service"]);
+    const source = await createActor(mcl, locator, ["physical"]);
+    const destination = await createActor(mcl, locator, ["physical"]);
 
-    const flows = await createFlowsBetween(mcl, locator, { source, destination });
+    const flow = await createFlow(mcl, locator, {
+      source,
+      destination,
+      display_name: { en: "Lane", fr: "Voie" },
+      description: { en: "Weekly lane" },
+      tags: ["express"],
+    });
 
-    expect(flows).toHaveLength(1);
-    expect(flows[0]).toMatchObject({ domain: "financial", source, destination });
-    expect(await queryFlows(mcl, locator)).toHaveLength(1);
+    expect(flow).toMatchObject({
+      display_name: { en: "Lane", fr: "Voie" },
+      description: { en: "Weekly lane" },
+      tags: ["express"],
+    });
   });
 
-  it("creates no flow when the two actors share no flow domain", async () => {
+  it("does not check the flow domains of the two actors", async () => {
     const { mcl, locator } = await setup();
     const source = await createActor(mcl, locator, ["physical"]);
     const destination = await createActor(mcl, locator, ["service"]);
 
-    const flows = await createFlowsBetween(mcl, locator, { source, destination });
+    const flow = await createFlow(mcl, locator, { source, destination });
 
-    expect(flows).toEqual([]);
-    expect(await queryFlows(mcl, locator)).toHaveLength(0);
+    expect(flow).toMatchObject({ source, destination });
+    expect(await queryFlows(mcl, locator)).toHaveLength(1);
   });
 
-  it("refuses an unknown actor", async () => {
+  it("creates a new flow at each call, without reusing the existing ones", async () => {
     const { mcl, locator } = await setup();
     const source = await createActor(mcl, locator, ["physical"]);
+    const destination = await createActor(mcl, locator, ["physical"]);
 
-    await expect(createFlowsBetween(mcl, locator, { source, destination: "missing" })).rejects.toThrow();
+    await createFlow(mcl, locator, { source, destination });
+    await createFlow(mcl, locator, { source, destination });
+
+    expect(await queryFlows(mcl, locator)).toHaveLength(2);
+  });
+
+  it("refuses an unknown actor and creates nothing", async () => {
+    const { mcl, locator } = await setup();
+    const actor = await createActor(mcl, locator, ["physical"]);
+
+    await expect(createFlow(mcl, locator, { source: actor, destination: "missing" })).rejects.toThrow();
+    await expect(createFlow(mcl, locator, { source: "missing", destination: actor })).rejects.toThrow();
+    expect(await queryFlows(mcl, locator)).toHaveLength(0);
   });
 });

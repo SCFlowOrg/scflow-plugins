@@ -28,6 +28,14 @@ export interface CreateItemParams {
   tags?: string[];
 }
 
+/** Parameters of `scflow/update_item`. */
+export interface UpdateItemParams {
+  item: string;
+  name?: Text;
+  description?: Text;
+  type?: string;
+}
+
 /** Parameters of `scflow/hold_item`. */
 export interface HoldItemParams {
   actor: string;
@@ -147,6 +155,57 @@ export const createItemAction: ModelActionDefinition<CreateItemParams, ItemSumma
   },
 };
 
+/** Updates an item; see `scflow/update_item` in `docs/actions.md`. */
+export const updateItemAction: ModelActionDefinition<UpdateItemParams, ItemSummary> = {
+  id: "scflow/update_item",
+  title: "Update an item",
+  description:
+    "Changes the name, description or type of an item and returns it. Only the given properties change. " +
+    "Changing the type does not check the held and carried records of the item: the network check reports " +
+    "the ones whose domain no longer fits.",
+  parameters: {
+    type: "object",
+    properties: {
+      item: refParam("Id or name of the item to update."),
+      name: localizedTextParam("New display name; each given language replaces the same language, the others are kept."),
+      description: localizedTextParam("New Markdown description; same language rule as name."),
+      type: refParam("Id or name of the new item type."),
+    },
+    required: ["item"],
+    additionalProperties: false,
+  },
+  async execute(access, locator, params) {
+    const item = await resolveRef(access, locator, "item", params.item, "item");
+    const patch: Record<string, unknown> = {};
+
+    if (params.name !== undefined) {
+      patch.display_name = { set: toLocalized(params.name, "name") };
+    }
+    if (params.description !== undefined) {
+      patch.description = { set: toLocalized(params.description, "description") };
+    }
+    if (params.type !== undefined) {
+      patch.type = (await resolveRef(access, locator, "item_type", params.type, "type")).id;
+    }
+    if (Object.keys(patch).length === 0) {
+      throw new Error('scflow/update_item: give at least one property to change besides "item" (name, description, type)');
+    }
+
+    const { after } = await access.runCommand(locator, {
+      kind: "update",
+      schema: "item",
+      filters: { id: item.id },
+      input: patch,
+    });
+    const updated = after[0] as unknown as Instance;
+    return {
+      id: updated.id,
+      display_name: updated.display_name as Record<string, string>,
+      type: updated.type as string,
+    };
+  },
+};
+
 /** Makes an actor hold an item; see `scflow/hold_item` in `docs/actions.md`. */
 export const holdItemAction: ModelActionDefinition<HoldItemParams, HeldItemSummary> = {
   id: "scflow/hold_item",
@@ -209,7 +268,8 @@ export const assignItemToFlowAction: ModelActionDefinition<AssignItemToFlowParam
   id: "scflow/assign_item_to_flow",
   title: "Assign an item to a flow",
   description:
-    "Makes a flow carry an item and returns the record. The domain of the item must be the domain of the flow. " +
+    "Makes a flow carry an item and returns the record. The domain of the item must be among the domains of both the " +
+    "source and the destination of the flow. " +
     "When the flow already carries the item, the existing record is returned. A flow has no name: give its id.",
   parameters: {
     type: "object",
@@ -224,12 +284,7 @@ export const assignItemToFlowAction: ModelActionDefinition<AssignItemToFlowParam
     const flow = await resolveRef(access, locator, "flow", params.flow, "flow");
     const item = await resolveRef(access, locator, "item", params.item, "item");
 
-    const domain = await domainOfItem(access, locator, item);
-    if (flow.domain !== domain) {
-      throw new Error(
-        `parameter "item": "${labelOf(item)}" is in the ${domain} domain, but the flow is in the ${flow.domain as string} domain`,
-      );
-    }
+    await assertCarryable(access, locator, flow, item);
 
     const existing = await access.runCommand(locator, {
       kind: "query",
@@ -340,6 +395,7 @@ export const deleteItemTypeAction: ModelActionDefinition<DeleteItemTypeParams, {
 export const ITEM_ACTIONS = [
   createItemTypeAction,
   createItemAction,
+  updateItemAction,
   holdItemAction,
   releaseHeldItemAction,
   assignItemToFlowAction,
@@ -368,6 +424,30 @@ export async function assertHoldable(
     throw new Error(
       `parameter "${param}": "${labelOf(item)}" is in the ${domain} domain, which is not among the domains of "${labelOf(actor)}" (${actorDomains.join(", ")})`,
     );
+  }
+}
+
+/**
+ * Checks that a flow can carry an item: the domain of the item, which is the
+ * domain of its type, is among the domains of the type of the source actor and
+ * among the domains of the type of the destination actor of the flow.
+ *
+ * @throws When the domain of the item is not among the domains of an end of the flow.
+ */
+async function assertCarryable(access: MclAccess, locator: string, flow: Instance, item: Instance): Promise<void> {
+  const domain = await domainOfItem(access, locator, item);
+  for (const [role, actorId] of [
+    ["source", flow.source],
+    ["destination", flow.destination],
+  ] as const) {
+    const actor = await resolveRef(access, locator, "actor", actorId, "flow");
+    const actorType = await resolveRef(access, locator, "actor_type", actor.type, "flow");
+    const actorDomains = actorType.domains as string[];
+    if (!actorDomains.includes(domain)) {
+      throw new Error(
+        `parameter "item": "${labelOf(item)}" is in the ${domain} domain, which is not among the domains of the ${role} "${labelOf(actor)}" of the flow (${actorDomains.join(", ")})`,
+      );
+    }
   }
 }
 

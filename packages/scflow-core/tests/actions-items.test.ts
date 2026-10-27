@@ -106,6 +106,60 @@ describe("scflow/create_item", () => {
   });
 });
 
+describe("scflow/update_item", () => {
+  it("is declared in the catalog", () => {
+    expect(ACTIONS.map((action) => action.id)).toContain("scflow/update_item");
+  });
+
+  it("renames an item given by name and keeps the other languages", async () => {
+    const { run, query, bolt } = await world();
+    await run("scflow/update_item", { item: "Bolt", name: { fr: "Boulon" } });
+
+    const updated = await run("scflow/update_item", { item: "Bolt", name: "Screw" });
+
+    expect(updated.display_name).toEqual({ en: "Screw", fr: "Boulon" });
+    expect((await query("item", { id: bolt.id }))[0].display_name).toEqual({ en: "Screw", fr: "Boulon" });
+  });
+
+  it("changes the description", async () => {
+    const { run, query, bolt } = await world();
+
+    await run("scflow/update_item", { item: bolt.id, description: "Steel bolt" });
+
+    expect((await query("item", { id: bolt.id }))[0].description).toEqual({ en: "Steel bolt" });
+  });
+
+  it("changes the type of an item given by name, and refuses an unknown type", async () => {
+    const { run, query, bolt } = await world();
+    await run("scflow/create_item_type", { name: "Tool", domain: "physical" });
+
+    const updated = await run("scflow/update_item", { item: "Bolt", type: "Tool" });
+
+    const stored = (await query("item", { id: bolt.id }))[0];
+    expect(updated.type).toBe(stored.type);
+    expect(stored.type).not.toBe(bolt.type);
+    await expect(run("scflow/update_item", { item: "Bolt", type: "Ghost" })).rejects.toThrow(/type/);
+  });
+
+  it("does not check the records of the item when the type changes", async () => {
+    const { run, query, bolt } = await world();
+    await run("scflow/hold_item", { actor: "Depot", item: "Bolt" });
+
+    await run("scflow/update_item", { item: "Bolt", type: "Money" });
+
+    expect(await query("item_at_actor")).toHaveLength(1);
+    expect((await query("item", { id: bolt.id }))[0].type).not.toBe(bolt.type);
+  });
+
+  it("refuses a call that gives no property to change, and an unknown or missing item", async () => {
+    const { run } = await world();
+
+    await expect(run("scflow/update_item", { item: "Bolt" })).rejects.toThrow(/at least one/);
+    await expect(run("scflow/update_item", { item: "Ghost", name: "X" })).rejects.toThrow(/item/);
+    await expect(run("scflow/update_item", { name: "X" })).rejects.toThrow(/item/);
+  });
+});
+
 describe("scflow/hold_item", () => {
   it("makes an actor hold an item, both given by name", async () => {
     const { run, query, depot, bolt } = await world();
@@ -197,13 +251,10 @@ describe("scflow/release_held_item", () => {
 describe("scflow/assign_item_to_flow", () => {
   async function withFlows() {
     const ctx = await world();
-    const flows = await ctx.run<Record<string, any>[]>("scflow/connect_actors", {
-      source: "Depot",
-      destination: "Annex",
-    });
-    const physical = flows.find((flow) => flow.domain === "physical")!;
-    const information = flows.find((flow) => flow.domain === "information")!;
-    return { ...ctx, physical, information };
+    // `physical` links two sites, which share the physical and information domains; `toBank` links a site to the financial Bank.
+    const physical = await ctx.run<Record<string, any>>("scflow/create_flow", { source: "Depot", destination: "Annex" });
+    const toBank = await ctx.run<Record<string, any>>("scflow/create_flow", { source: "Depot", destination: "Bank" });
+    return { ...ctx, physical, toBank };
   }
 
   it("makes a flow carry an item given by name", async () => {
@@ -226,11 +277,17 @@ describe("scflow/assign_item_to_flow", () => {
     expect(await query("item_on_flow")).toHaveLength(1);
   });
 
-  it("refuses an item whose domain is not the domain of the flow, and writes nothing", async () => {
-    const { run, query, information } = await withFlows();
+  it("refuses an item whose domain is not among the domains of the source or of the destination, and writes nothing", async () => {
+    const { run, query, physical, toBank } = await withFlows();
 
-    await expect(run("scflow/assign_item_to_flow", { flow: information.id, item: "Bolt" })).rejects.toThrow(
-      /item.*physical.*information/,
+    await expect(run("scflow/assign_item_to_flow", { flow: physical.id, item: "Euro" })).rejects.toThrow(
+      /item.*financial.*source/,
+    );
+    await expect(run("scflow/assign_item_to_flow", { flow: toBank.id, item: "Euro" })).rejects.toThrow(
+      /item.*financial.*source/,
+    );
+    await expect(run("scflow/assign_item_to_flow", { flow: toBank.id, item: "Bolt" })).rejects.toThrow(
+      /item.*physical.*destination/,
     );
 
     expect(await query("item_on_flow")).toHaveLength(0);

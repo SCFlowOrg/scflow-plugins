@@ -142,7 +142,7 @@ function labelTarget(snapshot, schema, instance) {
     }
 }
 function labelFlow(snapshot, flow) {
-    return `${labelIn(snapshot.actors, flow.source)} → ${labelIn(snapshot.actors, flow.destination)} (${flow.domain})`;
+    return `${labelIn(snapshot.actors, flow.source)} → ${labelIn(snapshot.actors, flow.destination)}`;
 }
 /** The label of a conversion: its name, or its two items when it has none. */
 function labelConversion(snapshot, conversion) {

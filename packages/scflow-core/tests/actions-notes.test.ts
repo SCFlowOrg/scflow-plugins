@@ -9,7 +9,7 @@ async function withEntities() {
   const actor = await ctx.run("scflow/create_actor", { name: "Plant", type: "Site" });
   const other = await ctx.run("scflow/create_actor", { name: "Depot", type: "Site" });
   const scope = await ctx.run("scflow/create_scope", { name: "North" });
-  const [flow] = await ctx.run<Record<string, any>[]>("scflow/connect_actors", {
+  const flow = await ctx.run<Record<string, any>>("scflow/create_flow", {
     source: "Plant",
     destination: "Depot",
   });

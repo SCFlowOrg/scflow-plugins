@@ -12,7 +12,7 @@ async function withUsages() {
   const bolt = await create("item", { display_name: { en: "Bolt" }, type: partType });
   const nut = await create("item", { display_name: { en: "Nut" }, type: partType });
   const drill = await create("item", { display_name: { en: "Drill" }, type: toolType });
-  const flow = await create("flow", { domain: "physical", source: a.id, destination: b.id });
+  const flow = await create("flow", { source: a.id, destination: b.id });
   const carriedBolt = await create("item_on_flow", { flow, item: bolt });
   const carriedNut = await create("item_on_flow", { flow, item: nut });
   const heldBolt = await create("item_at_actor", { actor: a.id, item: bolt });

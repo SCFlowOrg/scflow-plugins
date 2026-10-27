@@ -1,10 +1,9 @@
 import type { ModelActionDefinition } from "@scfloworg/core";
-import { createFlowsBetween, getCommonFlowDomains } from "../flows.js";
+import { createFlow } from "../flows.js";
 import {
   localizedTextParam,
   nullableLocalizedTextParam,
   optionalBoolean,
-  optionalDomains,
   optionalStringList,
   refParam,
   tagsParam,
@@ -12,13 +11,14 @@ import {
 import { resolveRef, type Instance } from "./refs.js";
 import { toLocalized } from "./text.js";
 
-/** Parameters of `scflow/connect_actors`. */
-export interface ConnectActorsParams {
+/** Parameters of `scflow/create_flow`. */
+export interface CreateFlowParams {
   source: string;
   destination: string;
-  domains?: string[];
   bidirectional?: boolean;
   name?: string | Record<string, string>;
+  description?: string | Record<string, string>;
+  tags?: string[];
 }
 
 /** Parameters of `scflow/update_flow`. */
@@ -35,43 +35,38 @@ export interface DeleteFlowParams {
   flow: string;
 }
 
-/** A flow as `scflow/connect_actors` returns it; `display_name` is absent when the flow has no name. */
+/** A flow as `scflow/create_flow` returns it; `display_name` is absent when the flow has no name. */
 export interface FlowSummary {
   id: string;
   display_name?: Record<string, string>;
-  domain: string;
   source: string;
   destination: string;
   bidirectional: boolean;
 }
 
-/** Connects two actors; see `scflow/connect_actors` in `docs/actions.md`. */
-export const connectActorsAction: ModelActionDefinition<ConnectActorsParams, FlowSummary[]> = {
-  id: "scflow/connect_actors",
-  title: "Connect two actors",
+/** Creates a flow between two actors; see `scflow/create_flow` in `docs/actions.md`. */
+export const createFlowAction: ModelActionDefinition<CreateFlowParams, FlowSummary> = {
+  id: "scflow/create_flow",
+  title: "Create a flow",
   description:
-    "Creates flows from a source actor to a destination actor, one per flow domain that the types of the two actors " +
-    "share, and returns them. Give domains to create only some of them; each must be shared by both actors. " +
-    "Set bidirectional to true so that the flows carry items in both directions; they are one-way otherwise. " +
-    "Give name to name every created flow; they have no name otherwise. " +
-    "When the actors share no domain and domains is omitted, no flow is created.",
+    "Creates a flow from a source actor to a destination actor and returns it. " +
+    "Set bidirectional to true so that the flow carries items in both directions; it is one-way otherwise. " +
+    "Give name to name the flow; it has no name otherwise. " +
+    "The flow carries no item until items are assigned to it.",
   parameters: {
     type: "object",
     properties: {
-      source: refParam("Id or name of the actor the flows start from."),
-      destination: refParam("Id or name of the actor the flows arrive at."),
-      domains: {
-        type: "array",
-        items: { type: "string", enum: ["physical", "information", "financial", "service"] },
-        description: "Flow domains to create; every common domain when omitted.",
-      },
+      source: refParam("Id or name of the actor the flow starts from."),
+      destination: refParam("Id or name of the actor the flow arrives at."),
       bidirectional: {
         type: "boolean",
-        description: "Whether the flows carry items in both directions; false when omitted.",
+        description: "Whether the flow carries items in both directions; false when omitted.",
       },
       name: localizedTextParam(
-        "Display name of every created flow, a string or a map of language to string; the flows have no name when omitted.",
+        "Display name of the flow, a string or a map of language to string; the flow has no name when omitted.",
       ),
+      description: localizedTextParam("Markdown description of the flow."),
+      tags: tagsParam("Tags of the flow."),
     },
     required: ["source", "destination"],
     additionalProperties: false,
@@ -79,29 +74,20 @@ export const connectActorsAction: ModelActionDefinition<ConnectActorsParams, Flo
   async execute(access, locator, params) {
     const source = await resolveRef(access, locator, "actor", params.source, "source");
     const destination = await resolveRef(access, locator, "actor", params.destination, "destination");
-    const domains = optionalDomains(params.domains, "domains");
     const bidirectional = optionalBoolean(params.bidirectional, "bidirectional");
     const display_name = params.name === undefined ? undefined : toLocalized(params.name, "name");
+    const description = params.description === undefined ? undefined : toLocalized(params.description, "description");
+    const tags = optionalStringList(params.tags, "tags");
 
-    if (domains !== undefined) {
-      const common = await getCommonFlowDomains(access, locator, { source: source.id, destination: destination.id });
-      const notCommon = domains.filter((domain) => !common.includes(domain));
-      if (notCommon.length > 0) {
-        throw new Error(
-          `parameter "domains": ${notCommon.map((domain) => `"${domain}"`).join(", ")} not shared by the two actors ` +
-            `(common domains: ${common.length > 0 ? common.join(", ") : "none"})`,
-        );
-      }
-    }
-
-    const flows = await createFlowsBetween(access, locator, {
+    const flow = await createFlow(access, locator, {
       source: source.id,
       destination: destination.id,
-      ...(domains === undefined ? {} : { domains }),
       ...(bidirectional === undefined ? {} : { bidirectional }),
       ...(display_name === undefined ? {} : { display_name }),
+      ...(description === undefined ? {} : { description }),
+      ...(tags === undefined ? {} : { tags }),
     });
-    return (flows as unknown as Instance[]).map(summarizeFlow);
+    return summarizeFlow(flow as unknown as Instance);
   },
 };
 
@@ -112,7 +98,7 @@ export const updateFlowAction: ModelActionDefinition<UpdateFlowParams, FlowSumma
   description:
     "Changes the name, the bidirectional flag, the description or the tags of a flow and returns it. Only the given properties change; " +
     "null removes the name. " +
-    "The domain, the source and the destination of a flow never change: delete the flow and connect the actors again.",
+    "The source and the destination of a flow never change: delete the flow and create it again.",
   parameters: {
     type: "object",
     properties: {
@@ -185,12 +171,11 @@ export const deleteFlowAction: ModelActionDefinition<DeleteFlowParams, { id: str
 };
 
 /** The actions of the lot flows and connectivity, in catalog order. */
-export const FLOW_ACTIONS = [connectActorsAction, updateFlowAction, deleteFlowAction] as const;
+export const FLOW_ACTIONS = [createFlowAction, updateFlowAction, deleteFlowAction] as const;
 
 function summarizeFlow(flow: Instance): FlowSummary {
   const summary: FlowSummary = {
     id: flow.id,
-    domain: flow.domain as string,
     source: flow.source as string,
     destination: flow.destination as string,
     bidirectional: flow.bidirectional as boolean,

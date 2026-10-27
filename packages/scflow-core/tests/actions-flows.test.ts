@@ -16,168 +16,137 @@ describe("flow actions", () => {
   it("are declared with scoped unique ids", () => {
     const ids = ACTIONS.map((action) => action.id);
 
-    expect(ids).toContain("scflow/connect_actors");
+    expect(ids).toContain("scflow/create_flow");
+    expect(ids).not.toContain("scflow/connect_actors");
     expect(ids).toContain("scflow/delete_flow");
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
-describe("scflow/connect_actors", () => {
-  it("creates one flow per common domain between actors given by name", async () => {
-    const { run, query, source, target } = await withActors(
-      ["physical", "information", "financial"],
-      ["physical", "information", "service"],
-    );
+describe("scflow/create_flow", () => {
+  it("creates one flow between actors given by name", async () => {
+    const { run, query, source, target } = await withActors(["physical", "information"], ["physical", "information"]);
 
-    const flows = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
     });
 
-    expect(flows.map((flow) => flow.domain).sort()).toEqual(["information", "physical"]);
-    for (const flow of flows) {
-      expect(typeof flow.id).toBe("string");
-      expect(flow).toMatchObject({ source: source.id, destination: target.id });
-    }
-    expect(await query("flow")).toHaveLength(2);
+    expect(typeof flow.id).toBe("string");
+    expect(flow).toMatchObject({ source: source.id, destination: target.id, bidirectional: false });
+    expect(flow).not.toHaveProperty("domain");
+    expect(await query("flow")).toHaveLength(1);
   });
 
   it("accepts actor ids", async () => {
     const { run, source, target } = await withActors(["physical"], ["physical"]);
 
-    const flows = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", {
       source: source.id,
       destination: target.id,
     });
 
-    expect(flows).toHaveLength(1);
+    expect(flow).toMatchObject({ source: source.id, destination: target.id });
   });
 
-  it("restricts the flows to the given domains", async () => {
-    const { run, query } = await withActors(["physical", "information"], ["physical", "information"]);
+  it("creates a flow even when the actors share no flow domain", async () => {
+    const { run, query } = await withActors(["physical"], ["service"]);
 
-    const flows = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
-      domains: ["information"],
     });
 
-    expect(flows.map((flow) => flow.domain)).toEqual(["information"]);
+    expect(typeof flow.id).toBe("string");
     expect(await query("flow")).toHaveLength(1);
   });
 
-  it("fails and creates nothing when a given domain is not common to the two actors", async () => {
-    const { run, query } = await withActors(["physical", "information"], ["physical", "service"]);
-
-    await expect(
-      run("scflow/connect_actors", { source: "Source", destination: "Target", domains: ["physical", "information"] }),
-    ).rejects.toThrow(/domains.*information/);
-
-    expect(await query("flow")).toHaveLength(0);
-  });
-
-  it("refuses an empty or unknown list of domains", async () => {
+  it("creates a bidirectional flow when asked, a one-way flow otherwise", async () => {
     const { run, query } = await withActors(["physical"], ["physical"]);
 
-    await expect(
-      run("scflow/connect_actors", { source: "Source", destination: "Target", domains: [] }),
-    ).rejects.toThrow(/domains/);
-    await expect(
-      run("scflow/connect_actors", { source: "Source", destination: "Target", domains: ["magic"] }),
-    ).rejects.toThrow(/domains/);
-
-    expect(await query("flow")).toHaveLength(0);
-  });
-
-  it("creates bidirectional flows when asked, one-way flows otherwise", async () => {
-    const { run, query } = await withActors(["physical", "information"], ["physical", "information"]);
-
-    const plain = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const plain = await run<Record<string, unknown>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
-      domains: ["physical"],
     });
-    const both = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const both = await run<Record<string, unknown>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
-      domains: ["information"],
       bidirectional: true,
     });
 
-    expect(plain).toEqual([expect.objectContaining({ domain: "physical", bidirectional: false })]);
-    expect(both).toEqual([expect.objectContaining({ domain: "information", bidirectional: true })]);
-    expect((await query("flow", { id: both[0].id }))[0].bidirectional).toBe(true);
+    expect(plain.bidirectional).toBe(false);
+    expect(both.bidirectional).toBe(true);
+    expect((await query("flow", { id: both.id }))[0].bidirectional).toBe(true);
   });
 
   it("refuses a bidirectional parameter that is not a boolean and creates nothing", async () => {
     const { run, query } = await withActors(["physical"], ["physical"]);
 
     await expect(
-      run("scflow/connect_actors", { source: "Source", destination: "Target", bidirectional: "yes" }),
+      run("scflow/create_flow", { source: "Source", destination: "Target", bidirectional: "yes" }),
     ).rejects.toThrow(/bidirectional/);
     expect(await query("flow")).toHaveLength(0);
   });
 
-  it("gives its name to every created flow, and no name when omitted", async () => {
-    const { run, query } = await withActors(["physical", "information"], ["physical", "information"]);
+  it("gives its name to the flow, and no name when omitted", async () => {
+    const { run, query } = await withActors(["physical"], ["physical"]);
 
-    const unnamed = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const unnamed = await run<Record<string, unknown>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
-      domains: ["physical"],
     });
-    const named = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const named = await run<Record<string, unknown>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
       name: { en: "Lane", fr: "Voie" },
     });
 
-    expect(unnamed[0]).not.toHaveProperty("display_name");
-    expect(named).toHaveLength(2);
-    for (const flow of named) {
-      expect(flow.display_name).toEqual({ en: "Lane", fr: "Voie" });
-      expect((await query("flow", { id: flow.id }))[0].display_name).toEqual({ en: "Lane", fr: "Voie" });
-    }
+    expect(unnamed).not.toHaveProperty("display_name");
+    expect(named.display_name).toEqual({ en: "Lane", fr: "Voie" });
+    expect((await query("flow", { id: named.id }))[0].display_name).toEqual({ en: "Lane", fr: "Voie" });
   });
 
   it("stores a plain string name as English", async () => {
     const { run } = await withActors(["physical"], ["physical"]);
 
-    const flows = await run<Record<string, unknown>[]>("scflow/connect_actors", {
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
       name: "Lane",
     });
 
-    expect(flows[0].display_name).toEqual({ en: "Lane" });
+    expect(flow.display_name).toEqual({ en: "Lane" });
   });
 
   it("refuses a name that is neither a string nor a map and creates nothing", async () => {
     const { run, query } = await withActors(["physical"], ["physical"]);
 
     await expect(
-      run("scflow/connect_actors", { source: "Source", destination: "Target", name: 42 }),
+      run("scflow/create_flow", { source: "Source", destination: "Target", name: 42 }),
     ).rejects.toThrow(/name/);
     expect(await query("flow")).toHaveLength(0);
   });
 
-  it("returns an empty list when the actors share no domain", async () => {
-    const { run, query } = await withActors(["physical"], ["service"]);
-
-    const flows = await run<Record<string, unknown>[]>("scflow/connect_actors", {
-      source: "Source",
-      destination: "Target",
-    });
-
-    expect(flows).toEqual([]);
-    expect(await query("flow")).toHaveLength(0);
-  });
-
-  it("creates new flows at each call, without reusing the existing ones", async () => {
+  it("stores the description and the tags", async () => {
     const { run, query } = await withActors(["physical"], ["physical"]);
 
-    await run("scflow/connect_actors", { source: "Source", destination: "Target" });
-    await run("scflow/connect_actors", { source: "Source", destination: "Target" });
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", {
+      source: "Source",
+      destination: "Target",
+      description: "Weekly lane",
+      tags: ["express", "express", "road"],
+    });
+
+    const stored = (await query("flow", { id: flow.id }))[0];
+    expect(stored.description).toEqual({ en: "Weekly lane" });
+    expect(stored.tags).toEqual(["express", "road"]);
+  });
+
+  it("creates a new flow at each call, without reusing the existing ones", async () => {
+    const { run, query } = await withActors(["physical"], ["physical"]);
+
+    await run("scflow/create_flow", { source: "Source", destination: "Target" });
+    await run("scflow/create_flow", { source: "Source", destination: "Target" });
 
     expect(await query("flow")).toHaveLength(2);
   });
@@ -185,11 +154,11 @@ describe("scflow/connect_actors", () => {
   it("refuses an unknown or missing actor, naming the parameter", async () => {
     const { run } = await withActors(["physical"], ["physical"]);
 
-    await expect(run("scflow/connect_actors", { source: "Ghost", destination: "Target" })).rejects.toThrow(/source/);
-    await expect(run("scflow/connect_actors", { source: "Source", destination: "Ghost" })).rejects.toThrow(
+    await expect(run("scflow/create_flow", { source: "Ghost", destination: "Target" })).rejects.toThrow(/source/);
+    await expect(run("scflow/create_flow", { source: "Source", destination: "Ghost" })).rejects.toThrow(
       /destination/,
     );
-    await expect(run("scflow/connect_actors", { source: "Source" })).rejects.toThrow(/destination/);
+    await expect(run("scflow/create_flow", { source: "Source" })).rejects.toThrow(/destination/);
   });
 });
 
@@ -197,7 +166,7 @@ describe("scflow/update_flow", () => {
   /** Two connected actors; returns the only flow between them. */
   async function withFlow() {
     const ctx = await withActors(["physical"], ["physical"]);
-    const [flow] = await ctx.run<Record<string, any>[]>("scflow/connect_actors", {
+    const flow = await ctx.run<Record<string, any>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
     });
@@ -215,7 +184,6 @@ describe("scflow/update_flow", () => {
 
     expect(both).toEqual({
       id: flow.id,
-      domain: "physical",
       source: source.id,
       destination: target.id,
       bidirectional: true,
@@ -291,7 +259,7 @@ describe("scflow/update_flow", () => {
 describe("scflow/delete_flow", () => {
   it("deletes the flow and the items carried on it, and nothing else", async () => {
     const { run, query, create, source, target } = await withActors(["physical"], ["physical"]);
-    const [flow] = await run<Record<string, any>[]>("scflow/connect_actors", {
+    const flow = await run<Record<string, any>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
     });
@@ -310,17 +278,15 @@ describe("scflow/delete_flow", () => {
   });
 
   it("deletes only the given flow", async () => {
-    const { run, query } = await withActors(["physical", "information"], ["physical", "information"]);
-    const flows = await run<Record<string, any>[]>("scflow/connect_actors", {
-      source: "Source",
-      destination: "Target",
-    });
+    const { run, query } = await withActors(["physical"], ["physical"]);
+    const first = await run<Record<string, any>>("scflow/create_flow", { source: "Source", destination: "Target" });
+    const second = await run<Record<string, any>>("scflow/create_flow", { source: "Source", destination: "Target" });
 
-    await run("scflow/delete_flow", { flow: flows[0].id });
+    await run("scflow/delete_flow", { flow: first.id });
 
     const left = await query("flow");
     expect(left).toHaveLength(1);
-    expect(left[0].id).toBe(flows[1].id);
+    expect(left[0].id).toBe(second.id);
   });
 
   it("refuses an unknown or missing flow", async () => {

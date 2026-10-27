@@ -46,7 +46,7 @@ export type {
   DeleteConversionParams,
   UpdateConversionParams,
 } from "./conversions.js";
-export type { ConnectActorsParams, DeleteFlowParams, FlowSummary, UpdateFlowParams } from "./flows.js";
+export type { CreateFlowParams, DeleteFlowParams, FlowSummary, UpdateFlowParams } from "./flows.js";
 export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
 export type {
   AssignItemToFlowParams,
@@ -60,6 +60,7 @@ export type {
   ItemSummary,
   ItemTypeSummary,
   ReleaseHeldItemParams,
+  UpdateItemParams,
 } from "./items.js";
 export type {
   AddNoteParams,

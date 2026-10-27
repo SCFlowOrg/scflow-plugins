@@ -27,6 +27,7 @@ export interface UpdateActorParams {
     actor: string;
     name?: Text;
     description?: Text;
+    type?: string;
     scope?: string | null;
     parent_actor?: string | null;
     tags?: string[];

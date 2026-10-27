@@ -51,10 +51,11 @@ Updates an existing actor's properties.
   - `actor` *(string, required)*: ID or name of the actor to update.
   - `name` *(string | Record<string, string>, optional)*.
   - `description` *(string | Record<string, string>, optional)*: New Markdown description.
+  - `type` *(string, optional)*: ID or name of the new `actor_type`.
   - `scope` *(string | null, optional)*: ID or name of the new scope (or `null` to detach).
   - `parent_actor` *(string | null, optional)*: ID or name of the new parent container (or `null` to move to root).
   - `tags` *(string[], optional)*.
-- **Behavior**: Only the parameters that are given change the actor, and at least one must be given. The type of an actor never changes. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. An actor cannot become its own parent, directly or through its descendants.
+- **Behavior**: Only the parameters that are given change the actor, and at least one must be given. Changing the type checks nothing: the held items, the flows and the parent of the actor keep their records, and the network check reports the ones whose domain no longer fits the domains of the new type. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. An actor cannot become its own parent, directly or through its descendants.
 - **Returns**: The updated actor `{ id, display_name, type, scope?, parent_actor? }`.
 
 #### `scflow/delete_actor`
@@ -101,27 +102,28 @@ Creates a scope/lane boundary (e.g., SOURCE, MAKE, DELIVER, or geographic region
 
 ### 2.2. Flows & Connectivity
 
-#### `scflow/connect_actors`
-Establishes one or more flows between two actors, one-way from source to destination unless `bidirectional` is set.
-- **Behavior**: Computes the intersection of the two actor types' domains. Unless `domains` is explicitly constrained, creates one flow per common domain. When `domains` is given, every listed domain must be common to the two actors, otherwise the action fails and creates nothing; an empty list is an error. When the two actors share no domain and `domains` is omitted, no flow is created and the result is an empty list. Flows that already link the two actors are neither reused nor reported: each call creates new flows, with no item on flow.
+#### `scflow/create_flow`
+Creates one flow between two actors, one-way from source to destination unless `bidirectional` is set.
+- **Behavior**: A flow has no domain, so the action does not check the domains of the two actors; an interface that wants to refuse a connection between actors without a common domain asks `getCommonFlowDomains` first. Flows that already link the two actors are neither reused nor reported: each call creates a new flow, with no item on flow.
 - **Parameters**:
   - `source` *(string, required)*: ID or name of the source actor.
   - `destination` *(string, required)*: ID or name of the destination actor.
-  - `domains` *(flow_domain[], optional)*: Filter to specific flow domains.
-  - `bidirectional` *(boolean, optional)*: Whether the created flows carry items in both directions; `false` when omitted. It applies to every created flow.
-  - `name` *(string | Record<string, string>, optional)*: Display name of the created flows. It applies to every created flow, so flows of different domains between the same two actors share it.
-- **Returns**: List of created flows `[{ id, display_name?, domain, source, destination, bidirectional }]`; `display_name` is absent when a flow has no name.
+  - `bidirectional` *(boolean, optional)*: Whether the flow carries items in both directions; `false` when omitted.
+  - `name` *(string | Record<string, string>, optional)*: Display name of the flow.
+  - `description` *(string | Record<string, string>, optional)*: Markdown description.
+  - `tags` *(string[], optional)*: Tags of the flow; duplicates count once.
+- **Returns**: The created flow `{ id, display_name?, source, destination, bidirectional }`; `display_name` is absent when the flow has no name.
 
 #### `scflow/update_flow`
 Changes the name, the bidirectional flag, the description or the tags of a flow.
-- **Behavior**: Only the given properties change. A call that gives none of `name`, `bidirectional`, `description` and `tags` is an error. `name` and `description` follow the language rule of `scflow/update_actor`: each given language replaces the same language and the others are kept; `null` removes every language of the name. `tags` replaces the whole list. The domain, the source and the destination of a flow never change: to reconnect, delete the flow and call `scflow/connect_actors` again.
+- **Behavior**: Only the given properties change. A call that gives none of `name`, `bidirectional`, `description` and `tags` is an error. `name` and `description` follow the language rule of `scflow/update_actor`: each given language replaces the same language and the others are kept; `null` removes every language of the name. `tags` replaces the whole list. The source and the destination of a flow never change: to reconnect, delete the flow and call `scflow/create_flow` again.
 - **Parameters**:
   - `flow` *(string, required)*: Flow ID (id only).
   - `name` *(string | Record<string, string> | null, optional)*: New display name; `null` removes it.
   - `bidirectional` *(boolean, optional)*: Whether the flow carries items in both directions.
   - `description` *(string | Record<string, string>, optional)*: New Markdown description.
   - `tags` *(string[], optional)*: New tags; they replace the current ones.
-- **Returns**: The updated flow `{ id, display_name?, domain, source, destination, bidirectional }`; `display_name` is absent when the flow has no name.
+- **Returns**: The updated flow `{ id, display_name?, source, destination, bidirectional }`; `display_name` is absent when the flow has no name.
 
 #### `scflow/delete_flow`
 Removes a flow and any transit items assigned to it.
@@ -149,6 +151,16 @@ Creates an item family/reference in the model.
   - `tags` *(string[], optional)*.
 - **Returns**: The created item `{ id, display_name, type }`.
 
+#### `scflow/update_item`
+Changes the name, the description or the type of an item.
+- **Parameters**:
+  - `item` *(string, required)*: ID or name of the item to update.
+  - `name` *(string | Record<string, string>, optional)*.
+  - `description` *(string | Record<string, string>, optional)*: New Markdown description.
+  - `type` *(string, optional)*: ID or name of the new `item_type`.
+- **Behavior**: Only the given properties change, and at least one must be given. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. Changing the type checks nothing: the held and carried records of the item are kept, and the network check reports the ones whose domain no longer fits the domain of the new type.
+- **Returns**: The updated item `{ id, display_name, type }`.
+
 #### `scflow/hold_item`
 Associates an item with an actor (`item_at_actor`: inventory, presence, or buffer).
 - **Behavior**: The domain of the item (the domain of its type) must be among the domains of the actor, otherwise the action fails. An actor holds a given item at most once: when the actor already holds it, the existing record is returned and nothing is created.
@@ -166,10 +178,10 @@ Removes an item from an actor (verifies that no active transformation uses it).
 
 #### `scflow/assign_item_to_flow`
 Assigns an item to transit on a flow (`item_on_flow`).
-- **Behavior**: The domain of the item must be the domain of the flow, otherwise the action fails. A flow carries a given item at most once: when it already carries it, the existing record is returned and nothing is created. The rules that compare several instances (the source and the destination of the flow hold the item, the flow carries at least one item) are not checked here: the network may violate them while it is being built, and the network check reports them.
+- **Behavior**: The domain of the item must be among the domains of the actor type of the source and among the domains of the actor type of the destination of the flow, otherwise the action fails and the error names the end that lacks the domain; this is the rule `carried_item_domain` of the network check. A flow carries a given item at most once: when it already carries it, the existing record is returned and nothing is created. The rules that compare several instances (the source and the destination of the flow hold the item, the flow carries at least one item) are not checked here: the network may violate them while it is being built, and the network check reports them.
 - **Parameters**:
   - `flow` *(string, required)*: Flow ID (id only).
-  - `item` *(string, required)*: ID or name of the item (its domain must match the flow's domain).
+  - `item` *(string, required)*: ID or name of the item (its domain must be among the domains of the source and of the destination of the flow).
 - **Returns**: The created or existing `item_on_flow` record `{ id, flow, item }`.
 
 #### `scflow/delete_item`
@@ -346,7 +358,7 @@ Reports what deleting entities with `cascade: true` would remove, so that a UI c
   - `targets` *(`{ schema, ref }[]`, required, at least one)*: The entities to delete. `schema` is one of `actor`, `actor_type`, `scope`, `item`, `item_type`, `flow`, `transformation`, `transformation_type`, `conversion`, `item_at_actor`. `ref` is the ID or the name of the entity, and the ID only for a `flow`, an `item_at_actor` and a conversion that has no name.
 - **Behavior**: It writes nothing and runs outside any undo transaction. It applies the cascade rules of the delete actions (see [Deletion and cascade](#deletion-and-cascade)): a `actor_type` or a `scope` target reaches its actors, an `item_type` its items, a `transformation_type` its transformations; an `actor` or an `item` target reaches the conversions that the actor owns or that reference the item. An entity reached from several targets is listed and counted once, and an entity that is itself a target is listed in `targets`, not in `cascaded`. A target given twice counts once. An unknown reference is an error.
 - **Returns**: `{ targets, cascaded, counts, hasSideEffects }`:
-  - `targets`: `[{ schema, id, label }]`, the resolved targets. The label of a flow is `source → destination (domain)`, and the label of a conversion without a name is `from item → to item`.
+  - `targets`: `[{ schema, id, label }]`, the resolved targets. The label of a flow is `source → destination`, and the label of a conversion without a name is `from item → to item`.
   - `cascaded`: what is deleted besides the targets: `actors` `[{ id, label, isChild? }]` (`isChild` is set when the parent actor is deleted too), `flows` `[{ id, label }]`, `items` `[{ id, label }]`, `heldItems` `[{ id, actorName, itemName }]`, `carriedItems` `[{ id, flowId, itemName }]`, `transformations` `[{ id, label }]`, `transformationLines` (number), `conversions` `[{ id, label }]` and `notes` (number, the notes of the targets and of every cascaded entity).
   - `counts`: `{ actors, flows, items, heldItems, carriedItems, transformations, transformationLines, conversions, notes, total }`, the sizes of the lists above and their sum.
   - `hasSideEffects`: `true` when `counts.total` is above zero.

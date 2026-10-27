@@ -14,9 +14,9 @@ async function withNetwork() {
   const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
   const bolt = await create("item", { display_name: { en: "Bolt" }, type: itemType });
   const nut = await create("item", { display_name: { en: "Nut" }, type: itemType });
-  const flowIn = await create("flow", { domain: "physical", source: outside.id, destination: bay.id });
-  const flowOut = await create("flow", { domain: "physical", source: dock.id, destination: outside.id });
-  await create("flow", { domain: "physical", source: hub.id, destination: outside.id });
+  const flowIn = await create("flow", { source: outside.id, destination: bay.id });
+  const flowOut = await create("flow", { source: dock.id, destination: outside.id });
+  await create("flow", { source: hub.id, destination: outside.id });
   const carried = await create("item_on_flow", { flow: flowIn, item: bolt });
   const heldDock = await create("item_at_actor", { actor: dock.id, item: bolt });
   const heldBay = await create("item_at_actor", { actor: bay.id, item: bolt });
@@ -143,7 +143,7 @@ describe("scflow/inspect_delete_impact", () => {
     const emptyScope = await run<any>("scflow/inspect_delete_impact", { targets: [{ schema: "scope", ref: "Make" }] });
 
     expect(flow.counts).toMatchObject({ carriedItems: 1, notes: 1, total: 2 });
-    expect(flow.targets[0].label).toBe("Outside → Bay (physical)");
+    expect(flow.targets[0].label).toBe("Outside → Bay");
     expect(type.counts).toMatchObject({ transformations: 2, transformationLines: 1, notes: 1, total: 4 });
     expect(emptyScope.targets[0].id).toBe(scope);
     expect(emptyScope.hasSideEffects).toBe(false);

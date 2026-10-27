@@ -130,16 +130,22 @@ describe("SCFLOW schemas", () => {
     return { source: actors.after[0].id, destination: actors.after[1].id };
   }
 
-  it("creates a flow with its own domain and no type", async () => {
+  it("creates a flow with neither a domain nor a type", async () => {
     const { mcl, locator } = await setup();
     const { source, destination } = await createActors(mcl, locator);
     const { after } = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { domain: "financial", source, destination },
+      input: { source, destination },
     });
-    expect(after[0]).toMatchObject({ domain: "financial" });
+    expect(after[0]).toMatchObject({ source, destination });
+    expect(after[0]).not.toHaveProperty("domain");
     expect(after[0]).not.toHaveProperty("type");
+  });
+
+  it("declares no domain property on a flow", () => {
+    const flow = SCHEMAS.schemas.find((s) => s.name === "flow") as { properties: { name: string }[] };
+    expect(flow.properties.map((p) => p.name)).not.toContain("domain");
   });
 
   it("gives a flow a description and a display_name", () => {
@@ -149,46 +155,60 @@ describe("SCFLOW schemas", () => {
     expect(names).toContain("display_name");
   });
 
-  it("refuses a flow domain outside the four flow domains", async () => {
+  it("refuses a flow without source or destination", async () => {
     const { mcl, locator } = await setup();
     const { source, destination } = await createActors(mcl, locator);
     await expect(
-      mcl.runCommand(locator, {
-        kind: "create",
-        schema: "flow",
-        input: { domain: "magic", source, destination },
-      }),
+      mcl.runCommand(locator, { kind: "create", schema: "flow", input: { destination } }),
     ).rejects.toThrow();
-  });
-
-  it("refuses a flow without domain", async () => {
-    const { mcl, locator } = await setup();
-    const { source, destination } = await createActors(mcl, locator);
     await expect(
-      mcl.runCommand(locator, {
-        kind: "create",
-        schema: "flow",
-        input: { source, destination },
-      }),
+      mcl.runCommand(locator, { kind: "create", schema: "flow", input: { source } }),
     ).rejects.toThrow();
   });
 
-  it("refuses to change the domain of a flow", async () => {
+  it("changes the type of an actor and of an item", async () => {
     const { mcl, locator } = await setup();
-    const { source, destination } = await createActors(mcl, locator);
-    const created = await mcl.runCommand(locator, {
+    const types = await mcl.runCommand(locator, {
       kind: "create",
-      schema: "flow",
-      input: { domain: "financial", source, destination },
+      schema: "actor_type",
+      input: [
+        { display_name: { en: "Site" }, domains: ["physical"] },
+        { display_name: { en: "Depot" }, domains: ["physical"] },
+      ],
     });
-    await expect(
-      mcl.runCommand(locator, {
-        kind: "update",
-        schema: "flow",
-        filters: { id: created.after[0].id },
-        input: { domain: "physical" },
-      }),
-    ).rejects.toThrow();
+    const actor = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "A" }, type: types.after[0].id },
+    });
+    const updatedActor = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "actor",
+      filters: { id: actor.after[0].id },
+      input: { type: types.after[1].id },
+    });
+    expect(updatedActor.after[0]).toMatchObject({ type: types.after[1].id });
+
+    const itemTypes = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_type",
+      input: [
+        { display_name: { en: "Part" }, domain: "physical" },
+        { display_name: { en: "Tool" }, domain: "physical" },
+      ],
+    });
+    const item = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item",
+      input: { display_name: { en: "Bolt" }, type: itemTypes.after[0].id },
+    });
+    const updatedItem = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "item",
+      filters: { id: item.after[0].id },
+      input: { type: itemTypes.after[1].id },
+    });
+    expect(updatedItem.after[0]).toMatchObject({ type: itemTypes.after[1].id });
   });
 
   it("adds a translation without touching the other languages", async () => {
@@ -412,7 +432,7 @@ describe("SCFLOW schemas", () => {
     const flow = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { domain: "physical", source: bare.after[0].id, destination: tagged.after[0].id, tags: ["express"] },
+      input: { source: bare.after[0].id, destination: tagged.after[0].id, tags: ["express"] },
     });
     expect(flow.after[0].tags).toEqual(["express"]);
 
@@ -485,14 +505,14 @@ describe("SCFLOW schemas", () => {
     const plain = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { domain: "physical", source: a, destination: b },
+      input: { source: a, destination: b },
     });
     expect(plain.after[0].display_name ?? {}).toEqual({});
 
     const named = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { domain: "physical", source: a, destination: b, display_name: { en: "Lane", fr: "Voie" } },
+      input: { source: a, destination: b, display_name: { en: "Lane", fr: "Voie" } },
     });
     expect(named.after[0].display_name).toEqual({ en: "Lane", fr: "Voie" });
   });
@@ -517,14 +537,14 @@ describe("SCFLOW schemas", () => {
     const plain = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { domain: "physical", source: a, destination: b },
+      input: { source: a, destination: b },
     });
     expect(plain.after[0].bidirectional).toBe(false);
 
     const both = await mcl.runCommand(locator, {
       kind: "create",
       schema: "flow",
-      input: { domain: "physical", source: a, destination: b, bidirectional: true },
+      input: { source: a, destination: b, bidirectional: true },
     });
     expect(both.after[0].bidirectional).toBe(true);
 

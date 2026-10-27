@@ -216,7 +216,7 @@ function labelTarget(snapshot: Snapshot, schema: DeleteTargetSchema, instance: I
 }
 
 function labelFlow(snapshot: Snapshot, flow: Instance): string {
-  return `${labelIn(snapshot.actors, flow.source)} → ${labelIn(snapshot.actors, flow.destination)} (${flow.domain as string})`;
+  return `${labelIn(snapshot.actors, flow.source)} → ${labelIn(snapshot.actors, flow.destination)}`;
 }
 
 /** The label of a conversion: its name, or its two items when it has none. */

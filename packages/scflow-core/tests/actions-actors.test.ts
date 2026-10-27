@@ -196,6 +196,18 @@ describe("scflow/update_actor", () => {
     expect((await query("actor", { id: dock.id }))[0].display_name).toEqual({ en: "Loading dock", fr: "Quai" });
   });
 
+  it("changes the type of an actor given by name, and refuses an unknown type", async () => {
+    const { run, create, query, dock } = await withActors();
+    const warehouse = await create("actor_type", { display_name: { en: "Warehouse" }, domains: ["physical"] });
+
+    const updated = await run("scflow/update_actor", { actor: "Dock", type: "Warehouse" });
+
+    expect(updated.type).toBe(warehouse);
+    expect((await query("actor", { id: dock.id }))[0].type).toBe(warehouse);
+    await expect(run("scflow/update_actor", { actor: "Dock", type: "Ghost" })).rejects.toThrow(/type/);
+    expect((await query("actor", { id: dock.id }))[0].type).toBe(warehouse);
+  });
+
   it("changes the description and the tags", async () => {
     const { run, query, dock } = await withActors();
 
@@ -273,7 +285,7 @@ describe("scflow/delete_actor", () => {
     const b = await run("scflow/create_actor", { name: "B", type: "Site" });
     const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
     const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
-    const flow = await create("flow", { domain: "physical", source: a.id, destination: b.id });
+    const flow = await create("flow", { source: a.id, destination: b.id });
     const held = await create("item_at_actor", { actor: a.id, item });
     const transformationType = await create("transformation_type", { display_name: { en: "Assembly" } });
     const transformation = await create("transformation", {
@@ -368,9 +380,9 @@ describe("scflow/delete_actor", () => {
       const outside = await run("scflow/create_actor", { name: "Outside", type: "Site" });
       const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
       const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
-      const flowIn = await create("flow", { domain: "physical", source: outside.id, destination: bay.id });
-      const flowOut = await create("flow", { domain: "physical", source: dock.id, destination: outside.id });
-      const flowOther = await create("flow", { domain: "physical", source: outside.id, destination: outside.id });
+      const flowIn = await create("flow", { source: outside.id, destination: bay.id });
+      const flowOut = await create("flow", { source: dock.id, destination: outside.id });
+      const flowOther = await create("flow", { source: outside.id, destination: outside.id });
       await create("item_on_flow", { flow: flowIn, item });
       const heldDock = await create("item_at_actor", { actor: dock.id, item });
       const heldOutside = await create("item_at_actor", { actor: outside.id, item });
@@ -442,7 +454,7 @@ describe("scflow/delete_actor_type", () => {
     const campus = await run("scflow/create_actor", { name: "Campus", type: "Site" });
     const dock = await run("scflow/create_actor", { name: "Dock", type: "Site", parent_actor: "Campus" });
     const truck = await run("scflow/create_actor", { name: "Truck", type: "Carrier" });
-    await create("flow", { domain: "physical", source: campus.id, destination: dock.id });
+    await create("flow", { source: campus.id, destination: dock.id });
     const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
     const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
     await create("item_at_actor", { actor: dock.id, item });
@@ -503,7 +515,7 @@ describe("scflow/delete_scope", () => {
     const line = await run("scflow/create_actor", { name: "Line", type: "Site", scope: "Make", parent_actor: "Plant" });
     const cell = await run("scflow/create_actor", { name: "Cell", type: "Site", scope: "Deliver", parent_actor: "Line" });
     const hub = await run("scflow/create_actor", { name: "Hub", type: "Site", scope: "Deliver" });
-    await create("flow", { domain: "physical", source: hub.id, destination: plant.id });
+    await create("flow", { source: hub.id, destination: plant.id });
     await create("note", { annotated: line.id, content: { en: "Line note" } });
     return { ...ctx, make, deliver, site, plant, line, cell, hub };
   }

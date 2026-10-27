@@ -123,7 +123,6 @@ export const SCHEMA_LIST = [
                 "name": "type",
                 "type": "actor_type",
                 "mandatory": true,
-                "constant": true,
                 "inverse_name": "actors",
                 "inverse_is_array": true
             },
@@ -154,12 +153,6 @@ export const SCHEMA_LIST = [
             {
                 "name": "description",
                 "type": "localized_markdown"
-            },
-            {
-                "name": "domain",
-                "type": "flow_domain",
-                "mandatory": true,
-                "constant": true
             },
             {
                 "name": "source",
@@ -200,7 +193,6 @@ export const SCHEMA_LIST = [
                 "name": "type",
                 "type": "item_type",
                 "mandatory": true,
-                "constant": true,
                 "inverse_name": "items",
                 "inverse_is_array": true
             }

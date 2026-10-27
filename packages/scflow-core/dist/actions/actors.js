@@ -111,14 +111,16 @@ export const createActorAction = {
 export const updateActorAction = {
     id: "scflow/update_actor",
     title: "Update an actor",
-    description: "Changes the name, description, scope, parent or tags of an actor and returns it. Only the given properties change; " +
-        "scope and parent_actor accept null to clear the relation. The type of an actor never changes.",
+    description: "Changes the name, description, type, scope, parent or tags of an actor and returns it. Only the given properties change; " +
+        "scope and parent_actor accept null to clear the relation. Changing the type does not check the held items, " +
+        "the flows and the parent of the actor: the network check reports the ones whose domain no longer fits.",
     parameters: {
         type: "object",
         properties: {
             actor: refParam("Id or name of the actor to update."),
             name: localizedTextParam("New display name; each given language replaces the same language, the others are kept."),
             description: localizedTextParam("New Markdown description; same language rule as name."),
+            type: refParam("Id or name of the new actor type."),
             scope: nullableRefParam("Id or name of the new scope, or null to detach the actor from its scope."),
             parent_actor: nullableRefParam("Id or name of the new parent actor, or null to move the actor to the root."),
             tags: tagsParam("New tags; they replace the current ones."),
@@ -134,6 +136,9 @@ export const updateActorAction = {
         }
         if (params.description !== undefined) {
             patch.description = { set: toLocalized(params.description, "description") };
+        }
+        if (params.type !== undefined) {
+            patch.type = (await resolveRef(access, locator, "actor_type", params.type, "type")).id;
         }
         if (params.scope !== undefined) {
             patch.scope =
@@ -154,7 +159,7 @@ export const updateActorAction = {
             patch.tags = tags;
         }
         if (Object.keys(patch).length === 0) {
-            throw new Error('scflow/update_actor: give at least one property to change besides "actor" (name, description, scope, parent_actor, tags)');
+            throw new Error('scflow/update_actor: give at least one property to change besides "actor" (name, description, type, scope, parent_actor, tags)');
         }
         const { after } = await access.runCommand(locator, {
             kind: "update",

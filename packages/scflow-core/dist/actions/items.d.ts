@@ -14,6 +14,13 @@ export interface CreateItemParams {
     type: string;
     tags?: string[];
 }
+/** Parameters of `scflow/update_item`. */
+export interface UpdateItemParams {
+    item: string;
+    name?: Text;
+    description?: Text;
+    type?: string;
+}
 /** Parameters of `scflow/hold_item`. */
 export interface HoldItemParams {
     actor: string;
@@ -66,6 +73,8 @@ export interface CarriedItemSummary {
 export declare const createItemTypeAction: ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>;
 /** Creates an item; see `scflow/create_item` in `docs/actions.md`. */
 export declare const createItemAction: ModelActionDefinition<CreateItemParams, ItemSummary>;
+/** Updates an item; see `scflow/update_item` in `docs/actions.md`. */
+export declare const updateItemAction: ModelActionDefinition<UpdateItemParams, ItemSummary>;
 /** Makes an actor hold an item; see `scflow/hold_item` in `docs/actions.md`. */
 export declare const holdItemAction: ModelActionDefinition<HoldItemParams, HeldItemSummary>;
 /** Removes an item from an actor; see `scflow/release_held_item` in `docs/actions.md`. */
@@ -83,7 +92,7 @@ export declare const deleteItemTypeAction: ModelActionDefinition<DeleteItemTypeP
     id: string;
 }>;
 /** The actions of the lot items and inventory, in catalog order. */
-export declare const ITEM_ACTIONS: readonly [ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>, ModelActionDefinition<CreateItemParams, ItemSummary>, ModelActionDefinition<HoldItemParams, HeldItemSummary>, ModelActionDefinition<ReleaseHeldItemParams, {
+export declare const ITEM_ACTIONS: readonly [ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>, ModelActionDefinition<CreateItemParams, ItemSummary>, ModelActionDefinition<UpdateItemParams, ItemSummary>, ModelActionDefinition<HoldItemParams, HeldItemSummary>, ModelActionDefinition<ReleaseHeldItemParams, {
     id: string;
 }>, ModelActionDefinition<AssignItemToFlowParams, CarriedItemSummary>, ModelActionDefinition<DeleteItemParams, {
     id: string;
