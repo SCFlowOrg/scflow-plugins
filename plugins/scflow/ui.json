@@ -1355,6 +1355,14 @@
               "single": true,
               "sources": [
                 {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1367,7 +1375,31 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_on_flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
                   "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
                   "key": "tags"
                 }
               ]
@@ -1511,6 +1543,14 @@
               "single": true,
               "sources": [
                 {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1523,7 +1563,31 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_on_flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
                   "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
                   "key": "tags"
                 }
               ]
@@ -1636,6 +1700,14 @@
             "config": {
               "sources": [
                 {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1648,7 +1720,31 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_on_flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
                   "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
                   "key": "tags"
                 }
               ]
@@ -2582,6 +2678,14 @@
           "config": {
             "sources": [
               {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -2594,7 +2698,31 @@
                 "key": "tags"
               },
               {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "item_on_flow",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
                 "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
                 "key": "tags"
               }
             ]
@@ -2924,6 +3052,14 @@
             "single": true,
             "sources": [
               {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -2936,7 +3072,31 @@
                 "key": "tags"
               },
               {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "item_on_flow",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
                 "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
                 "key": "tags"
               }
             ]
@@ -3078,6 +3238,14 @@
             "single": true,
             "sources": [
               {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -3090,7 +3258,31 @@
                 "key": "tags"
               },
               {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "item_on_flow",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
                 "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
                 "key": "tags"
               }
             ]
