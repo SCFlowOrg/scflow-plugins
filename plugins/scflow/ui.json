@@ -226,7 +226,15 @@
       "conversion.actor": "Actor",
       "conversion.properties": "Conversion",
       "conversion.propertiesMany": "Conversions",
-      "conversion.tags": "Tags"
+      "conversion.tags": "Tags",
+      "annotable.tags": "Tags",
+      "actor_type.tags": "Tags",
+      "item_type.tags": "Tags",
+      "transformation_type.tags": "Tags",
+      "scope.tags": "Tags",
+      "item_at_actor.tags": "Tags",
+      "item_on_flow.tags": "Tags",
+      "transformation.tags": "Tags"
     },
     "fr": {
       "name": "SCFLOW",
@@ -453,7 +461,15 @@
       "conversion.actor": "Acteur",
       "conversion.properties": "Conversion",
       "conversion.propertiesMany": "Conversions",
-      "conversion.tags": "Tags"
+      "conversion.tags": "Tags",
+      "annotable.tags": "Tags",
+      "actor_type.tags": "Tags",
+      "item_type.tags": "Tags",
+      "transformation_type.tags": "Tags",
+      "scope.tags": "Tags",
+      "item_at_actor.tags": "Tags",
+      "item_on_flow.tags": "Tags",
+      "transformation.tags": "Tags"
     }
   },
   "views": [
@@ -622,6 +638,13 @@
             "title": "actor_type.default_scope",
             "editable": true,
             "order": 40
+          },
+          {
+            "key": "tags",
+            "type": "text",
+            "title": "actor_type.tags",
+            "editable": true,
+            "order": 10
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -780,6 +803,13 @@
             "title": "item_type.label_position",
             "editable": true,
             "order": 80
+          },
+          {
+            "key": "tags",
+            "type": "text",
+            "title": "item_type.tags",
+            "editable": true,
+            "order": 10
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -846,27 +876,7 @@
           },
           {
             "key": "tags",
-            "type": "core-plugin:tag_set",
-            "config": {
-              "sources": [
-                {
-                  "schema": "actor",
-                  "key": "tags"
-                },
-                {
-                  "schema": "flow",
-                  "key": "tags"
-                },
-                {
-                  "schema": "item",
-                  "key": "tags"
-                },
-                {
-                  "schema": "conversion",
-                  "key": "tags"
-                }
-              ]
-            },
+            "type": "text",
             "title": "actor.tags",
             "editable": true,
             "order": 50
@@ -966,27 +976,7 @@
           },
           {
             "key": "tags",
-            "type": "core-plugin:tag_set",
-            "config": {
-              "sources": [
-                {
-                  "schema": "actor",
-                  "key": "tags"
-                },
-                {
-                  "schema": "flow",
-                  "key": "tags"
-                },
-                {
-                  "schema": "item",
-                  "key": "tags"
-                },
-                {
-                  "schema": "conversion",
-                  "key": "tags"
-                }
-              ]
-            },
+            "type": "text",
             "title": "flow.tags",
             "editable": true,
             "order": 50
@@ -997,6 +987,13 @@
             "title": "flow.bidirectional",
             "editable": true,
             "order": 50
+          },
+          {
+            "key": "display_name",
+            "type": "core-plugin:localized_string",
+            "title": "flow.display_name",
+            "editable": true,
+            "order": 20
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -1047,27 +1044,7 @@
           },
           {
             "key": "tags",
-            "type": "core-plugin:tag_set",
-            "config": {
-              "sources": [
-                {
-                  "schema": "actor",
-                  "key": "tags"
-                },
-                {
-                  "schema": "flow",
-                  "key": "tags"
-                },
-                {
-                  "schema": "item",
-                  "key": "tags"
-                },
-                {
-                  "schema": "conversion",
-                  "key": "tags"
-                }
-              ]
-            },
+            "type": "text",
             "title": "item.tags",
             "editable": true,
             "order": 40
@@ -1190,6 +1167,13 @@
             "title": "scope.group",
             "editable": true,
             "order": 40
+          },
+          {
+            "key": "tags",
+            "type": "text",
+            "title": "scope.tags",
+            "editable": true,
+            "order": 10
           }
         ],
         "transfer": {
@@ -1326,6 +1310,13 @@
             "title": "transformation_type.label_position",
             "editable": true,
             "order": 70
+          },
+          {
+            "key": "tags",
+            "type": "text",
+            "title": "transformation_type.tags",
+            "editable": true,
+            "order": 10
           }
         ],
         "transfer": {
@@ -1676,6 +1667,36 @@
       },
       "document": "scflow-model",
       "generated": false
+    },
+    {
+      "id": "annotable",
+      "title": "annotable.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "annotable.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "text",
+            "title": "annotable.tags",
+            "editable": true,
+            "order": 10
+          }
+        ]
+      },
+      "document": "scflow-model"
     }
   ],
   "commands": [
@@ -2053,6 +2074,12 @@
             "targetSchema": "scope",
             "optional": true
           }
+        },
+        {
+          "key": "tags",
+          "type": "text",
+          "label": "actor_type.tags",
+          "order": 10
         }
       ]
     },
@@ -2193,6 +2220,12 @@
               }
             ]
           }
+        },
+        {
+          "key": "tags",
+          "type": "text",
+          "label": "item_type.tags",
+          "order": 10
         }
       ]
     },
@@ -2241,29 +2274,9 @@
         },
         {
           "key": "tags",
-          "type": "core-plugin:tag_set",
+          "type": "text",
           "label": "actor.tags",
-          "order": 50,
-          "config": {
-            "sources": [
-              {
-                "schema": "actor",
-                "key": "tags"
-              },
-              {
-                "schema": "flow",
-                "key": "tags"
-              },
-              {
-                "schema": "item",
-                "key": "tags"
-              },
-              {
-                "schema": "conversion",
-                "key": "tags"
-              }
-            ]
-          }
+          "order": 50
         },
         {
           "key": "parent_actor",
@@ -2293,6 +2306,13 @@
             "deleteEvent": "core-plugin/children.item_at_actor.actor.delete",
             "columns": [
               {
+                "key": "tags",
+                "type": "text",
+                "title": "item_at_actor.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
                 "key": "item",
                 "type": "core-plugin:relation",
                 "config": {
@@ -2300,7 +2320,7 @@
                 },
                 "title": "item_at_actor.item",
                 "editable": true,
-                "order": 10
+                "order": 20
               }
             ]
           }
@@ -2323,18 +2343,25 @@
             "deleteEvent": "core-plugin/children.transformation.actor.delete",
             "columns": [
               {
+                "key": "tags",
+                "type": "text",
+                "title": "transformation.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
                 "key": "display_name",
                 "type": "core-plugin:localized_string",
                 "title": "transformation.display_name",
                 "editable": true,
-                "order": 10
+                "order": 20
               },
               {
                 "key": "description",
                 "type": "core-plugin:localized_markdown",
                 "title": "transformation.description",
                 "editable": true,
-                "order": 20
+                "order": 30
               },
               {
                 "key": "type",
@@ -2344,7 +2371,7 @@
                 },
                 "title": "transformation.type",
                 "editable": true,
-                "order": 30
+                "order": 40
               }
             ]
           }
@@ -2367,18 +2394,25 @@
             "deleteEvent": "core-plugin/children.conversion.actor.delete",
             "columns": [
               {
+                "key": "tags",
+                "type": "text",
+                "title": "conversion.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
                 "key": "display_name",
                 "type": "core-plugin:localized_string",
                 "title": "conversion.display_name",
                 "editable": true,
-                "order": 10
+                "order": 20
               },
               {
                 "key": "description",
                 "type": "core-plugin:localized_markdown",
                 "title": "conversion.description",
                 "editable": true,
-                "order": 20
+                "order": 30
               },
               {
                 "key": "from_item",
@@ -2388,7 +2422,7 @@
                 },
                 "title": "conversion.from_item",
                 "editable": true,
-                "order": 30
+                "order": 40
               },
               {
                 "key": "to_item",
@@ -2397,33 +2431,6 @@
                   "targetSchema": "item"
                 },
                 "title": "conversion.to_item",
-                "editable": true,
-                "order": 40
-              },
-              {
-                "key": "tags",
-                "type": "core-plugin:tag_set",
-                "config": {
-                  "sources": [
-                    {
-                      "schema": "actor",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "flow",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "item",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "conversion",
-                      "key": "tags"
-                    }
-                  ]
-                },
-                "title": "conversion.tags",
                 "editable": true,
                 "order": 50
               }
@@ -2502,29 +2509,15 @@
         },
         {
           "key": "tags",
-          "type": "core-plugin:tag_set",
+          "type": "text",
           "label": "flow.tags",
-          "order": 50,
-          "config": {
-            "sources": [
-              {
-                "schema": "actor",
-                "key": "tags"
-              },
-              {
-                "schema": "flow",
-                "key": "tags"
-              },
-              {
-                "schema": "item",
-                "key": "tags"
-              },
-              {
-                "schema": "conversion",
-                "key": "tags"
-              }
-            ]
-          }
+          "order": 50
+        },
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "flow.display_name",
+          "order": 20
         },
         {
           "key": "carried_items",
@@ -2544,6 +2537,13 @@
             "deleteEvent": "core-plugin/children.item_on_flow.flow.delete",
             "columns": [
               {
+                "key": "tags",
+                "type": "text",
+                "title": "item_on_flow.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
                 "key": "item",
                 "type": "core-plugin:relation",
                 "config": {
@@ -2551,7 +2551,7 @@
                 },
                 "title": "item_on_flow.item",
                 "editable": true,
-                "order": 10
+                "order": 20
               }
             ]
           }
@@ -2672,29 +2672,9 @@
         },
         {
           "key": "tags",
-          "type": "core-plugin:tag_set",
+          "type": "text",
           "label": "item.tags",
-          "order": 40,
-          "config": {
-            "sources": [
-              {
-                "schema": "actor",
-                "key": "tags"
-              },
-              {
-                "schema": "flow",
-                "key": "tags"
-              },
-              {
-                "schema": "item",
-                "key": "tags"
-              },
-              {
-                "schema": "conversion",
-                "key": "tags"
-              }
-            ]
-          }
+          "order": 40
         }
       ]
     },
@@ -2756,6 +2736,12 @@
           "type": "text",
           "label": "scope.group",
           "order": 40
+        },
+        {
+          "key": "tags",
+          "type": "text",
+          "label": "scope.tags",
+          "order": 10
         }
       ]
     },
@@ -2940,6 +2926,12 @@
               }
             ]
           }
+        },
+        {
+          "key": "tags",
+          "type": "text",
+          "label": "transformation_type.tags",
+          "order": 10
         }
       ]
     },
@@ -3191,6 +3183,12 @@
       },
       "event": "core-plugin/property.set",
       "fields": [
+        {
+          "key": "tags",
+          "type": "text",
+          "label": "annotable.tags",
+          "order": 10
+        },
         {
           "key": "notes",
           "type": "table",
