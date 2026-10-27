@@ -147,7 +147,13 @@ const plugin: PluginDefinition = {
       getModelActions: () => runtime.getModelActions(),
       runModelAction: (docId, actionId, params) => runtime.runModelAction(docId, actionId, params),
       async registerSchemas(pluginId, schemas) {
-        await runtime.registerSchemas(pluginId, schemas);
+        // The shared built-in model outlives a business plugin: when the plugin is
+        // disabled then enabled again, its schemas are already there and creating
+        // them twice fails ("scalar type ... already exists"). Register once.
+        if (!registeredSchemaPlugins.has(pluginId)) {
+          await runtime.registerSchemas(pluginId, schemas);
+          registeredSchemaPlugins.add(pluginId);
+        }
         properties.trackSchemas(pluginId, schemas as unknown as SchemaInput);
         const input = schemas as unknown as SchemaInput;
         children.track(((Array.isArray(input) ? input : input.schemas) ?? []) as Record<string, unknown>[]);
