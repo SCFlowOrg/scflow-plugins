@@ -1,13 +1,43 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, addCreatedToGraph, ensureGraph, placeActors, refId, snapshotModel } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, addCreatedToGraph, ensureGraph, placeActors, projectNodes, refId, snapshotModel } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
   schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
 };
 const run = async (mcl: any, locator: string, cmd: unknown) => (await mcl.runCommand(locator, cmd as never)).after as any[];
+
+async function heldItemFixture() {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const graph = await ensureGraph(mcl, locator);
+  const [type] = await run(mcl, locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const [actor] = await run(mcl, locator, { kind: "create", schema: "actor", input: { display_name: { en: "Plant A" }, type: type.id } });
+  const [itemType] = await run(mcl, locator, { kind: "create", schema: "item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
+  const [item] = await run(mcl, locator, { kind: "create", schema: "item", input: { display_name: { en: "Part A" }, type: itemType.id } });
+  return { mcl, locator, graph, actor, item };
+}
+
+test("script-created held items appear inside their displayed actor once", async () => {
+  const { mcl, locator, graph, actor, item } = await heldItemFixture();
+  const [actorNode] = await placeActors(mcl, locator, graph, [String(actor.id)], { x: 200, y: 100 });
+  const before = await snapshotModel(mcl, locator);
+  const [held] = await run(mcl, locator, { kind: "create", schema: "item_at_actor", input: { actor: actor.id, item: item.id } });
+  const added = await addCreatedToGraph(mcl, locator, graph, before);
+  expect(added.nodes).toHaveLength(1);
+  const views = await projectNodes(mcl, locator, graph, "en");
+  expect(views.find((n) => n.itemAtActorId === String(held.id))).toMatchObject({ parentId: actorNode, ownerActorId: String(actor.id), itemId: String(item.id) });
+  expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [], edges: [] });
+});
+
+test("held items do not add absent actors or floating graph nodes", async () => {
+  const { mcl, locator, graph, actor, item } = await heldItemFixture();
+  const before = await snapshotModel(mcl, locator);
+  await run(mcl, locator, { kind: "create", schema: "item_at_actor", input: { actor: actor.id, item: item.id } });
+  expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [], edges: [] });
+  expect(await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph } })).toHaveLength(0);
+});
 
 test("AI script scopes appear below existing scopes without overlap or duplicates", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);

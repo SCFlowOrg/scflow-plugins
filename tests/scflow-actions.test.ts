@@ -1,13 +1,36 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "@scfloworg/core-plugin-core/testing";
 import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, ensureGraph, refId } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, ensureGraph, projectNodes, refId } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
   schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
 };
+
+test("hold_item action automatically displays the item inside its actor", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const actions = withGraphFollowUp(ACTIONS);
+  const execute = async (id: string, params: Record<string, unknown>) => {
+    const action = actions.find((a) => a.id === id);
+    if (!action) throw new Error(`Missing action ${id}`);
+    return action.execute(mcl, locator, params);
+  };
+  await mcl.runCommand(locator, { kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } } as never);
+  await mcl.runCommand(locator, { kind: "create", schema: "item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never);
+  await execute("scflow/create_actor", { name: "Plant A", type: "Plant" });
+  await execute("scflow/create_item", { name: "Part A", type: "Part" });
+  await execute("scflow/hold_item", { actor: "Plant A", item: "Part A" });
+  const graph = await ensureGraph(mcl, locator);
+  const views = await projectNodes(mcl, locator, graph, "en");
+  const actor = views.find((n) => n.kind === "actor");
+  expect(actor).toBeDefined();
+  expect(views.filter((n) => n.kind === "item_at_actor")).toHaveLength(1);
+  expect(views.find((n) => n.kind === "item_at_actor")).toMatchObject({ parentId: actor?.id, label: "Part A" });
+  await execute("scflow/hold_item", { actor: "Plant A", item: "Part A" });
+  expect((await projectNodes(mcl, locator, graph, "en")).filter((n) => n.kind === "item_at_actor")).toHaveLength(1);
+});
 
 test("create_scope action creates a graph and stacks each new scope below the previous lane", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
