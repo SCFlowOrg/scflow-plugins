@@ -377,7 +377,7 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
     });
     const [edge] = await run(mcl, locator, {
       kind: "create", schema: "graph_edge",
-      input: { graph: graphId, kind: "conversion", source, target, conversion: String(c.id), routing: "straight" },
+      input: { graph: graphId, kind: "conversion", source, target, conversion: String(c.id), routing: "taxi" },
     });
     return [String(edge!.id)];
   }
@@ -1092,7 +1092,7 @@ export async function addCreatedToGraph(
         if (node) ends.push(node.id);
       }
       if (ends.length !== 2) continue;
-      const [e] = await run(mcl, locator, { kind: "create", schema: "graph_edge", input: { graph: graphId, kind: "conversion", source: ends[0], target: ends[1], conversion: String(c.id), routing: "straight" } });
+      const [e] = await run(mcl, locator, { kind: "create", schema: "graph_edge", input: { graph: graphId, kind: "conversion", source: ends[0], target: ends[1], conversion: String(c.id), routing: "taxi" } });
       if (e) conversionEdges.push(String(e.id));
     }
   }
