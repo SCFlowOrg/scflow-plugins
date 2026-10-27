@@ -136,8 +136,12 @@ function writable(def: CrudSchemaDef): Row[] {
 export function synthesizeSchemaActions(
   plugin: string,
   def: CrudSchemaDef,
-  deps: Pick<CrudDeps, "enumOf" | "isLocalizedType" | "isSchema" | "baseOf" | "createInput">,
+  deps: Pick<CrudDeps, "enumOf" | "isLocalizedType" | "isSchema" | "baseOf" | "createInput"> & {
+    /** True for abstract bases extended by other schemas (e.g. `annotable`): no actions for them. */
+    isAbstract?: (name: string) => boolean;
+  },
 ): { op: CrudOp; id: string; title: string; description: string; parameters: ActionParametersSchema; toRecord(params: Row): { action: string; params: Row } }[] {
+  if (deps.isAbstract?.(def.name)) return [];
   const props = writable(def);
   if (props.length === 0) return [];
   const label = def.name.replace(/_/g, " ");

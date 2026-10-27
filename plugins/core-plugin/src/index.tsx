@@ -133,6 +133,11 @@ const plugin: PluginDefinition = {
     let exposeTimer: ReturnType<typeof setTimeout> | undefined;
     const exposeCrud = () => {
       exposeTimer = undefined;
+      const bases = new Set<string>();
+      for (const [schema] of schemaOwners) {
+        const ext = (properties.schemaDef(schema) as { extends?: unknown } | undefined)?.extends;
+        for (const b of Array.isArray(ext) ? ext : [ext]) if (typeof b === "string") bases.add(b);
+      }
       for (const [schema, owner] of schemaOwners) {
         const def = properties.schemaDef(schema);
         if (!def || crudHidden.has(schema)) continue;
@@ -142,6 +147,7 @@ const plugin: PluginDefinition = {
           isSchema: (type: string) => properties.schemaDef(type) !== undefined,
           baseOf: properties.baseOf,
           createInput: properties.createInput,
+          isAbstract: (name: string) => bases.has(name),
         };
         for (const synth of synthesizeSchemaActions(owner, def, deps)) {
           if (explicit.has(synth.id) || exposed.has(synth.id)) continue;

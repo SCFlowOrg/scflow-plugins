@@ -55,7 +55,7 @@ test("deleting a table row uses the domain delete action, which refuses an actor
 
 test("synthesized CRUD actions follow the schema: plugin prefix, required mandatory fields, no constant field on update", async () => {
   const { properties } = await setup();
-  const deps = { ...properties, isSchema: (t: string) => properties.schemaDef(t) !== undefined };
+  const deps = { ...properties, isSchema: (t: string) => properties.schemaDef(t) !== undefined, isAbstract: (n: string) => n === "annotable" };
   const flow = synthesizeSchemaActions("scflow", properties.schemaDef("flow")!, deps);
   expect(flow.map((a) => a.id)).toEqual(["scflow/create_flow", "scflow/update_flow", "scflow/delete_flow"]);
   const create = flow.find((a) => a.op === "create")!;
