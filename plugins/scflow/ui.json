@@ -1551,28 +1551,6 @@
         ]
       },
       "document": "scflow-model"
-    },
-    {
-      "id": "annotable",
-      "title": "annotable.view",
-      "type": "table",
-      "config": {
-        "rows": {
-          "ref": "core-plugin:tableRows"
-        },
-        "creatable": true,
-        "deletable": true,
-        "emptyText": "annotable.empty",
-        "createEvent": "core-plugin/row.create",
-        "commitEvent": "core-plugin/row.update",
-        "deleteEvent": "core-plugin/row.delete",
-        "selectEvent": "core-plugin/row.select",
-        "activeId": {
-          "ref": "core-plugin:selectedId"
-        },
-        "columns": []
-      },
-      "document": "scflow-model"
     }
   ],
   "commands": [
