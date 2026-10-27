@@ -1,4 +1,4 @@
-- [ ] Fix conversion deletion from the graph and add a regression test.
+- [x] Fix conversion deletion from graph and selection by routing to scflow/delete_conversion; 19 deletion/graph regression tests pass, including graph-only removal preserving the conversion. Live document deletion remains browser-unverified.
 - [x] Hide physical-domain fallback edge labels and select newly created graph nodes and edges; repeated item drops and multi-domain selection regression-tested, actor drop selection browser-verified. Edge gesture remains browser-unverified.
 - [x] Route table, property and AI edits through model actions (explicit domain actions or synthesized CRUD); AI script tools removed. Not browser-verified.
 - [x] Route SCFLOW non-table business mutations through domain action definitions; tables and presentation extensions remain MCL. Palette creation, type-to-graph drop and one-step undo browser-verified; 65 local tests pass. Synced scflow-core test imports remain broken upstream.
