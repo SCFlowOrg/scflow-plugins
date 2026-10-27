@@ -16,8 +16,9 @@ scalar_types:
   - name: graph_edge_kind
     extends: string
     # transformation_line: item <-> transformation node (explicit operation);
-    # transformation: item -> item in one actor, the operation not drawn.
-    enum: [flow, containment, transformation_line, transformation]
+    # transformation: legacy implicit item -> item transformation;
+    # conversion: item -> item in one actor (scflow-core conversion).
+    enum: [flow, containment, transformation_line, transformation, conversion]
 
   - name: graph_node_shape
     extends: string
@@ -173,6 +174,10 @@ schemas:
         inverse_is_array: true
       - name: transformation
         type: transformation
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: conversion
+        type: conversion
         inverse_name: graph_edges
         inverse_is_array: true
       # Per graph: the same flow can sit at different depths in different graphs.

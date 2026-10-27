@@ -269,8 +269,10 @@ export interface GraphEdgeView {
   id: string;
   source: string;
   target: string;
-  kind: "flow" | "containment" | "transformation_line" | "transformation";
+  kind: "flow" | "containment" | "transformation_line" | "transformation" | "conversion";
   flowId?: string;
+  /** Conversion shown by an item -> item edge inside one actor. */
+  conversionId?: string;
   /** Item of a per-item flow edge (one edge per carried item with a visible box). */
   itemId?: string;
   transformationLineId?: string;
@@ -299,7 +301,7 @@ function flowActorOf(node: GraphNodeView | undefined): string | undefined {
 export type EdgeIntent =
   | { kind: "flow"; source: string; destination: string; item?: string }
   | { kind: "transformation_line"; role: "consumed" | "produced"; transformation: string; heldItem: string }
-  | { kind: "transformation"; actor: string; from: string; to: string };
+  | { kind: "conversion"; actor: string; fromItem: string; toItem: string };
 
 export function classifyEdge(nodes: GraphNodeView[], source: string, target: string): EdgeIntent | null {
   if (!source || !target || source === target) return null;
@@ -314,7 +316,8 @@ export function classifyEdge(nodes: GraphNodeView[], source: string, target: str
     return sameOwner ? { kind: "transformation_line", role: "produced", transformation: from.transformationId!, heldItem: to.itemAtActorId! } : null;
   }
   if (from.kind === "item_at_actor" && to.kind === "item_at_actor" && sameOwner) {
-    return { kind: "transformation", actor: from.ownerActorId!, from: from.itemAtActorId!, to: to.itemAtActorId! };
+    if (!from.itemId || !to.itemId) return null;
+    return { kind: "conversion", actor: from.ownerActorId!, fromItem: from.itemId, toItem: to.itemId };
   }
   const a = flowActorOf(from);
   const b = flowActorOf(to);
@@ -351,8 +354,7 @@ export async function defaultTransformationType(mcl: MclAccess, locator: string,
 
 /**
  * Creates what the endpoints imply: flows (one edge per common domain), a
- * transformation line, or an implicit transformation (item -> item in one
- * actor: a transformation with one consumed and one produced line).
+ * transformation line, or a conversion (item -> item in one actor).
  */
 export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
   const views = source && target && source !== target ? await projectNodes(mcl, locator, graphId, "en") : [];
@@ -368,18 +370,14 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
     });
     return [String(edge!.id)];
   }
-  if (intent.kind === "transformation") {
-    const type = await defaultTransformationType(mcl, locator, intent.actor);
-    if (!type) return [];
-    const [typeRow] = await run(mcl, locator, { kind: "query", schema: "transformation_type", filters: { id: type } });
-    const name = typeRow?.display_name && typeof typeRow.display_name === "object" ? { ...(typeRow.display_name as Row) } : { en: "Transformation" };
-    const t = await executeModelAction(mcl, locator, "scflow/create_transformation", { name, type, actor: intent.actor });
-    for (const [role, held_item] of [["consumed", intent.from], ["produced", intent.to]]) {
-      await executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation: t.id, role, held_item });
-    }
+  if (intent.kind === "conversion") {
+    // scflow/create_conversion refuses items of different domains (nothing is created).
+    const c = await executeModelAction(mcl, locator, "scflow/create_conversion", {
+      actor: intent.actor, from_item: intent.fromItem, to_item: intent.toItem,
+    });
     const [edge] = await run(mcl, locator, {
       kind: "create", schema: "graph_edge",
-      input: { graph: graphId, kind: "transformation", source, target, transformation: String(t.id), routing: "straight" },
+      input: { graph: graphId, kind: "conversion", source, target, conversion: String(c.id), routing: "straight" },
     });
     return [String(edge!.id)];
   }
@@ -444,7 +442,7 @@ export function flowEndpoint(nodes: GraphNodeView[], actorId: string | undefined
 }
 
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphEdgeView[]> {
-  const [edges, flows, lines, transformations, nodes, tagStyleRows, carriedRows] = await Promise.all([
+  const [edges, flows, lines, transformations, nodes, tagStyleRows, carriedRows, conversions] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "flow" }),
     run(mcl, locator, { kind: "query", schema: "transformation_line" }),
@@ -452,7 +450,9 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     projectNodes(mcl, locator, graphId, language),
     run(mcl, locator, { kind: "query", schema: "tag_edge_style" }),
     run(mcl, locator, { kind: "query", schema: "item_on_flow" }),
+    run(mcl, locator, { kind: "query", schema: "conversion" }),
   ]);
+  const conversionById = new Map(conversions.map((c) => [String(c.id), c]));
   const tagStyles = tagStyleMap(tagStyleRows);
   const flowById = new Map(flows.map((f) => [String(f.id), f]));
   const lineIds = new Set(lines.map((l) => String(l.id)));
@@ -466,6 +466,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const modelExists = (e: Row) =>
     e.kind === "transformation_line" ? lineIds.has(refId(e.transformation_line) ?? "")
     : e.kind === "transformation" ? transformationById.has(refId(e.transformation) ?? "")
+    : e.kind === "conversion" ? conversionById.has(refId(e.conversion) ?? "")
     : e.kind !== "flow" || flowById.has(refId(e.flow) ?? "");
   type Line = { record: Row; id: string; source: string; target: string; itemId?: string };
   const out: Line[] = [];
@@ -507,6 +508,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     const flow = flowId ? flowById.get(flowId) : undefined;
     const transformationId = refId(e.transformation);
     const transformation = transformationId ? transformationById.get(transformationId) : undefined;
+    const conversionId = e.kind === "conversion" ? refId(e.conversion) : undefined;
+    const conversion = conversionId ? conversionById.get(conversionId) : undefined;
     // A tag look wins over the per-graph edge look, field by field.
     const tagStyle = flow ? tagStyleOf(flow.tags, tagStyles) : undefined;
     const color = (typeof tagStyle?.color === "string" && tagStyle.color) || (typeof e.color === "string" && e.color) || undefined;
@@ -515,13 +518,14 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
       transformationLineId: refId(e.transformation_line),
       transformationId,
+      conversionId,
       id,
       source,
       target,
       kind: (e.kind as GraphEdgeView["kind"]) ?? "flow",
       flowId,
       itemId,
-      label: flow ? pick(flow.display_name, language) || (flow.domain === "physical" ? "" : String(flow.domain ?? "")) : transformation ? pick(transformation.display_name, language) : "",
+      label: flow ? pick(flow.display_name, language) || (flow.domain === "physical" ? "" : String(flow.domain ?? "")) : transformation ? pick(transformation.display_name, language) : conversion ? pick(conversion.display_name, language) : "",
       depth: typeof e.layout_depth === "number" ? e.layout_depth : 1,
       routing: e.routing === "straight" || e.routing === "curved" ? e.routing : "taxi",
       color,
