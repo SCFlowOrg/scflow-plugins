@@ -64,6 +64,8 @@ const plugin: PluginDefinition = {
     if (!docs) throw new Error("core-plugin needs the documents plugin");
 
     const runtime = createCoreRuntime();
+    /** Plugins whose schemas are already in the built-in model of this runtime. */
+    const registeredSchemaPlugins = new Set<string>();
     await runtime.init();
 
     registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
