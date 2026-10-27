@@ -296,6 +296,7 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
     const f: Json = { key: c.key, type: c.type, label: c.title, order: c.order };
     if (c.config) f.config = c.config;
     if (readOnly || !c.editable || c.constant) f.readonly = true;
+    if (name === "actor" && c.key === "type") console.error("DBG", JSON.stringify(c), JSON.stringify(f));
     return f;
   });
   if (!singleton) {

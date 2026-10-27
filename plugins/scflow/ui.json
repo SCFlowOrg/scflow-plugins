@@ -2296,8 +2296,7 @@
           "order": 30,
           "config": {
             "targetSchema": "actor_type"
-          },
-          "readonly": true
+          }
         },
         {
           "key": "scope",
@@ -2709,8 +2708,7 @@
           "order": 30,
           "config": {
             "targetSchema": "item_type"
-          },
-          "readonly": true
+          }
         },
         {
           "key": "tags",
