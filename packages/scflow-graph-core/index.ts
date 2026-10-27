@@ -531,8 +531,10 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       color,
       lineStyle: line === "dashed" || line === "dotted" ? line : "solid",
       bidirectional: flow?.bidirectional === true,
-      taxiTurn: typeof e.taxi_turn === "number" ? Math.min(1, Math.max(0, e.taxi_turn)) : undefined,
-      curveDistance: typeof e.curve_distance === "number" ? e.curve_distance : undefined,
+      // Always send the schema defaults: the shell shows the bend/curve handle
+      // only when it receives a concrete position.
+      taxiTurn: typeof e.taxi_turn === "number" ? Math.min(1, Math.max(0, e.taxi_turn)) : 0.5,
+      curveDistance: typeof e.curve_distance === "number" ? e.curve_distance : 40,
     };
   });
 }
