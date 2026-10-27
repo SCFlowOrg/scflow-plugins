@@ -48,7 +48,7 @@ test("deleting a table row uses the domain delete action, which refuses an actor
   await run("scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
   const a = await run("scflow/create_actor", { name: "A", type: "Plant" });
   const b = await run("scflow/create_actor", { name: "B", type: "Plant" });
-  await run("scflow/connect_actors", { source: a.id, destination: b.id });
+  await run("scflow/create_flow", { source: a.id, destination: b.id });
   await expect(writer.deleteRows(docId, "actor", [a.id])).rejects.toThrow();
   expect(await read("actor")).toHaveLength(2);
 });
