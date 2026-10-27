@@ -22,6 +22,7 @@ export const TYPE_KIND = "scflow/type";
 export const ITEM_AT_ACTOR_SELECTION = "core-plugin:item_at_actor";
 export const ITEM_SELECTION = "core-plugin:item";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
+export const CONVERSION_SELECTION = "core-plugin:conversion";
 export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:scope", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
 export const SCOPE_SELECTION = "core-plugin:scope";
 export const FLOW_DOMAINS = ["physical", "information", "financial", "service"] as const;
@@ -671,7 +672,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     // Compound selection: the flow (shared) first, then the graph edge (per graph: depth, routing).
     const lineIds = [...new Set(edges.flatMap((edge) => edge.transformationLineId ? [edge.transformationLineId] : []))];
     const transformationIds = [...new Set(edges.flatMap((edge) => edge.transformationId ? [edge.transformationId] : []))];
+    const conversionIds = [...new Set(edges.flatMap((edge) => edge.conversionId ? [edge.conversionId] : []))];
     const entries = [
+      ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "conversion" } }] : []),
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "flow" } }] : []),
       ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { docId, schema: "transformation" } }] : []),
       ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "transformation_line" } }] : []),

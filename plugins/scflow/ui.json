@@ -207,7 +207,21 @@
       "delete.impact.notes": "note(s)",
       "delete.tagStyleMessage": "Delete the selected tag style? Tagged entities keep their tags.",
       "tagStyle.override": "Override the type look",
-      "flow.bidirectional": "Bidirectional"
+      "flow.bidirectional": "Bidirectional",
+      "annotable.properties": "Annotable",
+      "annotable.propertiesEmpty": "Select a row in the annotable table.",
+      "annotable.propertiesMany": "Annotable (multiple)",
+      "annotable.view": "Annotable",
+      "annotable.empty": "No row.",
+      "note.content": "Content",
+      "annotable.notes": "Notes",
+      "note.empty": "No row.",
+      "conversion.display_name": "Display name",
+      "conversion.description": "Description",
+      "conversion.from_item": "From item",
+      "conversion.to_item": "To item",
+      "actor.conversions": "Conversions",
+      "conversion.empty": "No row."
     },
     "fr": {
       "name": "SCFLOW",
@@ -415,7 +429,21 @@
       "delete.impact.notes": "note(s)",
       "delete.tagStyleMessage": "Supprimer le style de tag sélectionné ? Les entités gardent leurs tags.",
       "tagStyle.override": "Remplacer la valeur du type",
-      "flow.bidirectional": "Bidirectionnel"
+      "flow.bidirectional": "Bidirectionnel",
+      "annotable.properties": "Annotable",
+      "annotable.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "annotable.propertiesMany": "Annotable (plusieurs)",
+      "annotable.view": "Annotable",
+      "annotable.empty": "Aucune ligne.",
+      "note.content": "Content",
+      "annotable.notes": "Notes",
+      "note.empty": "Aucune ligne.",
+      "conversion.display_name": "Display name",
+      "conversion.description": "Description",
+      "conversion.from_item": "From item",
+      "conversion.to_item": "To item",
+      "actor.conversions": "Conversions",
+      "conversion.empty": "Aucune ligne."
     }
   },
   "views": [
@@ -949,7 +977,8 @@
             "key": "bidirectional",
             "type": "boolean",
             "title": "flow.bidirectional",
-            "editable": true
+            "editable": true,
+            "order": 50
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -1520,6 +1549,28 @@
             "order": 40
           }
         ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "annotable",
+      "title": "annotable.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "annotable.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": []
       },
       "document": "scflow-model"
     }
@@ -2190,6 +2241,60 @@
               }
             ]
           }
+        },
+        {
+          "key": "conversions",
+          "type": "table",
+          "label": "actor.conversions",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__conversion__actor"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "conversion.empty",
+            "createEvent": "core-plugin/children.conversion.actor.create",
+            "commitEvent": "core-plugin/children.conversion.actor.update",
+            "deleteEvent": "core-plugin/children.conversion.actor.delete",
+            "columns": [
+              {
+                "key": "display_name",
+                "type": "core-plugin:localized_string",
+                "title": "conversion.display_name",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "description",
+                "type": "core-plugin:localized_markdown",
+                "title": "conversion.description",
+                "editable": true,
+                "order": 20
+              },
+              {
+                "key": "from_item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "conversion.from_item",
+                "editable": true,
+                "order": 30
+              },
+              {
+                "key": "to_item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "conversion.to_item",
+                "editable": true,
+                "order": 40
+              }
+            ]
+          }
         }
       ]
     },
@@ -2843,6 +2948,46 @@
           },
           "order": 40,
           "label": "tag_edge_style.line_style"
+        }
+      ]
+    },
+    {
+      "id": "annotable",
+      "selection": "core-plugin:annotable",
+      "title": "annotable.properties",
+      "titleMany": "annotable.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "notes",
+          "type": "table",
+          "label": "annotable.notes",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__note__annotated"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "note.empty",
+            "createEvent": "core-plugin/children.note.annotated.create",
+            "commitEvent": "core-plugin/children.note.annotated.update",
+            "deleteEvent": "core-plugin/children.note.annotated.delete",
+            "columns": [
+              {
+                "key": "content",
+                "type": "core-plugin:localized_markdown",
+                "title": "note.content",
+                "editable": true,
+                "order": 10
+              }
+            ]
+          }
         }
       ]
     }
