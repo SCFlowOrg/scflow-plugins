@@ -144,9 +144,14 @@ export function synthesizeSchemaActions(
   const about = def.description ? ` (${def.description})` : "";
   const params = (list: Row[]) => Object.fromEntries(list.map((p) => [String(p.name), propertyParam(p, deps)]));
   const seeded = deps.createInput(def.name, undefined);
+  // Mandatory fields are always asked for (a seeded enum would silently pick a value);
+  // non-empty lists and maps only when no default fills them.
   const required = props
-    .filter((p) => (p.mandatory === true || (typeof p.min_length === "number" && p.min_length > 0)) && p.default_value === undefined)
-    .filter((p) => deps.isLocalizedType(String(p.type ?? "")) || seeded[String(p.name)] === undefined)
+    .filter((p) => p.default_value === undefined)
+    .filter((p) =>
+      p.mandatory === true ||
+      (typeof p.min_length === "number" && p.min_length > 0 && (deps.isLocalizedType(String(p.type ?? "")) || seeded[String(p.name)] === undefined)),
+    )
     .map((p) => String(p.name));
   const updatable = props.filter((p) => p.constant !== true);
   const out: ReturnType<typeof synthesizeSchemaActions> = [];
