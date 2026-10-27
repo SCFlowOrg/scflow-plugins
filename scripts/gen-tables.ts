@@ -206,6 +206,9 @@ for (const schema of schemas) {
     });
     order += 10;
   }
+  // Abstract bases (e.g. `annotable`) have no displayable property: the shell
+  // refuses a table without columns, so generate neither view nor panel.
+  if (columns.length === 0) continue;
   generatePanel(schema, columns, singleton, readOnly);
   if (singleton) {
     const i = ui.views.findIndex((v: Json) => v.id === name && v.config?.rows?.ref === "core-plugin:tableRows");
