@@ -472,6 +472,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (!docId) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload, true);
+    if (!graphId) return;
     await toggleGraphDirection(core.mcl, locator, graphId);
     await refresh(docId);
   });
@@ -515,6 +516,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload, true);
+    if (!graphId) return;
     const at = payload.position ?? { x: 120, y: 120 };
     const previousNodes = new Set((await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).map((node) => node.id));
     // Dropped on an actor (or inside its box): the drop creates its content.
