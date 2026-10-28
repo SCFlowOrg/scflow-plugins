@@ -1,3 +1,4 @@
+- [ ] Create an independent empty graph for each new graph view and target AI creation follow-up at the active graph; add regression tests and verify the view flow.
 - [x] Fix conversion deletion from graph and selection by routing to scflow/delete_conversion; 19 deletion/graph regression tests pass, including graph-only removal preserving the conversion. Live document deletion remains browser-unverified.
 - [x] Hide physical-domain fallback edge labels and select newly created graph nodes and edges; repeated item drops and multi-domain selection regression-tested, actor drop selection browser-verified. Edge gesture remains browser-unverified.
 - [x] Route table, property and AI edits through model actions (explicit domain actions or synthesized CRUD); AI script tools removed. Not browser-verified.
