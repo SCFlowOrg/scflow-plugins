@@ -136,6 +136,10 @@ schemas:
       - name: y
         type: number
         default_value: 0
+      # Actor nodes only: hide the actor's content in this graph (leaf look).
+      - name: collapsed
+        type: boolean
+        default_value: false
 
   - name: graph_edge
     description: An edge of a graph, showing a flow or linking an item node to its actor node
