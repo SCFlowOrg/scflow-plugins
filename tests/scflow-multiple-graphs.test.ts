@@ -5,7 +5,7 @@ import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, findGraph, placeActors, projectNodes, graphDirection, toggleGraphDirection } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
-import { activeGraphViewKey } from "../plugins/scflow/src/graphViews";
+import { activeGraphViewKey, registerGraphViews } from "../plugins/scflow/src/graphViews";
 
 async function fixture(area: string) {
   const core = createCoreRuntime({ area });
@@ -69,6 +69,7 @@ test("graph bindings and drops use the target view; AI follows the active graph 
     emit: (name: string, payload: unknown) => { const handler = handlers.get(name); if (handler) pending.push(Promise.resolve(handler({ payload }))); },
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);
+  await new Promise((resolve) => setTimeout(resolve, 10));
   await Promise.all(pending);
   const first = await findGraph(core.mcl, locator, firstKey);
   const second = await findGraph(core.mcl, locator, secondKey);
@@ -92,5 +93,61 @@ test("graph bindings and drops use the target view; AI follows the active graph 
   expect(await projectNodes(core.mcl, locator, first, "en")).toHaveLength(2);
   expect(await projectNodes(core.mcl, locator, second, "en")).toHaveLength(2);
   expect(await run({ kind: "query", schema: "flow_graph" })).toHaveLength(2);
+  await core.disposeDocument("doc");
+});
+
+test("graph initialization waits for prepared publication and drops work in both views", async () => {
+  const { core, locator, actor } = await fixture("multi-graph-published-transaction");
+  let views = [{ key: "graph:1", typeId: "graph" }];
+  let subscriber: (() => void) | undefined;
+  const docs = { model: {
+    get: () => ({ documents: [{ id: "doc", views }] }),
+    subscribe: (listener: () => void) => { subscriber = listener; return () => {}; },
+  } } as unknown as DocumentsApi;
+  const handlers = new Map<string, (event: any) => Promise<void>>();
+  const queued: { name: string; payload: unknown; options: { origin?: string } }[] = [];
+  const ctx = {
+    i18n: { t: () => "Graph" },
+    registerHandler: (name: string, handler: (event: any) => Promise<void>) => handlers.set(name, handler),
+    emit: (name: string, payload: unknown, options: { origin?: string }) => queued.push({ name, payload, options }),
+  } as unknown as PluginContext;
+  await core.history.begin("doc", "Publish new document");
+  await core.history.prepare("doc");
+  const dispose = registerGraphViews(ctx, core as never, docs);
+  subscriber?.();
+  expect(queued).toHaveLength(0);
+  await core.history.commit("doc");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const drain = async () => {
+    for (const event of queued.splice(0)) {
+      expect(event.options.origin).toBe("ui");
+      const handler = handlers.get(event.name);
+      if (!handler) throw new Error("Missing initialization handler");
+      await core.history.begin("doc", event.name);
+      await handler({ payload: event.payload });
+      await core.history.prepare("doc");
+      await core.history.commit("doc");
+    }
+  };
+  await drain();
+  await core.history.begin("doc", "Publish second view");
+  await core.history.prepare("doc");
+  views = [...views, { key: "graph:2", typeId: "graph" }];
+  subscriber?.();
+  expect(queued).toHaveLength(0);
+  await core.history.commit("doc");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  await drain();
+  for (const view of views) {
+    const graph = await findGraph(core.mcl, locator, view.key);
+    if (!graph) throw new Error("Graph not initialized");
+    expect(await projectNodes(core.mcl, locator, graph, "en")).toHaveLength(0);
+    await core.history.begin("doc", "Drop actor");
+    await placeActors(core.mcl, locator, graph, [String(actor.id)], { x: 200, y: 300 });
+    await core.history.prepare("doc");
+    await core.history.commit("doc");
+    expect(await projectNodes(core.mcl, locator, graph, "en")).toHaveLength(1);
+  }
+  dispose();
   await core.disposeDocument("doc");
 });

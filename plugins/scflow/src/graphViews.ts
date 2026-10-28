@@ -21,24 +21,42 @@ export function activeGraphViewKey(docs: DocumentsApi | undefined, docId: string
 /** Creation is an event handler, never a side effect of reading a binding. */
 export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs: DocumentsApi | undefined): () => void {
   const requested = new Set<string>();
+  let disposed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   ctx.registerHandler<{ docId: string; key: string }>("scflow/graph.view.ensure", async ({ payload }) => {
-    if (!core.isOpen(payload.docId)) return;
-    await ensureGraph(core.mcl, core.locatorOf(payload.docId), ctx.i18n.t("graph.default"), defaultOrientation(), payload.key);
+    const id = JSON.stringify([payload.docId, payload.key]);
+    try {
+      if (!core.isOpen(payload.docId)) {
+        requested.delete(id);
+        return;
+      }
+      await ensureGraph(core.mcl, core.locatorOf(payload.docId), ctx.i18n.t("graph.default"), defaultOrientation(), payload.key);
+    } catch (error) {
+      requested.delete(id);
+      throw error;
+    }
   });
   const sync = () => {
+    if (disposed) return;
     for (const doc of docs?.model.get().documents ?? []) {
       if (!core.isOpen(doc.id)) continue;
       for (const view of doc.views.filter((view) => (view.typeId === "graph" || view.typeId === "scflow:graph"))) {
         const id = JSON.stringify([doc.id, view.key]);
         if (requested.has(id)) continue;
         requested.add(id);
-        ctx.emit("scflow/graph.view.ensure", { docId: doc.id, key: view.key });
+        ctx.emit("scflow/graph.view.ensure", { docId: doc.id, key: view.key }, { origin: "ui" });
       }
     }
   };
-  const off = docs?.model.subscribe(sync);
-  sync();
-  return () => { off?.(); };
+  // Document subscribers run while the shell publishes a prepared transaction.
+  // Queue a new primary event after publication; never write in that phase.
+  const schedule = () => {
+    if (disposed || timer !== undefined) return;
+    timer = setTimeout(() => { timer = undefined; sync(); }, 0);
+  };
+  const off = docs?.model.subscribe(schedule);
+  schedule();
+  return () => { disposed = true; if (timer !== undefined) clearTimeout(timer); off?.(); };
 }
 
 export async function activeGraph(core: CorePluginApi, docs: DocumentsApi | undefined, locator: string): Promise<string | null> {
