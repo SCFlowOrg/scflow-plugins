@@ -14,10 +14,9 @@ async function withNetwork() {
   const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
   const bolt = await create("item", { display_name: { en: "Bolt" }, type: itemType });
   const nut = await create("item", { display_name: { en: "Nut" }, type: itemType });
-  const flowIn = await create("flow", { source: outside.id, destination: bay.id });
+  const flowIn = await create("flow", { source: outside.id, destination: bay.id, item: bolt });
   const flowOut = await create("flow", { source: dock.id, destination: outside.id });
   await create("flow", { source: hub.id, destination: outside.id });
-  const carried = await create("item_on_flow", { flow: flowIn, item: bolt });
   const heldDock = await create("item_at_actor", { actor: dock.id, item: bolt });
   const heldBay = await create("item_at_actor", { actor: bay.id, item: bolt });
   const heldNut = await create("item_at_actor", { actor: outside.id, item: nut });
@@ -27,10 +26,10 @@ async function withNetwork() {
   const line = await create("transformation_line", { transformation: assemble, role: "consumed", held_item: heldBay });
   await create("note", { annotated: bay.id, content: { en: "Bay note" } });
   await create("note", { annotated: heldDock, content: { en: "Held note" } });
-  await create("note", { annotated: carried, content: { en: "Carried note" } });
+  await create("note", { annotated: flowIn, content: { en: "Flow note" } });
   await create("note", { annotated: line, content: { en: "Line note" } });
   await create("note", { annotated: outside.id, content: { en: "Outside note" } });
-  return { ...ctx, campus, dock, bay, outside, hub, bolt, nut, flowIn, flowOut, carried, heldDock, heldBay, heldNut };
+  return { ...ctx, campus, dock, bay, outside, hub, bolt, nut, flowIn, flowOut, heldDock, heldBay, heldNut };
 }
 
 const names = (entries: { label: string }[]) => entries.map((entry) => entry.label).sort();
@@ -43,8 +42,8 @@ describe("scflow/inspect_delete_impact", () => {
     expect(action?.kind).toBe("read");
   });
 
-  it("reports the descendants, flows, held items, carried items, transformations, lines and notes of an actor", async () => {
-    const { run, campus, dock, bay, heldDock, heldBay, flowIn, flowOut, carried } = await withNetwork();
+  it("reports the descendants, flows, held items, transformations, lines and notes of an actor", async () => {
+    const { run, campus, dock, bay, heldDock, heldBay, flowIn, flowOut } = await withNetwork();
 
     const impact = await run<any>("scflow/inspect_delete_impact", { targets: [{ schema: "actor", ref: "Campus" }] });
 
@@ -59,7 +58,6 @@ describe("scflow/inspect_delete_impact", () => {
     expect(impact.cascaded.flows.map((flow: any) => flow.id).sort()).toEqual([flowIn, flowOut].sort());
     expect(impact.cascaded.heldItems.map((held: any) => held.id).sort()).toEqual([heldDock, heldBay].sort());
     expect(impact.cascaded.heldItems[0]).toMatchObject({ itemName: "Bolt" });
-    expect(impact.cascaded.carriedItems).toEqual([{ id: carried, flowId: flowIn, itemName: "Bolt" }]);
     expect(names(impact.cascaded.transformations)).toEqual(["Assemble", "Pack"]);
     expect(impact.cascaded.items).toEqual([]);
     expect(impact.cascaded.transformationLines).toBe(1);
@@ -69,12 +67,11 @@ describe("scflow/inspect_delete_impact", () => {
       flows: 2,
       items: 0,
       heldItems: 2,
-      carriedItems: 1,
       transformations: 2,
       transformationLines: 1,
       conversions: 0,
       notes: 4,
-      total: 14,
+      total: 13,
     });
     expect(impact.hasSideEffects).toBe(true);
   });
@@ -98,12 +95,11 @@ describe("scflow/inspect_delete_impact", () => {
       flows: 2,
       items: 0,
       heldItems: 2,
-      carriedItems: 1,
       transformations: 2,
       transformationLines: 1,
       conversions: 0,
       notes: 4,
-      total: 12,
+      total: 11,
     });
     expect(await query("actor")).toHaveLength(5);
   });
@@ -122,14 +118,14 @@ describe("scflow/inspect_delete_impact", () => {
     expect(impact.counts.notes).toBe(5);
   });
 
-  it("reports the usages of an item", async () => {
-    const { run, heldDock, heldBay, carried } = await withNetwork();
+  it("reports the usages of an item, the flows that carry it included", async () => {
+    const { run, heldDock, heldBay, flowIn } = await withNetwork();
 
     const impact = await run<any>("scflow/inspect_delete_impact", { targets: [{ schema: "item", ref: "Bolt" }] });
 
     expect(impact.cascaded.heldItems.map((held: any) => held.id).sort()).toEqual([heldDock, heldBay].sort());
-    expect(impact.cascaded.carriedItems.map((record: any) => record.id)).toEqual([carried]);
-    expect(impact.counts).toMatchObject({ actors: 0, heldItems: 2, carriedItems: 1, transformationLines: 1, notes: 3, total: 7 });
+    expect(impact.cascaded.flows.map((flow: any) => flow.id)).toEqual([flowIn]);
+    expect(impact.counts).toMatchObject({ actors: 0, flows: 1, heldItems: 2, transformationLines: 1, notes: 3, total: 7 });
   });
 
   it("reports what a flow, a transformation type and a scope would remove", async () => {
@@ -142,7 +138,7 @@ describe("scflow/inspect_delete_impact", () => {
     });
     const emptyScope = await run<any>("scflow/inspect_delete_impact", { targets: [{ schema: "scope", ref: "Make" }] });
 
-    expect(flow.counts).toMatchObject({ carriedItems: 1, notes: 1, total: 2 });
+    expect(flow.counts).toMatchObject({ notes: 1, total: 1 });
     expect(flow.targets[0].label).toBe("Outside → Bay");
     expect(type.counts).toMatchObject({ transformations: 2, transformationLines: 1, notes: 1, total: 4 });
     expect(emptyScope.targets[0].id).toBe(scope);

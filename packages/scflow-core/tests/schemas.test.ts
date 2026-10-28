@@ -18,13 +18,57 @@ describe("SCFLOW schemas", () => {
       "flow",
       "item",
       "item_at_actor",
-      "item_on_flow",
       "transformation_type",
       "transformation",
       "transformation_line",
       "conversion",
       "scope",
     ]);
+  });
+
+  it("gives a flow one optional item, listed by the generated carried_on relation of the item", async () => {
+    const { mcl, locator } = await setup();
+    const type = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor_type",
+      input: { display_name: { en: "Site" }, domains: ["physical"] },
+    });
+    const itemType = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item_type",
+      input: { display_name: { en: "Part" }, domain: "physical" },
+    });
+    const item = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "item",
+      input: { display_name: { en: "Bolt" }, type: itemType.after[0].id },
+    });
+    const a = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "A" }, type: type.after[0].id },
+    });
+    const b = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "B" }, type: type.after[0].id },
+    });
+
+    const without = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { source: a.after[0].id, destination: b.after[0].id },
+    });
+    const carrying = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "flow",
+      input: { source: a.after[0].id, destination: b.after[0].id, item: item.after[0].id },
+    });
+
+    expect(without.after[0].item ?? null).toBeNull();
+    expect(carrying.after[0].item).toBe(item.after[0].id);
+    const stored = await mcl.runCommand(locator, { kind: "query", schema: "item", filters: { id: item.after[0].id } });
+    expect(stored.after[0].carried_on).toEqual([carrying.after[0].id]);
   });
 
   it("keys no schema by name and gives none a name property", () => {
@@ -724,7 +768,6 @@ describe("SCFLOW schemas", () => {
     "flow",
     "item",
     "item_at_actor",
-    "item_on_flow",
     "transformation_type",
     "transformation",
     "transformation_line",

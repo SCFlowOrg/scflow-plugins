@@ -30,10 +30,10 @@ describe("item actions", () => {
       "scflow/create_item",
       "scflow/hold_item",
       "scflow/release_held_item",
-      "scflow/assign_item_to_flow",
     ]) {
       expect(ids).toContain(id);
     }
+    expect(ids).not.toContain("scflow/assign_item_to_flow");
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
@@ -248,7 +248,7 @@ describe("scflow/release_held_item", () => {
   });
 });
 
-describe("scflow/assign_item_to_flow", () => {
+describe("scflow/set_flow_item", () => {
   async function withFlows() {
     const ctx = await world();
     // `physical` links two sites, which share the physical and information domains; `toBank` links a site to the financial Bank.
@@ -257,55 +257,68 @@ describe("scflow/assign_item_to_flow", () => {
     return { ...ctx, physical, toBank };
   }
 
-  it("makes a flow carry an item given by name", async () => {
+  it("sets the item of a flow, given by name, and returns the flow", async () => {
     const { run, query, physical, bolt } = await withFlows();
 
-    const carried = await run("scflow/assign_item_to_flow", { flow: physical.id, item: "Bolt" });
+    const flow = await run("scflow/set_flow_item", { flow: physical.id, item: "Bolt" });
 
-    expect(carried).toMatchObject({ flow: physical.id, item: bolt.id });
-    expect(typeof carried.id).toBe("string");
-    expect(await query("item_on_flow")).toHaveLength(1);
+    expect(flow).toMatchObject({ id: physical.id, item: bolt.id });
+    expect((await query("flow", { id: physical.id }))[0].item).toBe(bolt.id);
   });
 
-  it("returns the existing record when the flow already carries the item", async () => {
+  it("makes the source and the destination hold the item, keeping the records that exist", async () => {
+    const { run, query, physical, depot, annex, bolt } = await withFlows();
+    await run("scflow/hold_item", { actor: "Depot", item: "Bolt" });
+
+    await run("scflow/set_flow_item", { flow: physical.id, item: "Bolt" });
+
+    const held = (await query("item_at_actor")).map((record) => `${record.actor}/${record.item}`).sort();
+    expect(held).toEqual([`${annex.id}/${bolt.id}`, `${depot.id}/${bolt.id}`].sort());
+  });
+
+  it("changes nothing when the flow already carries the item", async () => {
     const { run, query, physical } = await withFlows();
-    const first = await run("scflow/assign_item_to_flow", { flow: physical.id, item: "Bolt" });
+    await run("scflow/set_flow_item", { flow: physical.id, item: "Bolt" });
 
-    const second = await run("scflow/assign_item_to_flow", { flow: physical.id, item: "Bolt" });
+    const again = await run("scflow/set_flow_item", { flow: physical.id, item: "Bolt" });
 
-    expect(second.id).toBe(first.id);
-    expect(await query("item_on_flow")).toHaveLength(1);
+    expect(again).toMatchObject({ id: physical.id });
+    expect(await query("item_at_actor")).toHaveLength(2);
+  });
+
+  it("refuses to change the item of a flow that carries another one", async () => {
+    const { run, query, create, physical, bolt } = await withFlows();
+    await run("scflow/set_flow_item", { flow: physical.id, item: "Bolt" });
+    const type = await create("item_type", { display_name: { en: "Tool" }, domain: "physical" });
+    await create("item", { display_name: { en: "Drill" }, type });
+
+    await expect(run("scflow/set_flow_item", { flow: physical.id, item: "Drill" })).rejects.toThrow(/already/);
+
+    expect((await query("flow", { id: physical.id }))[0].item).toBe(bolt.id);
   });
 
   it("refuses an item whose domain is not among the domains of the source or of the destination, and writes nothing", async () => {
     const { run, query, physical, toBank } = await withFlows();
 
-    await expect(run("scflow/assign_item_to_flow", { flow: physical.id, item: "Euro" })).rejects.toThrow(
+    await expect(run("scflow/set_flow_item", { flow: physical.id, item: "Euro" })).rejects.toThrow(
       /item.*financial.*source/,
     );
-    await expect(run("scflow/assign_item_to_flow", { flow: toBank.id, item: "Euro" })).rejects.toThrow(
+    await expect(run("scflow/set_flow_item", { flow: toBank.id, item: "Euro" })).rejects.toThrow(
       /item.*financial.*source/,
     );
-    await expect(run("scflow/assign_item_to_flow", { flow: toBank.id, item: "Bolt" })).rejects.toThrow(
+    await expect(run("scflow/set_flow_item", { flow: toBank.id, item: "Bolt" })).rejects.toThrow(
       /item.*physical.*destination/,
     );
 
-    expect(await query("item_on_flow")).toHaveLength(0);
-  });
-
-  it("does not require the ends of the flow to hold the item", async () => {
-    const { run, query, physical } = await withFlows();
-
-    await run("scflow/assign_item_to_flow", { flow: physical.id, item: "Bolt" });
-
+    expect((await query("flow", { id: toBank.id }))[0].item ?? null).toBeNull();
     expect(await query("item_at_actor")).toHaveLength(0);
   });
 
   it("refuses an unknown flow or item, naming the parameter", async () => {
     const { run, physical } = await withFlows();
 
-    await expect(run("scflow/assign_item_to_flow", { flow: "missing", item: "Bolt" })).rejects.toThrow(/flow/);
-    await expect(run("scflow/assign_item_to_flow", { flow: physical.id, item: "Ghost" })).rejects.toThrow(/item/);
-    await expect(run("scflow/assign_item_to_flow", { item: "Bolt" })).rejects.toThrow(/flow/);
+    await expect(run("scflow/set_flow_item", { flow: "missing", item: "Bolt" })).rejects.toThrow(/flow/);
+    await expect(run("scflow/set_flow_item", { flow: physical.id, item: "Ghost" })).rejects.toThrow(/item/);
+    await expect(run("scflow/set_flow_item", { item: "Bolt" })).rejects.toThrow(/flow/);
   });
 });

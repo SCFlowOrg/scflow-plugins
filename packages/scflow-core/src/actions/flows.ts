@@ -1,5 +1,5 @@
 import type { ModelActionDefinition } from "@scfloworg/core";
-import { createFlow } from "../flows.js";
+import { createFlow, setFlowItem } from "../flows.js";
 import {
   localizedTextParam,
   nullableLocalizedTextParam,
@@ -15,10 +15,17 @@ import { toLocalized } from "./text.js";
 export interface CreateFlowParams {
   source: string;
   destination: string;
+  item?: string;
   bidirectional?: boolean;
   name?: string | Record<string, string>;
   description?: string | Record<string, string>;
   tags?: string[];
+}
+
+/** Parameters of `scflow/set_flow_item`. */
+export interface SetFlowItemParams {
+  flow: string;
+  item: string;
 }
 
 /** Parameters of `scflow/update_flow`. */
@@ -35,12 +42,13 @@ export interface DeleteFlowParams {
   flow: string;
 }
 
-/** A flow as `scflow/create_flow` returns it; `display_name` is absent when the flow has no name. */
+/** A flow as `scflow/create_flow` returns it; `display_name` is absent when the flow has no name, and `item` when it carries none. */
 export interface FlowSummary {
   id: string;
   display_name?: Record<string, string>;
   source: string;
   destination: string;
+  item?: string;
   bidirectional: boolean;
 }
 
@@ -52,12 +60,15 @@ export const createFlowAction: ModelActionDefinition<CreateFlowParams, FlowSumma
     "Creates a flow from a source actor to a destination actor and returns it. " +
     "Set bidirectional to true so that the flow carries items in both directions; it is one-way otherwise. " +
     "Give name to name the flow; it has no name otherwise. " +
-    "The flow carries no item until items are assigned to it.",
+    "A flow carries at most one item, given by item. A flow between an actor and one of its child actors, in either direction, " +
+    "must carry an item, otherwise the action fails. The domain of the item must be among the domains of both actors, " +
+    "and the actors that do not hold the item yet hold it afterwards.",
   parameters: {
     type: "object",
     properties: {
       source: refParam("Id or name of the actor the flow starts from."),
       destination: refParam("Id or name of the actor the flow arrives at."),
+      item: refParam("Id or name of the item the flow carries; required between an actor and its child."),
       bidirectional: {
         type: "boolean",
         description: "Whether the flow carries items in both directions; false when omitted.",
@@ -74,6 +85,7 @@ export const createFlowAction: ModelActionDefinition<CreateFlowParams, FlowSumma
   async execute(access, locator, params) {
     const source = await resolveRef(access, locator, "actor", params.source, "source");
     const destination = await resolveRef(access, locator, "actor", params.destination, "destination");
+    const item = params.item === undefined ? undefined : await resolveRef(access, locator, "item", params.item, "item");
     const bidirectional = optionalBoolean(params.bidirectional, "bidirectional");
     const display_name = params.name === undefined ? undefined : toLocalized(params.name, "name");
     const description = params.description === undefined ? undefined : toLocalized(params.description, "description");
@@ -82,12 +94,38 @@ export const createFlowAction: ModelActionDefinition<CreateFlowParams, FlowSumma
     const flow = await createFlow(access, locator, {
       source: source.id,
       destination: destination.id,
+      ...(item === undefined ? {} : { item: item.id }),
       ...(bidirectional === undefined ? {} : { bidirectional }),
       ...(display_name === undefined ? {} : { display_name }),
       ...(description === undefined ? {} : { description }),
       ...(tags === undefined ? {} : { tags }),
     });
     return summarizeFlow(flow as unknown as Instance);
+  },
+};
+
+/** Sets the item of a flow; see `scflow/set_flow_item` in `docs/actions.md`. */
+export const setFlowItemAction: ModelActionDefinition<SetFlowItemParams, FlowSummary> = {
+  id: "scflow/set_flow_item",
+  title: "Set the item of a flow",
+  description:
+    "Sets the item carried by a flow that carries none, and returns the flow. The item of a flow never changes and is never removed: " +
+    "the action fails when the flow carries another item, and changes nothing when it already carries this one. " +
+    "The domain of the item must be among the domains of both the source and the destination, and the actors that do not hold " +
+    "the item yet hold it afterwards. A flow has no name: give its id.",
+  parameters: {
+    type: "object",
+    properties: {
+      flow: refParam("Id of the flow."),
+      item: refParam("Id or name of the item."),
+    },
+    required: ["flow", "item"],
+    additionalProperties: false,
+  },
+  async execute(access, locator, params) {
+    const flow = await resolveRef(access, locator, "flow", params.flow, "flow");
+    const item = await resolveRef(access, locator, "item", params.item, "item");
+    return summarizeFlow((await setFlowItem(access, locator, { flow: flow.id, item: item.id })) as unknown as Instance);
   },
 };
 
@@ -154,7 +192,7 @@ export const updateFlowAction: ModelActionDefinition<UpdateFlowParams, FlowSumma
 export const deleteFlowAction: ModelActionDefinition<DeleteFlowParams, { id: string }> = {
   id: "scflow/delete_flow",
   title: "Delete a flow",
-  description: "Deletes a flow and the items carried on it, and returns its id. A flow has no name: give its id.",
+  description: "Deletes a flow and returns its id. The items held by its ends are kept. A flow has no name: give its id.",
   parameters: {
     type: "object",
     properties: {
@@ -171,7 +209,7 @@ export const deleteFlowAction: ModelActionDefinition<DeleteFlowParams, { id: str
 };
 
 /** The actions of the lot flows and connectivity, in catalog order. */
-export const FLOW_ACTIONS = [createFlowAction, updateFlowAction, deleteFlowAction] as const;
+export const FLOW_ACTIONS = [createFlowAction, updateFlowAction, setFlowItemAction, deleteFlowAction] as const;
 
 function summarizeFlow(flow: Instance): FlowSummary {
   const summary: FlowSummary = {
@@ -180,6 +218,9 @@ function summarizeFlow(flow: Instance): FlowSummary {
     destination: flow.destination as string,
     bidirectional: flow.bidirectional as boolean,
   };
+  if (flow.item) {
+    summary.item = flow.item as string;
+  }
   const name = flow.display_name as Record<string, string> | undefined | null;
   if (name && Object.keys(name).length > 0) {
     summary.display_name = name;

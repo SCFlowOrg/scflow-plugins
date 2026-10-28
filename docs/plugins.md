@@ -721,6 +721,10 @@ const { Graph } = ctx.ui;
   `{ annotationId, offset }`; the target never changes from the UI, only
   plugin handlers re-attach an annotation. Declare them with `annotations`
   (a value source) on `panel.graph` / graph views.
+  A click without dragging emits `annotationSelectEvent` with
+  `{ annotationId }` (publish it as a selection to edit it in Properties);
+  ids of selected annotations are ringed and sent as `annotationIds` in
+  `removeEvent` on Delete.
 - Lanes are HTML overlays (`id`, `title`, `x`, `y`, `width`, `height`) aligned
   with the graph viewport; they are visual containers, not graph parents.
 

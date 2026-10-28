@@ -380,10 +380,9 @@ describe("scflow/delete_actor", () => {
       const outside = await run("scflow/create_actor", { name: "Outside", type: "Site" });
       const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
       const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
-      const flowIn = await create("flow", { source: outside.id, destination: bay.id });
-      const flowOut = await create("flow", { source: dock.id, destination: outside.id });
+      await create("flow", { source: outside.id, destination: bay.id, item });
+      await create("flow", { source: dock.id, destination: outside.id });
       const flowOther = await create("flow", { source: outside.id, destination: outside.id });
-      await create("item_on_flow", { flow: flowIn, item });
       const heldDock = await create("item_at_actor", { actor: dock.id, item });
       const heldOutside = await create("item_at_actor", { actor: outside.id, item });
       const transformationType = await create("transformation_type", { display_name: { en: "Assembly" } });
@@ -408,7 +407,6 @@ describe("scflow/delete_actor", () => {
       expect((await query("actor")).map((actor) => actor.id)).toEqual([outside.id]);
       expect((await query("flow")).map((flow) => flow.id)).toEqual([flowOther]);
       expect((await query("item_at_actor")).map((held) => held.id)).toEqual([heldOutside]);
-      expect(await query("item_on_flow")).toHaveLength(0);
       expect(await query("transformation")).toHaveLength(0);
       expect(await query("transformation_line")).toHaveLength(0);
       expect((await query("note")).map((note) => note.content)).toEqual([{ en: "Outside note" }]);

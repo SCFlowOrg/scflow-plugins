@@ -49,7 +49,6 @@ export interface DeleteImpactResult {
     flows: Array<{ id: string; label: string }>;
     items: Array<{ id: string; label: string }>;
     heldItems: Array<{ id: string; actorName?: string; itemName?: string }>;
-    carriedItems: Array<{ id: string; flowId?: string; itemName?: string }>;
     transformations: Array<{ id: string; label: string }>;
     transformationLines: number;
     conversions: Array<{ id: string; label: string }>;
@@ -61,7 +60,6 @@ export interface DeleteImpactResult {
     flows: number;
     items: number;
     heldItems: number;
-    carriedItems: number;
     transformations: number;
     transformationLines: number;
     conversions: number;
@@ -78,7 +76,7 @@ export const inspectDeleteImpactAction: ModelActionDefinition<InspectDeleteImpac
   title: "Inspect the impact of a delete",
   description:
     "Lists what deleting the given entities with cascade true would remove besides the entities themselves: actors, flows, items, " +
-    "held and carried items, transformations, transformation lines, conversions and notes, with counts. An entity reached from several targets " +
+    "held items, transformations, transformation lines, conversions and notes, with counts. An entity reached from several targets " +
     "is counted once. It changes nothing.",
   kind: "read",
   parameters: {
@@ -252,10 +250,6 @@ function describe(
     const record = find(snapshot.held, id);
     return { id, actorName: labelIn(snapshot.actors, record.actor), itemName: labelIn(snapshot.items, record.item) };
   });
-  const carriedItems = cascadedIds(set.carried, direct.carried).map((id) => {
-    const record = find(snapshot.carried, id);
-    return { id, flowId: record.flow as string, itemName: labelIn(snapshot.items, record.item) };
-  });
   const transformations = cascadedIds(set.transformations, direct.transformations).map((id) => ({
     id,
     label: labelOf(find(snapshot.transformations, id)),
@@ -271,7 +265,6 @@ function describe(
     flows: flows.length,
     items: items.length,
     heldItems: heldItems.length,
-    carriedItems: carriedItems.length,
     transformations: transformations.length,
     transformationLines,
     conversions: conversions.length,
@@ -283,7 +276,6 @@ function describe(
     counts.flows +
     counts.items +
     counts.heldItems +
-    counts.carriedItems +
     counts.transformations +
     counts.transformationLines +
     counts.conversions +
@@ -291,7 +283,7 @@ function describe(
 
   return {
     targets,
-    cascaded: { actors, flows, items, heldItems, carriedItems, transformations, transformationLines, conversions, notes },
+    cascaded: { actors, flows, items, heldItems, transformations, transformationLines, conversions, notes },
     counts,
     hasSideEffects: counts.total > 0,
   };

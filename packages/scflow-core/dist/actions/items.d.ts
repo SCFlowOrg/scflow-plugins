@@ -30,11 +30,6 @@ export interface HoldItemParams {
 export interface ReleaseHeldItemParams {
     item_at_actor: string;
 }
-/** Parameters of `scflow/assign_item_to_flow`. */
-export interface AssignItemToFlowParams {
-    flow: string;
-    item: string;
-}
 /** Parameters of `scflow/delete_item`. */
 export interface DeleteItemParams {
     item: string;
@@ -63,12 +58,6 @@ export interface HeldItemSummary {
     actor: string;
     item: string;
 }
-/** The result of `scflow/assign_item_to_flow`: an item carried by a flow. */
-export interface CarriedItemSummary {
-    id: string;
-    flow: string;
-    item: string;
-}
 /** Creates an item type; see `scflow/create_item_type` in `docs/actions.md`. */
 export declare const createItemTypeAction: ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>;
 /** Creates an item; see `scflow/create_item` in `docs/actions.md`. */
@@ -81,8 +70,6 @@ export declare const holdItemAction: ModelActionDefinition<HoldItemParams, HeldI
 export declare const releaseHeldItemAction: ModelActionDefinition<ReleaseHeldItemParams, {
     id: string;
 }>;
-/** Makes a flow carry an item; see `scflow/assign_item_to_flow` in `docs/actions.md`. */
-export declare const assignItemToFlowAction: ModelActionDefinition<AssignItemToFlowParams, CarriedItemSummary>;
 /** Deletes an item; see `scflow/delete_item` in `docs/actions.md`. */
 export declare const deleteItemAction: ModelActionDefinition<DeleteItemParams, {
     id: string;
@@ -94,7 +81,7 @@ export declare const deleteItemTypeAction: ModelActionDefinition<DeleteItemTypeP
 /** The actions of the lot items and inventory, in catalog order. */
 export declare const ITEM_ACTIONS: readonly [ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>, ModelActionDefinition<CreateItemParams, ItemSummary>, ModelActionDefinition<UpdateItemParams, ItemSummary>, ModelActionDefinition<HoldItemParams, HeldItemSummary>, ModelActionDefinition<ReleaseHeldItemParams, {
     id: string;
-}>, ModelActionDefinition<AssignItemToFlowParams, CarriedItemSummary>, ModelActionDefinition<DeleteItemParams, {
+}>, ModelActionDefinition<DeleteItemParams, {
     id: string;
 }>, ModelActionDefinition<DeleteItemTypeParams, {
     id: string;
@@ -107,6 +94,16 @@ export declare const ITEM_ACTIONS: readonly [ModelActionDefinition<CreateItemTyp
  * @throws When the domain of the item is not among the domains of the actor.
  */
 export declare function assertHoldable(access: MclAccess, locator: string, actor: Instance, item: Instance, param: string): Promise<void>;
+/**
+ * Checks that a flow can carry an item: the domain of the item, which is the
+ * domain of its type, is among the domains of the type of the source actor and
+ * among the domains of the type of the destination actor of the flow.
+ *
+ * @param source The source actor of the flow.
+ * @param destination The destination actor of the flow.
+ * @throws When the domain of the item is not among the domains of an end of the flow.
+ */
+export declare function assertCarryable(access: MclAccess, locator: string, source: Instance, destination: Instance, item: Instance): Promise<void>;
 /**
  * Returns the `item_at_actor` record of an actor and an item, and creates it when the
  * actor does not hold the item yet. It checks nothing: call {@link assertHoldable} first.

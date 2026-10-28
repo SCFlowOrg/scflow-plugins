@@ -2,15 +2,13 @@ import { SCALAR_TYPES, SCHEMA_LIST } from "./schemas.generated.js";
 
 export { createActor } from "./actors.js";
 export type { CreateActorInput } from "./actors.js";
-export { createFlow, getCommonFlowDomains } from "./flows.js";
-export type { CreateFlowInput, FlowEndsInput } from "./flows.js";
+export { createFlow, getCommonFlowDomains, setFlowItem } from "./flows.js";
+export type { CreateFlowInput, FlowEndsInput, SetFlowItemInput } from "./flows.js";
 export { ACTIONS } from "./actions/index.js";
 export type {
   ActorSummary,
   ActorTypeSummary,
   AddNoteParams,
-  AssignItemToFlowParams,
-  CarriedItemSummary,
   ConnectTransformationLineParams,
   ConversionSummary,
   CreateActorParams,
@@ -47,6 +45,7 @@ export type {
   RemoveNoteParams,
   ScflowAction,
   ScopeSummary,
+  SetFlowItemParams,
   TransformationLineSummary,
   TransformationSummary,
   TransformationTypeSummary,

@@ -142,7 +142,7 @@ export const SCHEMA_LIST = [
     },
     {
         "name": "flow",
-        "description": "A connection moving items from a source actor to a destination actor",
+        "description": "A connection moving one optional item from a source actor to a destination actor",
         "extends": "annotable",
         "is_root": true,
         "properties": [
@@ -166,6 +166,12 @@ export const SCHEMA_LIST = [
                 "type": "actor",
                 "mandatory": true,
                 "inverse_name": "incoming_flows",
+                "inverse_is_array": true
+            },
+            {
+                "name": "item",
+                "type": "item",
+                "inverse_name": "carried_on",
                 "inverse_is_array": true
             },
             {
@@ -216,28 +222,6 @@ export const SCHEMA_LIST = [
                 "mandatory": true,
                 "constant": true,
                 "inverse_name": "held_at",
-                "inverse_is_array": true
-            }
-        ]
-    },
-    {
-        "name": "item_on_flow",
-        "description": "An item carried by a flow",
-        "extends": "annotable",
-        "properties": [
-            {
-                "name": "flow",
-                "type": "flow",
-                "owner": true,
-                "inverse_name": "carried_items",
-                "inverse_is_array": true
-            },
-            {
-                "name": "item",
-                "type": "item",
-                "mandatory": true,
-                "constant": true,
-                "inverse_name": "carried_on",
                 "inverse_is_array": true
             }
         ]

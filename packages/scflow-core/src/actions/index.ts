@@ -46,11 +46,9 @@ export type {
   DeleteConversionParams,
   UpdateConversionParams,
 } from "./conversions.js";
-export type { CreateFlowParams, DeleteFlowParams, FlowSummary, UpdateFlowParams } from "./flows.js";
+export type { CreateFlowParams, DeleteFlowParams, FlowSummary, SetFlowItemParams, UpdateFlowParams } from "./flows.js";
 export type { DeleteImpactResult, DeleteTargetSchema, InspectDeleteImpactParams } from "./inspect.js";
 export type {
-  AssignItemToFlowParams,
-  CarriedItemSummary,
   CreateItemParams,
   CreateItemTypeParams,
   DeleteItemParams,

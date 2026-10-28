@@ -66,7 +66,7 @@ export const updateItemAction = {
     id: "scflow/update_item",
     title: "Update an item",
     description: "Changes the name, description or type of an item and returns it. Only the given properties change. " +
-        "Changing the type does not check the held and carried records of the item: the network check reports " +
+        "Changing the type does not check the held records of the item and the flows that carry it: the network check reports " +
         "the ones whose domain no longer fits.",
     parameters: {
         type: "object",
@@ -158,49 +158,13 @@ export const releaseHeldItemAction = {
         return { id: held.id };
     },
 };
-/** Makes a flow carry an item; see `scflow/assign_item_to_flow` in `docs/actions.md`. */
-export const assignItemToFlowAction = {
-    id: "scflow/assign_item_to_flow",
-    title: "Assign an item to a flow",
-    description: "Makes a flow carry an item and returns the record. The domain of the item must be among the domains of both the " +
-        "source and the destination of the flow. " +
-        "When the flow already carries the item, the existing record is returned. A flow has no name: give its id.",
-    parameters: {
-        type: "object",
-        properties: {
-            flow: refParam("Id of the flow."),
-            item: refParam("Id or name of the item."),
-        },
-        required: ["flow", "item"],
-        additionalProperties: false,
-    },
-    async execute(access, locator, params) {
-        const flow = await resolveRef(access, locator, "flow", params.flow, "flow");
-        const item = await resolveRef(access, locator, "item", params.item, "item");
-        await assertCarryable(access, locator, flow, item);
-        const existing = await access.runCommand(locator, {
-            kind: "query",
-            schema: "item_on_flow",
-            filters: { flow: flow.id, item: item.id },
-        });
-        if (existing.after.length > 0) {
-            return summarizeCarried(existing.after[0]);
-        }
-        const { after } = await access.runCommand(locator, {
-            kind: "create",
-            schema: "item_on_flow",
-            input: { flow: flow.id, item: item.id },
-        });
-        return summarizeCarried(after[0]);
-    },
-};
 /** Deletes an item; see `scflow/delete_item` in `docs/actions.md`. */
 export const deleteItemAction = {
     id: "scflow/delete_item",
     title: "Delete an item",
     description: "Deletes an item. It is refused while actors hold it, flows carry it or conversions reference it, unless cascade is true, which " +
-        "deletes the held and carried records and the conversions first, with the transformation lines that use the held records and the " +
-        "notes of every deleted entity.",
+        "deletes the held records, the flows that carry it and the conversions first, with the transformation lines that use the held " +
+        "records and the notes of every deleted entity.",
     parameters: {
         type: "object",
         properties: {
@@ -208,7 +172,7 @@ export const deleteItemAction = {
             cascade: {
                 type: "boolean",
                 default: false,
-                description: "When true, also deletes the held records, the carried records, the conversions, the transformation lines and the notes.",
+                description: "When true, also deletes the held records, the flows that carry the item, the conversions, the transformation lines and the notes.",
             },
         },
         required: ["item"],
@@ -221,7 +185,7 @@ export const deleteItemAction = {
         if (!cascade) {
             const references = [
                 [snapshot.held.filter((record) => record.item === item.id).length, "held item"],
-                [snapshot.carried.filter((record) => record.item === item.id).length, "carried item"],
+                [snapshot.flows.filter((flow) => flow.item === item.id).length, "flow"],
                 [
                     snapshot.conversions.filter((conversion) => conversion.from_item === item.id || conversion.to_item === item.id).length,
                     "conversion",
@@ -250,7 +214,7 @@ export const deleteItemTypeAction = {
             cascade: {
                 type: "boolean",
                 default: false,
-                description: "When true, also deletes the items of this type with their held and carried records, lines and notes.",
+                description: "When true, also deletes the items of this type with their held records, flows, lines and notes.",
             },
         },
         required: ["type"],
@@ -276,7 +240,6 @@ export const ITEM_ACTIONS = [
     updateItemAction,
     holdItemAction,
     releaseHeldItemAction,
-    assignItemToFlowAction,
     deleteItemAction,
     deleteItemTypeAction,
 ];
@@ -300,15 +263,16 @@ export async function assertHoldable(access, locator, actor, item, param) {
  * domain of its type, is among the domains of the type of the source actor and
  * among the domains of the type of the destination actor of the flow.
  *
+ * @param source The source actor of the flow.
+ * @param destination The destination actor of the flow.
  * @throws When the domain of the item is not among the domains of an end of the flow.
  */
-async function assertCarryable(access, locator, flow, item) {
+export async function assertCarryable(access, locator, source, destination, item) {
     const domain = await domainOfItem(access, locator, item);
-    for (const [role, actorId] of [
-        ["source", flow.source],
-        ["destination", flow.destination],
+    for (const [role, actor] of [
+        ["source", source],
+        ["destination", destination],
     ]) {
-        const actor = await resolveRef(access, locator, "actor", actorId, "flow");
         const actorType = await resolveRef(access, locator, "actor_type", actor.type, "flow");
         const actorDomains = actorType.domains;
         if (!actorDomains.includes(domain)) {
@@ -343,8 +307,5 @@ export async function domainOfItem(access, locator, item) {
 }
 function summarizeHeld(record) {
     return { id: record.id, actor: record.actor, item: record.item };
-}
-function summarizeCarried(record) {
-    return { id: record.id, flow: record.flow, item: record.item };
 }
 //# sourceMappingURL=items.js.map

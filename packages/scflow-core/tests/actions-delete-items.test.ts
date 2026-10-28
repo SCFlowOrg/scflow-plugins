@@ -12,9 +12,8 @@ async function withUsages() {
   const bolt = await create("item", { display_name: { en: "Bolt" }, type: partType });
   const nut = await create("item", { display_name: { en: "Nut" }, type: partType });
   const drill = await create("item", { display_name: { en: "Drill" }, type: toolType });
-  const flow = await create("flow", { source: a.id, destination: b.id });
-  const carriedBolt = await create("item_on_flow", { flow, item: bolt });
-  const carriedNut = await create("item_on_flow", { flow, item: nut });
+  const flowBolt = await create("flow", { source: a.id, destination: b.id, item: bolt });
+  const flowNut = await create("flow", { source: a.id, destination: b.id, item: nut });
   const heldBolt = await create("item_at_actor", { actor: a.id, item: bolt });
   const heldNut = await create("item_at_actor", { actor: a.id, item: nut });
   const heldDrill = await create("item_at_actor", { actor: a.id, item: drill });
@@ -28,7 +27,7 @@ async function withUsages() {
   const lineNut = await create("transformation_line", { transformation, role: "consumed", held_item: heldNut });
   await create("note", { annotated: bolt, content: { en: "Bolt note" } });
   await create("note", { annotated: heldBolt, content: { en: "Held bolt note" } });
-  await create("note", { annotated: carriedBolt, content: { en: "Carried bolt note" } });
+  await create("note", { annotated: flowBolt, content: { en: "Flow bolt note" } });
   await create("note", { annotated: lineBolt, content: { en: "Line bolt note" } });
   await create("note", { annotated: nut, content: { en: "Nut note" } });
   return {
@@ -38,8 +37,7 @@ async function withUsages() {
     bolt,
     nut,
     drill,
-    flow,
-    carriedNut,
+    flowNut,
     heldNut,
     heldDrill,
     transformation,
@@ -59,30 +57,29 @@ describe("scflow/delete_item", () => {
     expect(await query("item")).toHaveLength(0);
   });
 
-  it("refuses an item that is held or carried without cascade, and removes nothing", async () => {
+  it("refuses an item that is held or carried by a flow without cascade, and removes nothing", async () => {
     const { run, query } = await withUsages();
 
-    await expect(run("scflow/delete_item", { item: "Bolt" })).rejects.toThrow(/held item.*carried item/);
+    await expect(run("scflow/delete_item", { item: "Bolt" })).rejects.toThrow(/held item.*flow/);
 
     expect(await query("item")).toHaveLength(3);
     expect(await query("item_at_actor")).toHaveLength(3);
-    expect(await query("item_on_flow")).toHaveLength(2);
+    expect(await query("flow")).toHaveLength(2);
     expect(await query("transformation_line")).toHaveLength(2);
   });
 
-  it("deletes the held and carried instances, their lines and every note with cascade, and nothing else", async () => {
-    const { run, query, nut, heldNut, carriedNut, lineNut, heldDrill, transformation, flow } = await withUsages();
+  it("deletes the held instances, the flows that carry the item, their lines and every note with cascade, and nothing else", async () => {
+    const { run, query, nut, heldNut, flowNut, lineNut, heldDrill, transformation } = await withUsages();
 
     await run("scflow/delete_item", { item: "Bolt", cascade: true });
 
     expect((await query("item")).map((item) => item.id).sort()).toHaveLength(2);
     expect((await query("item_at_actor")).map((held) => held.id).sort()).toEqual([heldDrill, heldNut].sort());
-    expect((await query("item_on_flow")).map((carried) => carried.id)).toEqual([carriedNut]);
+    expect((await query("flow")).map((flow) => flow.id)).toEqual([flowNut]);
     expect((await query("transformation_line")).map((line) => line.id)).toEqual([lineNut]);
     expect((await query("note")).map((note) => note.content)).toEqual([{ en: "Nut note" }]);
     expect(await query("item", { id: nut })).toHaveLength(1);
     expect(await query("transformation", { id: transformation })).toHaveLength(1);
-    expect(await query("flow", { id: flow })).toHaveLength(1);
     expect(await query("actor")).toHaveLength(2);
   });
 
@@ -120,7 +117,7 @@ describe("scflow/delete_item_type", () => {
     expect((await query("item_type")).map((type) => type.id)).toEqual([toolType]);
     expect((await query("item")).map((item) => item.id)).toEqual([drill]);
     expect((await query("item_at_actor")).map((held) => held.id)).toEqual([heldDrill]);
-    expect(await query("item_on_flow")).toHaveLength(0);
+    expect(await query("flow")).toHaveLength(0);
     expect(await query("transformation_line")).toHaveLength(0);
     expect(await query("note")).toHaveLength(0);
   });

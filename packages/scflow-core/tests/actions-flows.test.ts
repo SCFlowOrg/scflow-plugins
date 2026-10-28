@@ -18,6 +18,7 @@ describe("flow actions", () => {
 
     expect(ids).toContain("scflow/create_flow");
     expect(ids).not.toContain("scflow/connect_actors");
+    expect(ids).toContain("scflow/set_flow_item");
     expect(ids).toContain("scflow/delete_flow");
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -59,6 +60,68 @@ describe("scflow/create_flow", () => {
 
     expect(typeof flow.id).toBe("string");
     expect(await query("flow")).toHaveLength(1);
+  });
+
+  it("carries the item given by name, makes both ends hold it, and returns it", async () => {
+    const { run, query, create, source, target } = await withActors(["physical"], ["physical"]);
+    const type = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
+    const item = await create("item", { display_name: { en: "Bolt" }, type });
+
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", {
+      source: "Source",
+      destination: "Target",
+      item: "Bolt",
+    });
+
+    expect(flow).toMatchObject({ source: source.id, destination: target.id, item });
+    const held = (await query("item_at_actor")).map((record) => `${record.actor}/${record.item}`).sort();
+    expect(held).toEqual([`${source.id}/${item}`, `${target.id}/${item}`].sort());
+  });
+
+  it("returns no item for a flow that carries none", async () => {
+    const { run } = await withActors(["physical"], ["physical"]);
+
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", { source: "Source", destination: "Target" });
+
+    expect(flow).not.toHaveProperty("item");
+  });
+
+  it("refuses an item whose domain does not fit an end, and creates nothing", async () => {
+    const { run, query, create } = await withActors(["physical"], ["service"]);
+    const type = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
+    await create("item", { display_name: { en: "Bolt" }, type });
+
+    await expect(
+      run("scflow/create_flow", { source: "Source", destination: "Target", item: "Bolt" }),
+    ).rejects.toThrow(/item.*physical.*destination/);
+
+    expect(await query("flow")).toHaveLength(0);
+    expect(await query("item_at_actor")).toHaveLength(0);
+  });
+
+  it("requires an item between an actor and its child, in both directions", async () => {
+    const { run, query } = await setup().then(async (ctx) => {
+      await ctx.run("scflow/create_actor_type", { name: "Site", domains: ["physical"] });
+      await ctx.run("scflow/create_actor", { name: "Plant", type: "Site" });
+      await ctx.run("scflow/create_actor", { name: "Workshop", type: "Site", parent_actor: "Plant" });
+      const type = await ctx.create("item_type", { display_name: { en: "Part" }, domain: "physical" });
+      await ctx.create("item", { display_name: { en: "Bolt" }, type });
+      return ctx;
+    });
+
+    await expect(run("scflow/create_flow", { source: "Plant", destination: "Workshop" })).rejects.toThrow(/item/);
+    await expect(run("scflow/create_flow", { source: "Workshop", destination: "Plant" })).rejects.toThrow(/item/);
+    expect(await query("flow")).toHaveLength(0);
+
+    const flow = await run<Record<string, unknown>>("scflow/create_flow", {
+      source: "Plant",
+      destination: "Workshop",
+      item: "Bolt",
+    });
+
+    expect(flow).toHaveProperty("item");
+    expect(await query("flow")).toHaveLength(1);
+    expect(await query("item_at_actor")).toHaveLength(2);
   });
 
   it("creates a bidirectional flow when asked, a one-way flow otherwise", async () => {
@@ -257,21 +320,21 @@ describe("scflow/update_flow", () => {
 });
 
 describe("scflow/delete_flow", () => {
-  it("deletes the flow and the items carried on it, and nothing else", async () => {
+  it("deletes the flow, and keeps its item, the items held by its ends and the actors", async () => {
     const { run, query, create, source, target } = await withActors(["physical"], ["physical"]);
+    const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
+    const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
     const flow = await run<Record<string, any>>("scflow/create_flow", {
       source: "Source",
       destination: "Target",
+      item: "Bolt",
     });
-    const itemType = await create("item_type", { display_name: { en: "Part" }, domain: "physical" });
-    const item = await create("item", { display_name: { en: "Bolt" }, type: itemType });
-    await create("item_on_flow", { flow: flow.id, item });
 
     const result = await run("scflow/delete_flow", { flow: flow.id });
 
     expect(result).toEqual({ id: flow.id });
     expect(await query("flow")).toHaveLength(0);
-    expect(await query("item_on_flow")).toHaveLength(0);
+    expect(await query("item_at_actor")).toHaveLength(2);
     expect(await query("item", { id: item })).toHaveLength(1);
     expect(await query("actor", { id: source.id })).toHaveLength(1);
     expect(await query("actor", { id: target.id })).toHaveLength(1);

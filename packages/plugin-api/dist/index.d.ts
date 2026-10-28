@@ -770,6 +770,15 @@ export interface GraphNode {
 	 * their top-most ancestor that has one.
 	 */
 	parentId?: string | null | undefined;
+	/**
+	 * Shows an open/close button on the node (compound containers). The owner
+	 * decides what closing means: usually it stops sending the children.
+	 */
+	collapsible?: boolean | undefined;
+	/** Current state of the open/close button (true = closed). */
+	collapsed?: boolean | undefined;
+	/** Number shown on a closed node's button (e.g. hidden descendants). */
+	hiddenCount?: number | undefined;
 	kind?: string | undefined;
 	payload?: Record<string, unknown> | undefined;
 }
@@ -956,6 +965,10 @@ export interface GraphProps {
 	annotations?: GraphAnnotation[] | undefined;
 	/** An annotation was dragged: its new offset (its target never changes). */
 	onAnnotationMove?: ((annotationId: string, offset: GraphPosition) => void) | undefined;
+	/** An annotation was clicked (pressed and released without dragging). */
+	onAnnotationSelect?: ((annotationId: string) => void) | undefined;
+	/** The open/close button of a `collapsible` node was clicked: requested state. */
+	onNodeToggle?: ((nodeId: string, collapsed: boolean) => void) | undefined;
 	/** Side of the hover link handle, read when it appears (default right). */
 	linkHandleSide?: (() => "left" | "right" | undefined) | undefined;
 	onEdgeRouteChange?: ((edgeId: string, route: {
@@ -1026,13 +1039,17 @@ export interface GraphDefinition {
 	selectEvent?: string | undefined;
 	/** Emitted with `{ edgeId }` when an edge is tapped. */
 	edgeSelectEvent?: string | undefined;
-	/** Emitted with `{ nodeIds }` on Delete over the focused graph. */
+	/** Emitted with `{ nodeIds, edgeIds, annotationIds }` on Delete over the focused graph. */
 	removeEvent?: string | undefined;
 	/** Drag & drop / copy-paste of nodes (Alt+drag a node to take it out). */
 	transfer?: TransferConfig | undefined;
 	annotations?: ValueSource<GraphAnnotation[]> | undefined;
 	/** Emitted with `{ annotationId, offset }` after an annotation is dragged. */
 	annotationMoveEvent?: string | undefined;
+	/** Emitted with `{ annotationId }` when an annotation is clicked without dragging. */
+	annotationSelectEvent?: string | undefined;
+	/** Emitted with `{ nodeId, collapsed }` when a node's open/close button is clicked. */
+	nodeToggleEvent?: string | undefined;
 }
 export interface GraphDeclarativeProps extends GraphDefinition {
 	context?: PlacementContext | undefined;

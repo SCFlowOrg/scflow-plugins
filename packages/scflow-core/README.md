@@ -13,16 +13,21 @@ The model is stated in the `scflow_model` document of the `core` dataset.
 - `getCommonFlowDomains(mcl, locator, { source, destination })`: read-only; returns the flow
   domains common to the two actors. An interface uses it to accept or refuse a drag and
   drop: an empty list refuses it. It throws when an actor does not exist.
-- `createFlow(mcl, locator, { source, destination, bidirectional?, display_name?, description?, tags? })`:
+- `createFlow(mcl, locator, { source, destination, item?, bidirectional?, display_name?, description?, tags? })`:
   creates one flow from `source` to `destination` and returns it. A flow has no domain, so
-  it does not check the domains of the actors. It throws when an actor does not exist. It creates
-  no item on flow, so the flow violates `flow_carries_item` until items are added.
+  it does not check the domains of the actors. A flow between an actor and one of its child actors
+  must carry an `item`. A given `item` must have a domain among the domains of both actors, and
+  the call creates the `item_at_actor` that the source and the destination lack. It throws when an
+  actor or the item does not exist, or when one of these rules fails.
+- `setFlowItem(mcl, locator, { flow, item })`: sets the item of a flow that carries none, with the same
+  checks and holdings as `createFlow`. The item of a flow never changes and is never removed: it throws when
+  the flow carries another item, and changes nothing when it already carries `item`.
 - `ACTIONS`: the model actions of the package, as `ModelActionDefinition` values for UIs, AI
   assistants and macros. The host registers them, for example with
   `registerModelActions(ACTIONS)` in `@scfloworg/core-plugin-core`. The package exports
   `create_actor`, `update_actor`, `delete_actor`, `create_actor_type`, `create_scope`,
-  `create_flow`, `update_flow`, `delete_flow`, `create_item_type`, `create_item`, `update_item`, `hold_item`,
-  `release_held_item`, `assign_item_to_flow`, `create_transformation_type`,
+  `create_flow`, `update_flow`, `set_flow_item`, `delete_flow`, `create_item_type`, `create_item`, `update_item`, `hold_item`,
+  `release_held_item`, `create_transformation_type`,
   `create_transformation`, `connect_transformation_line`, `define_process`, `create_conversion`, `update_conversion`, `add_tags`, `remove_tags`, `add_note`, `update_note`, `remove_note`,
   `find_notes` and `inspect_delete_impact` (these two are `kind: "read"` actions), and the cascading deletes `delete_actor_type`,
   `delete_scope`, `delete_item`, `delete_item_type`, `delete_transformation`, `delete_transformation_type` and `delete_conversion`; the

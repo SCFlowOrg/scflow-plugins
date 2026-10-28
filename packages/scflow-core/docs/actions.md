@@ -24,7 +24,7 @@ The package exports them as `ACTIONS`, an array of `ModelActionDefinition` value
 
 ### Deletion and cascade
 
-Every delete action takes `cascade` (boolean, default `false`). Without it, the action throws an error that counts the dependents and deletes nothing. With it, the action deletes the dependents first, in dependency order (transformation lines, conversions, carried items, held items, transformations, flows, actors from the deepest child to the root, items), then the target, so the engine never meets a restricted reference.
+Every delete action takes `cascade` (boolean, default `false`). Without it, the action throws an error that counts the dependents and deletes nothing. With it, the action deletes the dependents first, in dependency order (transformation lines, conversions, held items, transformations, flows, actors from the deepest child to the root, items), then the target, so the engine never meets a restricted reference.
 
 The notes of an entity are owned by it: deleting an entity deletes its notes, whatever `cascade` says, and a delete action never lists them as dependents. A deletion therefore removes the notes of the target and of every dependent it deletes.
 
@@ -104,15 +104,16 @@ Creates a scope/lane boundary (e.g., SOURCE, MAKE, DELIVER, or geographic region
 
 #### `scflow/create_flow`
 Creates one flow between two actors, one-way from source to destination unless `bidirectional` is set.
-- **Behavior**: A flow has no domain, so the action does not check the domains of the two actors; an interface that wants to refuse a connection between actors without a common domain asks `getCommonFlowDomains` first. Flows that already link the two actors are neither reused nor reported: each call creates a new flow, with no item on flow.
+- **Behavior**: A flow has no domain, so the action does not check the domains of the two actors; an interface that wants to refuse a connection between actors without a common domain asks `getCommonFlowDomains` first. Flows that already link the two actors are neither reused nor reported: each call creates a new flow. A flow carries at most one item. A flow between an actor and one of its child actors, in either direction, is a transport inside the actor and must carry an item, otherwise the action fails and creates nothing; this is the rule `internal_flow_item` of the network check. When `item` is given, its domain must be among the domains of the actor type of the source and of the destination, otherwise the action fails and the error names the end that lacks the domain (rule `carried_item_domain`), and the action creates the `item_at_actor` that the source and the destination lack (rule `flow_ends_hold_item`), as `scflow/hold_item` does.
 - **Parameters**:
   - `source` *(string, required)*: ID or name of the source actor.
   - `destination` *(string, required)*: ID or name of the destination actor.
+  - `item` *(string, optional)*: ID or name of the item the flow carries; required between an actor and its child.
   - `bidirectional` *(boolean, optional)*: Whether the flow carries items in both directions; `false` when omitted.
   - `name` *(string | Record<string, string>, optional)*: Display name of the flow.
   - `description` *(string | Record<string, string>, optional)*: Markdown description.
   - `tags` *(string[], optional)*: Tags of the flow; duplicates count once.
-- **Returns**: The created flow `{ id, display_name?, source, destination, bidirectional }`; `display_name` is absent when the flow has no name.
+- **Returns**: The created flow `{ id, display_name?, source, destination, item?, bidirectional }`; `display_name` is absent when the flow has no name, and `item` when it carries none.
 
 #### `scflow/update_flow`
 Changes the name, the bidirectional flag, the description or the tags of a flow.
@@ -123,10 +124,18 @@ Changes the name, the bidirectional flag, the description or the tags of a flow.
   - `bidirectional` *(boolean, optional)*: Whether the flow carries items in both directions.
   - `description` *(string | Record<string, string>, optional)*: New Markdown description.
   - `tags` *(string[], optional)*: New tags; they replace the current ones.
-- **Returns**: The updated flow `{ id, display_name?, source, destination, bidirectional }`; `display_name` is absent when the flow has no name.
+- **Returns**: The updated flow `{ id, display_name?, source, destination, item?, bidirectional }`; `display_name` is absent when the flow has no name, and `item` when it carries none.
+
+#### `scflow/set_flow_item`
+Sets the item carried by a flow that carries none.
+- **Behavior**: The item of a flow never changes and is never removed: the action fails when the flow carries another item, and changes nothing when it already carries the given one. The domain of the item must be among the domains of the actor type of the source and of the destination, otherwise the action fails and the error names the end that lacks the domain (rule `carried_item_domain`). The action creates the `item_at_actor` that the source and the destination lack, so that both hold the item (rule `flow_ends_hold_item`).
+- **Parameters**:
+  - `flow` *(string, required)*: Flow ID (id only).
+  - `item` *(string, required)*: ID or name of the item.
+- **Returns**: The flow `{ id, display_name?, source, destination, item, bidirectional }`.
 
 #### `scflow/delete_flow`
-Removes a flow and any transit items assigned to it.
+Removes a flow. The item of the flow and the items held by its source and destination are kept.
 - **Parameters**:
   - `flow` *(string, required)*: Flow ID (id only).
 - **Returns**: The id of the deleted flow `{ id }`.
@@ -158,7 +167,7 @@ Changes the name, the description or the type of an item.
   - `name` *(string | Record<string, string>, optional)*.
   - `description` *(string | Record<string, string>, optional)*: New Markdown description.
   - `type` *(string, optional)*: ID or name of the new `item_type`.
-- **Behavior**: Only the given properties change, and at least one must be given. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. Changing the type checks nothing: the held and carried records of the item are kept, and the network check reports the ones whose domain no longer fits the domain of the new type.
+- **Behavior**: Only the given properties change, and at least one must be given. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. Changing the type checks nothing: the held records of the item and the flows that carry it are kept, and the network check reports the ones whose domain no longer fits the domain of the new type.
 - **Returns**: The updated item `{ id, display_name, type }`.
 
 #### `scflow/hold_item`
@@ -176,20 +185,12 @@ Removes an item from an actor (verifies that no active transformation uses it).
   - `item_at_actor` *(string, required)*: Relationship ID (id only).
 - **Returns**: The id of the removed record `{ id }`.
 
-#### `scflow/assign_item_to_flow`
-Assigns an item to transit on a flow (`item_on_flow`).
-- **Behavior**: The domain of the item must be among the domains of the actor type of the source and among the domains of the actor type of the destination of the flow, otherwise the action fails and the error names the end that lacks the domain; this is the rule `carried_item_domain` of the network check. A flow carries a given item at most once: when it already carries it, the existing record is returned and nothing is created. The rules that compare several instances (the source and the destination of the flow hold the item, the flow carries at least one item) are not checked here: the network may violate them while it is being built, and the network check reports them.
-- **Parameters**:
-  - `flow` *(string, required)*: Flow ID (id only).
-  - `item` *(string, required)*: ID or name of the item (its domain must be among the domains of the source and of the destination of the flow).
-- **Returns**: The created or existing `item_on_flow` record `{ id, flow, item }`.
-
 #### `scflow/delete_item`
 Deletes an item.
 - **Parameters**:
   - `item` *(string, required)*: ID or name of the item.
   - `cascade` *(boolean, optional, default `false`)*: When `true`, deletes the records that reference the item first.
-- **Behavior**: The dependents of an item are the `item_at_actor` records that hold it, the `item_on_flow` records that carry it, the conversions whose `from_item` or `to_item` is the item, and the transformation lines that use its held records. With `cascade: true` all of them are deleted, then the item, with the notes of every deleted entity. With `cascade: false` the action throws an error that counts the held and carried records and the conversions, and deletes nothing.
+- **Behavior**: The dependents of an item are the `item_at_actor` records that hold it, the flows that carry it, the conversions whose `from_item` or `to_item` is the item, and the transformation lines that use its held records. With `cascade: true` all of them are deleted, then the item, with the notes of every deleted entity. With `cascade: false` the action throws an error that counts the held records, the flows and the conversions, and deletes nothing.
 - **Returns**: The id of the deleted item `{ id }`.
 
 #### `scflow/delete_item_type`
@@ -295,7 +296,7 @@ Deletes a conversion.
 
 ### 2.6. Notes
 
-A note is a free-form annotation of any entity of the model, in one or more languages. Every entity (actor, flow, item, scope, type, item at actor, item on flow, transformation, transformation line, conversion) is annotable, and a note is deleted with the entity it annotates. A note and an entity are referenced by their id only.
+A note is a free-form annotation of any entity of the model, in one or more languages. Every entity (actor, flow, item, scope, type, item at actor, transformation, transformation line, conversion) is annotable, and a note is deleted with the entity it annotates. A note and an entity are referenced by their id only.
 
 #### `scflow/add_note`
 Adds a note to an entity.
@@ -359,8 +360,8 @@ Reports what deleting entities with `cascade: true` would remove, so that a UI c
 - **Behavior**: It writes nothing and runs outside any undo transaction. It applies the cascade rules of the delete actions (see [Deletion and cascade](#deletion-and-cascade)): a `actor_type` or a `scope` target reaches its actors, an `item_type` its items, a `transformation_type` its transformations; an `actor` or an `item` target reaches the conversions that the actor owns or that reference the item. An entity reached from several targets is listed and counted once, and an entity that is itself a target is listed in `targets`, not in `cascaded`. A target given twice counts once. An unknown reference is an error.
 - **Returns**: `{ targets, cascaded, counts, hasSideEffects }`:
   - `targets`: `[{ schema, id, label }]`, the resolved targets. The label of a flow is `source → destination`, and the label of a conversion without a name is `from item → to item`.
-  - `cascaded`: what is deleted besides the targets: `actors` `[{ id, label, isChild? }]` (`isChild` is set when the parent actor is deleted too), `flows` `[{ id, label }]`, `items` `[{ id, label }]`, `heldItems` `[{ id, actorName, itemName }]`, `carriedItems` `[{ id, flowId, itemName }]`, `transformations` `[{ id, label }]`, `transformationLines` (number), `conversions` `[{ id, label }]` and `notes` (number, the notes of the targets and of every cascaded entity).
-  - `counts`: `{ actors, flows, items, heldItems, carriedItems, transformations, transformationLines, conversions, notes, total }`, the sizes of the lists above and their sum.
+  - `cascaded`: what is deleted besides the targets: `actors` `[{ id, label, isChild? }]` (`isChild` is set when the parent actor is deleted too), `flows` `[{ id, label }]`, `items` `[{ id, label }]`, `heldItems` `[{ id, actorName, itemName }]`, `transformations` `[{ id, label }]`, `transformationLines` (number), `conversions` `[{ id, label }]` and `notes` (number, the notes of the targets and of every cascaded entity).
+  - `counts`: `{ actors, flows, items, heldItems, transformations, transformationLines, conversions, notes, total }`, the sizes of the lists above and their sum.
   - `hasSideEffects`: `true` when `counts.total` is above zero.
 
 ```json

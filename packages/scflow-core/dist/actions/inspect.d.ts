@@ -40,11 +40,6 @@ export interface DeleteImpactResult {
             actorName?: string;
             itemName?: string;
         }>;
-        carriedItems: Array<{
-            id: string;
-            flowId?: string;
-            itemName?: string;
-        }>;
         transformations: Array<{
             id: string;
             label: string;
@@ -62,7 +57,6 @@ export interface DeleteImpactResult {
         flows: number;
         items: number;
         heldItems: number;
-        carriedItems: number;
         transformations: number;
         transformationLines: number;
         conversions: number;
