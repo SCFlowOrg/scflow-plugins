@@ -90,6 +90,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   // Checked palette domain filters (session only, all checked by default).
   let paletteDomains: string[] = [...FLOW_DOMAINS];
   const directions = new Map<string, FlowDirection>();
+  // Notified after a refresh, so auto-layout notices orientation or edge depth edits.
+  const layoutListeners = new Set<() => void>();
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
@@ -142,6 +144,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     }
     entitySections.set(docId, await projectEntityPaletteSections(core.mcl, locator, ctx.i18n.locale));
     listeners.forEach((l) => l());
+    // Direction and edge depths are now fresh: let flow-layout re-check its signature.
+    layoutListeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
   // A refresh can race a shell transaction (reads refused while it is
@@ -423,6 +427,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     edgeDepth: (view: GraphViewSnapshot, edgeId: string) => {
       const docId = docOf({ params: view.params });
       return docId ? edgeCache.get(docId)?.find((edge) => edge.id === edgeId)?.depth : undefined;
+    },
+    subscribe: (listener: () => void) => {
+      layoutListeners.add(listener);
+      return () => void layoutListeners.delete(listener);
     },
   });
 
