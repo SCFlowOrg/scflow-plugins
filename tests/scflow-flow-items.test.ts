@@ -74,7 +74,7 @@ test("a flow edge stays on the item box chosen by the gesture when the item has 
   const { mcl, locator, run, graph, a, boltA, boltB } = await setup();
   const [actorA] = await run({ kind: "query", schema: "actor" });
   const [held] = await run({ kind: "query", schema: "item_at_actor", filters: { actor: actorA.id } });
-  await addItemsToActor(mcl, locator, graph, { heldItemIds: [String(held.id)] } as never, { nodeId: a, actorId: String(actorA.id) }, { x: 60, y: 60 });
+  await addItemsToActor(mcl, locator, graph, { itemIds: [String(held.item)] }, { nodeId: a, actorId: String(actorA.id) }, { x: 60, y: 60 });
   const boxes = (await projectNodes(mcl, locator, graph, "en")).filter((n) => n.itemAtActorId === String(held.id));
   const second = boxes.find((n) => n.id !== boltA)?.id;
   expect(second).toBeDefined();
