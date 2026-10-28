@@ -1,3 +1,4 @@
+- [ ] Add actor-context graphs, graph-aware palettes and nearest visible ancestor scope lanes; keep scope validation in upstream scflow-core.
 - [x] Share edge tag styles across flows, conversions and transformation lines, rename their labels and split legend sections; 14 focused regression tests pass. Live legend display remains browser-unverified.
 - [x] Add SCFLOW image-to-model methodology to the existing model assistant: registration regression-tested, Markdown resource browser-verified (HTTP 200 and exact content), 109 tests pass. Real image-to-model conversation remains unverified and needs a configured vision-capable model (see AI verification task below).
 - [x] Fix graph-view initialization writing during prepared publication: defer initialization to a primary event. Browser verified actor-type drops into the first graph and an empty second graph, with no console errors; all 108 tests pass.
