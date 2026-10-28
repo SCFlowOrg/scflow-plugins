@@ -69,3 +69,17 @@ test("each item gesture between the same actors creates its own flow and edge", 
   const pairs = (await projectEdges(mcl, locator, graph, "en")).map((e) => `${e.source}>${e.target}`).sort();
   expect(pairs).toEqual([`${boltA}>${boltB}`, `${nutA}>${nutB}`].sort());
 });
+
+test("a flow edge stays on the item box chosen by the gesture when the item has several boxes", async () => {
+  const { mcl, locator, run, graph, a, boltA, boltB } = await setup();
+  const [actorA] = await run({ kind: "query", schema: "actor" });
+  const [held] = await run({ kind: "query", schema: "item_at_actor", filters: { actor: actorA.id } });
+  await addItemsToActor(mcl, locator, graph, { itemIds: [String(held.item)] }, { nodeId: a, actorId: String(actorA.id) }, { x: 60, y: 60 });
+  const boxes = (await projectNodes(mcl, locator, graph, "en")).filter((n) => n.itemAtActorId === String(held.id));
+  const second = boxes.find((n) => n.id !== boltA)?.id;
+  expect(second).toBeDefined();
+  await createEdge(mcl, locator, graph, second!, boltB);
+  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: second, target: boltB });
+  await removeNodes(mcl, locator, [second!]);
+  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: boltB });
+});
