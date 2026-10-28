@@ -78,4 +78,5 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Mandatory relations enforce delete order: deleting a referenced entity is refused (an actor with flows — flow source/destination mandatory); delete the flows first. Tests encode this.
 - Palette type selection uses the framework panel selection scope, never a work-area tab; clear it on document changes and prune deleted types so properties and highlights stay document-local.
 - Actor folding is per-graph presentation state on `graph_node` (`collapsed`): the projection drops the actor's contained nodes and the edges between them, and edges touching hidden content fall back to the folded actor — so undo and layout stay consistent and no business data is touched.
+- Graph presentation is keyed by the document's stable view key, not its transient tab id; projections and creation follow-up use that identity so multiple views share business entities without sharing placements.
 

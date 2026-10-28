@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react";
 import type { AppSelection, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { findGraph, graphTargetOf, hideNote, shownNotes, showNote } from "scflow-graph-core";
+import { graphTargetOf, hideNote, shownNotes, showNote } from "scflow-graph-core";
+import { activeGraph } from "./graphViews";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
 
 /** Schemas extending `annotable`, in the order a compound selection is searched. */
@@ -32,6 +33,7 @@ const pick = (map: Record<string, string>, language: string) =>
   map[language] || map.en || Object.values(map).find((v) => v) || "";
 
 export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => void {
+  const docs = ctx.useApi("documents");
   // ---- writes: handlers, one transaction each ------------------------------
   const act = (docId: string, id: string, params: Record<string, unknown>) =>
     executeModelAction(core.mcl, core.locatorOf(docId), id, params);
@@ -47,7 +49,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   ctx.registerHandler<Payload>("scflow/notes.showInGraph", async ({ payload }) => {
     if (!payload?.docId || !payload.note) return;
     const locator = core.locatorOf(payload.docId);
-    const graphId = await findGraph(core.mcl, locator);
+    const graphId = await activeGraph(core, docs, locator);
     if (!graphId) return;
     if (payload.show) await showNote(core.mcl, locator, graphId, payload.note);
     else await hideNote(core.mcl, locator, graphId, payload.note);
@@ -114,7 +116,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
         try {
           const locator = core.locatorOf(entity.docId);
           const rows = await executeModelAction<NoteRow[]>(core.mcl, locator, "scflow/find_notes", { entity: entity.id });
-          const graphId = await findGraph(core.mcl, locator);
+          const graphId = await activeGraph(core, docs, locator);
           const visible = graphId ? await shownNotes(core.mcl, locator, graphId) : new Set<string>();
           const target = graphId ? await graphTargetOf(core.mcl, locator, graphId, entity.id) : null;
           if (!alive) return;
@@ -129,7 +131,8 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
       };
       void load();
       const off = core.onChange(entity.docId, () => void load());
-      return () => { alive = false; off(); };
+      const offViews = docs?.model.subscribe(() => void load());
+      return () => { alive = false; off(); offViews?.(); };
     }, [entity?.docId, entity?.id]);
 
     if (!entity) return <div style={{ ...box, ...muted }}>{t("notes.empty")}</div>;

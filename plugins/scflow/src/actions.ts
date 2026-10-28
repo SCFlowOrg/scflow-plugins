@@ -7,10 +7,11 @@ import { type FlowDirection, addCreatedToGraph, ensureGraph, findGraph, snapshot
  * document's graph, inside the same transaction (one undo step). A document
  * without a graph yet (a new document) gets one as soon as something is created.
  */
-export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right"): ScflowAction[] {
+export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right", viewKeyOf: (locator: string) => string | undefined = () => undefined): ScflowAction[] {
   return actions.map((action) => ({
     ...action,
     async execute(mcl, locator, params) {
+      const viewKey = viewKeyOf(locator);
       const before = await snapshotModel(mcl, locator);
       const result = await action.execute(mcl, locator, params);
       const after = await snapshotModel(mcl, locator);
@@ -20,7 +21,7 @@ export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = 
         [...after.heldItems].some((id) => !before.heldItems.has(id)) ||
         [...after.conversions].some((id) => !before.conversions.has(id));
       if (created) {
-        const graphId = (await findGraph(mcl, locator)) ?? (await ensureGraph(mcl, locator, graphName, orientation()));
+        const graphId = (await findGraph(mcl, locator, viewKey)) ?? (await ensureGraph(mcl, locator, graphName, orientation(), viewKey));
         await addCreatedToGraph(mcl, locator, graphId, before);
       }
       return result;

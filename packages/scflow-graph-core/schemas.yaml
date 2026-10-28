@@ -73,6 +73,8 @@ schemas:
       - name: orientation
         type: graph_orientation
         default_value: left-to-right
+      - name: view_key
+        type: string
 
   - name: graph_lane
     description: A lane of a graph, usually showing one scope
