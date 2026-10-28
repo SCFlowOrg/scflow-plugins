@@ -75,4 +75,5 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Background MCL reads (caches, panels, editors) can be refused while a shell transaction is prepared: retry them shortly, never cache the failure as "missing".
 - Mandatory relations enforce delete order: deleting a referenced entity is refused (an actor with flows — flow source/destination mandatory); delete the flows first. Tests encode this.
 - Palette type selection uses the framework panel selection scope, never a work-area tab; clear it on document changes and prune deleted types so properties and highlights stay document-local.
+- Actor folding is per-graph presentation state on `graph_node` (`collapsed`): the projection drops the actor's contained nodes and the edges between them, and edges touching hidden content fall back to the folded actor — so undo and layout stay consistent and no business data is touched.
 
