@@ -647,10 +647,58 @@
           },
           {
             "key": "tags",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "actor_type.tags",
             "editable": true,
-            "order": 10
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -812,10 +860,58 @@
           },
           {
             "key": "tags",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "item_type.tags",
             "editable": true,
-            "order": 10
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -882,10 +978,58 @@
           },
           {
             "key": "tags",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "actor.tags",
             "editable": true,
-            "order": 50
+            "order": 50,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
           },
           {
             "key": "parent_actor",
@@ -955,10 +1099,58 @@
           },
           {
             "key": "tags",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "flow.tags",
             "editable": true,
-            "order": 50
+            "order": 50,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
           },
           {
             "key": "bidirectional",
@@ -1034,10 +1226,58 @@
           },
           {
             "key": "tags",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "item.tags",
             "editable": true,
-            "order": 40
+            "order": 40,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -1161,10 +1401,58 @@
           },
           {
             "key": "tags",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "scope.tags",
             "editable": true,
-            "order": 10
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
           }
         ],
         "transfer": {
@@ -1304,10 +1592,58 @@
           },
           {
             "key": "tags",
-            "type": "text",
+            "type": "core-plugin:tag_set",
             "title": "transformation_type.tags",
             "editable": true,
-            "order": 10
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
           }
         ],
         "transfer": {
@@ -2122,9 +2458,57 @@
         },
         {
           "key": "tags",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "label": "actor_type.tags",
-          "order": 10
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
         }
       ]
     },
@@ -2268,9 +2652,57 @@
         },
         {
           "key": "tags",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "label": "item_type.tags",
-          "order": 10
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
         }
       ]
     },
@@ -2318,9 +2750,57 @@
         },
         {
           "key": "tags",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "label": "actor.tags",
-          "order": 50
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
         },
         {
           "key": "parent_actor",
@@ -2351,7 +2831,55 @@
             "columns": [
               {
                 "key": "tags",
-                "type": "text",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_at_actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    }
+                  ]
+                },
                 "title": "item_at_actor.tags",
                 "editable": true,
                 "order": 10
@@ -2388,7 +2916,55 @@
             "columns": [
               {
                 "key": "tags",
-                "type": "text",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_at_actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    }
+                  ]
+                },
                 "title": "transformation.tags",
                 "editable": true,
                 "order": 10
@@ -2439,7 +3015,55 @@
             "columns": [
               {
                 "key": "tags",
-                "type": "text",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_at_actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    }
+                  ]
+                },
                 "title": "conversion.tags",
                 "editable": true,
                 "order": 10
@@ -2526,9 +3150,57 @@
         },
         {
           "key": "tags",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "label": "flow.tags",
-          "order": 50
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
         },
         {
           "key": "display_name",
@@ -2689,9 +3361,57 @@
         },
         {
           "key": "tags",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "label": "item.tags",
-          "order": 40
+          "order": 40,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
         }
       ]
     },
@@ -2756,9 +3476,57 @@
         },
         {
           "key": "tags",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "label": "scope.tags",
-          "order": 10
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
         }
       ]
     },
@@ -2966,9 +3734,57 @@
         },
         {
           "key": "tags",
-          "type": "text",
+          "type": "core-plugin:tag_set",
           "label": "transformation_type.tags",
-          "order": 10
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
         }
       ]
     },
