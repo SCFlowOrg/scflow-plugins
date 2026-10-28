@@ -81,4 +81,5 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Graph presentation is keyed by the document's stable view key, not its transient tab id; projections and creation follow-up use that identity so multiple views share business entities without sharing placements.
 - SCFLOW image-to-model methodology is an on-demand skill of the existing ai-assistant:model, packaged under ai-assistant/skills because the framework loads skills from the assistant owner's resources; it must verify the active document and never add tools or bypass model-action approvals.
 - Graph edge tag styles resolve from the referenced business entity and legend sections group by edge kind, so flows, conversions and transformation lines can share style definitions without merging their meanings.
+- Actor graph context is local presentation data on flow_graph; entity/scope palettes follow it, type palettes stay available, and context graph creation uses documents events with deferred initialization.
 

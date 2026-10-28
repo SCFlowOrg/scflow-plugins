@@ -7,6 +7,8 @@ import type { MclAccess } from "@scfloworg/core";
 import { getCommonFlowDomains } from "@scfloworg/scflow-core";
 import { executeModelAction } from "./modelActions";
 import schemasYaml from "./schemas.yaml";
+import { graphPaletteContext, nearestScopeLane } from "./context";
+export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, setGraphContext } from "./context";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
   scalar_types: Record<string, unknown>[];
@@ -119,11 +121,13 @@ export async function placeActors(
       run(mcl, locator, { kind: "query", schema: "actor" }),
       run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } }),
     ]);
-    const scopeOf = new Map(actors.map((a) => [String(a.id), refId(a.scope)]));
-    const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), String(l.id)]));
+    const actorById = new Map(actors.map((a) => [String(a.id), a]));
+    const laneOfScope = new Map(lanes.flatMap((lane) => {
+      const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
+    }));
     laneOf = new Map(
       actorIds.flatMap((id) => {
-        const lane = laneOfScope.get(scopeOf.get(id) ?? "");
+        const lane = nearestScopeLane(id, actorById, laneOfScope);
         return lane ? [[id, lane] as [string, string]] : [];
       }),
     );
@@ -132,13 +136,14 @@ export async function placeActors(
   let i = 0;
   for (const actorId of actorIds) {
     if (placed.has(actorId)) continue;
-    const lane = laneId ?? laneOf.get(actorId);
+    const lane = laneId === undefined ? laneOf.get(actorId) : laneId;
     const [node] = await run(mcl, locator, {
       kind: "create",
       schema: "graph_node",
       input: { graph: graphId, kind: "actor", actor: actorId, x: position.x + i * 24, y: position.y + i * 24, ...(lane ? { lane } : {}) },
     });
-    created.push(String(node!.id));
+    if (!node) throw new Error("Actor placement returned no node");
+    created.push(String(node.id));
     placed.add(actorId);
     i += 1;
   }
@@ -660,6 +665,10 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   ]);
   const tagStyles = tagStyleMap(tagStyleRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
+  const laneRows = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
+  const laneOfScope = new Map(laneRows.flatMap((lane) => {
+    const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
+  }));
   const styleByType = new Map(types.map((t) => [String(t.id), t]));
   const heldById = new Map(held.map((h) => [String(h.id), h]));
   const itemById = new Map(items.map((i) => [String(i.id), i]));
@@ -718,7 +727,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined));
-      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : refId(n.lane), collapsed: n.collapsed === true || undefined,
+      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope), collapsed: n.collapsed === true || undefined,
         collapsible: contentCount.has(actorId) || undefined,
         hiddenCount: n.collapsed === true && contentCount.has(actorId) ? descendants(actorId) : undefined });
       continue;
@@ -860,15 +869,16 @@ export async function addScopeLanes(
     schema: "graph_lane",
     input: missing.map((scope, i) => ({ graph: graphId, scope, x: position.x, y: position.y + i * 220, width: 800, height: 200 })),
   });
-  const laneOfScope = new Map(created.map((l) => [refId(l.scope)!, String(l.id)]));
   const [actors, nodes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "actor" }),
     run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
   ]);
-  const scopeOf = new Map(actors.map((a) => [String(a.id), refId(a.scope)]));
+  const actorById = new Map(actors.map((a) => [String(a.id), a]));
+  const allLaneOfScope = new Map([...lanes, ...created].flatMap((lane) => {
+    const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
+  }));
   for (const n of nodes) {
-    if (refId(n.lane)) continue;
-    const lane = laneOfScope.get(scopeOf.get(refId(n.actor) ?? "") ?? "");
+    const lane = nearestScopeLane(refId(n.actor) ?? "", actorById, allLaneOfScope);
     if (lane) await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: String(n.id) }, input: { lane } });
   }
   return created.map((l) => String(l.id));
@@ -1029,13 +1039,15 @@ export async function addCreatedToGraph(
   before: ModelSnapshot,
   grid = { cell: 120, padding: 50 },
 ): Promise<{ nodes: string[]; edges: string[] }> {
-  const actors = (await run(mcl, locator, { kind: "query", schema: "actor" })).filter((a) => !before.actors.has(String(a.id)));
+  const allActors = await run(mcl, locator, { kind: "query", schema: "actor" });
+  const context = await graphPaletteContext(mcl, locator, graphId);
+  const actors = allActors.filter((a) => !before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
   const flows = (await run(mcl, locator, { kind: "query", schema: "flow" })).filter((f) => !before.flows.has(String(f.id)));
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
   let lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const fresh = actors.filter((a) => !placed.has(String(a.id)));
-  const scopes = (await run(mcl, locator, { kind: "query", schema: "scope" })).filter((s) => !before.scopes.has(String(s.id)));
+  const scopes = (await run(mcl, locator, { kind: "query", schema: "scope" })).filter((s) => !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
   const laneHeight = (scopeId: string | undefined) => Math.max(200, grid.padding * 2 + (fresh.filter((a) => refId(a.scope) === scopeId).length - 1) * grid.cell);
   const laneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
   let nextLaneY = Math.max(
@@ -1055,12 +1067,16 @@ export async function addCreatedToGraph(
   if (scopes.length) lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
   const minLaneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
   const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x) || 0)) + grid.cell : minLaneX + grid.padding * 2;
-  const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), l]));
+  const actorById = new Map(allActors.map((a) => [String(a.id), a]));
+  const laneIds = new Map(lanes.flatMap((lane) => {
+    const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
+  }));
   const bottom = lanes.length ? Math.max(...lanes.map((l) => (Number(l.y) || 0) + (Number(l.height) || 0))) : null;
   let freeY = bottom !== null ? bottom + grid.padding : nodes.length ? Math.min(...nodes.map((n) => Number(n.y) || 0)) : 0;
   const countIn = new Map<string, number>();
   const inputs = fresh.map((a) => {
-    const lane = laneOfScope.get(refId(a.scope));
+    const inherited = nearestScopeLane(String(a.id), actorById, laneIds);
+    const lane = lanes.find((entry) => String(entry.id) === inherited);
     if (!lane) {
       const y = freeY;
       freeY += grid.cell;
@@ -1194,7 +1210,7 @@ function nameOf(row: Row | undefined, fallback: string): Record<string, string> 
 }
 
 /** Drop of actor types on an actor: new child actors, shown in its box. */
-export async function createChildActorsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }): Promise<string[]> {
+export async function createChildActorsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }, placement?: { laneId?: string | null }): Promise<string[]> {
   const actorIds: string[] = [];
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
@@ -1202,7 +1218,7 @@ export async function createChildActorsFromTypes(mcl: MclAccess, locator: string
     const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: nameOf(type, "Actor"), type: typeId, parent_actor: container.actorId });
     actorIds.push(String(actor.id));
   }
-  await placeActors(mcl, locator, graphId, actorIds, position, null);
+  await placeActors(mcl, locator, graphId, actorIds, position, placement ? placement.laneId : null);
   return actorIds;
 }
 

@@ -239,7 +239,12 @@
       "graph_node.collapsed": "Collapsed (hide content)",
       "flow.item": "Item",
       "legend.conversions": "Conversions",
-      "legend.transformationLines": "Transformation lines"
+      "legend.transformationLines": "Transformation lines",
+      "graph.context": "Graph context",
+      "graph.contextActor": "Context actor",
+      "graph.wholeModel": "Whole model",
+      "graph.externalPalette": "Include external flow partners in palettes",
+      "graph.openDetail": "Open actor detail graph"
     },
     "fr": {
       "name": "SCFLOW",
@@ -479,7 +484,12 @@
       "graph_node.collapsed": "Replié (masquer le contenu)",
       "flow.item": "Item",
       "legend.conversions": "Conversions",
-      "legend.transformationLines": "Lignes de transformation"
+      "legend.transformationLines": "Lignes de transformation",
+      "graph.context": "Contexte du graphe",
+      "graph.contextActor": "Acteur de contexte",
+      "graph.wholeModel": "Modèle complet",
+      "graph.externalPalette": "Inclure les partenaires des flux externes dans les palettes",
+      "graph.openDetail": "Ouvrir le graphe de détail de l’acteur"
     }
   },
   "views": [
@@ -2118,6 +2128,24 @@
       "event": "scflow/palette.delete",
       "icon": "trash",
       "hidden": true
+    },
+    {
+      "id": "graphContext",
+      "title": "graph.context",
+      "event": "scflow/graph.context",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "filter"
+    },
+    {
+      "id": "graphOpenDetail",
+      "title": "graph.openDetail",
+      "event": "scflow/graph.openDetail",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "boxes"
     }
   ],
   "placements": [
@@ -2156,6 +2184,18 @@
       "payload": {
         "scope": "panel:scflow.entity_palette"
       }
+    },
+    {
+      "commandId": "graphContext",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 35
+    },
+    {
+      "commandId": "graphOpenDetail",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 36
     }
   ],
   "panels": [

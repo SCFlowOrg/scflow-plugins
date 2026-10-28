@@ -75,6 +75,11 @@ schemas:
         default_value: left-to-right
       - name: view_key
         type: string
+      - name: context_actor
+        type: actor
+      - name: show_external
+        type: boolean
+        default_value: false
 
   - name: graph_lane
     description: A lane of a graph, usually showing one scope

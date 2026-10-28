@@ -1,6 +1,6 @@
 import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
-import { ensureGraph, findGraph } from "scflow-graph-core";
+import { ensureGraph, findGraph, setGraphContext } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 
 /** Stable document view keys survive reloads and tab-id rewriting. */
@@ -23,14 +23,17 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
   const requested = new Set<string>();
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  ctx.registerHandler<{ docId: string; key: string }>("scflow/graph.view.ensure", async ({ payload }) => {
+  ctx.registerHandler<{ docId: string; key: string; contextActor?: string }>("scflow/graph.view.ensure", async ({ payload }) => {
     const id = JSON.stringify([payload.docId, payload.key]);
     try {
       if (!core.isOpen(payload.docId)) {
         requested.delete(id);
         return;
       }
-      await ensureGraph(core.mcl, core.locatorOf(payload.docId), ctx.i18n.t("graph.default"), defaultOrientation(), payload.key);
+      const locator = core.locatorOf(payload.docId);
+      const existing = await findGraph(core.mcl, locator, payload.key);
+      const graph = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"), defaultOrientation(), payload.key);
+      if (!existing && payload.contextActor) await setGraphContext(core.mcl, locator, graph, payload.contextActor, false);
     } catch (error) {
       requested.delete(id);
       throw error;
@@ -44,7 +47,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         const id = JSON.stringify([doc.id, view.key]);
         if (requested.has(id)) continue;
         requested.add(id);
-        ctx.emit("scflow/graph.view.ensure", { docId: doc.id, key: view.key }, { origin: "ui" });
+        ctx.emit("scflow/graph.view.ensure", { docId: doc.id, key: view.key, contextActor: view.params?.contextActor }, { origin: "ui" });
       }
     }
   };

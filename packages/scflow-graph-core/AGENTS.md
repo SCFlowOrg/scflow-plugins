@@ -1,6 +1,7 @@
 # packages/scflow-graph-core
 
 - Graph edges use scflow-core domain helpers; each new flow has an edge, and endpoints must belong to the graph.
+- Resolve root node lanes from the nearest visible scope on the actor or its ancestors, without modifying business scope; context.ts owns context and palette masks.
 - Scopes appear as graph lanes: `graph_lane_style` is a native scope extension (color, group; empty group = ungrouped); lanes are added by drops or shared action/script follow-up (`addScopeLanes`, `addCreatedToGraph`), which reserves room for new actors before stacking new lanes to avoid overlap; lane geometry persists on `graph_lane`, and `placeActors`/`moveNode` assign `graph_node.lane` (actor's scope lane unless forced).
 - Graph containment is derived, never stored: a node's parent is the graph node of its model owner (actor.parent_actor, item_at_actor.actor, transformation.actor); one nesting level per graph, deeper nodes hidden; `graph_node.collapsed` (actor nodes, per graph) hides the actor's content, and flow edges of hidden actors/items fall back to the nearest visible ancestor actor node; lanes stay scope-only.
 - Graph arrows are classified by endpoint kinds (`classifyEdge`): actors/items of different actors → flows, item↔transformation in one actor → transformation_line, item→item in one actor → `scflow/create_conversion` (from/to items, same domain), drawn as a `conversion` graph_edge; legacy `transformation` edges still project.
