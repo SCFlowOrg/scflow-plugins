@@ -7,15 +7,15 @@ let handle: SettingsHandle<ScflowSettings> | null = null;
 
 export function defineScflowSettings(ctx: PluginContext): void {
   handle = ctx.defineSettings<ScflowSettings>({
-    title: "settings.title",
+    title: ctx.i18n.key("settings.title"),
     settings: [{
       key: "defaultOrientation",
       type: "enum",
-      label: "settings.defaultOrientation",
+      label: ctx.i18n.key("settings.defaultOrientation"),
       default: "left-to-right",
       options: [
-        { value: "left-to-right", label: "settings.ltr" },
-        { value: "right-to-left", label: "settings.rtl" },
+        { value: "left-to-right", label: ctx.i18n.key("settings.ltr") },
+        { value: "right-to-left", label: ctx.i18n.key("settings.rtl") },
       ],
     }],
   });
