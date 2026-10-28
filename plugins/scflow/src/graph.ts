@@ -146,7 +146,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       directions.set(key, graphId ? await graphDirection(core.mcl, locator, graphId) : defaultOrientation());
       cache.set(key, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
       edgeCache.set(key, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-      legendCache.set(key, await projectLegend(core.mcl, locator, cache.get(key) ?? [], edgeCache.get(key) ?? [], ctx.i18n.locale, ctx.i18n.t("legend.flows")));
+      legendCache.set(key, await projectLegend(core.mcl, locator, cache.get(key) ?? [], edgeCache.get(key) ?? [], ctx.i18n.locale, ctx.i18n.t("legend.flows"), ctx.i18n.t("legend.conversions"), ctx.i18n.t("legend.transformationLines")));
       laneCache.set(key, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
       annotationCache.set(key, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale) : []);
     }

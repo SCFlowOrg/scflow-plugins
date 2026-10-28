@@ -459,7 +459,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const conversionById = new Map(conversions.map((c) => [String(c.id), c]));
   const tagStyles = tagStyleMap(tagStyleRows);
   const flowById = new Map(flows.map((f) => [String(f.id), f]));
-  const lineIds = new Set(lines.map((l) => String(l.id)));
+  const lineById = new Map(lines.map((l) => [String(l.id), l]));
   const transformationById = new Map(transformations.map((t) => [String(t.id), t]));
   const visibleNodes = new Set(nodes.map((n) => n.id));
   const carriedByFlow = new Map<string, Set<string>>();
@@ -469,7 +469,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     if (i) carriedByFlow.set(String(f.id), new Set([i]));
   }
   const modelExists = (e: Row) =>
-    e.kind === "transformation_line" ? lineIds.has(refId(e.transformation_line) ?? "")
+    e.kind === "transformation_line" ? lineById.has(refId(e.transformation_line) ?? "")
     : e.kind === "transformation" ? transformationById.has(refId(e.transformation) ?? "")
     : e.kind === "conversion" ? conversionById.has(refId(e.conversion) ?? "")
     : e.kind !== "flow" || flowById.has(refId(e.flow) ?? "");
@@ -526,13 +526,16 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     const transformation = transformationId ? transformationById.get(transformationId) : undefined;
     const conversionId = e.kind === "conversion" ? refId(e.conversion) : undefined;
     const conversion = conversionId ? conversionById.get(conversionId) : undefined;
+    const transformationLineId = refId(e.transformation_line);
+    const transformationLine = transformationLineId ? lineById.get(transformationLineId) : undefined;
     // A tag look wins over the per-graph edge look, field by field.
-    const tagStyle = flow ? tagStyleOf(flow.tags, tagStyles) : undefined;
+    const entity = e.kind === "conversion" ? conversion : e.kind === "transformation_line" ? transformationLine : e.kind === "transformation" ? transformation : flow;
+    const tagStyle = tagStyleOf(entity?.tags, tagStyles);
     const color = (typeof tagStyle?.color === "string" && tagStyle.color) || (typeof e.color === "string" && e.color) || undefined;
     const line = (tagStyle?.line_style as string) || e.line_style;
     return {
       tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
-      transformationLineId: refId(e.transformation_line),
+      transformationLineId,
       transformationId,
       conversionId,
       id,
@@ -1566,7 +1569,8 @@ export interface GraphLegendSectionView {
 /**
  * Legend of a graph: one section per actor type or item type with at least
  * one tag-styled node in the graph (named after the type, e.g. "Customer"),
- * then a "Flows" section when a shown flow has a tag style. Each item is one
+ * then separate edge sections for flows, conversions and transformation lines.
+ * Sections appear only when a shown entity has a tag style. Each item is one
  * tag style with the resolved look of a node or edge using it.
  */
 export function buildLegend(
@@ -1576,6 +1580,8 @@ export function buildLegend(
   tagStyles: Map<string, Row>,
   language: string,
   flowsTitle = "Flows",
+  conversionsTitle = "Conversions",
+  transformationLinesTitle = "Transformation lines",
 ): GraphLegendSectionView[] {
   const labelOf = (style: Row | undefined) => style ? pick(style.display_name, language) || String(style.tag ?? "") : "";
   const sections = new Map<string, GraphLegendSectionView>();
@@ -1588,14 +1594,20 @@ export function buildLegend(
     section.items.push({ id, label: labelOf(tagStyles.get(node.tagStyleId)), kind: "node", shape: node.style.shape, icon: node.style.icon ? { name: node.style.icon, variant: node.style.iconVariant } : undefined, color: node.style.color });
   }
   const result = [...sections.values()].sort((a, b) => a.title.localeCompare(b.title));
-  const flowItems: GraphLegendItemView[] = [];
-  for (const edge of edges) {
-    if (!edge.tagStyleId) continue;
-    const id = `flow:${edge.tagStyleId}`;
-    if (flowItems.some((i) => i.id === id)) continue;
-    flowItems.push({ id, label: labelOf(tagStyles.get(edge.tagStyleId)), kind: "edge", color: edge.color, lineStyle: edge.lineStyle });
+  for (const [kind, sectionId, title] of [
+    ["flow", "flows", flowsTitle],
+    ["conversion", "conversions", conversionsTitle],
+    ["transformation_line", "transformation_lines", transformationLinesTitle],
+  ] as const) {
+    const items: GraphLegendItemView[] = [];
+    for (const edge of edges) {
+      if (edge.kind !== kind || !edge.tagStyleId) continue;
+      const id = `${kind}:${edge.tagStyleId}`;
+      if (items.some((item) => item.id === id)) continue;
+      items.push({ id, label: labelOf(tagStyles.get(edge.tagStyleId)), kind: "edge", color: edge.color, lineStyle: edge.lineStyle });
+    }
+    if (items.length) result.push({ id: sectionId, title, items });
   }
-  if (flowItems.length) result.push({ id: "flows", title: flowsTitle, items: flowItems });
   for (const section of result) section.items.sort((a, b) => a.label.localeCompare(b.label));
   return result;
 }
@@ -1608,6 +1620,8 @@ export async function projectLegend(
   edges: GraphEdgeView[],
   language: string,
   flowsTitle?: string,
+  conversionsTitle?: string,
+  transformationLinesTitle?: string,
 ): Promise<GraphLegendSectionView[]> {
   if (!nodes.some((n) => n.tagStyleId) && !edges.some((e) => e.tagStyleId)) return [];
   const [actorTypes, itemTypes, nodeStyles, edgeStyles] = await Promise.all([
@@ -1618,7 +1632,7 @@ export async function projectLegend(
   ]);
   const typeNames = new Map([...actorTypes, ...itemTypes].map((t) => [String(t.id), pick(t.display_name, language)]));
   const styles = new Map([...nodeStyles, ...edgeStyles].map((s) => [String(s.id), s]));
-  return buildLegend(nodes, edges, typeNames, styles, language, flowsTitle);
+  return buildLegend(nodes, edges, typeNames, styles, language, flowsTitle, conversionsTitle, transformationLinesTitle);
 }
 
 /** Save the taxi bend of one graph edge (per graph), clamped to 0..1. */
