@@ -116,9 +116,7 @@
       "item_at_actor.propertiesMany": "Item at actor (multiple)",
       "actor.held_items": "Held items",
       "item_at_actor.empty": "No row.",
-      "item_on_flow.item": "Item",
       "flow.carried_items": "Carried items",
-      "item_on_flow.empty": "No row.",
       "transformation.display_name": "Display name",
       "transformation.description": "Description",
       "actor.transformations": "Transformations",
@@ -205,7 +203,6 @@
       "delete.impact.flows": "flow(s)",
       "delete.impact.items": "item(s)",
       "delete.impact.heldItems": "held item(s)",
-      "delete.impact.carriedItems": "carried item(s)",
       "delete.impact.transformations": "transformation(s)",
       "delete.impact.transformationLines": "transformation line(s)",
       "delete.impact.notes": "note(s)",
@@ -236,11 +233,11 @@
       "transformation_type.tags": "Tags",
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
-      "item_on_flow.tags": "Tags",
       "transformation.tags": "Tags",
       "graph_node.properties": "Graph node",
       "graph_node.propertiesMany": "Graph nodes",
-      "graph_node.collapsed": "Collapsed (hide content)"
+      "graph_node.collapsed": "Collapsed (hide content)",
+      "flow.item": "Item"
     },
     "fr": {
       "name": "SCFLOW",
@@ -357,9 +354,7 @@
       "item_at_actor.propertiesMany": "Item chez l'acteur (plusieurs)",
       "actor.held_items": "Held items",
       "item_at_actor.empty": "Aucune ligne.",
-      "item_on_flow.item": "Item",
       "flow.carried_items": "Carried items",
-      "item_on_flow.empty": "Aucune ligne.",
       "transformation.display_name": "Display name",
       "transformation.description": "Description",
       "actor.transformations": "Transformations",
@@ -446,7 +441,6 @@
       "delete.impact.flows": "flux",
       "delete.impact.items": "item(s)",
       "delete.impact.heldItems": "item(s) détenu(s)",
-      "delete.impact.carriedItems": "item(s) transporté(s)",
       "delete.impact.transformations": "transformation(s)",
       "delete.impact.transformationLines": "ligne(s) de transformation",
       "delete.impact.notes": "note(s)",
@@ -477,11 +471,11 @@
       "transformation_type.tags": "Tags",
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
-      "item_on_flow.tags": "Tags",
       "transformation.tags": "Tags",
       "graph_node.properties": "Nœud du graphe",
       "graph_node.propertiesMany": "Nœuds du graphe",
-      "graph_node.collapsed": "Replié (masquer le contenu)"
+      "graph_node.collapsed": "Replié (masquer le contenu)",
+      "flow.item": "Item"
     }
   },
   "views": [
@@ -979,6 +973,17 @@
             "title": "flow.display_name",
             "editable": true,
             "order": 20
+          },
+          {
+            "key": "item",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item",
+              "optional": true
+            },
+            "title": "flow.item",
+            "editable": true,
+            "order": 60
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -1366,10 +1371,6 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_on_flow",
-                  "key": "tags"
-                },
-                {
                   "schema": "transformation_type",
                   "key": "tags"
                 },
@@ -1554,10 +1555,6 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_on_flow",
-                  "key": "tags"
-                },
-                {
                   "schema": "transformation_type",
                   "key": "tags"
                 },
@@ -1708,10 +1705,6 @@
                 },
                 {
                   "schema": "item_at_actor",
-                  "key": "tags"
-                },
-                {
-                  "schema": "item_on_flow",
                   "key": "tags"
                 },
                 {
@@ -2543,40 +2536,13 @@
           "order": 20
         },
         {
-          "key": "carried_items",
-          "type": "table",
-          "label": "flow.carried_items",
-          "multi": false,
-          "order": 1000,
+          "key": "item",
+          "type": "core-plugin:relation",
+          "label": "flow.item",
+          "order": 60,
           "config": {
-            "rows": {
-              "ref": "core-plugin:children__item_on_flow__flow"
-            },
-            "creatable": true,
-            "deletable": true,
-            "emptyText": "item_on_flow.empty",
-            "createEvent": "core-plugin/children.item_on_flow.flow.create",
-            "commitEvent": "core-plugin/children.item_on_flow.flow.update",
-            "deleteEvent": "core-plugin/children.item_on_flow.flow.delete",
-            "columns": [
-              {
-                "key": "tags",
-                "type": "text",
-                "title": "item_on_flow.tags",
-                "editable": true,
-                "order": 10
-              },
-              {
-                "key": "item",
-                "type": "core-plugin:relation",
-                "config": {
-                  "targetSchema": "item"
-                },
-                "title": "item_on_flow.item",
-                "editable": true,
-                "order": 20
-              }
-            ]
+            "targetSchema": "item",
+            "optional": true
           }
         }
       ]
@@ -2658,10 +2624,6 @@
               },
               {
                 "schema": "item_at_actor",
-                "key": "tags"
-              },
-              {
-                "schema": "item_on_flow",
                 "key": "tags"
               },
               {
@@ -3054,10 +3016,6 @@
                 "key": "tags"
               },
               {
-                "schema": "item_on_flow",
-                "key": "tags"
-              },
-              {
                 "schema": "transformation_type",
                 "key": "tags"
               },
@@ -3237,10 +3195,6 @@
               },
               {
                 "schema": "item_at_actor",
-                "key": "tags"
-              },
-              {
-                "schema": "item_on_flow",
                 "key": "tags"
               },
               {

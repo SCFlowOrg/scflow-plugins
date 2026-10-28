@@ -86,7 +86,6 @@ export function impactLines(impact: DeleteImpactResult): Array<{ key: string; co
     ["delete.impact.flows", c.flows],
     ["delete.impact.items", c.items],
     ["delete.impact.heldItems", c.heldItems],
-    ["delete.impact.carriedItems", c.carriedItems],
     ["delete.impact.transformations", c.transformations],
     ["delete.impact.transformationLines", c.transformationLines],
     ["delete.impact.notes", c.notes],
