@@ -37,9 +37,6 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
     }
   };
   const off = docs?.model.subscribe(sync);
-  ctx.on?.<{ docId: string; key: string; typeId: string }>("documents/view.created", ({ payload }) => {
-    if ((payload.typeId === "graph" || payload.typeId === "scflow:graph")) ctx.emit("scflow/graph.view.ensure", { docId: payload.docId, key: payload.key });
-  });
   sync();
   return () => { off?.(); };
 }

@@ -28,7 +28,7 @@ const AI_GUIDELINES = [
   "When you create an actor and the user gave no scope, scflow_create_actor applies its actor_type's default_scope.",
   "A flow links a source actor to a destination actor and has one flow domain; the two actors' types must share that domain. Several flows may link the same two actors, even with the same domain.",
   "When the user asks for flows between actors without a domain, create one flow per domain their types have in common.",
-  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: new scopes, actors and flows are added to the graph automatically. New scopes appear as lanes below existing scopes without overlap. Newly held items appear inside their actor when it is displayed in the graph. Never create graph_lane, graph_node or graph_edge yourself.",
+  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: each new graph view starts empty. New scopes, actors and flows are added to the active graph automatically, never to every graph. New scopes appear as lanes below existing scopes without overlap. Newly held items appear inside their actor when it is displayed in the active graph. Never create graph_lane, graph_node or graph_edge yourself.",
   "To change how the graph looks, use the graph action tools: scflow_style_actor_type / style_item_type / style_transformation_type (node color, icon, shape), scflow_style_scope (lane color), scflow_format_edge (edge color, line style, routing), scflow_set_graph_orientation, scflow_move_node, scflow_show_note_annotation / hide_note_annotation. Never edit graph records any other way.",
   "Write display_name in English and French when you can ({ en, fr }).",
 ];
