@@ -9,6 +9,7 @@ import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_ACTIONS, GRAPH_SCHEMAS } from "scflow-graph-core";
 import { withGraphFollowUp } from "./actions";
+import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
 import { registerNotes } from "./notes";
 import { registerOverrideType } from "./override";
@@ -40,6 +41,7 @@ const plugin: PluginDefinition = {
 
   async setup(ctx: PluginContext) {
     setReact(ctx.react);
+    defineScflowSettings(ctx);
     registerOverrideType(ctx);
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
@@ -49,7 +51,7 @@ const plugin: PluginDefinition = {
       schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
     } as never, { crudHidden: PRESENTATION_SCHEMAS });
     disposeGraph = registerGraph(ctx, core);
-    core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default")), ...GRAPH_ACTIONS]);
+    core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default"), defaultOrientation), ...GRAPH_ACTIONS]);
     await ctx.ui.load("ui.json");
     disposeNotes = registerNotes(ctx, core);
 

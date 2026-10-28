@@ -39,13 +39,13 @@ function namesOf(map: unknown): Record<string, string> {
 }
 
 /** The graph shown by default: the first flow_graph, created when none exists. */
-export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph"): Promise<string> {
+export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right"): Promise<string> {
   const existing = await run(mcl, locator, { kind: "query", schema: "flow_graph" });
   if (existing[0]) return String(existing[0].id);
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "flow_graph",
-    input: { display_name: { en: defaultName } },
+    input: { display_name: { en: defaultName }, orientation },
   });
   return String(created!.id);
 }
