@@ -584,8 +584,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
       const context = await graphContext(core.mcl, locator, graphId);
       if (typeIds.length && context.actorId) {
-        const created = await createChildActorsFromTypes(core.mcl, locator, graphId, typeIds, { actorId: context.actorId, nodeId: "" }, at);
-        if (payload.laneId) await placeActors(core.mcl, locator, graphId, created, at, payload.laneId);
+        await createChildActorsFromTypes(core.mcl, locator, graphId, typeIds, { actorId: context.actorId, nodeId: "" }, at, { laneId: payload.laneId });
       } else if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
     }
     await refresh(docId);

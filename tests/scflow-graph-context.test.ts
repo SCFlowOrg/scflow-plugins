@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createCoreRuntime } from "@scfloworg/core-plugin-core";
 import { SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_SCHEMAS, ensureGraph, setGraphContext, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, ensureGraph, setGraphContext, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph, createChildActorsFromTypes } from "scflow-graph-core";
 
 async function fixture(area: string) {
   const core = createCoreRuntime({ area });
@@ -62,6 +62,17 @@ test("nearest visible ancestor lane wins without changing the actor scope, inclu
   expect((await projectNodes(f.core.mcl, f.locator, f.graph, "en"))[0]?.laneId).toBe(microLane);
   const [actor] = await f.run({ kind: "query", schema: "actor", filters: { id: f.child } });
   expect(refId(actor?.scope)).toBe(f.micro);
+  await f.core.disposeDocument("doc");
+});
+
+test("context drops create children with the explicitly chosen lane scope", async () => {
+  const f = await fixture("context-child-drop");
+  const [lane] = await addScopeLanes(f.core.mcl, f.locator, f.graph, [f.micro], { x: 0, y: 0 });
+  const [id] = await createChildActorsFromTypes(f.core.mcl, f.locator, f.graph, [f.type], { actorId: f.parent, nodeId: "" }, { x: 100, y: 100 }, { laneId: lane });
+  const [actor] = await f.run({ kind: "query", schema: "actor", filters: { id } });
+  expect(refId(actor?.parent_actor)).toBe(f.parent);
+  expect(refId(actor?.scope)).toBe(f.micro);
+  expect((await projectNodes(f.core.mcl, f.locator, f.graph, "en"))[0]?.laneId).toBe(lane);
   await f.core.disposeDocument("doc");
 });
 

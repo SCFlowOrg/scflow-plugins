@@ -1210,7 +1210,7 @@ function nameOf(row: Row | undefined, fallback: string): Record<string, string> 
 }
 
 /** Drop of actor types on an actor: new child actors, shown in its box. */
-export async function createChildActorsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }): Promise<string[]> {
+export async function createChildActorsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }, placement?: { laneId?: string | null }): Promise<string[]> {
   const actorIds: string[] = [];
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
@@ -1218,7 +1218,7 @@ export async function createChildActorsFromTypes(mcl: MclAccess, locator: string
     const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: nameOf(type, "Actor"), type: typeId, parent_actor: container.actorId });
     actorIds.push(String(actor.id));
   }
-  await placeActors(mcl, locator, graphId, actorIds, position, null);
+  await placeActors(mcl, locator, graphId, actorIds, position, placement ? placement.laneId : null);
   return actorIds;
 }
 
