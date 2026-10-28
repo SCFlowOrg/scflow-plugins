@@ -395,26 +395,14 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
     });
     return [String(edge!.id)];
   }
-  // Item gesture: reuse a flow already carrying the item between the actors, else
-  // the first flow between them, else create one; the assignment checks domains.
+  // Item gesture: one new flow carrying the item; create_flow checks domains
+  // and the parent/child rule.
   const domain = (await itemDomains(mcl, locator, [item])).get(item);
   if (typeof domain !== "string" || !common.includes(domain)) return [];
-  const between = await run(mcl, locator, { kind: "query", schema: "flow", filters: { source: intent.source, destination: intent.destination } });
-  const carrying = between.length
-    ? new Set((await run(mcl, locator, { kind: "query", schema: "item_on_flow", filters: { item } })).map((r) => refId(r.flow)))
-    : new Set<string | undefined>();
-  const existing = between.find((f) => carrying.has(String(f.id))) ?? between[0];
-  const flow = existing ?? (await executeModelAction<Row>(mcl, locator, "scflow/create_flow", { source: intent.source, destination: intent.destination }));
-  if (!flow) return [];
-  const flowId = String(flow.id);
-  await executeModelAction(mcl, locator, "scflow/assign_item_to_flow", { flow: flowId, item });
-  const records = await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId, flow: flowId } });
-  const own = records.find((e) => refId(e.item) === item);
-  if (own) return [String(own.id)];
-  if (records.length) return [`${records[0]!.id}${ITEM_EDGE_SEPARATOR}${item}`];
+  const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", { source: intent.source, destination: intent.destination, item });
   const [edge] = await run(mcl, locator, {
     kind: "create", schema: "graph_edge",
-    input: { graph: graphId, kind: "flow", source: storedSource, target: storedTarget, flow: flowId, item },
+    input: { graph: graphId, kind: "flow", source: storedSource, target: storedTarget, flow: String(flow.id) },
   });
   return [String(edge!.id)];
 }
@@ -445,14 +433,13 @@ export function flowEndpoint(nodes: GraphNodeView[], actorId: string | undefined
 }
 
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphEdgeView[]> {
-  const [edges, flows, lines, transformations, nodes, tagStyleRows, carriedRows, conversions] = await Promise.all([
+  const [edges, flows, lines, transformations, nodes, tagStyleRows, conversions] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "flow" }),
     run(mcl, locator, { kind: "query", schema: "transformation_line" }),
     run(mcl, locator, { kind: "query", schema: "transformation" }),
     projectNodes(mcl, locator, graphId, language),
     run(mcl, locator, { kind: "query", schema: "tag_edge_style" }),
-    run(mcl, locator, { kind: "query", schema: "item_on_flow" }),
     run(mcl, locator, { kind: "query", schema: "conversion" }),
   ]);
   const conversionById = new Map(conversions.map((c) => [String(c.id), c]));
@@ -462,9 +449,10 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const transformationById = new Map(transformations.map((t) => [String(t.id), t]));
   const visibleNodes = new Set(nodes.map((n) => n.id));
   const carriedByFlow = new Map<string, Set<string>>();
-  for (const c of carriedRows) {
-    const f = refId(c.flow), i = refId(c.item);
-    if (f && i) (carriedByFlow.get(f) ?? carriedByFlow.set(f, new Set()).get(f)!).add(i);
+  // A flow carries at most one item (flow.item).
+  for (const f of flows) {
+    const i = refId(f.item);
+    if (i) carriedByFlow.set(String(f.id), new Set([i]));
   }
   const modelExists = (e: Row) =>
     e.kind === "transformation_line" ? lineIds.has(refId(e.transformation_line) ?? "")

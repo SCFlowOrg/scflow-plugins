@@ -240,7 +240,8 @@
       "transformation.tags": "Tags",
       "graph_node.properties": "Graph node",
       "graph_node.propertiesMany": "Graph nodes",
-      "graph_node.collapsed": "Collapsed (hide content)"
+      "graph_node.collapsed": "Collapsed (hide content)",
+      "flow.item": "Item"
     },
     "fr": {
       "name": "SCFLOW",
@@ -481,7 +482,8 @@
       "transformation.tags": "Tags",
       "graph_node.properties": "Nœud du graphe",
       "graph_node.propertiesMany": "Nœuds du graphe",
-      "graph_node.collapsed": "Replié (masquer le contenu)"
+      "graph_node.collapsed": "Replié (masquer le contenu)",
+      "flow.item": "Item"
     }
   },
   "views": [
@@ -979,6 +981,17 @@
             "title": "flow.display_name",
             "editable": true,
             "order": 20
+          },
+          {
+            "key": "item",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item",
+              "optional": true
+            },
+            "title": "flow.item",
+            "editable": true,
+            "order": 60
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -2543,40 +2556,13 @@
           "order": 20
         },
         {
-          "key": "carried_items",
-          "type": "table",
-          "label": "flow.carried_items",
-          "multi": false,
-          "order": 1000,
+          "key": "item",
+          "type": "core-plugin:relation",
+          "label": "flow.item",
+          "order": 60,
           "config": {
-            "rows": {
-              "ref": "core-plugin:children__item_on_flow__flow"
-            },
-            "creatable": true,
-            "deletable": true,
-            "emptyText": "item_on_flow.empty",
-            "createEvent": "core-plugin/children.item_on_flow.flow.create",
-            "commitEvent": "core-plugin/children.item_on_flow.flow.update",
-            "deleteEvent": "core-plugin/children.item_on_flow.flow.delete",
-            "columns": [
-              {
-                "key": "tags",
-                "type": "text",
-                "title": "item_on_flow.tags",
-                "editable": true,
-                "order": 10
-              },
-              {
-                "key": "item",
-                "type": "core-plugin:relation",
-                "config": {
-                  "targetSchema": "item"
-                },
-                "title": "item_on_flow.item",
-                "editable": true,
-                "order": 20
-              }
-            ]
+            "targetSchema": "item",
+            "optional": true
           }
         }
       ]
