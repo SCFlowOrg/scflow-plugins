@@ -1268,7 +1268,23 @@ export interface TableColumn<C = unknown> {
 	/** Resolved pixel width (set by the shell from the saved layout). */
 	pixelWidth?: number | undefined;
 	order?: number | undefined;
+	/** false = no filter for this column. Defaults to filterable. */
+	filterable?: boolean | undefined;
 }
+/**
+ * Filter operators. `contains` matches the text of the value, `in` one of the
+ * listed values (enum options), `between` an inclusive numeric/date range
+ * (`value: [min, max]`, either bound may be null), `equals` a strict value.
+ */
+export type TableFilterOp = "contains" | "in" | "between" | "equals";
+/** One column filter; plain JSON so the view state can persist it. */
+export interface TableFilter {
+	key: string;
+	op: TableFilterOp;
+	value: unknown;
+}
+/** Filter editor kind a column gets, inferred from its type and config. */
+export type TableFilterKind = "text" | "number" | "date" | "enum" | "boolean";
 export interface TableRow {
 	/** Row identifier. Another field can be used through `idKey`. */
 	id?: string;
@@ -1291,6 +1307,10 @@ export interface TableViewState {
 	sort?: TableSort | undefined;
 	/** Parent rows the user unfolded (hierarchical tables). */
 	expanded?: string[] | undefined;
+	/** Column filters, combined with AND. */
+	filters?: TableFilter[] | undefined;
+	/** true = show the filter row under the header. */
+	filterRowVisible?: boolean | undefined;
 }
 /** Sort order requested by a header click. */
 export interface TableSort {
@@ -1302,6 +1322,8 @@ export interface TableRowRequest {
 	offset: number;
 	limit: number;
 	sort?: TableSort | undefined;
+	/** Active filters: a provider applies them itself (AND). */
+	filters?: TableFilter[] | undefined;
 }
 export interface TableRowResponse {
 	/** Rows `offset .. offset + rows.length`, already sorted. */

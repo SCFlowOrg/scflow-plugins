@@ -631,6 +631,27 @@ editable — including in the input row.
   the Notes panel and open **Tasks** — name, description, due date and a done
   checkbox, with creation and deletion enabled.
 
+### Filters, column manager and auto-fit
+
+Every table gets a compact toolbar, with nothing to declare:
+
+- **Filter** shows a filter row under the header. The editor follows the
+  column: options in `config.options` → multi-choice, `boolean` → yes/no,
+  `number`/`integer`/`percent`/`duration`/`currency` and `date`/`datetime` →
+  min/max range, anything else → "contains" on the value text. Active
+  filters show as removable chips. Set `filterable: false` on a column to
+  opt out.
+- **Columns** opens a small table of every column: drag a row to reorder,
+  tick to show/hide, tick the right checkboxes and **Fit selection** to
+  auto-fit a subset.
+- **Fit** auto-fits every visible column; double-clicking a header edge or
+  the header context menu fits one column (widest rendered cell, 60–480 px).
+
+Filters live in the per-view state (`TableViewState.filters`,
+`filterRowVisible`) like order, widths and sort. In-memory rows are filtered
+by the shell (`filterTableRows`); a paged `TableDataProvider` receives them in
+`request.filters` and applies them itself (`arrayTableProvider` already does).
+
 ### Sub-rows (hierarchical tables)
 
 Add `children` to a table declaration to fold sub-items under each row:
