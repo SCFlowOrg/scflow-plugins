@@ -79,4 +79,5 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Palette type selection uses the framework panel selection scope, never a work-area tab; clear it on document changes and prune deleted types so properties and highlights stay document-local.
 - Actor folding is per-graph presentation state on `graph_node` (`collapsed`): the projection drops the actor's contained nodes and the edges between them, and edges touching hidden content fall back to the folded actor — so undo and layout stay consistent and no business data is touched.
 - Graph presentation is keyed by the document's stable view key, not its transient tab id; projections and creation follow-up use that identity so multiple views share business entities without sharing placements.
+- SCFLOW image-to-model methodology is an on-demand skill of the existing ai-assistant:model, packaged under ai-assistant/skills because the framework loads skills from the assistant owner's resources; it must verify the active document and never add tools or bypass model-action approvals.
 
