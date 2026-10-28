@@ -1586,6 +1586,8 @@ export interface GraphViewsApi {
 	 * updates never notify, so a listener may apply positions safely.
 	 */
 	subscribeTopology(listener: (tabId: string) => void): () => void;
+	/** Completed user node moves only; applying layout positions never notifies. */
+	subscribeNodeMoves(listener: (tabId: string) => void): () => void;
 }
 export interface AppSelection {
 	/** Namespaced kind, e.g. "notes-tsx:task". */
