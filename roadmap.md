@@ -1,4 +1,4 @@
-- [ ] Open actor detail graphs in a bottom split and remove the existing-graph context change command.
+- [x] Open actor detail graphs in a bottom split and remove the existing-graph context change command; browser verified both graphs visible vertically and no context command, with split creation/reuse regression tests.
 - [x] Add actor-context graphs, filtered entity/scope palettes, child creation on context drops and nearest visible ancestor scope lanes. Browser verified actor drop, detail view creation, persisted context and filtered child palette; external partners are optional palette entries, not automatically placed boundary nodes.
 - [ ] Enforce homogeneous scope membership — requires a business validation change in upstream scflow-core, which is synced read-only here.
 - [x] Share edge tag styles across flows, conversions and transformation lines, rename their labels and split legend sections; 14 focused regression tests pass. Live legend display remains browser-unverified.

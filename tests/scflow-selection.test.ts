@@ -30,6 +30,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
     graphs: { provide: () => () => {} },
     i18n: { locale: "en", t: (key: string) => key },
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
+    on: () => {},
     emit: (name: string, payload: unknown) => emitted.push({ name, payload }),
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);
@@ -98,6 +99,7 @@ test("palette selects and creates all three types in its own scope without a gra
     graphs: { provide: () => () => {} },
     i18n: { locale: "fr", t: (key: string) => key },
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
+    on: () => {},
     emit: () => { throw new Error("Palette must not activate a tab"); },
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);
