@@ -138,7 +138,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const locator = core.locatorOf(docId);
     keyOf({ docId });
     for (const view of docs?.model.get().documents?.find((doc) => doc.id === docId)?.views ?? []) {
-      if (view.typeId === "scflow:graph") keyOf({ docId, params: { viewKey: view.key } });
+      if ((view.typeId === "graph" || view.typeId === "scflow:graph")) keyOf({ docId, params: { viewKey: view.key } });
     }
     for (const [key, view] of graphContexts) {
       if (view.docId !== docId) continue;

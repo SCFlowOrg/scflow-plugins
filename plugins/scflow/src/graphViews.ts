@@ -14,7 +14,7 @@ export function activeGraphViewKey(docs: DocumentsApi | undefined, docId: string
   const model = docs?.model.get();
   const key = model?.activeViewKey?.[docId];
   const views = model?.documents?.find((doc) => doc.id === docId)?.views ?? [];
-  const graphs = views.filter((view) => view.typeId === "scflow:graph");
+  const graphs = views.filter((view) => (view.typeId === "graph" || view.typeId === "scflow:graph"));
   return graphs.find((view) => view.key === key)?.key ?? graphs[0]?.key;
 }
 
@@ -28,7 +28,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
   const sync = () => {
     for (const doc of docs?.model.get().documents ?? []) {
       if (!core.isOpen(doc.id)) continue;
-      for (const view of doc.views.filter((view) => view.typeId === "scflow:graph")) {
+      for (const view of doc.views.filter((view) => (view.typeId === "graph" || view.typeId === "scflow:graph"))) {
         const id = JSON.stringify([doc.id, view.key]);
         if (requested.has(id)) continue;
         requested.add(id);
@@ -38,7 +38,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
   };
   const off = docs?.model.subscribe(sync);
   ctx.on?.<{ docId: string; key: string; typeId: string }>("documents/view.created", ({ payload }) => {
-    if (payload.typeId === "scflow:graph") ctx.emit("scflow/graph.view.ensure", { docId: payload.docId, key: payload.key });
+    if ((payload.typeId === "graph" || payload.typeId === "scflow:graph")) ctx.emit("scflow/graph.view.ensure", { docId: payload.docId, key: payload.key });
   });
   sync();
   return () => { off?.(); };

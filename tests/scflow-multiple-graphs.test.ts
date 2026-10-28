@@ -22,17 +22,17 @@ async function fixture(area: string) {
 
 test("a second graph view is empty, independent and resolves after document reload", async () => {
   const { core, locator, actor } = await fixture("multi-graph-persistence");
-  const first = await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "scflow:graph:1");
+  const first = await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "graph:1");
   await placeActors(core.mcl, locator, first, [String(actor.id)], { x: 80, y: 100 });
-  const second = await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "scflow:graph:2");
+  const second = await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "graph:2");
   expect(second).not.toBe(first);
   expect(await projectNodes(core.mcl, locator, second, "en")).toHaveLength(0);
   await toggleGraphDirection(core.mcl, locator, second);
   expect(await graphDirection(core.mcl, locator, first)).toBe("left-to-right");
   expect(await graphDirection(core.mcl, locator, second)).toBe("right-to-left");
   await core.loadDocument("doc", await core.saveDocument("doc"));
-  expect(await findGraph(core.mcl, locator, "scflow:graph:2")).toBe(second);
-  expect(await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "scflow:graph:1")).toBe(first);
+  expect(await findGraph(core.mcl, locator, "graph:2")).toBe(second);
+  expect(await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "graph:1")).toBe(first);
   expect(await projectNodes(core.mcl, locator, first, "en")).toHaveLength(1);
   await core.disposeDocument("doc");
 });
@@ -41,18 +41,18 @@ test("the first view adopts a legacy graph without copying it to the second view
   const { core, locator, actor } = await fixture("multi-graph-legacy");
   const legacy = await ensureGraph(core.mcl, locator);
   await placeActors(core.mcl, locator, legacy, [String(actor.id)], { x: 80, y: 100 });
-  expect(await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "scflow:graph:1")).toBe(legacy);
-  const second = await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "scflow:graph:2");
+  expect(await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "graph:1")).toBe(legacy);
+  const second = await ensureGraph(core.mcl, locator, "Graph", "left-to-right", "graph:2");
   expect(await projectNodes(core.mcl, locator, second, "en")).toHaveLength(0);
   await core.disposeDocument("doc");
 });
 
 test("graph bindings and drops use the target view; AI follows the active graph even without a selection", async () => {
   const { core, locator, actor, type, run } = await fixture("multi-graph-bindings");
-  const firstKey = "scflow:graph:1";
-  const secondKey = "scflow:graph:2";
+  const firstKey = "graph:1";
+  const secondKey = "graph:2";
   let activeKey = secondKey;
-  const docs = { model: { get: () => ({ activeDocId: "doc", activeViewKey: { doc: activeKey }, documents: [{ id: "doc", views: [firstKey, secondKey].map((key) => ({ key, typeId: "scflow:graph" })) }] }), subscribe: () => () => {} } } as unknown as DocumentsApi;
+  const docs = { model: { get: () => ({ activeDocId: "doc", activeViewKey: { doc: activeKey }, documents: [{ id: "doc", views: [firstKey, secondKey].map((key) => ({ key, typeId: "graph" })) }] }), subscribe: () => () => {} } } as unknown as DocumentsApi;
   const handlers = new Map<string, (event: any) => any>();
   const events = new Map<string, (event: any) => any>();
   const pending: Promise<unknown>[] = [];
