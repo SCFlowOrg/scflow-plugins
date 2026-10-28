@@ -8,6 +8,7 @@ import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, edgeRecordId, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { activeGraphViewKey, graphViewKey, registerGraphViews } from "./graphViews";
+import { graphContext, graphPaletteContext, setGraphContext, refId } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -105,6 +106,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const tagEdgeStylePalette = new Map<string, PaletteNodeView[]>();
   // Entities palette: one section per type, item types first then actor types.
   const entitySections = new Map<string, EntityPaletteSectionView[]>();
+  const paletteContexts = new Map<string, Awaited<ReturnType<typeof graphPaletteContext>>>();
   // Checked palette domain filters (session only, all checked by default).
   let paletteDomains: string[] = [...FLOW_DOMAINS];
   const directions = new Map<string, FlowDirection>();
@@ -149,6 +151,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       legendCache.set(key, await projectLegend(core.mcl, locator, cache.get(key) ?? [], edgeCache.get(key) ?? [], ctx.i18n.locale, ctx.i18n.t("legend.flows"), ctx.i18n.t("legend.conversions"), ctx.i18n.t("legend.transformationLines")));
       laneCache.set(key, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
       annotationCache.set(key, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+      paletteContexts.set(key, graphId ? await graphPaletteContext(core.mcl, locator, graphId) : undefined);
     }
     for (const [schema, source] of [
       ["actor_type", actorTypePalette], ["item_type", itemTypePalette], ["transformation_type", transformationTypePalette], ["scope", scopePalette],
@@ -231,7 +234,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const docId = docOf(context as Record<string, unknown>);
     if (!docId) return [];
     nodesOf(context);
-    return filterPaletteByDomains(source.get(docId) ?? [], paletteDomains).map(toItem);
+    const mask = paletteContexts.get(keyOf(context));
+    const nodes = source.get(docId) ?? [];
+    return filterPaletteByDomains(_schema === "scope" && mask ? nodes.filter((node) => mask.scopes.has(node.id)) : nodes, paletteDomains).map(toItem);
+  };
+  const entitiesOf = (docId: string, context: unknown) => {
+    const mask = paletteContexts.get(keyOf(context));
+    const sections = entitySections.get(docId) ?? [];
+    if (!mask) return sections;
+    return sections.map((section) => ({ ...section, items: section.items.filter((item) => (section.schema === "actor" ? mask.actors : mask.items).has(item.id)) })).filter((section) => section.items.length);
   };
 
   const EMPTY_SECTIONS: unknown[] = [];
@@ -270,7 +281,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           const docId = docOf(context as Record<string, unknown>);
           if (!docId) return EMPTY_SECTIONS;
           nodesOf(context);
-          const next = (entitySections.get(docId) ?? []).map((section) => ({
+          const next = entitiesOf(docId, context).map((section) => ({
             id: section.id,
             title: section.title,
             translate: false,
@@ -281,9 +292,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           // The shell re-renders when the returned reference changes: return the
           // previous array while the content is unchanged, or React loops forever.
           const key = JSON.stringify(next);
-          const previous = sectionsMemo.get(docId);
+          const memoId = keyOf(context);
+          const previous = sectionsMemo.get(memoId);
           if (previous && previous.key === key) return previous.value;
-          sectionsMemo.set(docId, { key, value: next });
+          sectionsMemo.set(memoId, { key, value: next });
           return next;
         },
       },
@@ -295,7 +307,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           const docId = docOf(context as Record<string, unknown>);
           if (!docId) return [];
           nodesOf(context);
-          return filterPaletteByDomains((entitySections.get(docId) ?? []).filter((s) => s.schema === "actor").flatMap((s) => s.items), paletteDomains).map(toItem);
+          return filterPaletteByDomains(entitiesOf(docId, context).filter((s) => s.schema === "actor").flatMap((s) => s.items), paletteDomains).map(toItem);
         },
       },
       itemPaletteNodes: {
@@ -304,7 +316,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
           const docId = docOf(context as Record<string, unknown>);
           if (!docId) return [];
           nodesOf(context);
-          return filterPaletteByDomains((entitySections.get(docId) ?? []).filter((s) => s.schema === "item").flatMap((s) => s.items), paletteDomains).map(toItem);
+          return filterPaletteByDomains(entitiesOf(docId, context).filter((s) => s.schema === "item").flatMap((s) => s.items), paletteDomains).map(toItem);
         },
       },
       tagEdgeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagEdgeStylePalette, "tag_edge_style", context) },
@@ -460,6 +472,40 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   });
 
   // ---- handlers -------------------------------------------------------------
+  ctx.registerHandler<Payload>("scflow/graph.context", async ({ payload, services }) => {
+    const docId = docOf(payload);
+    if (!docId || !services.dialogs?.form) return;
+    const locator = core.locatorOf(docId);
+    const graphId = await graphOf(docId, payload, true);
+    if (!graphId) return;
+    const actors = (await core.mcl.runCommand(locator, { kind: "query", schema: "actor" })).after as Record<string, unknown>[];
+    const current = await graphContext(core.mcl, locator, graphId);
+    const values = await services.dialogs.form({
+      title: ctx.i18n.t("graph.context"),
+      fields: [
+        { key: "actor", label: ctx.i18n.t("graph.contextActor"), type: "enum", options: [{ value: "", label: ctx.i18n.t("graph.wholeModel") }, ...actors.map((actor) => ({ value: String(actor.id), label: String((actor.display_name as Record<string, string> | undefined)?.[ctx.i18n.locale] ?? (actor.display_name as Record<string, string> | undefined)?.en ?? actor.id) }))] },
+        { key: "showExternal", label: ctx.i18n.t("graph.externalPalette"), type: "boolean" },
+      ],
+      values: { actor: current.actorId ?? "", showExternal: current.showExternal },
+    });
+    if (!values) return;
+    await setGraphContext(core.mcl, locator, graphId, typeof values.actor === "string" && values.actor ? values.actor : null, values.showExternal === true);
+    await refresh(docId);
+  });
+
+  ctx.registerHandler<Payload>("scflow/graph.openDetail", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !docs) return;
+    const actorId = ctx.selection.getAll(payload as never).find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
+    if (!actorId) return;
+    const locator = core.locatorOf(docId);
+    const graphs = (await core.mcl.runCommand(locator, { kind: "query", schema: "flow_graph" })).after as Record<string, unknown>[];
+    const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
+    const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && refId(graph.context_actor) === actorId));
+    if (existing) ctx.emit("documents/view.open", { docId, key: existing.key });
+    else ctx.emit("documents/view.create", { docId, typeId: "graph", params: { contextActor: actorId } });
+  });
+
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
     const docId = docOf(payload);
     if (!docId) return;
@@ -530,7 +576,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     } else {
       // Items and transformations only exist inside an actor: refused here.
       if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
-      if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
+      const context = await graphContext(core.mcl, locator, graphId);
+      if (typeIds.length && context.actorId) {
+        const created = await createChildActorsFromTypes(core.mcl, locator, graphId, typeIds, { actorId: context.actorId, nodeId: "" }, at);
+        if (payload.laneId) await placeActors(core.mcl, locator, graphId, created, at, payload.laneId);
+      } else if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
     }
     await refresh(docId);
     const nodeIds = (cache.get(keyOf(payload)) ?? []).filter((node) => !previousNodes.has(node.id)).map((node) => node.id);
