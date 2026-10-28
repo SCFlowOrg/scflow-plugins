@@ -388,9 +388,9 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
   }
   const common = await getCommonFlowDomains(mcl, locator, intent);
   if (common.length === 0) return [];
-  // Flow edge records are stored between actor nodes; item endpoints are derived at projection.
-  const actorNode = (actorId: string, fallback: string) => views.find((n) => n.kind === "actor" && n.actorId === actorId)?.id ?? fallback;
-  const storedSource = actorNode(intent.source, source), storedTarget = actorNode(intent.destination, target);
+  // Keep the exact nodes of the gesture: an item may have several boxes in one
+  // graph, and the projection anchors on the stored box while it stays visible.
+  const storedSource = source, storedTarget = target;
   const item = intent.item;
   if (!item) {
     const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", { source: intent.source, destination: intent.destination });
