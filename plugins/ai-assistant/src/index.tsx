@@ -99,6 +99,13 @@ const plugin: PluginDefinition = {
       toolNames: TOOLS,
       // Semantic model actions registered by business plugins (e.g. scflow/create_actor).
       useActions: true,
+      // Skills load through this assistant owner's resources, not another plugin's folder.
+      skills: [{
+        id: "scflow-image-to-model",
+        title: "SCFLOW: image to model",
+        description: "Use when creating or refining an active SCFLOW supply-chain model from an attached diagram, sketch or photograph. Not for other document types.",
+        file: "skills/scflow-image-to-model.md",
+      }],
       instructions: true,
       scripts: true,
       // Conversations about a live document must not survive a reload.
