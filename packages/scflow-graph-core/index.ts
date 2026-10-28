@@ -122,7 +122,9 @@ export async function placeActors(
       run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } }),
     ]);
     const actorById = new Map(actors.map((a) => [String(a.id), a]));
-    const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), String(l.id)]));
+    const laneOfScope = new Map(lanes.flatMap((lane) => {
+      const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
+    }));
     laneOf = new Map(
       actorIds.flatMap((id) => {
         const lane = nearestScopeLane(id, actorById, laneOfScope);
@@ -867,7 +869,6 @@ export async function addScopeLanes(
     schema: "graph_lane",
     input: missing.map((scope, i) => ({ graph: graphId, scope, x: position.x, y: position.y + i * 220, width: 800, height: 200 })),
   });
-  const laneOfScope = new Map(created.map((l) => [refId(l.scope)!, String(l.id)]));
   const [actors, nodes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "actor" }),
     run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } }),
@@ -1066,7 +1067,6 @@ export async function addCreatedToGraph(
   if (scopes.length) lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
   const minLaneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
   const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x) || 0)) + grid.cell : minLaneX + grid.padding * 2;
-  const laneOfScope = new Map(lanes.map((l) => [refId(l.scope), l]));
   const actorById = new Map(allActors.map((a) => [String(a.id), a]));
   const laneIds = new Map(lanes.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];

@@ -480,16 +480,22 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (!graphId) return;
     const actors = (await core.mcl.runCommand(locator, { kind: "query", schema: "actor" })).after as Record<string, unknown>[];
     const current = await graphContext(core.mcl, locator, graphId);
+    const choices = new Map<string, string | null>([[ctx.i18n.t("graph.wholeModel"), null]]);
+    for (const actor of actors) {
+      const names = actor.display_name as Record<string, string> | undefined;
+      const label = `${names?.[ctx.i18n.locale] ?? names?.en ?? actor.id} (${String(actor.id)})`;
+      choices.set(label, String(actor.id));
+    }
     const values = await services.dialogs.form({
       title: ctx.i18n.t("graph.context"),
       fields: [
-        { key: "actor", label: ctx.i18n.t("graph.contextActor"), type: "enum", options: [{ value: "", label: ctx.i18n.t("graph.wholeModel") }, ...actors.map((actor) => ({ value: String(actor.id), label: String((actor.display_name as Record<string, string> | undefined)?.[ctx.i18n.locale] ?? (actor.display_name as Record<string, string> | undefined)?.en ?? actor.id) }))] },
+        { key: "actor", label: ctx.i18n.t("graph.contextActor"), type: "enum", options: [...choices.keys()] },
         { key: "showExternal", label: ctx.i18n.t("graph.externalPalette"), type: "boolean" },
       ],
-      values: { actor: current.actorId ?? "", showExternal: current.showExternal },
+      values: { actor: [...choices].find(([, id]) => id === (current.actorId ?? null))?.[0], showExternal: current.showExternal },
     });
     if (!values) return;
-    await setGraphContext(core.mcl, locator, graphId, typeof values.actor === "string" && values.actor ? values.actor : null, values.showExternal === true);
+    await setGraphContext(core.mcl, locator, graphId, choices.get(String(values.actor)) ?? null, values.showExternal === true);
     await refresh(docId);
   });
 
