@@ -92,6 +92,8 @@ export interface AiToolCall {
 export interface AiMessage {
 	role: "system" | "user" | "assistant" | "tool";
 	content: string;
+	/** Images attached to a user message, as data URLs (`data:image/...;base64,...`). */
+	images?: string[] | undefined;
 	/** Tool calls the assistant asked for (assistant messages). */
 	toolCalls?: AiToolCall[] | undefined;
 	/** Which call this message answers (tool messages). */
