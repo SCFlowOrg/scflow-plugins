@@ -630,6 +630,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       return {
         known: ids.every((id) => byNode.has(id)),
         actorIds: [...new Set(picked.flatMap((n) => n.kind === "actor" && n.actorId ? [n.actorId] : []))],
+        actorNodeIds: picked.flatMap((n) => n.kind === "actor" ? [n.id] : []),
         heldIds: [...new Set(picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
@@ -647,6 +648,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "item", graphNodeIds: ids } }] : []),
       ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "item_at_actor", graphNodeIds: ids } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "transformation", graphNodeIds: ids } }] : []),
+      // Per-graph presentation of actor nodes (collapse toggle).
+      ...(mapped.actorNodeIds.length ? [{ kind: "core-plugin:graph_node", ids: mapped.actorNodeIds, context: { docId, schema: "graph_node", graphNodeIds: ids } }] : []),
     ] : [];
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };

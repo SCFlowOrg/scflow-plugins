@@ -480,7 +480,18 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     if (flowId) (byFlow.get(flowId) ?? byFlow.set(flowId, []).get(flowId)!).push(e);
     else out.push({ record: e, id: String(e.id), source: refId(e.source) ?? "", target: refId(e.target) ?? "" });
   }
-  const actorNode = (actorId: string | undefined, stored: string) => nodes.find((n) => n.kind === "actor" && n.actorId === actorId)?.id ?? stored;
+  // A hidden actor (inside a collapsed parent) falls back to its nearest visible ancestor.
+  const actorRows = await run(mcl, locator, { kind: "query", schema: "actor" });
+  const parentOfActor = new Map(actorRows.map((a) => [String(a.id), refId(a.parent_actor)]));
+  const actorNode = (actorId: string | undefined, stored: string) => {
+    const seen = new Set<string>();
+    for (let a = actorId; a && !seen.has(a); a = parentOfActor.get(a)) {
+      seen.add(a);
+      const n = nodes.find((v) => v.kind === "actor" && v.actorId === a);
+      if (n) return n.id;
+    }
+    return stored;
+  };
   const itemNode = (actorId: string | undefined, itemId: string, stored: string) => {
     const own = (n: GraphNodeView) => n.kind === "item_at_actor" && n.ownerActorId === actorId && n.itemId === itemId;
     const storedNode = nodes.find((n) => n.id === stored);
@@ -506,7 +517,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     if (detailed.length) out.push(...detailed);
     else out.push({ record: generic, id: String(generic.id), source: actorNode(src, refId(generic.source) ?? ""), target: actorNode(dst, refId(generic.target) ?? "") });
   }
-  return out.filter((l) => visibleNodes.has(l.source) && visibleNodes.has(l.target)).map(({ record: e, id, source, target, itemId }) => {
+  return out.filter((l) => visibleNodes.has(l.source) && visibleNodes.has(l.target) && l.source !== l.target).map(({ record: e, id, source, target, itemId }) => {
     const flowId = refId(e.flow);
     const flow = flowId ? flowById.get(flowId) : undefined;
     const transformationId = refId(e.transformation);
@@ -601,6 +612,8 @@ export interface GraphNodeView {
   /** Item held by an item_at_actor node. */
   itemId?: string;
   transformationId?: string;
+  /** Actor node whose content is hidden in this graph. */
+  collapsed?: boolean;
   /** Containing node: derived from the model owner, one level only. */
   parentId?: string;
   label: string;
@@ -654,6 +667,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   const nodeOfActor = new Map<string, string>();
   for (const n of live) if ((n.kind ?? "actor") === "actor") nodeOfActor.set(refId(n.actor)!, String(n.id));
   const parentActorOf = (actorId: string) => refId(byId.get(actorId)?.parent_actor);
+  const collapsedActors = new Set(live.filter((n) => (n.kind ?? "actor") === "actor" && n.collapsed === true).map((n) => refId(n.actor)!));
   /** Actor node shown inside its parent's box. */
   const nested = (actorId: string) => {
     const parent = parentActorOf(actorId);
@@ -669,19 +683,19 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const owner = parentActorOf(actorId);
       let parentId: string | undefined;
       if (owner && nodeOfActor.has(owner)) {
-        if (nested(owner)) continue; // would be a second level
+        if (nested(owner) || collapsedActors.has(owner)) continue; // second level or collapsed parent
         parentId = nodeOfActor.get(owner);
       }
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined));
-      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : refId(n.lane) });
+      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : refId(n.lane), collapsed: n.collapsed === true || undefined });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
     const owner = refId(content.actor);
     const parentId = owner ? nodeOfActor.get(owner) : undefined;
-    if (!owner || !parentId || nested(owner)) continue;
+    if (!owner || !parentId || nested(owner) || collapsedActors.has(owner)) continue;
     const item = kind === "item_at_actor" ? itemById.get(refId(content.item) ?? "") : undefined;
     const label = item ? pick(item.display_name, language) : kind === "item_at_actor" ? "" : pick(content.display_name, language);
     const tagStyle = item ? tagStyleOf(item.tags, tagStyles) : undefined;
