@@ -37,11 +37,11 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
     }
   };
   const off = docs?.model.subscribe(sync);
-  const offCreated = ctx.on?.<{ docId: string; key: string; typeId: string }>("documents/view.created", ({ payload }) => {
+  ctx.on?.<{ docId: string; key: string; typeId: string }>("documents/view.created", ({ payload }) => {
     if (payload.typeId === "scflow:graph") ctx.emit("scflow/graph.view.ensure", { docId: payload.docId, key: payload.key });
   });
   sync();
-  return () => { off?.(); offCreated?.(); };
+  return () => { off?.(); };
 }
 
 export async function activeGraph(core: CorePluginApi, docs: DocumentsApi | undefined, locator: string): Promise<string | null> {
