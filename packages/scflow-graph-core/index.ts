@@ -155,6 +155,11 @@ export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, 
   }
 }
 
+/** Folds or unfolds an actor node in its graph (presentation only). */
+export async function setNodeCollapsed(mcl: MclAccess, locator: string, nodeId: string, collapsed: boolean) {
+  await run(mcl, locator, { kind: "update", schema: "graph_node", filters: { id: nodeId }, input: { collapsed } });
+}
+
 /** Removes nodes (and their edges) from the graph only; the actors stay. */
 export async function removeNodes(mcl: MclAccess, locator: string, nodeIds: string[]) {
   if (nodeIds.length === 0) return;
@@ -602,6 +607,10 @@ export interface GraphNodeView {
   transformationId?: string;
   /** Actor node whose content is hidden in this graph. */
   collapsed?: boolean;
+  /** Actor node with content in this graph: shows the open/close button. */
+  collapsible?: boolean;
+  /** Number of graph nodes hidden by a collapsed actor (all descendants). */
+  hiddenCount?: number;
   /** Containing node: derived from the model owner, one level only. */
   parentId?: string;
   label: string;
@@ -661,6 +670,26 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const parent = parentActorOf(actorId);
     return !!parent && nodeOfActor.has(parent);
   };
+  // Direct content of each actor in this graph (sub-actor, item and transformation nodes).
+  const ownerOfNode = (n: Row): string | undefined => {
+    const kind = n.kind ?? "actor";
+    if (kind === "actor") return parentActorOf(refId(n.actor)!);
+    const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!) : transformationById.get(refId(n.transformation)!);
+    return refId(content?.actor);
+  };
+  const contentCount = new Map<string, number>();
+  const childActors = new Map<string, string[]>();
+  for (const n of live) {
+    const owner = ownerOfNode(n);
+    if (!owner || !nodeOfActor.has(owner)) continue;
+    contentCount.set(owner, (contentCount.get(owner) ?? 0) + 1);
+    if ((n.kind ?? "actor") === "actor") childActors.set(owner, [...(childActors.get(owner) ?? []), refId(n.actor)!]);
+  }
+  const descendants = (actorId: string, seen = new Set<string>()): number => {
+    if (seen.has(actorId)) return 0;
+    seen.add(actorId);
+    return (contentCount.get(actorId) ?? 0) + (childActors.get(actorId) ?? []).reduce((sum, c) => sum + descendants(c, seen), 0);
+  };
   const views: GraphNodeView[] = [];
   for (const n of live) {
     const kind = (n.kind as GraphNodeView["kind"]) ?? "actor";
@@ -677,7 +706,9 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined));
-      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : refId(n.lane), collapsed: n.collapsed === true || undefined });
+      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : refId(n.lane), collapsed: n.collapsed === true || undefined,
+        collapsible: contentCount.has(actorId) || undefined,
+        hiddenCount: n.collapsed === true && contentCount.has(actorId) ? descendants(actorId) : undefined });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
