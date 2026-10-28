@@ -1433,6 +1433,17 @@ export interface TableChildren {
 export interface TableDeclarativeProps extends TableDefinition {
 	context?: PlacementContext | undefined;
 }
+/** Plugin-owned methodology, loaded only when the model requests it. */
+export interface AiSkill {
+	/** Stable local id, qualified as `<pluginId>:<id>` for the model. */
+	id: string;
+	/** Owner i18n key or literal title. */
+	title: string;
+	/** Owner i18n key or literal description, including when to use the skill. */
+	description: string;
+	/** Plugin-relative Markdown resource path. */
+	file: string;
+}
 /** Code-side bindings a manifest can reference by name. */
 export interface ManifestBindings {
 	/** The plugin slice the `from: "slice"` selectors read. */
@@ -1929,6 +1940,8 @@ export interface AssistantOptions {
 	 * ids. Off by default. `read` actions run right away, others need approval.
 	 */
 	useActions?: boolean | string[];
+	/** Owner-provided Markdown skills; no additional tools or permissions. */
+	skills?: AiSkill[];
 }
 export interface Assistant {
 	/** Reusable conversation component, already bound to this assistant. */

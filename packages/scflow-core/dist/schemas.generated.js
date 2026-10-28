@@ -32,6 +32,7 @@ export const SCHEMA_LIST = [
             {
                 "name": "tags",
                 "type": "tag",
+                "is_array": true,
                 "is_unique": true
             }
         ]

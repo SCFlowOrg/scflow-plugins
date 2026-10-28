@@ -436,10 +436,10 @@ describe("SCFLOW schemas", () => {
     expect(tag.extends).toBe("string");
 
     const annotable = SCHEMAS.schemas.find((s) => s.name === "annotable") as {
-      properties: { name: string; type: string; is_unique?: boolean; min_length?: number }[];
+      properties: { name: string; type: string; is_array?: boolean; is_unique?: boolean; min_length?: number }[];
     };
     const tags = annotable.properties.find((p) => p.name === "tags");
-    expect(tags).toMatchObject({ type: "tag", is_unique: true });
+    expect(tags).toMatchObject({ type: "tag", is_array: true, is_unique: true });
     expect(tags?.min_length).toBeUndefined();
 
     for (const schema of SCHEMAS.schemas.filter((s) => s.name !== "annotable")) {
@@ -778,7 +778,7 @@ describe("SCFLOW schemas", () => {
   it("makes every SCFLOW schema extend annotable, which owns the notes and holds the tags", () => {
     const annotable = SCHEMAS.schemas.find((s) => s.name === "annotable") as Record<string, unknown>;
     expect(annotable.extends).toBeUndefined();
-    expect(annotable.properties).toEqual([{ name: "tags", type: "tag", is_unique: true }]);
+    expect(annotable.properties).toEqual([{ name: "tags", type: "tag", is_array: true, is_unique: true }]);
     for (const name of ANNOTATED) {
       expect(SCHEMAS.schemas.find((s) => s.name === name)).toMatchObject({ extends: "annotable" });
     }

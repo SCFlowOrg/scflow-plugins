@@ -147,6 +147,14 @@ export interface BuildOptions {
   minify?: boolean;
 }
 
+/** Copy plugin-authored Markdown files with their plugin-relative paths intact. */
+export async function copyPluginSkills(dir: string, outdir: string): Promise<void> {
+  for await (const match of new Bun.Glob("skills/**/*.md").scan({ cwd: dir, onlyFiles: true })) {
+    const segments = match.split(/[\\/]/);
+    await Bun.write(path.join(outdir, ...segments), Bun.file(path.join(dir, ...segments)));
+  }
+}
+
 /** Build one plugin; returns false when the build failed (errors are logged). */
 export async function buildPlugin(name: string, options: BuildOptions = {}): Promise<boolean> {
   const dir = pluginDir(name);
@@ -200,6 +208,9 @@ export async function buildPlugin(name: string, options: BuildOptions = {}): Pro
       Bun.file(path.join(dir, "resources", ...segments)),
     );
   }
+
+  // Skills keep their own authoring folder and are requested lazily by AI.
+  await copyPluginSkills(dir, outdir);
 
   console.log(`Built public/plugins/${name}/index.js${options.minify ? " (minified)" : ""}`);
   return true;
