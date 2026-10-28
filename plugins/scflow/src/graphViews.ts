@@ -3,6 +3,50 @@ import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { ensureGraph, findGraph, setGraphContext } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 
+/** Move detail tabs below the source group only after document publication. */
+export function registerDetailGraphs(ctx: PluginContext) {
+  const pending = new Map<string, { sourceTabId: string; actorId: string }>();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  let disposed = false;
+  const schedule = (docId: string, key: string, sourceTabId: string) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      if (!disposed) ctx.emit("scflow/graph.detail.split", { docId, key, sourceTabId }, { origin: "ui" });
+    }, 0);
+    timers.add(timer);
+  };
+  ctx.registerHandler<{ docId: string; key: string; sourceTabId: string }>("scflow/graph.detail.split", ({ payload }) => {
+    const tabs = ctx.views.capture(payload.docId).tabs;
+    const source = tabs.find((tab) => tab.id === payload.sourceTabId);
+    const detail = tabs.find((tab) => tab.params?.viewKey === payload.key);
+    if (!source?.groupId || !detail || detail.id === source.id) return;
+    ctx.emit("shell/tab.split", { tabId: detail.id, groupId: source.groupId, direction: "bottom" });
+  });
+  ctx.on<{ docId: string; key: string; typeId: string }>("documents/view.created", ({ payload }) => {
+    const request = pending.get(payload.docId);
+    if (!request || !["graph", "scflow:graph"].includes(payload.typeId)) return;
+    pending.delete(payload.docId);
+    schedule(payload.docId, payload.key, request.sourceTabId);
+  });
+  return {
+    open(docId: string, actorId: string, sourceTabId: string | undefined, existingKey?: string) {
+      if (existingKey) {
+        ctx.emit("documents/view.open", { docId, key: existingKey });
+        if (sourceTabId) schedule(docId, existingKey, sourceTabId);
+      } else {
+        if (sourceTabId) pending.set(docId, { sourceTabId, actorId });
+        ctx.emit("documents/view.create", { docId, typeId: "graph", params: { contextActor: actorId } });
+      }
+    },
+    dispose() {
+      disposed = true;
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+      pending.clear();
+    },
+  };
+}
+
 /** Stable document view keys survive reloads and tab-id rewriting. */
 export function graphViewKey(source: unknown): string | undefined {
   const value = source as { context?: { params?: Record<string, unknown> }; params?: Record<string, unknown> } | undefined;

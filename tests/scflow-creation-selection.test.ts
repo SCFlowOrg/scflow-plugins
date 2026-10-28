@@ -21,6 +21,7 @@ async function setup(area: string) {
     graphs: { provide: () => () => {} },
     i18n: { locale: "en", t: (key: string) => key },
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
+    on: () => {},
     emit: () => {},
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);

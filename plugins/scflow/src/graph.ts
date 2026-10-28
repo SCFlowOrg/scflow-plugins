@@ -7,8 +7,8 @@ import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, Plu
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, edgeRecordId, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
-import { activeGraphViewKey, graphViewKey, registerGraphViews } from "./graphViews";
-import { graphContext, graphPaletteContext, setGraphContext, refId } from "scflow-graph-core";
+import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
+import { graphContext, graphPaletteContext, refId } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -58,6 +58,7 @@ type Payload = Record<string, unknown> & {
 export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const docs = ctx.useApi("documents") as DocumentsApi | undefined;
   const offViews = registerGraphViews(ctx, core, docs);
+  const detailGraphs = registerDetailGraphs(ctx);
   const paletteDocuments = new Map<string, string>();
   const paletteScope = (source: Payload | undefined) =>
     source?.context?.selectionScope ?? source?.selectionScope ?? "panel:scflow.type_palette";
@@ -472,33 +473,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   });
 
   // ---- handlers -------------------------------------------------------------
-  ctx.registerHandler<Payload>("scflow/graph.context", async ({ payload, services }) => {
-    const docId = docOf(payload);
-    if (!docId || !services.dialogs?.form) return;
-    const locator = core.locatorOf(docId);
-    const graphId = await graphOf(docId, payload, true);
-    if (!graphId) return;
-    const actors = (await core.mcl.runCommand(locator, { kind: "query", schema: "actor" })).after as Record<string, unknown>[];
-    const current = await graphContext(core.mcl, locator, graphId);
-    const choices = new Map<string, string | null>([[ctx.i18n.t("graph.wholeModel"), null]]);
-    for (const actor of actors) {
-      const names = actor.display_name as Record<string, string> | undefined;
-      const label = `${names?.[ctx.i18n.locale] ?? names?.en ?? actor.id} (${String(actor.id)})`;
-      choices.set(label, String(actor.id));
-    }
-    const values = await services.dialogs.form({
-      title: ctx.i18n.t("graph.context"),
-      fields: [
-        { key: "actor", label: ctx.i18n.t("graph.contextActor"), type: "enum", options: [...choices.keys()] },
-        { key: "showExternal", label: ctx.i18n.t("graph.externalPalette"), type: "boolean" },
-      ],
-      values: { actor: [...choices].find(([, id]) => id === (current.actorId ?? null))?.[0], showExternal: current.showExternal },
-    });
-    if (!values) return;
-    await setGraphContext(core.mcl, locator, graphId, choices.get(String(values.actor)) ?? null, values.showExternal === true);
-    await refresh(docId);
-  });
-
   ctx.registerHandler<Payload>("scflow/graph.openDetail", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !docs) return;
@@ -508,8 +482,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const graphs = (await core.mcl.runCommand(locator, { kind: "query", schema: "flow_graph" })).after as Record<string, unknown>[];
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && refId(graph.context_actor) === actorId));
-    if (existing) ctx.emit("documents/view.open", { docId, key: existing.key });
-    else ctx.emit("documents/view.create", { docId, typeId: "graph", params: { contextActor: actorId } });
+    detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
@@ -898,5 +871,5 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     ctx.selection.set(scope, null);
     await refresh(docId).catch(() => undefined);
   });
-  return () => { offLayout(); offViews(); };
+  return () => { offLayout(); offViews(); detailGraphs.dispose(); };
 }

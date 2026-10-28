@@ -2130,15 +2130,6 @@
       "hidden": true
     },
     {
-      "id": "graphContext",
-      "title": "graph.context",
-      "event": "scflow/graph.context",
-      "payload": {
-        "ref": "graphTarget"
-      },
-      "icon": "filter"
-    },
-    {
       "id": "graphOpenDetail",
       "title": "graph.openDetail",
       "event": "scflow/graph.openDetail",
@@ -2184,12 +2175,6 @@
       "payload": {
         "scope": "panel:scflow.entity_palette"
       }
-    },
-    {
-      "commandId": "graphContext",
-      "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 35
     },
     {
       "commandId": "graphOpenDetail",
