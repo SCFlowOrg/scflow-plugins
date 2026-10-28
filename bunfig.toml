@@ -1,0 +1,7 @@
+# Test runner configuration.
+#
+# `packages/scflow-core/tests` is a copy of the business package's own suite,
+# written in the `core` repository where the test helpers live. It cannot run
+# here, so it is kept out of this workspace's test run.
+[test]
+pathIgnorePatterns = ["packages/scflow-core/tests/**"]
