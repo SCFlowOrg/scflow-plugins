@@ -233,7 +233,10 @@
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "item_on_flow.tags": "Tags",
-      "transformation.tags": "Tags"
+      "transformation.tags": "Tags",
+      "graph_node.properties": "Graph node",
+      "graph_node.propertiesMany": "Graph nodes",
+      "graph_node.collapsed": "Collapsed (hide content)"
     },
     "fr": {
       "name": "SCFLOW",
@@ -467,7 +470,10 @@
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "item_on_flow.tags": "Tags",
-      "transformation.tags": "Tags"
+      "transformation.tags": "Tags",
+      "graph_node.properties": "Nœud du graphe",
+      "graph_node.propertiesMany": "Nœuds du graphe",
+      "graph_node.collapsed": "Replié (masquer le contenu)"
     }
   },
   "views": [
@@ -2852,6 +2858,26 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "graph_node",
+      "generated": false,
+      "selection": "core-plugin:graph_node",
+      "title": "graph_node.properties",
+      "titleMany": "graph_node.propertiesMany",
+      "order": 26,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "collapsed",
+          "type": "boolean",
+          "label": "graph_node.collapsed",
+          "order": 10
         }
       ]
     },
