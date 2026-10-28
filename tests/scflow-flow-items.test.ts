@@ -34,7 +34,7 @@ test("a flow carrying an item is drawn between the visible item boxes, else betw
   await createEdge(mcl, locator, graph, a, b);
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: a, target: b });
   const [flow] = await run({ kind: "query", schema: "flow" });
-  await run({ kind: "update", schema: "flow", id: flow.id, input: { item: bolt } });
+  await run({ kind: "update", schema: "flow", filters: { id: flow.id }, input: { item: bolt } });
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: boltB });
   await removeNodes(mcl, locator, [boltB]);
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: b });
