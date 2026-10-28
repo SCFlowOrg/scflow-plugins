@@ -11,6 +11,7 @@ import { GRAPH_ACTIONS, GRAPH_SCHEMAS } from "scflow-graph-core";
 import { withGraphFollowUp } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
+import { activeGraphViewKey } from "./graphViews";
 import { registerNotes } from "./notes";
 import { registerOverrideType } from "./override";
 import { setReact } from "../../_runtime/react";
@@ -51,7 +52,11 @@ const plugin: PluginDefinition = {
       schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
     } as never, { crudHidden: PRESENTATION_SCHEMAS });
     disposeGraph = registerGraph(ctx, core);
-    core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default"), defaultOrientation), ...GRAPH_ACTIONS]);
+    const docs = ctx.useApi("documents");
+    core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {
+      const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
+      return doc ? activeGraphViewKey(docs, doc.id) : undefined;
+    }), ...GRAPH_ACTIONS]);
     await ctx.ui.load("ui.json");
     disposeNotes = registerNotes(ctx, core);
 

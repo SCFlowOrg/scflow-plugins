@@ -39,20 +39,29 @@ function namesOf(map: unknown): Record<string, string> {
 }
 
 /** The graph shown by default: the first flow_graph, created when none exists. */
-export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right"): Promise<string> {
+export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string): Promise<string> {
   const existing = await run(mcl, locator, { kind: "query", schema: "flow_graph" });
-  if (existing[0]) return String(existing[0].id);
+  const matching = viewKey ? existing.find((graph) => graph.view_key === viewKey) : existing[0];
+  if (matching) return String(matching.id);
+  // Adopt an unassigned legacy graph for the first view only; later views start empty.
+  const legacy = viewKey?.endsWith(":1") ? existing.find((graph) => !graph.view_key) : undefined;
+  if (legacy) {
+    await run(mcl, locator, { kind: "update", schema: "flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey } });
+    return String(legacy.id);
+  }
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "flow_graph",
-    input: { display_name: { en: defaultName }, orientation },
+    input: { display_name: { en: defaultName }, orientation, ...(viewKey ? { view_key: viewKey } : {}) },
   });
-  return String(created!.id);
+  if (!created) throw new Error("Graph creation returned no record");
+  return String(created.id);
 }
 
-export async function findGraph(mcl: MclAccess, locator: string): Promise<string | null> {
+export async function findGraph(mcl: MclAccess, locator: string, viewKey?: string): Promise<string | null> {
   const existing = await run(mcl, locator, { kind: "query", schema: "flow_graph" });
-  return existing[0] ? String(existing[0].id) : null;
+  const graph = viewKey ? existing.find((record) => record.view_key === viewKey) : existing[0];
+  return graph ? String(graph.id) : null;
 }
 
 export type FlowDirection = "left-to-right" | "right-to-left";
