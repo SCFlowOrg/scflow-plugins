@@ -51,6 +51,8 @@ Event → handler → slice → UI. Never mutate state outside a handler.
   and hot-reloaded on save.
 - `bun run build` — bundle every plugin into `public/plugins/`.
 - `bun run check` — typecheck. `bun run test` — unit tests.
+- The test run ignores `packages/scflow-core/tests` (see `bunfig.toml`): those files are a copy of the business package's own suite, which needs test helpers that only exist in the `core` repository.
+
 
 - Typecheck falls back to `types/plugin-api-fallback.d.ts` when `packages/plugin-api/dist` is missing.
 - `build:dev` builds plugins and copies shell/ + public/plugins/ into dist/ (Lovable deploys dist/).
