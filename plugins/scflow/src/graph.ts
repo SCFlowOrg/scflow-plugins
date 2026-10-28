@@ -6,6 +6,7 @@
 import type { DialogService, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "@scfloworg/core-plugin-core";
 import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, edgeRecordId, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { defaultOrientation } from "./settings";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
@@ -434,7 +435,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const docId = docOf(payload);
     if (!docId) return;
     const locator = core.locatorOf(docId);
-    const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
+    const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"), defaultOrientation());
     await toggleGraphDirection(core.mcl, locator, graphId);
     await refresh(docId);
   });
@@ -477,7 +478,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     }
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
-    const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"));
+    const graphId = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"), defaultOrientation());
     const at = payload.position ?? { x: 120, y: 120 };
     const previousNodes = new Set((await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).map((node) => node.id));
     // Dropped on an actor (or inside its box): the drop creates its content.

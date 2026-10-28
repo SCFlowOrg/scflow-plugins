@@ -1,13 +1,13 @@
 /** SCFLOW model actions as registered on core-plugin (kernel-free, unit-testable). */
 import type { ScflowAction } from "@scfloworg/scflow-core";
-import { addCreatedToGraph, ensureGraph, findGraph, snapshotModel } from "scflow-graph-core";
+import { type FlowDirection, addCreatedToGraph, ensureGraph, findGraph, snapshotModel } from "scflow-graph-core";
 
 /**
  * Wrap model actions so scopes, actors, flows and newly held items also land in the
  * document's graph, inside the same transaction (one undo step). A document
  * without a graph yet (a new document) gets one as soon as something is created.
  */
-export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = "Graph"): ScflowAction[] {
+export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right"): ScflowAction[] {
   return actions.map((action) => ({
     ...action,
     async execute(mcl, locator, params) {
@@ -20,7 +20,7 @@ export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = 
         [...after.heldItems].some((id) => !before.heldItems.has(id)) ||
         [...after.conversions].some((id) => !before.conversions.has(id));
       if (created) {
-        const graphId = (await findGraph(mcl, locator)) ?? (await ensureGraph(mcl, locator, graphName));
+        const graphId = (await findGraph(mcl, locator)) ?? (await ensureGraph(mcl, locator, graphName, orientation()));
         await addCreatedToGraph(mcl, locator, graphId, before);
       }
       return result;
