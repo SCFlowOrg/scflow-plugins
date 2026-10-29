@@ -244,7 +244,10 @@
       "graph.contextActor": "Context actor",
       "graph.wholeModel": "Whole model",
       "graph.externalPalette": "Include external flow partners in palettes",
-      "graph.openDetail": "Open actor detail graph"
+      "graph.openDetail": "Open actor detail graph",
+      "graph.contextAll": "Context: entire model",
+      "graph.contextOf": "Context: {name}",
+      "graph.detailTitle": "Graph ({name})"
     },
     "fr": {
       "name": "SCFLOW",
@@ -489,7 +492,10 @@
       "graph.contextActor": "Acteur de contexte",
       "graph.wholeModel": "Modèle complet",
       "graph.externalPalette": "Inclure les partenaires des flux externes dans les palettes",
-      "graph.openDetail": "Ouvrir le graphe de détail de l’acteur"
+      "graph.openDetail": "Ouvrir le graphe de détail de l’acteur",
+      "graph.contextAll": "Contexte : modèle complet",
+      "graph.contextOf": "Contexte : {name}",
+      "graph.detailTitle": "Graphe ({name})"
     }
   },
   "views": [
@@ -2137,6 +2143,18 @@
         "ref": "graphTarget"
       },
       "icon": "boxes"
+    },
+    {
+      "id": "graphContextInfo",
+      "title": "graph.contextAll",
+      "event": "scflow/graph.contextInfo",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "boxes",
+      "state": {
+        "ref": "contextState"
+      }
     }
   ],
   "placements": [
@@ -2181,6 +2199,12 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 36
+    },
+    {
+      "commandId": "graphContextInfo",
+      "toolbar": "view:scflow:graph",
+      "group": "context",
+      "order": 5
     }
   ],
   "panels": [
