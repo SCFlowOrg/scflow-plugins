@@ -14,6 +14,7 @@ import { registerGraph } from "./graph";
 import { activeGraphViewKey } from "./graphViews";
 import { registerNotes } from "./notes";
 import { registerOverrideType } from "./override";
+import { registerContextBadgeType } from "./contextBadge";
 import { setReact } from "../../_runtime/react";
 
 const DOC_TYPE = "scflow-model";
@@ -44,6 +45,7 @@ const plugin: PluginDefinition = {
     setReact(ctx.react);
     defineScflowSettings(ctx);
     registerOverrideType(ctx);
+    registerContextBadgeType(ctx);
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
 

@@ -68,6 +68,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const id = [p?.docId, params?.docId, docs?.model.get().activeDocId].find((d) => typeof d === "string" && core.isOpen(d));
     return (id as string | undefined) ?? null;
   };
+  // Per-view context actor, shown in the graph toolbar.
+  const contextInfo = new Map<string, { actorId: string; label: string } | undefined>();
+  // Detail tabs are named after their actor once, unless the user renamed them.
+  const titledViews = new Set<string>();
+  const titleDetailView = (docId: string, viewKey: string, label: string | undefined) => {
+    const id = JSON.stringify([docId, viewKey]);
+    if (!label || titledViews.has(id)) return;
+    const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((v) => v.key === viewKey);
+    titledViews.add(id);
+    if (!view || view.title) return;
+    // Deferred: refresh may run while a shell transaction is being published.
+    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, title: ctx.i18n.t("graph.detailTitle").replace("{name}", label) }, { origin: "ui" }), 0);
+  };
   const graphContexts = new Map<string, { docId: string; viewKey?: string }>();
   const keyOf = (source: unknown): string => {
     const docId = docOf(source as Payload);
@@ -172,6 +185,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       if (removed.length) ctx.selection.prune(`core-plugin:${schema}`, removed);
     }
     entitySections.set(docId, await projectEntityPaletteSections(core.mcl, locator, ctx.i18n.locale));
+    const actorLabels = new Map((entitySections.get(docId) ?? []).filter((section) => section.schema === "actor").flatMap((section) => section.items.map((item) => [item.id, item.label] as const)));
+    for (const [key, view] of graphContexts) {
+      if (view.docId !== docId) continue;
+      const graphId = await findGraph(core.mcl, locator, view.viewKey);
+      const actorId = graphId ? (await graphContext(core.mcl, locator, graphId)).actorId : undefined;
+      contextInfo.set(key, actorId ? { actorId, label: actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") } : undefined);
+      if (actorId && view.viewKey) titleDetailView(docId, view.viewKey, actorLabels.get(actorId));
+    }
     listeners.forEach((l) => l());
     // Direction and edge depths are now fresh: let flow-layout re-check its signature.
     layoutListeners.forEach((l) => l());
@@ -483,6 +504,42 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && refId(graph.context_actor) === actorId));
     detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
+  });
+
+  const badgeMemo = new Map<string, { label: string; scoped: boolean }>();
+  const disposeContextBadge = ctx.place({
+    id: "graphContextBadge",
+    toolbar: "view:scflow:graph",
+    group: "context",
+    order: 5,
+    widget: {
+      valueType: "scflow:graph_context",
+      commitOn: "change",
+      event: "scflow/graph.contextInfo",
+      label: ctx.i18n.key("graph.contextAll"),
+      value: {
+        subscribe,
+        get: (context: unknown) => {
+          // Same reference while unchanged, or the shell re-renders forever.
+          const key = keyOf(context);
+          const info = contextInfo.get(key);
+          const label = info ? ctx.i18n.t("graph.contextOf").replace("{name}", info.label) : ctx.i18n.t("graph.contextAll");
+          const previous = badgeMemo.get(key);
+          if (previous && previous.label === label && previous.scoped === !!info) return previous;
+          const next = { label, scoped: !!info };
+          badgeMemo.set(key, next);
+          return next;
+        },
+      },
+    },
+  });
+
+  // Context badge: selects the context actor so its properties show.
+  ctx.registerHandler<Payload>("scflow/graph.contextInfo", ({ payload }) => {
+    const docId = docOf(payload);
+    const info = contextInfo.get(keyOf(payload));
+    if (!docId || !info) return;
+    ctx.selection.set(payload as never, { kind: ACTOR_SELECTION, ids: [info.actorId], context: { docId, schema: "actor" } });
   });
 
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
@@ -871,5 +928,5 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     ctx.selection.set(scope, null);
     await refresh(docId).catch(() => undefined);
   });
-  return () => { offLayout(); offViews(); detailGraphs.dispose(); };
+  return () => { offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); };
 }
