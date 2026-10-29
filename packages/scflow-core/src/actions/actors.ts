@@ -42,6 +42,7 @@ export interface CreateActorParams {
   name: Text;
   type: string;
   scope?: string;
+  location?: string;
   parent_actor?: string;
   description?: Text;
   tags?: string[];
@@ -54,6 +55,7 @@ export interface UpdateActorParams {
   description?: Text;
   type?: string;
   scope?: string | null;
+  location?: string | null;
   parent_actor?: string | null;
   tags?: string[];
 }
@@ -82,6 +84,7 @@ export interface ActorSummary {
   display_name: Record<string, string>;
   type: string;
   scope?: string;
+  location?: string;
   parent_actor?: string;
 }
 
@@ -173,14 +176,15 @@ export const createActorAction: ModelActionDefinition<CreateActorParams, ActorSu
   id: "scflow/create_actor",
   title: "Create an actor",
   description:
-    "Creates an actor of a given type in the network, optionally in a scope and inside a parent actor, and returns it. " +
-    "The scope defaults to the default scope of the type.",
+    "Creates an actor of a given type in the network, optionally in a scope, at a location and inside a parent actor, and returns it. " +
+    "The scope defaults to the default scope of the type; the location has no default.",
   parameters: {
     type: "object",
     properties: {
       name: localizedTextParam("Display name of the actor, a string or a map of language to string."),
       type: refParam("Id or name of the actor type."),
       scope: refParam("Id or name of the containing scope; the default scope of the type when omitted."),
+      location: refParam("Id or name of the location of the actor; none when omitted."),
       parent_actor: refParam("Id or name of the parent actor, to nest the actor in a hierarchy."),
       description: localizedTextParam("Markdown description of the actor."),
       tags: tagsParam("Tags of the actor."),
@@ -194,6 +198,9 @@ export const createActorAction: ModelActionDefinition<CreateActorParams, ActorSu
     const input: Parameters<typeof createActor>[2] = { display_name, type: type.id };
     if (params.scope !== undefined) {
       input.scope = (await resolveRef(access, locator, "scope", params.scope, "scope")).id;
+    }
+    if (params.location !== undefined) {
+      input.location = (await resolveRef(access, locator, "location", params.location, "location")).id;
     }
     if (params.parent_actor !== undefined) {
       input.parent_actor = (await resolveRef(access, locator, "actor", params.parent_actor, "parent_actor")).id;
@@ -214,8 +221,8 @@ export const updateActorAction: ModelActionDefinition<UpdateActorParams, ActorSu
   id: "scflow/update_actor",
   title: "Update an actor",
   description:
-    "Changes the name, description, type, scope, parent or tags of an actor and returns it. Only the given properties change; " +
-    "scope and parent_actor accept null to clear the relation. Changing the type does not check the held items, " +
+    "Changes the name, description, type, scope, location, parent or tags of an actor and returns it. Only the given properties change; " +
+    "scope, location and parent_actor accept null to clear the relation. Changing the type does not check the held items, " +
     "the flows and the parent of the actor: the network check reports the ones whose domain no longer fits.",
   parameters: {
     type: "object",
@@ -225,6 +232,7 @@ export const updateActorAction: ModelActionDefinition<UpdateActorParams, ActorSu
       description: localizedTextParam("New Markdown description; same language rule as name."),
       type: refParam("Id or name of the new actor type."),
       scope: nullableRefParam("Id or name of the new scope, or null to detach the actor from its scope."),
+      location: nullableRefParam("Id or name of the new location, or null to remove the location of the actor."),
       parent_actor: nullableRefParam("Id or name of the new parent actor, or null to move the actor to the root."),
       tags: tagsParam("New tags; they replace the current ones."),
     },
@@ -248,6 +256,12 @@ export const updateActorAction: ModelActionDefinition<UpdateActorParams, ActorSu
       patch.scope =
         params.scope === null ? null : (await resolveRef(access, locator, "scope", params.scope, "scope")).id;
     }
+    if (params.location !== undefined) {
+      patch.location =
+        params.location === null
+          ? null
+          : (await resolveRef(access, locator, "location", params.location, "location")).id;
+    }
     if (params.parent_actor !== undefined) {
       if (params.parent_actor === null) {
         patch.parent_actor = null;
@@ -263,7 +277,7 @@ export const updateActorAction: ModelActionDefinition<UpdateActorParams, ActorSu
     }
     if (Object.keys(patch).length === 0) {
       throw new Error(
-        'scflow/update_actor: give at least one property to change besides "actor" (name, description, type, scope, parent_actor, tags)',
+        'scflow/update_actor: give at least one property to change besides "actor" (name, description, type, scope, location, parent_actor, tags)',
       );
     }
 
@@ -465,6 +479,7 @@ function summarizeActor(actor: Instance): ActorSummary {
     display_name: actor.display_name as Record<string, string>,
     type: actor.type as string,
     ...(actor.scope ? { scope: actor.scope as string } : {}),
+    ...(actor.location ? { location: actor.location as string } : {}),
     ...(actor.parent_actor ? { parent_actor: actor.parent_actor as string } : {}),
   };
 }

@@ -18,6 +18,7 @@ export interface CreateActorParams {
     name: Text;
     type: string;
     scope?: string;
+    location?: string;
     parent_actor?: string;
     description?: Text;
     tags?: string[];
@@ -29,6 +30,7 @@ export interface UpdateActorParams {
     description?: Text;
     type?: string;
     scope?: string | null;
+    location?: string | null;
     parent_actor?: string | null;
     tags?: string[];
 }
@@ -53,6 +55,7 @@ export interface ActorSummary {
     display_name: Record<string, string>;
     type: string;
     scope?: string;
+    location?: string;
     parent_actor?: string;
 }
 /** The result of `scflow/create_scope`. */

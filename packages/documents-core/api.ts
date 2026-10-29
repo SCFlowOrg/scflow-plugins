@@ -82,6 +82,16 @@ export interface ViewTypeDefinition {
   viewId: string;
   /** i18n key (already namespaced) or plain text, shown in "New view". */
   title: string;
+  /** View engine (`table`, `graph`, `map`…): groups the type in the document tree. */
+  engine?: string | undefined;
+  /** Several instances per document. Default: false for tables, true otherwise. */
+  multiple?: boolean | undefined;
+}
+
+/** Whether a view type allows several instances in one document. */
+export function isMultiple(type: Pick<ViewTypeDefinition, "engine" | "multiple"> | undefined): boolean {
+  if (!type) return true;
+  return type.multiple ?? type.engine !== "table";
 }
 
 /** What one view type offers for one document. */

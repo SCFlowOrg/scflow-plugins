@@ -150,12 +150,39 @@ describe("scflow/create_actor", () => {
     expect(stored.tags).toEqual(["north", "dock"]);
   });
 
-  it("refuses an unknown type, scope or parent and writes nothing", async () => {
+  it("places the actor at a location given by name, and at none by default", async () => {
+    const { run, create, query } = await setup();
+    await create("actor_type", { display_name: { en: "Site" }, domains: ["physical"] });
+    const havre = await create("location", { display_name: { en: "Le Havre" } });
+
+    const placed = await run("scflow/create_actor", { name: "Terminal", type: "Site", location: "Le Havre" });
+    const bare = await run("scflow/create_actor", { name: "Depot", type: "Site" });
+
+    expect(placed.location).toBe(havre);
+    expect(bare).not.toHaveProperty("location");
+    expect((await query("actor", { id: placed.id }))[0].location).toBe(havre);
+  });
+
+  it("lets several actors share a location", async () => {
+    const { run, create, query } = await setup();
+    await create("actor_type", { display_name: { en: "Site" }, domains: ["physical"] });
+    const havre = await create("location", { display_name: { en: "Le Havre" } });
+
+    const a = await run("scflow/create_actor", { name: "A", type: "Site", location: havre });
+    const b = await run("scflow/create_actor", { name: "B", type: "Site", location: "Le Havre" });
+
+    expect((await query("location", { id: havre }))[0].actors.sort()).toEqual([a.id, b.id].sort());
+  });
+
+  it("refuses an unknown type, scope, location or parent and writes nothing", async () => {
     const { run, create, query } = await setup();
     await create("actor_type", { display_name: { en: "Site" }, domains: ["physical"] });
 
     await expect(run("scflow/create_actor", { name: "X", type: "Ghost" })).rejects.toThrow(/type/);
     await expect(run("scflow/create_actor", { name: "X", type: "Site", scope: "Ghost" })).rejects.toThrow(/scope/);
+    await expect(run("scflow/create_actor", { name: "X", type: "Site", location: "Ghost" })).rejects.toThrow(
+      /location/,
+    );
     await expect(run("scflow/create_actor", { name: "X", type: "Site", parent_actor: "Ghost" })).rejects.toThrow(
       /parent_actor/,
     );
@@ -239,6 +266,34 @@ describe("scflow/update_actor", () => {
     expect(stored.scope).toBe(deliver);
     expect(stored.parent_actor).toBe(annex.id);
     expect(stored.parent_actor).not.toBe(campus.id);
+  });
+
+  it("sets, changes and clears the location of an actor, given by name or id", async () => {
+    const { run, create, query, dock } = await withActors();
+    const havre = await create("location", { display_name: { en: "Le Havre" } });
+    const rotterdam = await create("location", { display_name: { en: "Rotterdam" } });
+
+    const placed = await run("scflow/update_actor", { actor: "Dock", location: "Le Havre" });
+    expect(placed.location).toBe(havre);
+
+    const moved = await run("scflow/update_actor", { actor: "Dock", location: rotterdam });
+    expect(moved.location).toBe(rotterdam);
+    expect((await query("actor", { id: dock.id }))[0].location).toBe(rotterdam);
+    expect((await query("location", { id: havre }))[0].actors).toEqual([]);
+
+    const cleared = await run("scflow/update_actor", { actor: "Dock", location: null });
+    expect(cleared).not.toHaveProperty("location");
+    expect((await query("actor", { id: dock.id }))[0].location ?? null).toBeNull();
+  });
+
+  it("refuses an unknown location and keeps the current one", async () => {
+    const { run, create, query, dock } = await withActors();
+    const havre = await create("location", { display_name: { en: "Le Havre" } });
+    await run("scflow/update_actor", { actor: "Dock", location: "Le Havre" });
+
+    await expect(run("scflow/update_actor", { actor: "Dock", location: "Ghost" })).rejects.toThrow(/location/);
+
+    expect((await query("actor", { id: dock.id }))[0].location).toBe(havre);
   });
 
   it("leaves untouched what is not given", async () => {

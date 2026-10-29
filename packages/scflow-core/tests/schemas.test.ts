@@ -8,7 +8,15 @@ async function setup() {
 
 describe("SCFLOW schemas", () => {
   it("exports the scalar types and the schemas of the model", () => {
-    expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual(["flow_domain", "transformation_role", "tag"]);
+    expect(SCHEMAS.scalar_types.map((t) => t.name)).toEqual([
+      "flow_domain",
+      "transformation_role",
+      "tag",
+      "latitude",
+      "longitude",
+      "country_code",
+      "un_locode",
+    ]);
     expect(SCHEMAS.schemas.map((s) => s.name)).toEqual([
       "annotable",
       "note",
@@ -23,6 +31,7 @@ describe("SCFLOW schemas", () => {
       "transformation_line",
       "conversion",
       "scope",
+      "location",
     ]);
   });
 
@@ -431,6 +440,209 @@ describe("SCFLOW schemas", () => {
     expect(after[0].scope).toBe(scope.after[0].id);
   });
 
+  it("declares a location with only a mandatory display_name, and no relation to actors", () => {
+    const location = SCHEMAS.schemas.find((s) => s.name === "location") as {
+      is_root?: boolean;
+      properties: { name: string; type: string; mandatory?: boolean }[];
+    };
+    expect(location.is_root).toBe(true);
+    expect(location.properties.map((p) => [p.name, p.type])).toEqual([
+      ["display_name", "localized_string"],
+      ["description", "localized_markdown"],
+      ["latitude", "latitude"],
+      ["longitude", "longitude"],
+      ["address", "string"],
+      ["postal_code", "string"],
+      ["city", "string"],
+      ["country_code", "country_code"],
+      ["un_locode", "un_locode"],
+      ["timezone", "string"],
+    ]);
+    expect(location.properties.some((p) => p.mandatory)).toBe(false);
+  });
+
+  it("creates a location with every property", async () => {
+    const { mcl, locator } = await setup();
+    const input = {
+      display_name: { en: "Port of Le Havre", fr: "Port du Havre" },
+      description: { en: "Main seaport" },
+      latitude: 49.4944,
+      longitude: 0.1079,
+      address: "Terminal de France",
+      postal_code: "76600",
+      city: "Le Havre",
+      country_code: "FR",
+      un_locode: "FRLEH",
+      timezone: "Europe/Paris",
+    };
+    const { after } = await mcl.runCommand(locator, { kind: "create", schema: "location", input });
+    expect(after[0]).toMatchObject(input);
+    expect(after[0].tags).toEqual([]);
+  });
+
+  it("creates a location with a display_name alone: unset numbers are 0 and unset texts are empty", async () => {
+    const { mcl, locator } = await setup();
+    const created = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "location",
+      input: { display_name: { en: "Plant site" } },
+    });
+    expect(created.after[0]).toMatchObject({
+      latitude: 0,
+      longitude: 0,
+      address: "",
+      postal_code: "",
+      city: "",
+      country_code: "",
+      un_locode: "",
+      timezone: "",
+    });
+
+    const geocoded = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "location",
+      filters: { id: created.after[0].id },
+      input: { latitude: 48.8566, longitude: 2.3522 },
+    });
+    expect(geocoded.after[0]).toMatchObject({ latitude: 48.8566, longitude: 2.3522 });
+  });
+
+  it("refuses a location without any display_name language", async () => {
+    const { mcl, locator } = await setup();
+    await expect(
+      mcl.runCommand(locator, { kind: "create", schema: "location", input: { display_name: {} } }),
+    ).rejects.toThrow();
+  });
+
+  it("refuses a latitude or a longitude out of range, and accepts the bounds", async () => {
+    const { mcl, locator } = await setup();
+    const create = (input: Record<string, unknown>) =>
+      mcl.runCommand(locator, { kind: "create", schema: "location", input: { display_name: { en: "P" }, ...input } });
+    await expect(create({ latitude: 90.1 })).rejects.toThrow();
+    await expect(create({ latitude: -90.1 })).rejects.toThrow();
+    await expect(create({ longitude: 180.1 })).rejects.toThrow();
+    await expect(create({ longitude: -180.1 })).rejects.toThrow();
+    const bounds = await create({ latitude: -90, longitude: 180 });
+    expect(bounds.after[0]).toMatchObject({ latitude: -90, longitude: 180 });
+  });
+
+  it("refuses a country_code and a un_locode of the wrong format", async () => {
+    const { mcl, locator } = await setup();
+    const create = (input: Record<string, unknown>) =>
+      mcl.runCommand(locator, { kind: "create", schema: "location", input: { display_name: { en: "P" }, ...input } });
+    for (const country_code of ["fr", "FRA", "F", " FR"]) {
+      await expect(create({ country_code })).rejects.toThrow();
+    }
+    for (const un_locode of ["frleh", "FRLE", "FRLEHX", "FR1EH", "FRL0H", "FRLEH "]) {
+      await expect(create({ un_locode })).rejects.toThrow();
+    }
+    const valid = await create({ country_code: "DE", un_locode: "NLRTM" });
+    expect(valid.after[0]).toMatchObject({ country_code: "DE", un_locode: "NLRTM" });
+  });
+
+  it("gives an actor no location by default", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: { display_name: { en: "Plant" }, type },
+    });
+    expect(after[0].location ?? null).toBeNull();
+  });
+
+  it("places several actors at one location, lists them in actors, and lets the location change", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    const locations = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "location",
+      input: [{ display_name: { en: "Le Havre" } }, { display_name: { en: "Rotterdam" } }],
+    });
+    const [havre, rotterdam] = [locations.after[0].id, locations.after[1].id];
+    const actors = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "actor",
+      input: [
+        { display_name: { en: "Warehouse" }, type, location: havre },
+        { display_name: { en: "Terminal" }, type, location: havre },
+      ],
+    });
+    const [warehouse, terminal] = [actors.after[0].id, actors.after[1].id];
+    expect(actors.after[0].location).toBe(havre);
+
+    const stored = await mcl.runCommand(locator, { kind: "query", schema: "location", filters: { id: havre } });
+    expect([...stored.after[0].actors].sort()).toEqual([warehouse, terminal].sort());
+
+    const moved = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "actor",
+      filters: { id: terminal },
+      input: { location: rotterdam },
+    });
+    expect(moved.after[0].location).toBe(rotterdam);
+    const afterMove = await mcl.runCommand(locator, { kind: "query", schema: "location", filters: { id: havre } });
+    expect(afterMove.after[0].actors).toEqual([warehouse]);
+
+    const cleared = await mcl.runCommand(locator, {
+      kind: "update",
+      schema: "actor",
+      filters: { id: warehouse },
+      input: { location: null },
+    });
+    expect(cleared.after[0].location ?? null).toBeNull();
+  });
+
+  it("refuses a location that is not an existing location", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    await expect(
+      mcl.runCommand(locator, {
+        kind: "create",
+        schema: "actor",
+        input: { display_name: { en: "Plant" }, type, location: "missing" },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("clears the location of its actors when the location is deleted, and keeps the actors", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createSiteType(mcl, locator);
+    const location = (
+      await mcl.runCommand(locator, { kind: "create", schema: "location", input: { display_name: { en: "Le Havre" } } })
+    ).after[0].id;
+    const actor = (
+      await mcl.runCommand(locator, {
+        kind: "create",
+        schema: "actor",
+        input: { display_name: { en: "Warehouse" }, type, location },
+      })
+    ).after[0].id;
+
+    await mcl.runCommand(locator, { kind: "delete", schema: "location", filters: { id: location } });
+
+    const stored = await mcl.runCommand(locator, { kind: "query", schema: "actor", filters: { id: actor } });
+    expect(stored.after).toHaveLength(1);
+    expect(stored.after[0].location ?? null).toBeNull();
+  });
+
+  it("declares actor.location as an optional, non-constant relation with the actors inverse", () => {
+    const actor = SCHEMAS.schemas.find((s) => s.name === "actor") as {
+      properties: {
+        name: string;
+        type: string;
+        mandatory?: boolean;
+        constant?: boolean;
+        inverse_name?: string;
+        inverse_is_array?: boolean;
+      }[];
+    };
+    const location = actor.properties.find((p) => p.name === "location");
+    expect(location).toMatchObject({ type: "location", inverse_name: "actors", inverse_is_array: true });
+    expect(location?.mandatory).toBeUndefined();
+    expect(location?.constant).toBeUndefined();
+  });
+
   it("declares tags once, on annotable, as a unique array of tag", () => {
     const tag = SCHEMAS.scalar_types.find((t) => t.name === "tag") as { extends: string };
     expect(tag.extends).toBe("string");
@@ -773,6 +985,7 @@ describe("SCFLOW schemas", () => {
     "transformation_line",
     "conversion",
     "scope",
+    "location",
   ];
 
   it("makes every SCFLOW schema extend annotable, which owns the notes and holds the tags", () => {

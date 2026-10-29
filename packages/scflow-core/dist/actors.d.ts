@@ -7,6 +7,8 @@ export interface CreateActorInput {
     type: string;
     /** Id of the scope that contains the actor; defaults to the `default_scope` of `type`. */
     scope?: string;
+    /** Id of the `location` of the actor; the actor has no location when absent. */
+    location?: string;
     /** Description of the actor, per language. */
     description?: Record<string, string>;
     /** Id of the actor that contains the actor; the actor is at the root when absent. */
@@ -22,7 +24,10 @@ export interface CreateActorInput {
  * the type has none. The default is applied at creation: a later change of the
  * `default_scope` of the type leaves the existing actors unchanged.
  *
+ * The actor is at the `location` of the input when the input gives one, and at
+ * none otherwise: a location has no default.
+ *
  * @returns The created actor.
- * @throws When the type or the given scope does not exist.
+ * @throws When the type, the given scope or the given location does not exist.
  */
 export declare function createActor(mcl: MclAccess, locator: string, input: CreateActorInput): Promise<Record<string, unknown>>;

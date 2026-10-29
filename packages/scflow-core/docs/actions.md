@@ -16,7 +16,7 @@ The package exports them as `ACTIONS`, an array of `ModelActionDefinition` value
 ## 1. Principles & Conventions
 
 - **Identifiers**: `scflow/<action_name>` (lowercase with underscores).
-- **Flexible Reference Resolution (ID or Name)**: To streamline AI calling and human scripting, a reference to an entity that has a `display_name` (actor, actor type, scope, item, item type, transformation, transformation type, conversion) accepts either its id or its display name. The id is tried first; otherwise the name must match exactly the `display_name` of one entity, in any language. No match is an error, and several matches are an error that lists the candidate ids. A reference to a flow (whose optional `display_name` is not unique), to an `item_at_actor` or to a conversion that has no name is an id only. Each parameter below says which form it takes.
+- **Flexible Reference Resolution (ID or Name)**: To streamline AI calling and human scripting, a reference to an entity that has a `display_name` (actor, actor type, scope, location, item, item type, transformation, transformation type, conversion) accepts either its id or its display name. The id is tried first; otherwise the name must match exactly the `display_name` of one entity, in any language. No match is an error, and several matches are an error that lists the candidate ids. A reference to a flow (whose optional `display_name` is not unique), to an `item_at_actor` or to a conversion that has no name is an id only. Each parameter below says which form it takes.
 - **Atomic Transactions**: An action either succeeds completely or rolls back without leaving partial mutations in the model dataset. The action opens no transaction itself: the host runs it inside one.
 - **Multilingual Support**: Text fields (`display_name`, `description`) accept either a plain string or a localized map `Record<string, string>`. An action receives no active language, so a plain string `s` is stored as `{ en: s }`.
 - **Parameter validation**: The engine does not validate `parameters` against their JSON Schema, so each action checks its own parameters and throws an error that names the faulty one.
@@ -40,10 +40,11 @@ Creates an actor in the network.
   - `name` *(string | Record<string, string>, required)*: Display name.
   - `type` *(string, required)*: ID or name of the `actor_type`.
   - `scope` *(string, optional)*: ID or name of the containing scope. When omitted, inherits the type's `default_scope`.
+  - `location` *(string, optional)*: ID or name of the location of the actor. When omitted, the actor has no location.
   - `parent_actor` *(string, optional)*: ID or name of the parent container actor (for nested actors / hierarchy).
   - `description` *(string | Record<string, string>, optional)*: Markdown description.
   - `tags` *(string[], optional)*: Associated tag list.
-- **Returns**: The created actor `{ id, display_name, type, scope?, parent_actor? }`.
+- **Returns**: The created actor `{ id, display_name, type, scope?, location?, parent_actor? }`.
 
 #### `scflow/update_actor`
 Updates an existing actor's properties.
@@ -53,10 +54,11 @@ Updates an existing actor's properties.
   - `description` *(string | Record<string, string>, optional)*: New Markdown description.
   - `type` *(string, optional)*: ID or name of the new `actor_type`.
   - `scope` *(string | null, optional)*: ID or name of the new scope (or `null` to detach).
+  - `location` *(string | null, optional)*: ID or name of the new location (or `null` to remove it).
   - `parent_actor` *(string | null, optional)*: ID or name of the new parent container (or `null` to move to root).
   - `tags` *(string[], optional)*.
-- **Behavior**: Only the parameters that are given change the actor, and at least one must be given. Changing the type checks nothing: the held items, the flows and the parent of the actor keep their records, and the network check reports the ones whose domain no longer fits the domains of the new type. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. An actor cannot become its own parent, directly or through its descendants.
-- **Returns**: The updated actor `{ id, display_name, type, scope?, parent_actor? }`.
+- **Behavior**: Only the parameters that are given change the actor, and at least one must be given. Changing the type checks nothing: the held items, the flows and the parent of the actor keep their records, and the network check reports the ones whose domain no longer fits the domains of the new type. For `name` and `description`, each given language replaces the entry of the same language and the other languages are kept. An actor cannot become its own parent, directly or through its descendants. The package ships no action on locations yet, so a location is created with a command and referenced here by id or name.
+- **Returns**: The updated actor `{ id, display_name, type, scope?, location?, parent_actor? }`.
 
 #### `scflow/delete_actor`
 Deletes an actor while enforcing referential integrity.

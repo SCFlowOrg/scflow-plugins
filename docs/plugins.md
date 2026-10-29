@@ -1332,6 +1332,16 @@ document: "note", title: ctx.i18n.key("tree.text") })`.
 
 - `document` ties the view to a document type: it appears in the **New view**
   menu of those documents only, and cannot be created elsewhere.
+- `multiple` says whether a document may hold several views of this type.
+  Default: `false` for `type: "table"` (a table is the access to its data:
+  one per document), `true` otherwise (graphs, maps, component views).
+- The Documents panel groups views by engine family — **Tables**, **Graphs**,
+  **Maps**, **Other views** — each with its own icon. A single-instance type
+  is one row: clicking it shows the view, creating it on first use. A
+  multi-instance family lists its views (named automatically: `Graph 1`,
+  `Graph 2`…) and its row carries a **+** that creates a new one. Only
+  multi-instance views can be deleted; views are not renamed, and closing a
+  tab only hides it.
 - `default: true` marks the views created for a brand new document (the first
   declared view when none is marked). `registerDocumentType`'s `defaultViews`
   remains as an explicit override.
@@ -1349,8 +1359,7 @@ docs.registerViewTypes(
 );
 ```
 
-- Right-click a document → **New view** lists the view types offered for it;
-  a view is named `<document>:<type>:<n>` until renamed. Its tab gets
+- A view's tab is titled `<document> · <view name>` and gets
   `params: { docId, viewKey, ...offer.params }`.
 - File format: `{ format: "app-document", version, type, title, data, views,
   viewState, extensions }`. Files without the envelope go to each type's
@@ -1372,8 +1381,8 @@ docs.registerViewTypes(
   `docs.markDirty(id)` covers other changes.
 - Events: `documents/document.new {typeId?}`, `.open`, `.save`, `.saveAs`,
   `.close {docId, force?}`, `.rename`, `.undo`, `.redo`,
-  `documents/view.create {docId, typeId, params?}`, `view.open`, `view.rename`,
-  `view.delete`; notifications `documents/opened|created|saved|closed|activated`
+  `documents/view.create {docId, typeId, params?}` (shows the existing view
+  of a single-instance type), `view.open`, `view.delete` (multi-instance only); notifications `documents/opened|created|saved|closed|activated`
   and `documents/view.created|view.deleted {docId, key, typeId}` — plugins
   holding per-view state (e.g. Notes' graph placements) clean it up on
   `view.deleted`.
@@ -2111,3 +2120,14 @@ Declarative tables and graphs accept a `transfer` block in their `config`:
   takes it out (`parentId: null`), otherwise the parent is kept. Children
   inherit their ancestor's lane (`laneId` is `null` for a node in a container).
   A `dropEvent` over a node also receives `targetNodeId`.
+
+
+### Frozen columns, export and import
+
+- **Frozen columns**: a column declared `"pinned": true` stays on the left while the table scrolls horizontally. Users freeze/unfreeze from the header context menu ("Freeze up to here") or the lock in the Columns tool; the choice is stored per view in `TableViewState.columns[].pinned`.
+- **Export**: `"export": true` or `{ "fileName": "<i18n key>" }` adds an Export button (CSV or Excel). It writes the shown columns, in their order, and the filtered, sorted rows (paged providers are read page by page). Option values are written as their labels.
+- **Import**: `"import": { "event": "<event>", "keyColumn": "id" }` adds an Import button. The shell reads a CSV or Excel file, matches its headers to column titles/keys, lets the user change the mapping and converts cells with the column types (options by value or label, numbers, ISO or dd/mm/yyyy dates, yes/no). The plugin receives `{ ...params, rows, columns, context }` (`TableImportPayload`) and decides whether to create or update; doing it in one handler gives one undo step.
+
+```json
+{ "export": { "fileName": "tree.tasks" }, "import": { "event": "notes-tsx/task.import", "keyColumn": "id" } }
+```

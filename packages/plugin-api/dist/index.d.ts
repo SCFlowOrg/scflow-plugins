@@ -47,6 +47,16 @@ export interface FileService {
 		path?: string | undefined;
 	} | null>;
 	/**
+	 * Persist binary data (spreadsheets, images) through a "save as" picker.
+	 * Resolves to the stored name/path, or null when cancelled.
+	 */
+	saveBinaryFile?(data: Uint8Array, options?: SaveFileOptions & {
+		mimeType?: string | undefined;
+	}): Promise<{
+		name: string;
+		path?: string | undefined;
+	} | null>;
+	/**
 	 * Overwrite a known location without asking the user. Desktop uses real
 	 * paths; the web keeps the handle of a file picked this session. It may
 	 * throw when the location is no longer writable — callers then fall back
@@ -1208,6 +1218,14 @@ export interface TreeItem {
 	contextMenu?: string | undefined;
 	/** Tree node folded open on first render. */
 	defaultExpanded?: boolean | undefined;
+	/** Small inline button at the end of the row; emits the tree event with its payload. */
+	action?: TreeItemAction | undefined;
+}
+export interface TreeItemAction {
+	icon: IconComponent;
+	/** i18n key or plain text: tooltip and accessible name. */
+	label: string;
+	payload: Record<string, unknown>;
 }
 export interface TreeDefinition {
 	/** Where the rows come from, e.g. `valueFrom(slice, (state) => …)`. */
@@ -1270,6 +1288,11 @@ export interface TableColumn<C = unknown> {
 	order?: number | undefined;
 	/** false = no filter for this column. Defaults to filterable. */
 	filterable?: boolean | undefined;
+	/**
+	 * Frozen on the left while scrolling horizontally. Declared value is the
+	 * default; the user's per-view layout overrides it.
+	 */
+	pinned?: boolean | undefined;
 }
 /**
  * Filter operators. `contains` matches the text of the value, `in` one of the
@@ -1297,6 +1320,8 @@ export interface TableColumnLayout {
 	visible?: boolean | undefined;
 	/** Width in pixels, set by dragging the header edge. */
 	width?: number | undefined;
+	/** Frozen on the left; overrides the column's declared `pinned`. */
+	pinned?: boolean | undefined;
 }
 /** User layout of a whole table. Plain JSON, stored by the owning plugin. */
 export interface TableViewState {
@@ -1433,6 +1458,31 @@ export interface TableDefinition {
 	transfer?: TransferConfig | undefined;
 	/** Sub-rows unfolded under each parent row. */
 	children?: TableChildren | undefined;
+	/** Show the Export button (CSV / Excel of the shown rows and columns). */
+	export?: boolean | TableExportConfig | undefined;
+	/** Show the Import button; the plugin applies the mapped rows. */
+	import?: TableImportConfig | undefined;
+}
+export interface TableExportConfig {
+	/** File name without extension (i18n key or plain text). */
+	fileName?: string | undefined;
+}
+/**
+ * Import of CSV / Excel rows. The shell parses the file, lets the user map
+ * its columns and converts the values with the column types; the plugin
+ * receives `{ ...params, rows, columns, context }` ({@link TableImportPayload})
+ * and decides to create or update.
+ */
+export interface TableImportConfig {
+	event: string;
+	/** Column that identifies existing rows (e.g. "id"), offered in mapping. */
+	keyColumn?: string | undefined;
+}
+export interface TableImportPayload {
+	/** Converted values keyed by column key; unmapped columns are absent. */
+	rows: Record<string, unknown>[];
+	/** Column keys the user mapped. */
+	columns: string[];
 }
 /**
  * Sub-rows of a hierarchical table. `rows` is evaluated with the placement
@@ -1557,6 +1607,8 @@ export interface ViewDefinition {
 	title?: string | undefined;
 	/** Created automatically for a new document of its type. */
 	default?: boolean | undefined;
+	/** Several instances per document; defaults to false for tables, true otherwise. */
+	multiple?: boolean | undefined;
 }
 export interface Command {
 	id: string;
@@ -1863,6 +1915,10 @@ export interface ViewTypeDefinition {
 	viewId: string;
 	/** i18n key (already namespaced) or plain text, shown in "New view". */
 	title: string;
+	/** View engine (`table`, `graph`, `map`…): groups the type in the document tree. */
+	engine?: string | undefined;
+	/** Several instances per document. Default: false for tables, true otherwise. */
+	multiple?: boolean | undefined;
 }
 /** What one view type offers for one document. */
 export interface ViewTypeOffer {
@@ -2289,6 +2345,8 @@ export interface PluginContext {
 		title?: string | undefined;
 		/** Created automatically for a new document of its type. */
 		default?: boolean | undefined;
+		/** Several instances per document; defaults to false for tables, true otherwise. */
+		multiple?: boolean | undefined;
 	}): void;
 	/** Replace a platform service, e.g. a different file load/save. */
 	provideService(overrides: ServiceOverrides): void;

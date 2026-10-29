@@ -6,10 +6,11 @@ The model is stated in the `scflow_model` document of the `core` dataset.
 ## Exports
 
 - `SCHEMAS`: the scalar types and schemas, compiled from `src/schemas.yaml`.
-- `createActor(mcl, locator, { display_name, type, scope?, description?, parent_actor?, tags? })`: creates an
+- `createActor(mcl, locator, { display_name, type, scope?, location?, description?, parent_actor?, tags? })`: creates an
   actor and returns it. The actor takes `scope` when given, otherwise the `default_scope`
   of its type, and no scope when the type has none; the default is applied at creation
-  only. It throws when the type or the given scope does not exist.
+  only. It is at `location` when given and at none otherwise. It throws when the type, the
+  given scope or the given location does not exist.
 - `getCommonFlowDomains(mcl, locator, { source, destination })`: read-only; returns the flow
   domains common to the two actors. An interface uses it to accept or refuse a drag and
   drop: an empty list refuses it. It throws when an actor does not exist.
@@ -33,6 +34,17 @@ The model is stated in the `scflow_model` document of the `core` dataset.
   `delete_scope`, `delete_item`, `delete_item_type`, `delete_transformation`, `delete_transformation_type` and `delete_conversion`; the
   catalog, the parameters and the conventions (ID or name references, localized text) are in
   [`docs/actions.md`](docs/actions.md).
+
+## Locations
+
+A `location` is a geographic place where actors operate. An actor has an optional `location`,
+and several actors can share one; the `location` schema declares no relation to actors, and
+`actors` is generated on it. The engine gives an unset number the value 0 and an unset text the
+empty value, so a `latitude` and a `longitude` that are both 0 mean that the location has no
+coordinates, and an empty `country_code` or `un_locode` is unset. `latitude` and `longitude`
+are bounded to -90..90 and -180..180, `country_code` is two uppercase letters and `un_locode`
+five characters, such as `FRLEH`. The actions `create_actor` and `update_actor` take a `location`,
+given by id or display name; the package ships no action that creates or changes a location.
 
 ## Actions
 

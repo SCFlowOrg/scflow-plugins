@@ -21,6 +21,28 @@ export const SCALAR_TYPES = [
     {
         "name": "tag",
         "extends": "string"
+    },
+    {
+        "name": "latitude",
+        "extends": "number",
+        "minimum": -90,
+        "maximum": 90
+    },
+    {
+        "name": "longitude",
+        "extends": "number",
+        "minimum": -180,
+        "maximum": 180
+    },
+    {
+        "name": "country_code",
+        "extends": "string",
+        "pattern": "^([A-Z]{2})?$"
+    },
+    {
+        "name": "un_locode",
+        "extends": "string",
+        "pattern": "^([A-Z]{2}[A-Z2-9]{3})?$"
     }
 ];
 export const SCHEMA_LIST = [
@@ -130,6 +152,12 @@ export const SCHEMA_LIST = [
             {
                 "name": "scope",
                 "type": "scope",
+                "inverse_name": "actors",
+                "inverse_is_array": true
+            },
+            {
+                "name": "location",
+                "type": "location",
                 "inverse_name": "actors",
                 "inverse_is_array": true
             },
@@ -349,6 +377,55 @@ export const SCHEMA_LIST = [
             {
                 "name": "description",
                 "type": "localized_markdown"
+            }
+        ]
+    },
+    {
+        "name": "location",
+        "description": "A geographic place or site where actors operate",
+        "extends": "annotable",
+        "is_root": true,
+        "properties": [
+            {
+                "name": "display_name",
+                "type": "localized_string",
+                "min_length": 1
+            },
+            {
+                "name": "description",
+                "type": "localized_markdown"
+            },
+            {
+                "name": "latitude",
+                "type": "latitude"
+            },
+            {
+                "name": "longitude",
+                "type": "longitude"
+            },
+            {
+                "name": "address",
+                "type": "string"
+            },
+            {
+                "name": "postal_code",
+                "type": "string"
+            },
+            {
+                "name": "city",
+                "type": "string"
+            },
+            {
+                "name": "country_code",
+                "type": "country_code"
+            },
+            {
+                "name": "un_locode",
+                "type": "un_locode"
+            },
+            {
+                "name": "timezone",
+                "type": "string"
             }
         ]
     }

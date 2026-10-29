@@ -101,6 +101,35 @@ describe("createActor", () => {
     expect(after[0].scope).toBe(deliver);
   });
 
+  it("places the actor at the given location, and at none by default", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createActorType(mcl, locator);
+    const { after } = await mcl.runCommand(locator, {
+      kind: "create",
+      schema: "location",
+      input: { display_name: { en: "Le Havre" } },
+    });
+    const location = after[0].id as string;
+
+    const placed = await createActor(mcl, locator, { display_name: { en: "Terminal" }, type, location });
+    const bare = await createActor(mcl, locator, { display_name: { en: "Depot" }, type });
+
+    expect(placed.location).toBe(location);
+    expect(bare.location ?? null).toBeNull();
+  });
+
+  it("throws when the given location does not exist, and creates no actor", async () => {
+    const { mcl, locator } = await setup();
+    const type = await createActorType(mcl, locator);
+
+    await expect(
+      createActor(mcl, locator, { display_name: { en: "Terminal" }, type, location: "missing" }),
+    ).rejects.toThrow(/location/);
+
+    const { after } = await mcl.runCommand(locator, { kind: "query", schema: "actor" });
+    expect(after).toHaveLength(0);
+  });
+
   it("throws when the type does not exist", async () => {
     const { mcl, locator } = await setup();
 

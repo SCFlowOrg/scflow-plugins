@@ -6,8 +6,11 @@
  * the type has none. The default is applied at creation: a later change of the
  * `default_scope` of the type leaves the existing actors unchanged.
  *
+ * The actor is at the `location` of the input when the input gives one, and at
+ * none otherwise: a location has no default.
+ *
  * @returns The created actor.
- * @throws When the type or the given scope does not exist.
+ * @throws When the type, the given scope or the given location does not exist.
  */
 export async function createActor(mcl, locator, input) {
     const { type, scope, ...rest } = input;
