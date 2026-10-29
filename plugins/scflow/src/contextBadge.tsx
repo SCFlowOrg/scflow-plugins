@@ -37,7 +37,7 @@ export function registerContextBadgeType(ctx: PluginContext) {
     const current = value ?? EMPTY;
     return <Chip value={current} onClick={() => onCommit?.(current)} />;
   };
-  return ctx.registerValueType<GraphContextValue>({
+  return ctx.registerValueType<GraphContextValue, unknown>({
     id: "graph_context",
     name: "Graph context",
     defaultValue: EMPTY,
