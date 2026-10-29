@@ -172,6 +172,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       if (removed.length) ctx.selection.prune(`core-plugin:${schema}`, removed);
     }
     entitySections.set(docId, await projectEntityPaletteSections(core.mcl, locator, ctx.i18n.locale));
+    const actorLabels = new Map((entitySections.get(docId) ?? []).filter((section) => section.schema === "actor").flatMap((section) => section.items.map((item) => [item.id, item.label] as const)));
+    for (const [key, view] of graphContexts) {
+      if (view.docId !== docId) continue;
+      const graphId = await findGraph(core.mcl, locator, view.viewKey);
+      const actorId = graphId ? (await graphContext(core.mcl, locator, graphId)).actorId : undefined;
+      contextInfo.set(key, actorId ? { actorId, label: actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") } : undefined);
+      if (actorId && view.viewKey) titleDetailView(docId, view.viewKey, actorLabels.get(actorId));
+    }
     listeners.forEach((l) => l());
     // Direction and edge depths are now fresh: let flow-layout re-check its signature.
     layoutListeners.forEach((l) => l());
@@ -220,6 +228,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     return Icon;
   };
   const icons = {
+    boxes: arrowIcon("M3 7h8v8H3z", "M13 9h8v8h-8z"),
+    globe: arrowIcon("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", "M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"),
     arrowRight: arrowIcon("M5 12h14", "m13 6 6 6-6 6"),
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
   };
@@ -247,11 +257,33 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   };
 
   const EMPTY_SECTIONS: unknown[] = [];
+  // Per-view context actor, shown in the graph toolbar.
+  const contextInfo = new Map<string, { actorId: string; label: string } | undefined>();
+  // Detail tabs are named after their actor once, unless the user renamed them.
+  const titledViews = new Set<string>();
+  const titleDetailView = (docId: string, viewKey: string, label: string | undefined) => {
+    const id = JSON.stringify([docId, viewKey]);
+    if (!label || titledViews.has(id)) return;
+    const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((v) => v.key === viewKey);
+    titledViews.add(id);
+    if (!view || view.title) return;
+    // Deferred: refresh may run while a shell transaction is being published.
+    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, title: ctx.i18n.t("graph.detailTitle").replace("{name}", label) }, { origin: "ui" }), 0);
+  };
   const sectionsMemo = new Map<string, { key: string; value: unknown[] }>();
 
   ctx.ui.define({
     icons,
     states: {
+      contextState: {
+        subscribe,
+        get: (context: unknown) => {
+          const info = contextInfo.get(keyOf(context));
+          return info
+            ? { icon: icons.boxes, title: ctx.i18n.t("graph.contextOf").replace("{name}", info.label), enabled: true }
+            : { icon: icons.globe, title: ctx.i18n.t("graph.contextAll"), enabled: false };
+        },
+      },
       orientationState: {
         subscribe,
         get: (context: unknown) => {
@@ -483,6 +515,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && refId(graph.context_actor) === actorId));
     detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
+  });
+
+  // Context badge: selects the context actor so its properties show.
+  ctx.registerHandler<Payload>("scflow/graph.contextInfo", ({ payload }) => {
+    const docId = docOf(payload);
+    const info = contextInfo.get(keyOf(payload));
+    if (!docId || !info) return;
+    ctx.selection.set(payload as never, { kind: ACTOR_SELECTION, ids: [info.actorId], context: { docId, schema: "actor" } });
   });
 
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
