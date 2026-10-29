@@ -40,3 +40,4 @@
 - [x] Show newly added held items inside actors already displayed in the graph through shared action/script follow-up; 38 regression tests pass, including wrapped hold_item action, containment, absent actors and duplicate prevention. Live AI conversation remains unverified pending model connection.
 - [x] Fold an actor in a graph from its node properties (`collapsed`): contained items, transformations and sub-actors disappear in that graph only, external edges fall back to the folded actor, internal edges are hidden, and unfolding restores original positions — user confirmed it works in the preview.
 - [ ] Native compound-node folding in the framework canvas (toggle control, hidden-item badge, dedicated event) — waiting for the framework interaction contract; the properties-panel toggle is the working fallback meanwhile.
+- [x] Show graph context in the graph header and name detail tabs after their actor.
