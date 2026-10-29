@@ -922,5 +922,5 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     ctx.selection.set(scope, null);
     await refresh(docId).catch(() => undefined);
   });
-  return () => { offLayout(); offViews(); detailGraphs.dispose(); };
+  return () => { offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); };
 }
