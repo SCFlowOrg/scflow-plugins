@@ -2143,18 +2143,6 @@
         "ref": "graphTarget"
       },
       "icon": "boxes"
-    },
-    {
-      "id": "graphContextInfo",
-      "title": "graph.contextAll",
-      "event": "scflow/graph.contextInfo",
-      "payload": {
-        "ref": "graphTarget"
-      },
-      "icon": "boxes",
-      "state": {
-        "ref": "contextState"
-      }
     }
   ],
   "placements": [
@@ -2199,12 +2187,6 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 36
-    },
-    {
-      "commandId": "graphContextInfo",
-      "toolbar": "view:scflow:graph",
-      "group": "context",
-      "order": 5
     }
   ],
   "panels": [

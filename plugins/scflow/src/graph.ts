@@ -241,8 +241,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     return Icon;
   };
   const icons = {
-    boxes: arrowIcon("M3 7h8v8H3z", "M13 9h8v8h-8z"),
-    globe: arrowIcon("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", "M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"),
     arrowRight: arrowIcon("M5 12h14", "m13 6 6 6-6 6"),
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
   };
@@ -275,15 +273,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   ctx.ui.define({
     icons,
     states: {
-      contextState: {
-        subscribe,
-        get: (context: unknown) => {
-          const info = contextInfo.get(keyOf(context));
-          return info
-            ? { icon: icons.boxes, title: ctx.i18n.t("graph.contextOf").replace("{name}", info.label), enabled: true }
-            : { icon: icons.globe, title: ctx.i18n.t("graph.contextAll"), enabled: false };
-        },
-      },
       orientationState: {
         subscribe,
         get: (context: unknown) => {
@@ -515,6 +504,28 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && refId(graph.context_actor) === actorId));
     detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
+  });
+
+  const disposeContextBadge = ctx.place({
+    id: "graphContextBadge",
+    toolbar: "view:scflow:graph",
+    group: "context",
+    order: 5,
+    widget: {
+      valueType: "scflow:graph_context",
+      commitOn: "change",
+      event: "scflow/graph.contextInfo",
+      label: ctx.i18n.key("graph.contextAll"),
+      value: {
+        subscribe,
+        get: (context: unknown) => {
+          const info = contextInfo.get(keyOf(context));
+          return info
+            ? { label: ctx.i18n.t("graph.contextOf").replace("{name}", info.label), scoped: true }
+            : { label: ctx.i18n.t("graph.contextAll"), scoped: false };
+        },
+      },
+    },
   });
 
   // Context badge: selects the context actor so its properties show.
