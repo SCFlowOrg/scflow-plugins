@@ -506,6 +506,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
   });
 
+  const badgeMemo = new Map<string, { label: string; scoped: boolean }>();
   const disposeContextBadge = ctx.place({
     id: "graphContextBadge",
     toolbar: "view:scflow:graph",
@@ -519,10 +520,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
       value: {
         subscribe,
         get: (context: unknown) => {
-          const info = contextInfo.get(keyOf(context));
-          return info
-            ? { label: ctx.i18n.t("graph.contextOf").replace("{name}", info.label), scoped: true }
-            : { label: ctx.i18n.t("graph.contextAll"), scoped: false };
+          // Same reference while unchanged, or the shell re-renders forever.
+          const key = keyOf(context);
+          const info = contextInfo.get(key);
+          const label = info ? ctx.i18n.t("graph.contextOf").replace("{name}", info.label) : ctx.i18n.t("graph.contextAll");
+          const previous = badgeMemo.get(key);
+          if (previous && previous.label === label && previous.scoped === !!info) return previous;
+          const next = { label, scoped: !!info };
+          badgeMemo.set(key, next);
+          return next;
         },
       },
     },
