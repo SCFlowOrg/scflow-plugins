@@ -68,6 +68,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const id = [p?.docId, params?.docId, docs?.model.get().activeDocId].find((d) => typeof d === "string" && core.isOpen(d));
     return (id as string | undefined) ?? null;
   };
+  // Per-view context actor, shown in the graph toolbar.
+  const contextInfo = new Map<string, { actorId: string; label: string } | undefined>();
+  // Detail tabs are named after their actor once, unless the user renamed them.
+  const titledViews = new Set<string>();
+  const titleDetailView = (docId: string, viewKey: string, label: string | undefined) => {
+    const id = JSON.stringify([docId, viewKey]);
+    if (!label || titledViews.has(id)) return;
+    const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((v) => v.key === viewKey);
+    titledViews.add(id);
+    if (!view || view.title) return;
+    // Deferred: refresh may run while a shell transaction is being published.
+    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, title: ctx.i18n.t("graph.detailTitle").replace("{name}", label) }, { origin: "ui" }), 0);
+  };
   const graphContexts = new Map<string, { docId: string; viewKey?: string }>();
   const keyOf = (source: unknown): string => {
     const docId = docOf(source as Payload);
@@ -257,19 +270,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   };
 
   const EMPTY_SECTIONS: unknown[] = [];
-  // Per-view context actor, shown in the graph toolbar.
-  const contextInfo = new Map<string, { actorId: string; label: string } | undefined>();
-  // Detail tabs are named after their actor once, unless the user renamed them.
-  const titledViews = new Set<string>();
-  const titleDetailView = (docId: string, viewKey: string, label: string | undefined) => {
-    const id = JSON.stringify([docId, viewKey]);
-    if (!label || titledViews.has(id)) return;
-    const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((v) => v.key === viewKey);
-    titledViews.add(id);
-    if (!view || view.title) return;
-    // Deferred: refresh may run while a shell transaction is being published.
-    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, title: ctx.i18n.t("graph.detailTitle").replace("{name}", label) }, { origin: "ui" }), 0);
-  };
   const sectionsMemo = new Map<string, { key: string; value: unknown[] }>();
 
   ctx.ui.define({
