@@ -107,7 +107,15 @@ function assertInsideRoot(target: string): void {
 
 function listPublishedFiles(sourceDir: string): string[] {
   const output = run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], sourceDir);
-  const [entry] = JSON.parse(output.slice(output.indexOf("[")));
+  const start = output.indexOf("[");
+  if (start === -1) {
+    fail(`npm pack --dry-run produced no JSON in ${sourceDir}:\n${output}`);
+  }
+  const end = output.lastIndexOf("]");
+  if (end <= start) {
+    fail(`unexpected npm pack --dry-run output in ${sourceDir}:\n${output}`);
+  }
+  const [entry] = JSON.parse(output.slice(start, end + 1));
   return entry.files.map((file: { path: string }) => file.path);
 }
 
