@@ -105,18 +105,105 @@ function assertInsideRoot(target: string): void {
   }
 }
 
+/**
+ * Lists the files `npm pack` would publish. npm output varies between machines
+ * (notices, warnings, old npm versions, npm missing): when it cannot be parsed,
+ * the list is computed from package.json `files` or the ignore files instead.
+ */
 function listPublishedFiles(sourceDir: string): string[] {
-  const output = run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], sourceDir);
-  const start = output.indexOf("[");
-  if (start === -1) {
-    fail(`npm pack --dry-run produced no JSON in ${sourceDir}:\n${output}`);
+  const result = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: sourceDir,
+    encoding: "utf8",
+    shell: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const output = result.stdout ?? "";
+  if (result.status === 0) {
+    const parsed = parsePackOutput(output);
+    if (parsed) return parsed;
   }
-  const end = output.lastIndexOf("]");
-  if (end <= start) {
-    fail(`unexpected npm pack --dry-run output in ${sourceDir}:\n${output}`);
+  console.warn(
+    `sync-packages: npm pack --dry-run unusable in ${sourceDir} (exit ${result.status}); ` +
+      `listing files without npm.\n  stdout: ${output.slice(0, 300).trim()}\n  stderr: ${(result.stderr ?? "").slice(0, 300).trim()}`,
+  );
+  return listFilesWithoutNpm(sourceDir);
+}
+
+/** Extracts the file list from `npm pack --json`, tolerating text around the JSON. */
+function parsePackOutput(output: string): string[] | null {
+  for (let start = output.indexOf("["); start !== -1; start = output.indexOf("[", start + 1)) {
+    for (let end = output.lastIndexOf("]"); end > start; end = output.lastIndexOf("]", end - 1)) {
+      try {
+        const data = JSON.parse(output.slice(start, end + 1));
+        const files = Array.isArray(data) ? data[0]?.files : undefined;
+        if (Array.isArray(files)) return files.map((file: { path: string }) => file.path);
+      } catch {
+        // Try a shorter slice.
+      }
+    }
   }
-  const [entry] = JSON.parse(output.slice(start, end + 1));
-  return entry.files.map((file: { path: string }) => file.path);
+  return null;
+}
+
+/** Recursively lists every file under `dir`, relative to `base`, with `/` separators. */
+function walk(base: string, dir: string, skip: (relative: string, isDir: boolean) => boolean): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    const relative = path.relative(base, full).split(path.sep).join("/");
+    if (skip(relative, entry.isDirectory())) continue;
+    if (entry.isDirectory()) out.push(...walk(base, full, skip));
+    else if (entry.isFile()) out.push(relative);
+  }
+  return out;
+}
+
+/** Converts a simple ignore pattern (as in .npmignore/.gitignore) into a matcher. */
+function ignoreMatcher(pattern: string): (relative: string, isDir: boolean) => boolean {
+  const dirOnly = pattern.endsWith("/");
+  let body = dirOnly ? pattern.slice(0, -1) : pattern;
+  const anchored = body.startsWith("/") || body.includes("/");
+  body = body.replace(/^\//, "");
+  const source = body
+    .split("")
+    .map((char) => (char === "*" ? "[^/]*" : char === "?" ? "[^/]" : char.replace(/[.+^${}()|[\]\\]/g, "\\$&")))
+    .join("");
+  const regex = new RegExp(anchored ? `^${source}$` : `(^|/)${source}$`);
+  return (relative, isDir) => (!dirOnly || isDir) && regex.test(relative);
+}
+
+/** Approximates npm's file selection: `files` when declared, ignore files otherwise. */
+function listFilesWithoutNpm(sourceDir: string): string[] {
+  const always = new Set(["node_modules", ".git"]);
+  const pkg = JSON.parse(fs.readFileSync(path.join(sourceDir, "package.json"), "utf8"));
+  const extras = fs
+    .readdirSync(sourceDir)
+    .filter((name) => /^(package\.json|readme|license|licence|changelog)(\..*)?$/i.test(name));
+  if (Array.isArray(pkg.files)) {
+    const files = new Set<string>(extras);
+    for (const entry of pkg.files as string[]) {
+      const target = path.join(sourceDir, entry);
+      if (!fs.existsSync(target)) continue;
+      if (fs.statSync(target).isDirectory()) {
+        for (const file of walk(sourceDir, target, (rel) => always.has(path.posix.basename(rel)))) files.add(file);
+      } else files.add(entry.split(path.sep).join("/"));
+    }
+    return [...files].sort();
+  }
+  const ignoreFile = [".npmignore", ".gitignore"]
+    .map((name) => path.join(sourceDir, name))
+    .find((file) => fs.existsSync(file));
+  const matchers = (ignoreFile ? fs.readFileSync(ignoreFile, "utf8").split(/\r?\n/) : [])
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#") && !line.startsWith("!"))
+    .map(ignoreMatcher);
+  return walk(sourceDir, sourceDir, (relative, isDir) => {
+    const name = path.posix.basename(relative);
+    if (always.has(name) || /^\.(DS_Store|npmrc)$/.test(name) || name.endsWith(".tgz")) return true;
+    // dist/ is what the package exists for: never drop it because of a .gitignore.
+    if (relative === "dist" || relative.startsWith("dist/")) return false;
+    return matchers.some((match) => match(relative, isDir));
+  }).sort();
 }
 
 function report(label: string, before: string | null, after: string | null): boolean {
