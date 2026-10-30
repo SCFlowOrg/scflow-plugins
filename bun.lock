@@ -56,7 +56,7 @@
       "name": "@scfloworg/scflow-core",
       "version": "1.0.0",
       "dependencies": {
-        "@scfloworg/core": "workspace:*",
+        "@scfloworg/core": "^0.1.0",
       },
     },
     "packages/scflow-graph-core": {
