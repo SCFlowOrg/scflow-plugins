@@ -129,21 +129,6 @@ function listPublishedFiles(sourceDir: string): string[] {
     `sync-packages: bun pm pack --dry-run unusable in ${sourceDir} (exit ${result.status}); ` +
       `listing files from package.json.\n  stdout: ${output.slice(0, 300).trim()}\n  stderr: ${(result.stderr ?? "").slice(0, 300).trim()}`,
   );
-  return listFilesWithoutNpm(sourceDir);
-}
-
-/** Extracts the file list from `npm pack --json`, tolerating text around the JSON. */
-function parsePackOutput(output: string): string[] | null {
-  for (let start = output.indexOf("["); start !== -1; start = output.indexOf("[", start + 1)) {
-    for (let end = output.lastIndexOf("]"); end > start; end = output.lastIndexOf("]", end - 1)) {
-      try {
-        const data = JSON.parse(output.slice(start, end + 1));
-        const files = Array.isArray(data) ? data[0]?.files : undefined;
-        if (Array.isArray(files)) return files.map((file: { path: string }) => file.path);
-      } catch {
-        // Try a shorter slice.
-      }
-    }
   }
   return null;
 }
