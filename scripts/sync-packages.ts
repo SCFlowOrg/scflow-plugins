@@ -106,12 +106,12 @@ function assertInsideRoot(target: string): void {
 }
 
 /**
- * Lists the files `npm pack` would publish. npm output varies between machines
- * (notices, warnings, old npm versions, npm missing): when it cannot be parsed,
- * the list is computed from package.json `files` or the ignore files instead.
+ * Lists the files `bun pm pack` would publish (lines `packed <size> <path>`).
+ * When bun's output cannot be parsed, the list is computed from package.json
+ * `files` or the ignore files instead.
  */
 function listPublishedFiles(sourceDir: string): string[] {
-  const result = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+  const result = spawnSync("bun", ["pm", "pack", "--dry-run", "--ignore-scripts"], {
     cwd: sourceDir,
     encoding: "utf8",
     shell: true,
@@ -119,12 +119,15 @@ function listPublishedFiles(sourceDir: string): string[] {
   });
   const output = result.stdout ?? "";
   if (result.status === 0) {
-    const parsed = parsePackOutput(output);
-    if (parsed) return parsed;
+    const files = output
+      .split(/\r?\n/)
+      .map((line) => /^\s*packed\s+\S+\s+(.+?)\s*$/.exec(line)?.[1])
+      .filter((file): file is string => !!file);
+    if (files.length > 0) return files;
   }
   console.warn(
-    `sync-packages: npm pack --dry-run unusable in ${sourceDir} (exit ${result.status}); ` +
-      `listing files without npm.\n  stdout: ${output.slice(0, 300).trim()}\n  stderr: ${(result.stderr ?? "").slice(0, 300).trim()}`,
+    `sync-packages: bun pm pack --dry-run unusable in ${sourceDir} (exit ${result.status}); ` +
+      `listing files from package.json.\n  stdout: ${output.slice(0, 300).trim()}\n  stderr: ${(result.stderr ?? "").slice(0, 300).trim()}`,
   );
   return listFilesWithoutNpm(sourceDir);
 }
