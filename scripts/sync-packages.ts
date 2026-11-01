@@ -2,17 +2,17 @@
  * Copies packages of sibling repositories and the studio harness into this
  * workspace. Lovable reads this repository only, so the copies are committed.
  *
- *  - packages: the published files (as listed by `npm pack`) of `core`,
+ *  - packages: the published files (as listed by `npm pack`) of the `scflow-core` repository (`core`,
  *    `format-js`, `core-plugin-core` and `scflow-core`, copied into packages/<name>/ without the devDependencies and
  *    scripts of their package.json.
  *  - harness: shell/, plugin-api, documents-core, the React bridge, tools/ and
- *    docs/, copied from templates/plugin-studio of scflow-app-framework.
+ *    docs/, copied from templates/plugin-studio of scflow-framework.
  *
  * Copies are never edited by hand: every run replaces them.
  *
  * Usage: bun run sync:packages [--check] [--export] [--parent <dir>]
  *   --check         compare versions only, write nothing, exit 1 on a difference
- *   --export        run `bun run studio:export` in scflow-app-framework first
+ *   --export        run `bun run studio:export` in scflow-framework first
  *   --parent <dir>  folder holding the sibling repositories
  *                   (default: the parent folder of this workspace)
  */
@@ -34,19 +34,19 @@ interface PackageSource {
 }
 
 const PACKAGES: PackageSource[] = [
-  { repo: "core", dir: "packages/core", dest: "packages/core", required: ["docs/mcl.md"] },
-  { repo: "core", dir: "packages/format-js", dest: "packages/format-js", required: [] },
+  { repo: "scflow-core", dir: "packages/core", dest: "packages/core", required: ["docs/mcl.md"] },
+  { repo: "scflow-core", dir: "packages/format-js", dest: "packages/format-js", required: [] },
   {
-    repo: "core",
+    repo: "scflow-core",
     dir: "packages/core-plugin-core",
     dest: "packages/core-plugin-core",
     required: ["docs/business-model.md"],
   },
-  { repo: "core", dir: "packages/scflow-core", dest: "packages/scflow-core", required: [] },
+  { repo: "scflow-core", dir: "packages/scflow-core", dest: "packages/scflow-core", required: [] },
 ];
 
 const HARNESS = {
-  repo: "scflow-app-framework",
+  repo: "scflow-framework",
   dir: "templates/plugin-studio",
   /** Folders replaced as a whole; `plugins/` and other packages stay untouched. */
   folders: [
