@@ -2,17 +2,17 @@
  * Copies packages of sibling repositories and the studio harness into this
  * workspace. Lovable reads this repository only, so the copies are committed.
  *
- *  - packages: the published files (as listed by `npm pack`) of `core`,
+ *  - packages: the published files (as listed by `bun pm pack`) of the `scflow-core` repository (`core`,
  *    `format-js`, `core-plugin-core` and `scflow-core`, copied into packages/<name>/ without the devDependencies and
  *    scripts of their package.json.
  *  - harness: shell/, plugin-api, documents-core, the React bridge, tools/ and
- *    docs/, copied from templates/plugin-studio of scflow-app-framework.
+ *    docs/, copied from templates/plugin-studio of scflow-framework.
  *
  * Copies are never edited by hand: every run replaces them.
  *
  * Usage: bun run sync:packages [--check] [--export] [--parent <dir>]
  *   --check         compare versions only, write nothing, exit 1 on a difference
- *   --export        run `bun run studio:export` in scflow-app-framework first
+ *   --export        run `bun run studio:export` in scflow-framework first
  *   --parent <dir>  folder holding the sibling repositories
  *                   (default: the parent folder of this workspace)
  */
@@ -34,19 +34,19 @@ interface PackageSource {
 }
 
 const PACKAGES: PackageSource[] = [
-  { repo: "core", dir: "packages/core", dest: "packages/core", required: ["docs/mcl.md"] },
-  { repo: "core", dir: "packages/format-js", dest: "packages/format-js", required: [] },
+  { repo: "scflow-core", dir: "packages/core", dest: "packages/core", required: ["docs/mcl.md"] },
+  { repo: "scflow-core", dir: "packages/format-js", dest: "packages/format-js", required: [] },
   {
-    repo: "core",
+    repo: "scflow-core",
     dir: "packages/core-plugin-core",
     dest: "packages/core-plugin-core",
     required: ["docs/business-model.md"],
   },
-  { repo: "core", dir: "packages/scflow-core", dest: "packages/scflow-core", required: [] },
+  { repo: "scflow-core", dir: "packages/scflow-core", dest: "packages/scflow-core", required: [] },
 ];
 
 const HARNESS = {
-  repo: "scflow-app-framework",
+  repo: "scflow-framework",
   dir: "templates/plugin-studio",
   /** Folders replaced as a whole; `plugins/` and other packages stay untouched. */
   folders: [
@@ -106,12 +106,12 @@ function assertInsideRoot(target: string): void {
 }
 
 /**
- * Lists the files `npm pack` would publish. npm output varies between machines
- * (notices, warnings, old npm versions, npm missing): when it cannot be parsed,
- * the list is computed from package.json `files` or the ignore files instead.
+ * Lists the files `bun pm pack` would publish (lines `packed <size> <path>`).
+ * When bun's output cannot be parsed, the list is computed from package.json
+ * `files` or the ignore files instead.
  */
 function listPublishedFiles(sourceDir: string): string[] {
-  const result = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+  const result = spawnSync("bun", ["pm", "pack", "--dry-run", "--ignore-scripts"], {
     cwd: sourceDir,
     encoding: "utf8",
     shell: true,
@@ -119,30 +119,17 @@ function listPublishedFiles(sourceDir: string): string[] {
   });
   const output = result.stdout ?? "";
   if (result.status === 0) {
-    const parsed = parsePackOutput(output);
-    if (parsed) return parsed;
+    const files = output
+      .split(/\r?\n/)
+      .map((line) => /^\s*packed\s+\S+\s+(.+?)\s*$/.exec(line)?.[1])
+      .filter((file): file is string => !!file);
+    if (files.length > 0) return files;
   }
   console.warn(
-    `sync-packages: npm pack --dry-run unusable in ${sourceDir} (exit ${result.status}); ` +
-      `listing files without npm.\n  stdout: ${output.slice(0, 300).trim()}\n  stderr: ${(result.stderr ?? "").slice(0, 300).trim()}`,
+    `sync-packages: bun pm pack --dry-run unusable in ${sourceDir} (exit ${result.status}); ` +
+      `listing files from package.json.\n  stdout: ${output.slice(0, 300).trim()}\n  stderr: ${(result.stderr ?? "").slice(0, 300).trim()}`,
   );
   return listFilesWithoutNpm(sourceDir);
-}
-
-/** Extracts the file list from `npm pack --json`, tolerating text around the JSON. */
-function parsePackOutput(output: string): string[] | null {
-  for (let start = output.indexOf("["); start !== -1; start = output.indexOf("[", start + 1)) {
-    for (let end = output.lastIndexOf("]"); end > start; end = output.lastIndexOf("]", end - 1)) {
-      try {
-        const data = JSON.parse(output.slice(start, end + 1));
-        const files = Array.isArray(data) ? data[0]?.files : undefined;
-        if (Array.isArray(files)) return files.map((file: { path: string }) => file.path);
-      } catch {
-        // Try a shorter slice.
-      }
-    }
-  }
-  return null;
 }
 
 /** Recursively lists every file under `dir`, relative to `base`, with `/` separators. */

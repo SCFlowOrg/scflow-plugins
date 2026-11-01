@@ -4,16 +4,16 @@
 #
 # Steps:
 #   1. pull scflow-plugin (this repo) from GitHub
-#   2. pull scflow-app-framework, export the studio shell + contracts (bun),
+#   2. pull scflow-framework, export the studio shell + contracts (bun),
 #      then commit and push the regenerated plugin-studio files (docs, ...)
-#   3. build core (npm — its packages are built with npm, not bun)
+#   3. build scflow-core (bun)
 #   4. run `bun run sync:packages` here to copy packages + harness
 #   5. check plugins against the exported contracts, then commit and push
 #
 # Layout expected (all repos side by side):
 #   <parent>/scflow-plugin        (this workspace)
-#   <parent>/core
-#   <parent>/scflow-app-framework
+#   <parent>/scflow-core
+#   <parent>/scflow-framework
 #
 # Usage: ./scripts/sync-all.sh [--parent <dir>] [--no-push]
 #
@@ -49,25 +49,25 @@ git -C "$ROOT" pull --ff-only
 
 # 2. Export the studio template before copying its shell and contracts,
 #    then commit + push what the export regenerated (plugin-studio docs, ...)
-step "2/5 pull + studio:export + commit scflow-app-framework"
-FRAMEWORK="$PARENT/scflow-app-framework"
+step "2/5 pull + studio:export + commit scflow-framework"
+FRAMEWORK="$PARENT/scflow-framework"
 git -C "$FRAMEWORK" pull --ff-only
 ( cd "$FRAMEWORK" && bun install && bun run studio:export )
 git -C "$FRAMEWORK" add -A
 if git -C "$FRAMEWORK" diff --cached --quiet; then
-  echo "scflow-app-framework: nothing to commit after export"
+  echo "scflow-framework: nothing to commit after export"
 else
   git -C "$FRAMEWORK" commit -m "chore: update plugin-studio export and docs"
   if [[ $PUSH -eq 1 ]]; then
     git -C "$FRAMEWORK" push
   else
-    echo "scflow-app-framework committed locally (--no-push)"
+    echo "scflow-framework committed locally (--no-push)"
   fi
 fi
 
-# 3. Build core (npm)
-step "3/5 build core (npm)"
-( cd "$PARENT/core" && npm install && npm run build )
+# 3. Build scflow-core (bun)
+step "3/5 build scflow-core (bun)"
+( cd "$PARENT/scflow-core" && bun install && bun run build )
 
 # 4. Synchronise packages + harness into this workspace
 step "4/5 sync:packages"
@@ -80,7 +80,7 @@ git -C "$ROOT" add -A
 if git -C "$ROOT" diff --cached --quiet; then
   echo "nothing to commit: workspace already up to date"
 else
-  git -C "$ROOT" commit -m "chore: sync packages and harness from core + scflow-app-framework"
+  git -C "$ROOT" commit -m "chore: sync packages and harness from scflow-core + scflow-framework"
   if [[ $PUSH -eq 1 ]]; then
     git -C "$ROOT" push
   else
