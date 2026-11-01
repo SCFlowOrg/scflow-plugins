@@ -2,7 +2,7 @@
  * Copies packages of sibling repositories and the studio harness into this
  * workspace. Lovable reads this repository only, so the copies are committed.
  *
- *  - packages: the published files (as listed by `npm pack`) of the `scflow-core` repository (`core`,
+ *  - packages: the published files (as listed by `bun pm pack`) of the `scflow-core` repository (`core`,
  *    `format-js`, `core-plugin-core` and `scflow-core`, copied into packages/<name>/ without the devDependencies and
  *    scripts of their package.json.
  *  - harness: shell/, plugin-api, documents-core, the React bridge, tools/ and
