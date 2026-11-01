@@ -129,8 +129,7 @@ function listPublishedFiles(sourceDir: string): string[] {
     `sync-packages: bun pm pack --dry-run unusable in ${sourceDir} (exit ${result.status}); ` +
       `listing files from package.json.\n  stdout: ${output.slice(0, 300).trim()}\n  stderr: ${(result.stderr ?? "").slice(0, 300).trim()}`,
   );
-  }
-  return null;
+  return listFilesWithoutNpm(sourceDir);
 }
 
 /** Recursively lists every file under `dir`, relative to `base`, with `/` separators. */
