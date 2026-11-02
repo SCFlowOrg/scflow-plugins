@@ -28,7 +28,8 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
     ui: { define: (value: unknown) => { bindings = value; } },
     selection: { subscribe: () => () => {}, get: () => selected, getAll: () => Array.isArray(selected) ? selected : selected ? [selected] : [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
     graphs: { provide: () => () => {} },
-    i18n: { locale: "en", t: (key: string) => key },
+    i18n: { locale: "en", t: (key: string) => key, key: (key: string) => key },
+    place: () => () => {},
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
     on: () => {},
     emit: (name: string, payload: unknown) => emitted.push({ name, payload }),
@@ -97,7 +98,8 @@ test("palette selects and creates all three types in its own scope without a gra
       },
     },
     graphs: { provide: () => () => {} },
-    i18n: { locale: "fr", t: (key: string) => key },
+    i18n: { locale: "fr", t: (key: string) => key, key: (key: string) => key },
+    place: () => () => {},
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
     on: () => {},
     emit: () => { throw new Error("Palette must not activate a tab"); },
@@ -109,17 +111,17 @@ test("palette selects and creates all three types in its own scope without a gra
     if (!handler) throw new Error(`Missing ${name}`);
     await handler({ payload });
   };
-  for (const [sectionId, schema, binding] of [
-    ["actor_types", "actor_type", "paletteNodes"],
-    ["item_types", "item_type", "itemTypePaletteNodes"],
-    ["transformation_types", "transformation_type", "transformationTypePaletteNodes"],
+  for (const [sectionId, schema, binding, name] of [
+    ["actor_types", "actor_type", "paletteNodes", "Acteur"],
+    ["item_types", "item_type", "itemTypePaletteNodes", "Item"],
+    ["transformation_types", "transformation_type", "transformationTypePaletteNodes", "Transformation"],
   ] as const) {
     await invoke("scflow/palette.add", { sectionId, context });
     const selected = selections.get(scope);
     expect(selected).toMatchObject({ kind: `core-plugin:${schema}`, context: { docId: "doc", schema } });
     const id = selected.ids[0];
     const result = await core.mcl.runCommand(locator, { kind: "query", schema, filters: { id } } as never);
-    expect((result.after as any[])[0].display_name).toEqual({ fr: "Nouveau type" });
+    expect((result.after as any[])[0].display_name).toEqual({ fr: name });
     expect(bindings.values.paletteSelectedIds.get(context)).toEqual([id]);
     selections.set(scope, null);
     await invoke("scflow/palette.select", { sectionId, id, context });

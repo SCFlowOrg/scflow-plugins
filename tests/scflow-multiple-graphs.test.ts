@@ -63,7 +63,8 @@ test("graph bindings and drops use the target view; AI follows the active graph 
     ui: { define: (value: unknown) => { bindings = value; } },
     selection: { subscribe: () => () => {}, getAll: () => selected ?? [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
     graphs: { provide: () => () => {} },
-    i18n: { locale: "en", t: (key: string) => key },
+    i18n: { locale: "en", t: (key: string) => key, key: (key: string) => key },
+    place: () => () => {},
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
     on: (name: string, handler: (event: any) => any) => { events.set(name, handler); return () => {}; },
     emit: (name: string, payload: unknown) => { const handler = handlers.get(name); if (handler) pending.push(Promise.resolve(handler({ payload }))); },
@@ -107,7 +108,8 @@ test("graph initialization waits for prepared publication and drops work in both
   const handlers = new Map<string, (event: any) => Promise<void>>();
   const queued: { name: string; payload: unknown; options: { origin?: string } }[] = [];
   const ctx = {
-    i18n: { t: () => "Graph" },
+    i18n: { t: () => "Graph", key: (key: string) => key },
+    place: () => () => {},
     registerHandler: (name: string, handler: (event: any) => Promise<void>) => handlers.set(name, handler),
     emit: (name: string, payload: unknown, options: { origin?: string }) => queued.push({ name, payload, options }),
   } as unknown as PluginContext;
