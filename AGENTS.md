@@ -83,3 +83,6 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Graph edge tag styles resolve from the referenced business entity and legend sections group by edge kind, so flows, conversions and transformation lines can share style definitions without merging their meanings.
 - Actor graph context is local presentation data on flow_graph; entity/scope palettes follow it, type palettes stay available, and context graph creation uses documents events with deferred initialization.
 
+## Issues and pull requests
+
+Follow the organization [contribution guide](https://github.com/SCFlowOrg/.github/blob/main/CONTRIBUTING.md).
