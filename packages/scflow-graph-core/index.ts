@@ -756,7 +756,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   return views;
 }
 
-/** Creates one actor per type (named after the type) and places each in the graph. */
+/** Creates one actor per type (named after the type, numbered if taken) and places each in the graph. */
 export async function createActorsFromTypes(
   mcl: MclAccess,
   locator: string,
@@ -769,7 +769,7 @@ export async function createActorsFromTypes(
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
     if (!type) continue;
-    const name = type.display_name && typeof type.display_name === "object" ? { ...(type.display_name as Row) } : { en: "Actor" };
+    const name = await uniqueNameOf(mcl, locator, "actor", type, "Actor");
     // scflow-core applies the type's default_scope; placeActors overrides it
     // with the lane's scope when the drop targets a lane.
     const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name, type: typeId });
@@ -1209,13 +1209,30 @@ function nameOf(row: Row | undefined, fallback: string): Record<string, string> 
   return row?.display_name && typeof row.display_name === "object" ? { ...(row.display_name as Record<string, string>) } : { en: fallback };
 }
 
+/**
+ * The type's name for a new entity, suffixed " 2", " 3"... when an entity of
+ * that schema already has it; one number for every language of the name.
+ */
+async function uniqueNameOf(mcl: MclAccess, locator: string, schema: "actor" | "item" | "transformation", type: Row | undefined, fallback: string): Promise<Record<string, string>> {
+  const base = nameOf(type, fallback);
+  const taken = new Map<string, Set<string>>(Object.keys(base).map((lang) => [lang, new Set<string>()]));
+  for (const row of await run(mcl, locator, { kind: "query", schema })) {
+    const names = row.display_name && typeof row.display_name === "object" ? row.display_name as Record<string, unknown> : {};
+    for (const [lang, set] of taken) if (typeof names[lang] === "string") set.add(names[lang] as string);
+  }
+  const named = (n: number) => Object.fromEntries(Object.entries(base).map(([lang, name]) => [lang, n === 1 ? name : `${name} ${n}`]));
+  let n = 1;
+  while (Object.entries(named(n)).some(([lang, name]) => taken.get(lang)!.has(name))) n++;
+  return named(n);
+}
+
 /** Drop of actor types on an actor: new child actors, shown in its box. */
 export async function createChildActorsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }, placement?: { laneId?: string | null }): Promise<string[]> {
   const actorIds: string[] = [];
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "actor_type", filters: { id: typeId } });
     if (!type) continue;
-    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: nameOf(type, "Actor"), type: typeId, parent_actor: container.actorId });
+    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: await uniqueNameOf(mcl, locator, "actor", type, "Actor"), type: typeId, parent_actor: container.actorId });
     actorIds.push(String(actor.id));
   }
   await placeActors(mcl, locator, graphId, actorIds, position, placement ? placement.laneId : null);
@@ -1252,7 +1269,7 @@ export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: 
   for (const typeId of input.itemTypeIds ?? []) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "item_type", filters: { id: typeId } });
     if (!type) continue;
-    const item = await executeModelAction(mcl, locator, "scflow/create_item", { name: nameOf(type, "Item"), type: typeId });
+    const item = await executeModelAction(mcl, locator, "scflow/create_item", { name: await uniqueNameOf(mcl, locator, "item", type, "Item"), type: typeId });
     itemIds.push(String(item.id));
   }
   const heldIds: string[] = [];
@@ -1270,7 +1287,7 @@ export async function addTransformationsFromTypes(mcl: MclAccess, locator: strin
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "transformation_type", filters: { id: typeId } });
     if (!type) continue;
-    const t = await executeModelAction(mcl, locator, "scflow/create_transformation", { type: typeId, actor: container.actorId });
+    const t = await executeModelAction(mcl, locator, "scflow/create_transformation", { name: await uniqueNameOf(mcl, locator, "transformation", type, "Transformation"), type: typeId, actor: container.actorId });
     ids.push(String(t.id));
   }
   await placeContent(mcl, locator, graphId, "transformation", ids, position);
@@ -1424,9 +1441,16 @@ export async function projectTypePalette(
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
 
+const PALETTE_TYPE_NAMES: Record<"actor_type" | "item_type" | "transformation_type" | "scope", Record<string, string>> = {
+  actor_type: { en: "Actor", fr: "Acteur" },
+  item_type: { en: "Item", fr: "Item" },
+  transformation_type: { en: "Transformation", fr: "Transformation" },
+  scope: { en: "Scope", fr: "Scope" },
+};
+
 /**
- * Create a type from the palette "+" button, with an empty name in the
- * current language (display_name needs one entry, which may be empty).
+ * Create a type from the palette "+" button, named after its kind in the
+ * current language ("Actor", then "Actor 2", ... when the name is taken).
  * Actor and item types need a flow domain: "physical" until the user changes it.
  */
 export async function createTypeFromPalette(
@@ -1436,7 +1460,10 @@ export async function createTypeFromPalette(
   language: string,
 ): Promise<string> {
   // Domain actions require a non-empty name; the palette selects it for editing.
-  const name = language === "fr" ? (schema === "scope" ? "Nouveau scope" : "Nouveau type") : (schema === "scope" ? "New scope" : "New type");
+  const base = PALETTE_TYPE_NAMES[schema][language] ?? PALETTE_TYPE_NAMES[schema].en!;
+  const taken = new Set((await run(mcl, locator, { kind: "query", schema })).map((t) => pick(t.display_name, language)));
+  let name = base;
+  for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
   const created = await executeModelAction(mcl, locator, `scflow/create_${schema}`, {
     name: { [language]: name }, ...(schema === "item_type" ? { domain: "physical" } : {}),
   });
