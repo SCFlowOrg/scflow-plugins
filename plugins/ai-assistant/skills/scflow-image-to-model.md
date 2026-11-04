@@ -44,6 +44,22 @@ Map the diagram to the simplest supported model:
   explicitly shown processes with multiple inputs or outputs; do not infer
   quantities, rates or process lines that the image does not establish.
 
+Extraction hints:
+
+- Identify the industry sector first (chemicals, automotive, retail...); it
+  guides the reading of types and vocabulary.
+- Name types with the source vocabulary when it carries supply chain meaning.
+  Do not multiply types or items: actors playing the same role share an actor
+  type, and an item may stand for a family such as "Finished goods".
+- Lanes often follow organisations, geographies or SCOR steps (Source, Make,
+  Deliver). Their left-to-right order matters. Use position only to assign
+  scopes and confirm directions; do not record it.
+- Arrows and verbs of movement (ships, delivers, transfers, replenishes) signal
+  flows.
+- Keep information with no matching property, such as a lead time, a free label
+  or an assumption, as a note on the closest entity with `scflow/add_note`, or
+  report it as unresolved.
+
 Ask a concise, grouped clarification only when uncertainty affects identity,
 containment, flow direction, item/domain compatibility or the choice between a
 flow and a conversion. Leave unreadable labels and unsupported details unresolved
