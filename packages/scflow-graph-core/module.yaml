@@ -1,7 +1,17 @@
-# Topological graph views of an SCFLOW model. Depends on the scflow-core schemas
-# (actor, item_at_actor, flow, scope), which must be registered first.
+# Topological graph views of an SCFLOW model: the manifest of the module
+# scflow:graph, its identity, scalar types and schemas.
 # Only flow_graph is a root (it gets a table); nodes, edges and lanes are owned
 # by their graph and never get tables.
+
+name: scflow:graph
+namespace: graph
+# always the version of package.json
+version: 1.0.0
+mcl: ^1.0
+title: Graph views of a supply chain flow model
+dependencies:
+  - module: scflow:core
+    version: ^1.1
 
 scalar_types:
   - name: graph_orientation
@@ -68,7 +78,7 @@ schemas:
       - name: description
         type: localized_markdown
       - name: domains
-        type: flow_domain
+        type: scflow.flow_domain
         is_set: true
       - name: orientation
         type: graph_orientation
@@ -76,7 +86,7 @@ schemas:
       - name: view_key
         type: string
       - name: context_actor
-        type: actor
+        type: scflow.actor
       - name: show_external
         type: boolean
         default_value: false
@@ -90,7 +100,7 @@ schemas:
         inverse_name: lanes
         inverse_is_array: true
       - name: scope
-        type: scope
+        type: scflow.scope
         inverse_name: graph_lanes
         inverse_is_array: true
       - name: label
@@ -120,15 +130,15 @@ schemas:
         type: graph_node_kind
         default_value: actor
       - name: actor
-        type: actor
+        type: scflow.actor
         inverse_name: graph_nodes
         inverse_is_array: true
       - name: item_at_actor
-        type: item_at_actor
+        type: scflow.item_at_actor
         inverse_name: graph_nodes
         inverse_is_array: true
       - name: transformation
-        type: transformation
+        type: scflow.transformation
         inverse_name: graph_nodes
         inverse_is_array: true
       # No parent field: the containing node is derived from the model owner
@@ -170,25 +180,25 @@ schemas:
         inverse_name: incoming_edges
         inverse_is_array: true
       - name: flow
-        type: flow
+        type: scflow.flow
         inverse_name: graph_edges
         inverse_is_array: true
       # Per-item line of a flow: this record holds the route/look of the edge
       # drawn for one carried item; empty = the flow's actor-to-actor edge.
       - name: item
-        type: item
+        type: scflow.item
         inverse_name: graph_edges
         inverse_is_array: true
       - name: transformation_line
-        type: transformation_line
+        type: scflow.transformation_line
         inverse_name: graph_edges
         inverse_is_array: true
       - name: transformation
-        type: transformation
+        type: scflow.transformation
         inverse_name: graph_edges
         inverse_is_array: true
       - name: conversion
-        type: conversion
+        type: scflow.conversion
         inverse_name: graph_edges
         inverse_is_array: true
       # Per graph: the same flow can sit at different depths in different graphs.
@@ -227,7 +237,7 @@ schemas:
         inverse_name: annotations
         inverse_is_array: true
       - name: note
-        type: note
+        type: scflow.note
         inverse_name: graph_annotations
         inverse_is_array: true
       - name: x
@@ -241,13 +251,11 @@ schemas:
         default_value: 220
 
   # Shared look of the nodes of every actor of one actor type. One style per
-  # type; core creates and owns the extension alongside each actor_type.
+  # type, stored apart once a value is set.
   - name: graph_node_style
     description: Shared look of graph nodes for the actors of one actor type
+    facet_of: scflow.actor_type
     properties:
-      - name: actor_type
-        type: actor_type
-        extension: true
       - name: color
         type: string
         default_value: "#3b82f6"
@@ -267,10 +275,8 @@ schemas:
   # Shared look of the item_at_actor nodes whose item has this item type.
   - name: graph_item_style
     description: Shared look of graph item nodes for the items of one item type
+    facet_of: scflow.item_type
     properties:
-      - name: item_type
-        type: item_type
-        extension: true
       - name: color
         type: string
         default_value: "#64748b"
@@ -290,10 +296,8 @@ schemas:
   # Shared look of the transformation nodes of one transformation type.
   - name: graph_transformation_style
     description: Shared look of graph transformation nodes for one transformation type
+    facet_of: scflow.transformation_type
     properties:
-      - name: transformation_type
-        type: transformation_type
-        extension: true
       - name: color
         type: string
         default_value: "#f59e0b"
@@ -311,13 +315,11 @@ schemas:
         default_value: inside
 
   # Shared look of the lanes showing one scope in every graph. One style per
-  # scope; core creates and owns the extension alongside each scope.
+  # scope, stored apart once a value is set.
   - name: graph_lane_style
     description: Shared look of the graph lanes of one scope
+    facet_of: scflow.scope
     properties:
-      - name: scope
-        type: scope
-        extension: true
       - name: color
         type: string
         default_value: "#64748b"
@@ -334,7 +336,7 @@ schemas:
     is_root: true
     properties:
       - name: tag
-        type: tag
+        type: scflow.tag
         mandatory: true
         min_length: 1
       - name: display_name
@@ -359,7 +361,7 @@ schemas:
     is_root: true
     properties:
       - name: tag
-        type: tag
+        type: scflow.tag
         mandatory: true
         min_length: 1
       - name: display_name

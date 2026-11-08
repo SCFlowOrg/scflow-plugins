@@ -1,7 +1,7 @@
 /**
  * scflow — business plugin of the supply chain flow model. Schemas come from
  * `@scfloworg/scflow-core` (+ graph schemas from scflow-graph-core); tables are
- * generated (`bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/schemas.yaml`) and fed by
+ * generated (`bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/module.yaml`) and fed by
  * core-plugin's generic tableRows and row.create/update/delete. The graph view
  * is wired in graph.ts.
  */
