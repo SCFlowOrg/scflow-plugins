@@ -5,16 +5,13 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { getCommonFlowDomains } from "@scfloworg/scflow-core";
-import { executeModelAction } from "./modelActions";
+import { executeModelAction, runRecords } from "./modelActions";
 export { executeModelAction } from "./modelActions";
 import schemasYaml from "./module.yaml";
-import { defineModule } from "@scfloworg/module";
 export { SCFLOW_MODULE } from "./scflowModule";
 import { graphPaletteContext, nearestScopeLane } from "./context";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
 export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, setGraphContext } from "./context";
-
-export const GRAPH_MODULE = defineModule(schemasYaml as never, {});
 
 export const GRAPH_SCHEMAS = schemasYaml as {
   scalar_types: Record<string, unknown>[];
@@ -23,10 +20,7 @@ export const GRAPH_SCHEMAS = schemasYaml as {
 
 type Row = Record<string, unknown>;
 
-async function run(mcl: MclAccess, locator: string, command: unknown): Promise<Row[]> {
-  const { after } = await mcl.runCommand(locator, command as never);
-  return [...(after as Row[])];
-}
+const run = runRecords;
 
 /** Relation values may come back as a key or as `{ id }`. */
 export function refId(value: unknown): string | undefined {
@@ -848,18 +842,25 @@ export async function ensureLanes(mcl: MclAccess, locator: string, graphId: stri
   return [...kept, ...created];
 }
 
-/** Deletes the lanes of a graph whose scope is gone; returns the kept lanes. */
-export async function pruneLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
+/** The lanes of a graph whose scope exists; drawing them writes nothing. */
+async function liveLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
   const [scopes, lanes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
   ]);
   const scopeIds = new Set(scopes.map((s) => String(s.id)));
-  const orphans = lanes.filter((l) => !refId(l.scope) || !scopeIds.has(refId(l.scope)!));
+  return lanes.filter((l) => refId(l.scope) && scopeIds.has(refId(l.scope)!));
+}
+
+/** Deletes the lanes of a graph whose scope is gone; returns the kept lanes. A gesture calls it, never a view. */
+export async function pruneLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
+  const kept = await liveLanes(mcl, locator, graphId);
+  const all = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
+  const orphans = all.filter((l) => !kept.some((k) => k.id === l.id));
   if (orphans.length) {
     await run(mcl, locator, { kind: "delete", schema: "graph.graph_lane", filters: { or: orphans.map((l) => ({ id: String(l.id) })) } });
   }
-  return lanes.filter((l) => !orphans.includes(l));
+  return kept;
 }
 
 /**
@@ -901,7 +902,7 @@ export async function addScopeLanes(
 
 /** Lanes of a graph (only the scopes dropped into it), titled and styled from their scope. */
 export async function projectLanes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphLaneView[]> {
-  const lanes = await pruneLanes(mcl, locator, graphId);
+  const lanes = await liveLanes(mcl, locator, graphId);
   const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
   const byId = new Map(scopes.map((s) => [String(s.id), s]));
   return lanes.map((l) => {
@@ -1606,7 +1607,7 @@ export async function moveAnnotation(mcl: MclAccess, locator: string, annotation
   await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id: annotationId }, input: { x: offset.x, y: offset.y } });
 }
 
-export { GRAPH_ACTIONS, type GraphAction } from "./actions";
+export { GRAPH_ACTIONS, GRAPH_CODE, GRAPH_MODULE, type GraphAction } from "./actions";
 
 export interface GraphLegendItemView {
   id: string;

@@ -2,11 +2,12 @@
 import fs from "node:fs";
 import { readModuleManifest } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
+import { GRAPH_CODE } from "../../packages/scflow-graph-core/actions";
 import { SCFLOW_MODULE as scflowCore } from "../../packages/scflow-graph-core/scflowModule";
 import { createDocumentRuntime, type HostAction } from "document-runtime-core";
 
 const manifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
-const graphModule = defineModule(manifest as never, {});
+const graphModule = defineModule(manifest as never, GRAPH_CODE as never);
 
 export function createScflowTestRuntime(_options?: unknown) {
   const runtime = createDocumentRuntime();

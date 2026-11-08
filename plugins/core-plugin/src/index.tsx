@@ -309,6 +309,25 @@ const plugin: PluginDefinition = {
           });
         }
       },
+      registerActionsOfModules(actions) {
+        for (const action of actions) {
+          const adapted = toFrameworkParameters(action.parameters as unknown as JsonObjectSchema);
+          const description = String(action.description ?? "");
+          ctx.actions.register({
+            id: action.id,
+            title: action.title,
+            description: adapted.note ? `${description}\n${adapted.note}` : description,
+            parameters: adapted.schema as never,
+            kind: (action.kind as "read" | "action" | undefined) ?? "action",
+            run: async (params, context) => {
+              const docId = docOf(context);
+              if (!docId) throw new Error(`Action ${action.id} needs an open document`);
+              return runtime.runModelAction(docId, action.id, params ?? {});
+            },
+          });
+        }
+      },
+      runOutsideHistory: runtime.runOutsideHistory,
       getModelActions: () => runtime.getHostActions(),
       isReadOnly: runtime.isReadOnly,
       ensureModule: runtime.ensureModule,

@@ -110,6 +110,9 @@ export interface CorePluginApi {
   /** The actions the host adds to those of the modules, or wraps. */
   getModelActions(): readonly HostAction[];
   runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T>;
+  runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined>;
+  /** Offers actions declared by modules to the user interface and the AI. */
+  registerActionsOfModules(actions: readonly { id: string; title: string; [key: string]: unknown }[]): void;
 }
 
 export function createDocumentRuntime() {
@@ -283,6 +286,15 @@ export function createDocumentRuntime() {
       if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
       if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
       return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
+    },
+    /** Runs an action the user did not ask for, such as preparing a view, in no framework transaction. */
+    async runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined> {
+      while (transactions.has(docId)) await new Promise((resolve) => setTimeout(resolve, 25));
+      const doc = documentOf(docId);
+      if (doc.readOnly) return undefined;
+      const { result } = await doc.dataset.run(actionId, params);
+      notify(docId);
+      return result as T;
     },
     async createDocument(docId: string, modules: readonly string[], envelope: DocumentEnvelope): Promise<string> {
       return track(docId, await workspace.create({ id: docId, modules: [...modules], ...envelope }));

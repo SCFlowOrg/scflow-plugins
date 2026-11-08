@@ -4,6 +4,7 @@ import { createModuleSet, readModuleManifest, type ModuleManifest } from "@scflo
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createJsPersistenceInterface } from "@scfloworg/format-js/browser";
 import { defineModule } from "@scfloworg/module";
+import { GRAPH_CODE } from "../packages/scflow-graph-core/actions";
 import { SCFLOW_MODULE as scflowCore } from "../packages/scflow-graph-core/scflowModule";
 
 const dir = "packages/scflow-graph-core";
@@ -42,7 +43,7 @@ describe("module scflow:graph", () => {
   test("keeps the look of a type that has no stored style", async () => {
     const environment = createEnvironment({ formats: [createJsPersistenceInterface()] });
     environment.modules.install(scflowCore);
-    environment.modules.install(defineModule(manifest as never, {}));
+    environment.modules.install(defineModule(manifest as never, GRAPH_CODE as never));
     const dataset = await environment.datasets.create({ modules: ["scflow:graph"] });
     expect(dataset.modules.map((entry) => entry.module)).toContain("scflow:core");
     await dataset.run("scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });

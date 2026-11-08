@@ -2,13 +2,14 @@ import { expect, test } from "bun:test";
 import fs from "node:fs";
 import { moduleDigest, readModuleManifest } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
+import { GRAPH_CODE } from "../packages/scflow-graph-core/actions";
 import { SCFLOW_MODULE as scflowCore } from "../packages/scflow-graph-core/scflowModule";
 import { createDocumentRuntime } from "document-runtime-core";
 import { convertLegacyDump } from "scflow-graph-core";
 
 const coreManifest = readModuleManifest(fs.readFileSync("packages/scflow-core/module.yaml", "utf8"));
 const graphManifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
-const graphModule = defineModule(graphManifest as never, {});
+const graphModule = defineModule(graphManifest as never, GRAPH_CODE as never);
 const ENVELOPE = { type: "t", title: "A" };
 
 function runtimeWith(modules: unknown[] = [scflowCore, graphModule]) {
@@ -96,7 +97,7 @@ test("a document that needs a module not installed opens read only", async () =>
 
 test("a second module at another version is refused", () => {
   const runtime = runtimeWith();
-  const other = defineModule({ ...graphManifest, version: "9.0.0" } as never, {});
+  const other = defineModule({ ...graphManifest, version: "9.0.0" } as never, GRAPH_CODE as never);
   expect(() => runtime.installModules([other])).toThrow();
 });
 

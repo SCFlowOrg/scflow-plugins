@@ -67,23 +67,6 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
   const requested = new Set<string>();
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  ctx.registerHandler<{ docId: string; key: string; contextActor?: string }>("scflow/graph.view.ensure", async ({ payload }) => {
-    const id = JSON.stringify([payload.docId, payload.key]);
-    try {
-      if (!core.isOpen(payload.docId)) {
-        requested.delete(id);
-        return;
-      }
-      if (core.isReadOnly(payload.docId)) return;
-      const locator = core.locatorOf(payload.docId);
-      const existing = await findGraph(core.mcl, locator, payload.key);
-      const graph = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"), defaultOrientation(), payload.key);
-      if (!existing && payload.contextActor) await setGraphContext(core.mcl, locator, graph, payload.contextActor, false);
-    } catch (error) {
-      requested.delete(id);
-      throw error;
-    }
-  });
   const sync = () => {
     if (disposed) return;
     for (const doc of docs?.model.get().documents ?? []) {
@@ -92,7 +75,17 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         const id = JSON.stringify([doc.id, view.key]);
         if (requested.has(id)) continue;
         requested.add(id);
-        ctx.emit("scflow/graph.view.ensure", { docId: doc.id, key: view.key, contextActor: view.params?.contextActor }, { origin: "ui" });
+        // The user did not ask for this change: it stays out of the undo history.
+        const contextActor = view.params?.contextActor;
+        void core.runOutsideHistory(doc.id, "graph/ensure_graph", {
+          view_key: view.key,
+          name: ctx.i18n.t("graph.default"),
+          orientation: defaultOrientation(),
+          ...(contextActor ? { context_actor: contextActor } : {}),
+        }).catch((error) => {
+          console.error("[scflow] the graph of a view could not be prepared", error);
+          requested.delete(id);
+        });
       }
     }
   };

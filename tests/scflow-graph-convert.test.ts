@@ -4,6 +4,7 @@ import { moduleDigest, readModuleManifest, type ModuleManifest } from "@scflowor
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createSectionsFormat } from "@scfloworg/format-file/browser";
 import { defineModule } from "@scfloworg/module";
+import { GRAPH_CODE } from "../packages/scflow-graph-core/actions";
 import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
 import { SCFLOW_MODULE as scflowCore } from "../packages/scflow-graph-core/scflowModule";
 import { convertLegacyDump } from "scflow-graph-core";
@@ -28,7 +29,7 @@ async function open(sections: Record<string, unknown>) {
   const file = createSectionsFormat();
   const environment = createEnvironment({ formats: [file] });
   environment.modules.install(scflowCore);
-  environment.modules.install(defineModule(graph as never, {}));
+  environment.modules.install(defineModule(graph as never, GRAPH_CODE as never));
   const workspace = createSectionsWorkspace({ environment, file });
   return workspace.open("doc", { type: "scflow-model", title: "t", sections: new Map(Object.entries(sections)) });
 }
