@@ -8,6 +8,7 @@ import { getCommonFlowDomains } from "@scfloworg/scflow-core";
 import { executeModelAction } from "./modelActions";
 import schemasYaml from "./module.yaml";
 import { graphPaletteContext, nearestScopeLane } from "./context";
+export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
 export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, setGraphContext } from "./context";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
