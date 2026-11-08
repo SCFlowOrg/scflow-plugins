@@ -371,3 +371,320 @@ schemas:
       - name: line_style
         type: tag_edge_line_style
         default_value: ""
+
+# The bodies are in actions.ts.
+
+# The bodies are in actions.ts.
+actions:
+  - id: graph/style_actor_type
+    title: Style actor type
+    description: >-
+      Changes the look of the graph nodes of every actor of one actor type, in all graphs. Only the
+      given fields change.
+    kind: action
+    writes:
+      - graph_node_style
+    parameters:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Id or name of the actor type.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        icon:
+          type: string
+          description: Lucide icon name, e.g. "truck".
+        icon_variant:
+          type: string
+          enum:
+            - outline
+            - silhouette
+        shape:
+          type: string
+          enum:
+            - none
+            - round-rectangle
+            - rectangle
+            - ellipse
+            - diamond
+            - hexagon
+        label_position:
+          type: string
+          enum:
+            - inside
+            - above
+            - below
+      required:
+        - type
+      additionalProperties: false
+  - id: graph/style_item_type
+    title: Style item type
+    description: >-
+      Changes the look of the graph nodes of every item of one item type, in all graphs. Only the
+      given fields change.
+    kind: action
+    writes:
+      - graph_item_style
+    parameters:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Id or name of the item type.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        icon:
+          type: string
+          description: Lucide icon name, e.g. "truck".
+        icon_variant:
+          type: string
+          enum:
+            - outline
+            - silhouette
+        shape:
+          type: string
+          enum:
+            - none
+            - round-rectangle
+            - rectangle
+            - ellipse
+            - diamond
+            - hexagon
+        label_position:
+          type: string
+          enum:
+            - inside
+            - above
+            - below
+      required:
+        - type
+      additionalProperties: false
+  - id: graph/style_transformation_type
+    title: Style transformation type
+    description: >-
+      Changes the look of the graph nodes of every transformation of one transformation type, in all
+      graphs. Only the given fields change.
+    kind: action
+    writes:
+      - graph_transformation_style
+    parameters:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Id or name of the transformation type.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        icon:
+          type: string
+          description: Lucide icon name, e.g. "truck".
+        icon_variant:
+          type: string
+          enum:
+            - outline
+            - silhouette
+        shape:
+          type: string
+          enum:
+            - none
+            - round-rectangle
+            - rectangle
+            - ellipse
+            - diamond
+            - hexagon
+        label_position:
+          type: string
+          enum:
+            - inside
+            - above
+            - below
+      required:
+        - type
+      additionalProperties: false
+  - id: graph/style_scope
+    title: Style scope lane
+    description: Changes the color or the group of the lanes showing one scope, in all graphs.
+    kind: action
+    writes:
+      - graph_lane_style
+    parameters:
+      type: object
+      properties:
+        scope:
+          type: string
+          description: Id or name of the scope.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        group:
+          type: string
+          description: Lane group name; empty = ungrouped.
+      required:
+        - scope
+      additionalProperties: false
+  - id: graph/format_edge
+    title: Format flow edge
+    description: >-
+      Changes how one flow is drawn in one graph (color, line style, routing, bend position). Other
+      graphs keep their own look.
+    kind: action
+    writes:
+      - graph_edge
+    parameters:
+      type: object
+      properties:
+        flow:
+          type: string
+          description: Id of the flow.
+        graph:
+          type: string
+          description: Id or name of the graph; the document's graph when omitted.
+        color:
+          type: string
+          description: CSS color; empty string = graph default.
+        line_style:
+          type: string
+          enum:
+            - solid
+            - dashed
+            - dotted
+        routing:
+          type: string
+          enum:
+            - taxi
+            - straight
+            - curved
+        taxi_turn:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Position of the middle segment of a taxi edge, 0 to 1 (0.5 = centred).
+        curve_distance:
+          type: number
+          description: Signed bend of a curved edge in graph pixels (default 40).
+      required:
+        - flow
+      additionalProperties: false
+  - id: graph/set_graph_orientation
+    title: Set graph orientation
+    description: Sets the flow direction of a graph.
+    kind: action
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        graph:
+          type: string
+          description: Id or name of the graph; the document's graph when omitted.
+        orientation:
+          type: string
+          enum:
+            - left-to-right
+            - right-to-left
+      required:
+        - orientation
+      additionalProperties: false
+  - id: graph/move_node
+    title: Move actor node
+    description: >-
+      Places an actor at a position of a graph (adding it to the graph when absent), optionally in
+      the lane of a scope; lane "" leaves every lane.
+    kind: action
+    writes:
+      - graph_node
+      - graph_lane
+    parameters:
+      type: object
+      properties:
+        actor:
+          type: string
+          description: Id or name of the actor.
+        x:
+          type: number
+        'y':
+          type: number
+        lane:
+          type: string
+          description: Id or name of the scope whose lane receives the node; "" = no lane.
+        graph:
+          type: string
+          description: Id or name of the graph; the document's graph when omitted.
+      required:
+        - actor
+        - x
+        - 'y'
+      additionalProperties: false
+  - id: graph/show_note_annotation
+    title: Show note in graph
+    description: >-
+      Draws a note as a callout next to its entity in a graph; x/y are the offset from the entity,
+      width the callout width.
+    kind: action
+    writes:
+      - graph_annotation
+    parameters:
+      type: object
+      properties:
+        note:
+          type: string
+          description: Id of the note.
+        graph:
+          type: string
+          description: Id or name of the graph; the document's graph when omitted.
+        x:
+          type: number
+        'y':
+          type: number
+        width:
+          type: number
+      required:
+        - note
+      additionalProperties: false
+  - id: graph/hide_note_annotation
+    title: Hide note in graph
+    description: Removes the callout of a note from a graph; the note itself stays.
+    kind: action
+    writes:
+      - graph_annotation
+    parameters:
+      type: object
+      properties:
+        note:
+          type: string
+          description: Id of the note.
+        graph:
+          type: string
+          description: Id or name of the graph; the document's graph when omitted.
+      required:
+        - note
+      additionalProperties: false
+  - id: graph/ensure_graph
+    title: Prepare the graph of a view
+    description: Finds the graph of a view, or creates it. A view runs it when it opens.
+    kind: action
+    exposure: hidden
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        view_key:
+          type: string
+        name:
+          type: string
+        orientation:
+          type: string
+          enum:
+            - left-to-right
+            - right-to-left
+        context_actor:
+          type: string
+      required:
+        - view_key
+        - name
+      additionalProperties: false

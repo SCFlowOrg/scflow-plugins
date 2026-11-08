@@ -6,11 +6,10 @@
  * is wired in graph.ts.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { ACTIONS } from "@scfloworg/scflow-core";
-import { GRAPH_ACTIONS, GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, type ConvertibleModule } from "scflow-graph-core";
+import { GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, type ConvertibleModule } from "scflow-graph-core";
 import { addFacetColumns } from "document-runtime-core/facets";
 import uiManifest from "../ui.json";
-import { withGraphFollowUp } from "./actions";
+import { withGraphFollowUp, type DeclaredAction } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
 import { activeGraphViewKey } from "./graphViews";
@@ -32,7 +31,7 @@ const AI_GUIDELINES = [
   "A flow links a source actor to a destination actor, has no domain field and carries at most one optional item. The two actors' types must share a domain; when an item is supplied, its domain must be supported by both. Several distinct flows may link the same actors.",
   "Create one flow per requested connection, not one per shared domain. A flow between a parent actor and a child actor must carry an item, in either direction. Pass item directly to scflow_create_flow; item_on_flow no longer exists.",
   "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: each new graph view starts empty. New scopes, actors and flows are added to the active graph automatically, never to every graph. New scopes appear as lanes below existing scopes without overlap. Newly held items appear inside their actor when it is displayed in the active graph. Never create graph_lane, graph_node or graph_edge yourself.",
-  "To change how the graph looks, use the graph action tools: scflow_style_actor_type / style_item_type / style_transformation_type (node color, icon, shape), scflow_style_scope (lane color), scflow_format_edge (edge color, line style, routing), scflow_set_graph_orientation, scflow_move_node, scflow_show_note_annotation / hide_note_annotation. Never edit graph records any other way.",
+  "To change how the graph looks, use the graph action tools: graph_style_actor_type / style_item_type / style_transformation_type (node color, icon, shape), graph_style_scope (lane color), graph_format_edge (edge color, line style, routing), graph_set_graph_orientation, graph_move_node, graph_show_note_annotation / hide_note_annotation. Never edit graph records any other way.",
   "Write display_name in English and French when you can ({ en, fr }).",
 ];
 
@@ -55,10 +54,15 @@ const plugin: PluginDefinition = {
     const convertible = (await core.convertibleManifests()) as readonly ConvertibleModule[];
     disposeGraph = registerGraph(ctx, core);
     const docs = ctx.useApi("documents");
-    core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {
+    const installed = await core.installedManifests();
+    const declared = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]);
+    const business = declared.filter((action) => action.id.startsWith("scflow/"));
+    const graphActions = declared.filter((action) => action.id.startsWith("graph/") && action.exposure !== "hidden");
+    core.registerActionsOfModules(graphActions as never);
+    core.registerModelActions([...withGraphFollowUp(business, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
       return doc ? activeGraphViewKey(docs, doc.id) : undefined;
-    }), ...GRAPH_ACTIONS] as never);
+    }), ] as never);
     ctx.ui.apply(addFacetColumns(uiManifest, (await core.installedManifests()).map((entry) => entry.manifest as never)));
     disposeNotes = registerNotes(ctx, core);
 

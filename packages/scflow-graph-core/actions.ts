@@ -1,19 +1,18 @@
 /**
  * Presentation model actions of SCFLOW graphs: type looks, edge looks, node
- * positions, orientation and note callouts. They act on the graph given by id or
- * name, or on the document's graph when omitted, and write MCL presentation
- * records only; the host wraps each one in a transaction (one undo step).
+ * positions, orientation and note callouts, declared in module.yaml. They act on
+ * the graph given by id or name, or on the document's graph when omitted.
  */
 import type { MclAccess, ModelActionDefinition } from "@scfloworg/core";
-import { findGraph, hideNote, moveAnnotation, moveNode, placeActors, refId, showNote } from "./index";
+import { defineModule } from "@scfloworg/module";
+import manifest from "./module.yaml";
+import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, placeActors, refId, setGraphContext, showNote, type FlowDirection } from "./index";
+import { runRecords } from "./modelActions";
 
 type Row = Record<string, unknown>;
 export type GraphAction = ModelActionDefinition<any, any>;
 
-async function run(mcl: MclAccess, locator: string, command: unknown): Promise<Row[]> {
-  const { after } = await mcl.runCommand(locator, command as never);
-  return [...(after as Row[])];
-}
+const run = runRecords;
 
 function namesOf(row: Row): string[] {
   const map = row.display_name;
@@ -64,7 +63,7 @@ const NODE_LOOK_KEYS = Object.keys(NODE_LOOK);
 /** A style action editing the flat look fields of one type schema. */
 function styleAction(schema: string, noun: string): GraphAction {
   return {
-    id: `scflow/style_${schema.slice(schema.indexOf(".") + 1)}`,
+    id: `graph/style_${schema.slice(schema.indexOf(".") + 1)}`,
     title: `Style ${noun}`,
     description: `Changes the look of the graph nodes of every ${noun.replace(/ type$/, "")} of one ${noun}, in all graphs. Only the given fields change.`,
     parameters: {
@@ -87,7 +86,7 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
   styleAction("scflow.item_type", "item type"),
   styleAction("scflow.transformation_type", "transformation type"),
   {
-    id: "scflow/style_scope",
+    id: "graph/style_scope",
     title: "Style scope lane",
     description: "Changes the color or the group of the lanes showing one scope, in all graphs.",
     parameters: {
@@ -108,7 +107,7 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
     },
   },
   {
-    id: "scflow/format_edge",
+    id: "graph/format_edge",
     title: "Format flow edge",
     description: "Changes how one flow is drawn in one graph (color, line style, routing, bend position). Other graphs keep their own look.",
     parameters: {
@@ -140,7 +139,7 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
     },
   },
   {
-    id: "scflow/set_graph_orientation",
+    id: "graph/set_graph_orientation",
     title: "Set graph orientation",
     description: "Sets the flow direction of a graph.",
     parameters: {
@@ -159,7 +158,7 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
     },
   },
   {
-    id: "scflow/move_node",
+    id: "graph/move_node",
     title: "Move actor node",
     description: "Places an actor at a position of a graph (adding it to the graph when absent), optionally in the lane of a scope; lane \"\" leaves every lane.",
     parameters: {
@@ -196,7 +195,7 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
     },
   },
   {
-    id: "scflow/show_note_annotation",
+    id: "graph/show_note_annotation",
     title: "Show note in graph",
     description: "Draws a note as a callout next to its entity in a graph; x/y are the offset from the entity, width the callout width.",
     parameters: {
@@ -227,7 +226,7 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
     },
   },
   {
-    id: "scflow/hide_note_annotation",
+    id: "graph/hide_note_annotation",
     title: "Hide note in graph",
     description: "Removes the callout of a note from a graph; the note itself stays.",
     parameters: {
@@ -242,4 +241,38 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
       return { note: params.note, graph: graphId };
     },
   },
+  {
+    id: "graph/ensure_graph",
+    title: "Prepare the graph of a view",
+    description: "Finds the graph of a view, or creates it. A view runs it when it opens.",
+    parameters: {
+      type: "object",
+      properties: {
+        view_key: { type: "string" },
+        name: { type: "string" },
+        orientation: { type: "string", enum: ["left-to-right", "right-to-left"] },
+        context_actor: { type: "string" },
+      },
+      required: ["view_key", "name"],
+      additionalProperties: false,
+    },
+    async execute(mcl, locator, params: Row) {
+      const viewKey = String(params.view_key);
+      const existing = await findGraph(mcl, locator, viewKey);
+      const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey);
+      if (!existing && params.context_actor) await setGraphContext(mcl, locator, graph, String(params.context_actor), false);
+      return { graph };
+    },
+  },
 ];
+
+type Context = MclAccess & { locator: string };
+
+/** The bodies of the actions of the module, by name. */
+export const GRAPH_CODE = {
+  actions: Object.fromEntries(
+    GRAPH_ACTIONS.map((action) => [action.id.slice("graph/".length), (context: Context, params: unknown) => action.execute(context, context.locator, params as never)]),
+  ),
+};
+
+export const GRAPH_MODULE = defineModule(manifest as never, GRAPH_CODE as never);

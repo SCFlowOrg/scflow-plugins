@@ -1,9 +1,19 @@
 /** SCFLOW model actions as registered on core-plugin (kernel-free, unit-testable). */
-import type { ScflowAction } from "@scfloworg/scflow-core";
 import { type FlowDirection, addCreatedToGraph, ensureGraph, executeModelAction, findGraph, snapshotModel } from "scflow-graph-core";
 import type { MclAccess } from "@scfloworg/core";
 
-export type FollowedAction = Omit<ScflowAction, "run"> & {
+/** An action as its manifest declares it. */
+export interface DeclaredAction {
+  id: string;
+  title: string;
+  description?: unknown;
+  parameters?: unknown;
+  kind?: unknown;
+  exposure?: unknown;
+  run?: unknown;
+}
+
+export type FollowedAction = DeclaredAction & {
   execute(mcl: MclAccess, locator: string, params: Record<string, unknown>): Promise<unknown>;
 };
 
@@ -12,7 +22,7 @@ export type FollowedAction = Omit<ScflowAction, "run"> & {
  * document's graph, inside the same transaction (one undo step). A document
  * without a graph yet (a new document) gets one as soon as something is created.
  */
-export function withGraphFollowUp(actions: readonly ScflowAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right", viewKeyOf: (locator: string) => string | undefined = () => undefined): FollowedAction[] {
+export function withGraphFollowUp(actions: readonly DeclaredAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right", viewKeyOf: (locator: string) => string | undefined = () => undefined): FollowedAction[] {
   return actions.map(({ run: _run, ...action }) => ({
     ...action,
     async execute(mcl, locator, params) {

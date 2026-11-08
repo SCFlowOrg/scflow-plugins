@@ -2,11 +2,12 @@ import { expect, test } from "bun:test";
 import fs from "node:fs";
 import { readModuleManifest } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
+import { GRAPH_CODE } from "../packages/scflow-graph-core/actions";
 import { createDocumentRuntime } from "document-runtime-core";
 import { SCFLOW_MODULE, convertLegacyDump } from "scflow-graph-core";
 
 const graphManifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
-const GRAPH = defineModule(graphManifest as never, {});
+const GRAPH = defineModule(graphManifest as never, GRAPH_CODE as never);
 const ENVELOPE = { type: "t", title: "A" };
 const sample = (name: string) => JSON.parse(fs.readFileSync(`tests/fixtures/legacy/${name}.json`, "utf8")).data;
 
@@ -79,7 +80,7 @@ test("a compatible change of a module under the same version upgrades the docume
   const saved = await first.saveDocument("a");
   const changed = structuredClone(graphManifest) as any;
   changed.schemas.find((schema: any) => schema.name === "flow_graph").properties.push({ name: "extra", type: "string", default_value: "" });
-  const runtime = runtimeWith([SCFLOW_MODULE, defineModule(changed, {})]);
+  const runtime = runtimeWith([SCFLOW_MODULE, defineModule(changed, GRAPH_CODE as never)]);
   await runtime.loadDocument("a", saved, ENVELOPE);
   expect(runtime.isReadOnly("a")).toBe(false);
   expect(runtime.openingReport("a").major).toEqual([]);
@@ -89,7 +90,7 @@ test("a major upgrade is reported, and a conversion is not", async () => {
   const first = runtimeWith();
   await first.createDocument("a", ["scflow:graph"], ENVELOPE);
   const saved = await first.saveDocument("a");
-  const runtime = runtimeWith([SCFLOW_MODULE, defineModule({ ...graphManifest, version: "2.0.0" } as never, {})]);
+  const runtime = runtimeWith([SCFLOW_MODULE, defineModule({ ...graphManifest, version: "2.0.0" } as never, GRAPH_CODE as never)]);
   await runtime.loadDocument("a", saved, ENVELOPE);
   expect(runtime.openingReport("a").major).toEqual([{ module: "scflow:graph", from: "1.0.0", to: "2.0.0" }]);
   const other = runtimeWith();

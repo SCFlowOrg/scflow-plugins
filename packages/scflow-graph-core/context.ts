@@ -1,4 +1,5 @@
 import type { MclAccess } from "@scfloworg/core";
+import { runRecords } from "./modelActions";
 import { refId } from "./index";
 
 type Row = Record<string, unknown>;
@@ -81,5 +82,5 @@ export async function graphPaletteContext(mcl: MclAccess, locator: string, graph
 
 export async function setGraphContext(mcl: MclAccess, locator: string, graphId: string, actorId: string | null, showExternal: boolean) {
   if (actorId && !(await rows(mcl, locator, "scflow.actor", { id: actorId })).length) throw new Error("Graph context actor does not exist");
-  await mcl.runCommand(locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { context_actor: actorId, show_external: showExternal } } as never);
+  await runRecords(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { context_actor: actorId, show_external: showExternal } });
 }

@@ -69,7 +69,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
 - `bun run build` runs `gen:all` first. Facet columns are not generated: a plugin adds them when it starts, from the installed modules (`addFacetColumns`), a cell naming a value `graph.color`. A document without the module shows those columns empty.
 - `scripts/gen-tables.ts` generates tables and `propertyForms` (shared shell properties panel; singletons keep a rightPanel form); singletons have no tables, `generated:false` entries stay untouched. SCFLOW: `bun run gen:all`; included schemas enrich existing targets without extra views.
-- Subdirectories have their own `AGENTS.md`; read them before editing. SCFLOW graph gestures reuse domain actions; graph presentation writes retain MCL.
+- Subdirectories have their own `AGENTS.md`; read them before editing. SCFLOW graph gestures reuse domain actions; every graph write is an action of `scflow:graph`, declared or generated.
 - core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin.
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Node looks are facets (graph_node_style on actor_type, graph_item_style on item_type, graph_transformation_style on transformation_type, graph_lane_style on scope, same field names): read and write them under `graph` on the target, never address the facet directly.
 - Facet columns map `color` and `icon` to the shared shell pickers; `shape` stays enum.
