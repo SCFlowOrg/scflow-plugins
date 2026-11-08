@@ -19,6 +19,7 @@
 import type { ActionParametersSchema } from "@app/kernel/plugin-api";
 import type { ModelActionDefinition } from "@scfloworg/core";
 import { missingExtensionDefaults } from "../../../scripts/schema-properties";
+import { facetPatch } from "document-runtime-core/facets";
 
 type Row = Record<string, unknown>;
 type Param = ActionParametersSchema["properties"][string];
@@ -223,7 +224,7 @@ export function createCrudWriter(deps: CrudDeps) {
         await deps.runModelAction(docId, action.id, { [target]: id, [param]: value });
         return;
       }
-      await deps.runModelAction(docId, RECORD_ACTIONS.update, { schema, id, patch: { [key]: value } });
+      await deps.runModelAction(docId, RECORD_ACTIONS.update, { schema, id, patch: facetPatch(key, value) });
     },
     async createRow(docId: string, schema: string, values: Row | undefined): Promise<unknown> {
       return deps.runModelAction(docId, RECORD_ACTIONS.create, { schema, values: values ?? {} });

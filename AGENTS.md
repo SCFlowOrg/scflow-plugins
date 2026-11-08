@@ -67,11 +67,12 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
-- `scripts/gen-tables.ts` generates tables and `propertyForms` (shared shell properties panel; singletons keep a rightPanel form); singletons have no tables, `generated:false` entries stay untouched. SCFLOW: `bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/module.yaml`; included schemas enrich existing targets without extra views.
+- `bun run build` runs `gen:all` first. Facet columns are not generated: a plugin adds them when it starts, from the installed modules (`addFacetColumns`), a cell naming a value `graph.color`. A document without the module shows those columns empty.
+- `scripts/gen-tables.ts` generates tables and `propertyForms` (shared shell properties panel; singletons keep a rightPanel form); singletons have no tables, `generated:false` entries stay untouched. SCFLOW: `bun run gen:all`; included schemas enrich existing targets without extra views.
 - Subdirectories have their own `AGENTS.md`; read them before editing. SCFLOW graph gestures reuse domain actions; graph presentation writes retain MCL.
 - core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin.
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Node looks are facets (graph_node_style on actor_type, graph_item_style on item_type, graph_transformation_style on transformation_type, graph_lane_style on scope, same field names): read and write them under `graph` on the target, never address the facet directly.
-- The generator maps graph_* extension color/icon to shared shell pickers; shape stays enum.
+- Facet columns map `color` and `icon` to the shared shell pickers; `shape` stays enum.
 - SCFLOW delegates layout to the integrated flow-layout provider contract; orientation belongs to flow_graph and depth to a native flow extension (presentation stays out of synced schemas).
 - Generic record updates fill absent extension defaults in the same transaction; preserve saved values and undo when old files predate extensions.
 - `ai-assistant` builds on the framework `ai` plugin (LLM, chat, approval): it only adds read tools (describe_model/dataset) and never writes MCL: every change is a model action (business or synthesized CRUD), batched with actions_batch; pure helpers in `packages/ai-assistant-core`. Business plugins send domain guidelines with the `ai-assistant/guidelines.add` event, never a dependency.

@@ -8,6 +8,7 @@
  * opens and saves the documents.
  */
 import { moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
+import { flattenFacets } from "./facets";
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createSectionsFormat } from "@scfloworg/format-file/browser";
 import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
@@ -122,6 +123,7 @@ export function createDocumentRuntime() {
   const hostActions = new Map<string, HostAction>();
   const qualified = new Map<string, string>();
   const manifests: InstalledManifest[] = [];
+  const facetNamespaces = new Set<string>();
   const reports = new Map<string, OpeningReport>();
 
   function notify(docId: string): void {
@@ -234,6 +236,8 @@ export function createDocumentRuntime() {
     isReadOnly: (docId: string) => documentOf(docId).readOnly,
     /** The name of an installed schema, for the short names of views; an unknown name stays as it is. */
     qualify: (name: string) => qualified.get(name) ?? name,
+    /** A row with the values of its facets also under `namespace.property`, for the cells of a table. */
+    flattenFacets: (row: Record<string, unknown>) => flattenFacets(row, [...facetNamespaces]),
     onChange(docId: string | null, listener: (docId: string) => void): () => void {
       const set = listeners.get(docId) ?? new Set();
       listeners.set(docId, set);
@@ -247,6 +251,7 @@ export function createDocumentRuntime() {
         if (manifests.some((entry) => entry.manifest.name === installed.manifest.name)) continue;
         manifests.push({ manifest: installed.manifest, digest: "" });
         for (const schema of installed.manifest.schemas) {
+          if (schema.facet_of) facetNamespaces.add(String(installed.manifest.namespace));
           qualified.set(schema.name as string, `${installed.manifest.namespace}.${schema.name as string}`);
         }
       }

@@ -120,8 +120,8 @@ order, i18n titles, hidden columns. Generation is non-destructive.
 ## 3. Table generation — `bun run gen:tables <name>`
 
 The script `scripts/gen-tables.ts` (outside `tools/`, so never
-overwritten by `sync:packages`) reads
-`packages/<name>-core/schemas.yaml` and produces or updates the view in
+overwritten by `sync:packages`), run by `bun run build`, reads
+`packages/<name>-core/module.yaml` and produces or updates the view in
 `plugins/<name>/ui.json`:
 
 - MCL type → column type (`string`→text, `boolean`→boolean,

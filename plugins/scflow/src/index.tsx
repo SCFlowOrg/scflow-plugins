@@ -8,6 +8,8 @@
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { ACTIONS } from "@scfloworg/scflow-core";
 import { GRAPH_ACTIONS, GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, type ConvertibleModule } from "scflow-graph-core";
+import { addFacetColumns } from "document-runtime-core/facets";
+import uiManifest from "../ui.json";
 import { withGraphFollowUp } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
@@ -57,7 +59,7 @@ const plugin: PluginDefinition = {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
       return doc ? activeGraphViewKey(docs, doc.id) : undefined;
     }), ...GRAPH_ACTIONS] as never);
-    await ctx.ui.load("ui.json");
+    ctx.ui.apply(addFacetColumns(uiManifest, (await core.installedManifests()).map((entry) => entry.manifest as never)));
     disposeNotes = registerNotes(ctx, core);
 
     core.registerDocumentType({

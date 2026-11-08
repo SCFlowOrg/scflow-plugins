@@ -30,6 +30,7 @@
       "@scfloworg/environment/browser": ["./packages/environment/dist/browser"],
       "@scfloworg/format-file/browser": ["./packages/format-file/dist/browser"],
       "@scfloworg/module": ["./packages/module/dist/index"],
+      "document-runtime-core/facets": ["./packages/document-runtime-core/facets.ts"],
       "@scfloworg/project-file": ["./packages/project-file/dist/index"],
       "@scfloworg/workspace/browser": ["./packages/workspace/dist/browser"],
       "*": ["./packages/*/index.ts", "./packages/*"]
