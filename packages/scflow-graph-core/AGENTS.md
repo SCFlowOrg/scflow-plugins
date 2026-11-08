@@ -1,6 +1,7 @@
 # packages/scflow-graph-core
 
 - `module.yaml` is the manifest of the module `scflow:graph` (namespace `graph`, version of `package.json`, depends on `scflow:core`); names of `scflow:core` are written qualified, and the four style schemas are facets of their type or scope.
+- `convertLegacyDump` (convert.ts) turns a dump from before modules into the sections `modules`, `model`, `data`: qualified schema names, style instances kept under their key without their relation, and a report of what the current model cannot hold. Tests run it on the real files of `tests/fixtures/legacy`.
 - Graph edges use scflow-core domain helpers; each new flow has an edge, and endpoints must belong to the graph.
 - Resolve root node lanes from the nearest visible scope on the actor or its ancestors, without modifying business scope; context.ts owns context and palette masks.
 - Scopes appear as graph lanes: `graph_lane_style` is a facet of `scflow.scope` (color, group; empty group = ungrouped); lanes are added by drops or shared action/script follow-up (`addScopeLanes`, `addCreatedToGraph`), which reserves room for new actors before stacking new lanes to avoid overlap; lane geometry persists on `graph_lane`, and `placeActors`/`moveNode` assign `graph_node.lane` (actor's scope lane unless forced).

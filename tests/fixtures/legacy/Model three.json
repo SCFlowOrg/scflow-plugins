@@ -1,0 +1,346 @@
+{
+  "format": "app-document",
+  "version": 1,
+  "type": "scflow-model",
+  "title": "Model three.json",
+  "data": {
+    "dataset": {
+      "name": "53a26265-8ca0-41f9-97ff-4bb4a462b54e",
+      "model_major_version": 0,
+      "model_minor_version": 0,
+      "data_major_version": 0,
+      "data_minor_version": 95,
+      "created_at": "2026-10-27T13:17:58.172Z",
+      "updated_at": "2026-10-27T16:47:53.129Z"
+    },
+    "schemas": {},
+    "scalar_types": {},
+    "imports": {
+      "builtin": {
+        "name": "builtin",
+        "locator": "js:app",
+        "namespace": "",
+        "model_major_version": 0,
+        "model_minor_version": 0,
+        "data_major_version": 0,
+        "data_minor_version": 0,
+        "caching_policy": "none",
+        "imported_schemas": [
+          "annotable",
+          "note",
+          "actor_type",
+          "item_type",
+          "actor",
+          "flow",
+          "item",
+          "item_at_actor",
+          "item_on_flow",
+          "transformation_type",
+          "transformation",
+          "transformation_line",
+          "conversion",
+          "scope",
+          "flow_graph",
+          "graph_lane",
+          "graph_node",
+          "graph_edge",
+          "graph_annotation",
+          "graph_node_style",
+          "graph_item_style",
+          "graph_transformation_style",
+          "graph_lane_style",
+          "tag_node_style",
+          "tag_edge_style"
+        ],
+        "imported_scalar_types": [
+          "flow_domain",
+          "transformation_role",
+          "tag",
+          "graph_orientation",
+          "graph_node_kind",
+          "graph_edge_kind",
+          "graph_node_shape",
+          "graph_icon_variant",
+          "graph_label_position",
+          "graph_edge_routing",
+          "graph_edge_line_style",
+          "tag_icon_variant",
+          "tag_node_shape",
+          "tag_label_position",
+          "tag_edge_line_style"
+        ]
+      }
+    },
+    "data": {
+      "annotable": {},
+      "note": {},
+      "actor_type": {
+        "1bf70dc6-049f-442e-b8e4-c3f981d924aa": {
+          "display_name": {
+            "en": "Warehouse",
+            "fr": "Entrepôt"
+          },
+          "description": {},
+          "domains": [
+            "physical"
+          ],
+          "default_scope": null,
+          "id": "1bf70dc6-049f-442e-b8e4-c3f981d924aa"
+        }
+      },
+      "item_type": {
+        "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c": {
+          "display_name": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "description": {},
+          "domain": "physical",
+          "id": "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c"
+        }
+      },
+      "actor": {
+        "9e136b40-8b30-423c-9976-56ccfc0f08fc": {
+          "display_name": {
+            "en": "CA Warehouse",
+            "fr": "Entrepôt CA"
+          },
+          "description": {},
+          "type": "1bf70dc6-049f-442e-b8e4-c3f981d924aa",
+          "scope": "e2627638-b665-460f-b679-684db7cb31c8",
+          "parent_actor": null,
+          "tags": [],
+          "id": "9e136b40-8b30-423c-9976-56ccfc0f08fc"
+        }
+      },
+      "flow": {},
+      "item": {
+        "6425132a-1c25-45a4-98bd-70ea4c288dff": {
+          "display_name": {
+            "en": "RM",
+            "fr": "RM"
+          },
+          "description": {},
+          "type": "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c",
+          "tags": [
+            "Bought"
+          ],
+          "id": "6425132a-1c25-45a4-98bd-70ea4c288dff"
+        },
+        "6780b939-13b3-4362-936a-c8ef37db9bd9": {
+          "display_name": {
+            "en": "RM",
+            "fr": "RM"
+          },
+          "description": {},
+          "type": "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c",
+          "tags": [
+            "Transfered"
+          ],
+          "id": "6780b939-13b3-4362-936a-c8ef37db9bd9"
+        },
+        "f207ba14-72e8-485b-aaf9-031d1c956556": {
+          "display_name": {
+            "en": "RM",
+            "fr": "RM"
+          },
+          "description": {},
+          "type": "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c",
+          "tags": [
+            "Transfered"
+          ],
+          "id": "f207ba14-72e8-485b-aaf9-031d1c956556"
+        }
+      },
+      "item_at_actor": {
+        "fdb0416e-3487-44d4-8242-53754b58b011": {
+          "actor": "9e136b40-8b30-423c-9976-56ccfc0f08fc",
+          "item": "6425132a-1c25-45a4-98bd-70ea4c288dff",
+          "id": "fdb0416e-3487-44d4-8242-53754b58b011"
+        }
+      },
+      "item_on_flow": {},
+      "transformation_type": {},
+      "transformation": {},
+      "transformation_line": {},
+      "conversion": {},
+      "scope": {
+        "e2627638-b665-460f-b679-684db7cb31c8": {
+          "display_name": {
+            "en": "CA"
+          },
+          "description": {},
+          "id": "e2627638-b665-460f-b679-684db7cb31c8"
+        }
+      },
+      "flow_graph": {
+        "4014f892-c87b-4c0c-b653-8281af223d41": {
+          "display_name": {
+            "en": "Graph"
+          },
+          "description": {},
+          "domains": [],
+          "orientation": "left-to-right",
+          "id": "4014f892-c87b-4c0c-b653-8281af223d41"
+        }
+      },
+      "graph_lane": {
+        "4a5c54d0-c930-4b73-a354-0e77bd2909c0": {
+          "graph": "4014f892-c87b-4c0c-b653-8281af223d41",
+          "scope": "e2627638-b665-460f-b679-684db7cb31c8",
+          "label": {},
+          "x": 96,
+          "y": -74,
+          "width": 922,
+          "height": 552,
+          "id": "4a5c54d0-c930-4b73-a354-0e77bd2909c0"
+        }
+      },
+      "graph_node": {
+        "7fde0580-66e0-4365-aeb9-8a117bc93e9b": {
+          "graph": "4014f892-c87b-4c0c-b653-8281af223d41",
+          "kind": "actor",
+          "actor": "9e136b40-8b30-423c-9976-56ccfc0f08fc",
+          "item_at_actor": null,
+          "transformation": null,
+          "lane": "4a5c54d0-c930-4b73-a354-0e77bd2909c0",
+          "x": 553,
+          "y": 168,
+          "id": "7fde0580-66e0-4365-aeb9-8a117bc93e9b"
+        },
+        "42fdfe9f-e201-41fc-9a8c-1fd56c208384": {
+          "graph": "4014f892-c87b-4c0c-b653-8281af223d41",
+          "kind": "actor",
+          "actor": null,
+          "item_at_actor": null,
+          "transformation": null,
+          "lane": null,
+          "x": 589,
+          "y": 427,
+          "id": "42fdfe9f-e201-41fc-9a8c-1fd56c208384"
+        },
+        "c0d6bef8-2642-4549-9d4d-60b4738b76d3": {
+          "graph": "4014f892-c87b-4c0c-b653-8281af223d41",
+          "kind": "actor",
+          "actor": null,
+          "item_at_actor": null,
+          "transformation": null,
+          "lane": null,
+          "x": 605,
+          "y": 667,
+          "id": "c0d6bef8-2642-4549-9d4d-60b4738b76d3"
+        },
+        "92fdf724-3cc2-4a4d-9d44-4fda15001ffa": {
+          "graph": "4014f892-c87b-4c0c-b653-8281af223d41",
+          "kind": "item_at_actor",
+          "actor": null,
+          "item_at_actor": "fdb0416e-3487-44d4-8242-53754b58b011",
+          "transformation": null,
+          "lane": null,
+          "x": 511,
+          "y": 56,
+          "id": "92fdf724-3cc2-4a4d-9d44-4fda15001ffa"
+        },
+        "d1f90656-c9e1-4798-ac83-deeeb691b33c": {
+          "graph": "4014f892-c87b-4c0c-b653-8281af223d41",
+          "kind": "item_at_actor",
+          "actor": null,
+          "item_at_actor": null,
+          "transformation": null,
+          "lane": null,
+          "x": 622,
+          "y": 476,
+          "id": "d1f90656-c9e1-4798-ac83-deeeb691b33c"
+        },
+        "d6b7acc6-9667-48a5-9365-698a77e67a28": {
+          "graph": "4014f892-c87b-4c0c-b653-8281af223d41",
+          "kind": "item_at_actor",
+          "actor": null,
+          "item_at_actor": null,
+          "transformation": null,
+          "lane": null,
+          "x": 713,
+          "y": 761,
+          "id": "d6b7acc6-9667-48a5-9365-698a77e67a28"
+        }
+      },
+      "graph_edge": {},
+      "graph_annotation": {},
+      "graph_node_style": {
+        "1bf70dc6-049f-442e-b8e4-c3f981d924aa": {
+          "id": "1bf70dc6-049f-442e-b8e4-c3f981d924aa",
+          "actor_type": "1bf70dc6-049f-442e-b8e4-c3f981d924aa",
+          "color": "#3b82f6",
+          "icon": "factory",
+          "icon_variant": "outline",
+          "shape": "round-rectangle",
+          "label_position": "inside"
+        }
+      },
+      "graph_item_style": {
+        "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c": {
+          "id": "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c",
+          "item_type": "5a6accc1-d4fa-4c47-b2f7-1f606e259e9c",
+          "color": "#64748b",
+          "icon": "database",
+          "icon_variant": "outline",
+          "shape": "rectangle",
+          "label_position": "inside"
+        }
+      },
+      "graph_transformation_style": {},
+      "graph_lane_style": {
+        "e2627638-b665-460f-b679-684db7cb31c8": {
+          "id": "e2627638-b665-460f-b679-684db7cb31c8",
+          "scope": "e2627638-b665-460f-b679-684db7cb31c8",
+          "color": "#8b4513",
+          "group": ""
+        }
+      },
+      "tag_node_style": {
+        "3f175587-97bc-4a52-8de0-b78225eea7b1": {
+          "tag": "Bought",
+          "display_name": {},
+          "color": "#ff8c00",
+          "icon": "",
+          "icon_variant": "",
+          "shape": "",
+          "label_position": "",
+          "id": "3f175587-97bc-4a52-8de0-b78225eea7b1"
+        }
+      },
+      "tag_edge_style": {}
+    }
+  },
+  "views": [
+    {
+      "key": "graph:1",
+      "typeId": "graph"
+    }
+  ],
+  "viewState": {
+    "version": 1,
+    "scopeKey": "94d0c86b-04ae-46d1-a674-026886ba427d",
+    "tabs": [
+      {
+        "id": "documents:94d0c86b-04ae-46d1-a674-026886ba427d:graph:1",
+        "viewId": "scflow:graph",
+        "title": "Model three.json:graph:1",
+        "groupId": "work-area:main:3324b219-5594-4f0b-9b71-5d6405010e91",
+        "active": true,
+        "params": {
+          "viewKey": "graph:1"
+        }
+      }
+    ],
+    "views": {},
+    "layout": {
+      "type": "group",
+      "id": "work-area:main:3324b219-5594-4f0b-9b71-5d6405010e91",
+      "tabIds": [
+        "documents:94d0c86b-04ae-46d1-a674-026886ba427d:graph:1"
+      ],
+      "activeTabId": "documents:94d0c86b-04ae-46d1-a674-026886ba427d:graph:1"
+    }
+  }
+}
