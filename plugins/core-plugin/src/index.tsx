@@ -187,6 +187,52 @@ const plugin: PluginDefinition = {
       if (exposeTimer === undefined) exposeTimer = setTimeout(exposeCrud, 0);
     };
 
+    /** An environment keeps one version of a module: closing the documents, with their offer to save, then restarting. */
+    const offerRestart = async () => {
+      const dialogs = ctx.getServices().dialogs;
+      const answer = await dialogs?.choose({
+        title: "Restart to update",
+        message: "A plugin brings a new version of its model. Open documents are closed, with an offer to save them, and each is aligned when it is opened again.",
+        choices: [{ id: "restart", label: "Close and restart" }, { id: "later", label: "Later", variant: "outline" }],
+      });
+      if (answer !== "restart") return;
+      for (const document of docs.model.get().documents) {
+        if (runtime.isOpen(document.id)) ctx.emit("documents/document.close", { docId: document.id });
+      }
+      const waitUntilClosed = () => {
+        if (docs.model.get().documents.some((document) => runtime.isOpen(document.id))) return;
+        stop();
+        location.reload();
+      };
+      const stop = docs.model.subscribe(waitUntilClosed);
+      waitUntilClosed();
+    };
+
+    /** What opening found, told to the user; a major upgrade offers a copy of the file as it was. */
+    const reportOpening = async (docId: string, data: unknown) => {
+      const report = runtime.openingReport(docId);
+      const services = ctx.getServices();
+      if (report.violations.length > 0 || report.refusal) {
+        const lines = report.violations.slice(0, 10).map((entry) => entry.message ?? `${entry.schema} ${entry.key}: ${entry.rule}`);
+        const more = report.violations.length > 10 ? [`and ${report.violations.length - 10} more`] : [];
+        await services.dialogs?.choose({
+          title: "Opened read only",
+          message: ["This document cannot be edited with the installed model:", ...lines, ...more, ...(report.refusal ? [report.refusal] : [])].join("\n"),
+          choices: [{ id: "ok", label: "OK" }],
+        });
+      } else if (runtime.isReadOnly(docId)) {
+        void services.notifications.notify("Opened read only", "A module of this document is missing, or newer than the installed one.");
+      }
+      if (report.major.length > 0) {
+        const answer = await services.dialogs?.choose({
+          title: "Model upgraded",
+          message: report.major.map((entry) => `${entry.module}: ${entry.from} to ${entry.to}`).join("\n"),
+          choices: [{ id: "copy", label: "Save a copy of the previous file" }, { id: "skip", label: "Continue", variant: "outline" }],
+        });
+        if (answer === "copy") await services.files.saveTextFile(JSON.stringify(data, null, 2), { suggestedName: "previous-version.json" });
+      }
+    };
+
     /** Runs an edit; the writer already reported a refusal, so only rethrow to roll back. */
     const guarded = async (work: () => Promise<unknown>) => {
       await work();
@@ -267,14 +313,16 @@ const plugin: PluginDefinition = {
       isReadOnly: runtime.isReadOnly,
       ensureModule: runtime.ensureModule,
       installedManifests: runtime.installedManifests,
+      convertibleManifests: runtime.convertibleManifests,
       runModelAction: (docId, actionId, params) => runtime.runModelAction(docId, actionId, params),
       async installModules(pluginId, modules, options) {
         try {
           runtime.installModules(modules);
         } catch (error) {
           // Another version of an installed module: an environment keeps one for its life.
-          reportRefusal(new Error(`Restart the application to use the new version of a module: ${error instanceof Error ? error.message : String(error)}`));
-          throw error;
+          console.warn("[core-plugin] a module changed", error);
+          void offerRestart();
+          return;
         }
         const manifests = modules.map((module) => localNames(module.manifest as never));
         const schemas = manifests.flatMap((manifest) => manifest.schemas).filter((schema) => !schema.facet_of);
@@ -300,6 +348,7 @@ const plugin: PluginDefinition = {
           },
           load: async (docId, data) => {
             await runtime.loadDocument(docId, data, { type: type.id, title: "" });
+            void reportOpening(docId, data);
           },
           save: (docId) => runtime.saveDocument(docId),
           sections: ["modules", "model", "data"],

@@ -68,7 +68,9 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
 
 export async function findGraph(mcl: MclAccess, locator: string, viewKey?: string): Promise<string | null> {
   const existing = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" });
-  const graph = viewKey ? existing.find((record) => record.view_key === viewKey) : existing[0];
+  const graph = viewKey
+    ? existing.find((record) => record.view_key === viewKey) ?? (viewKey.endsWith(":1") ? existing.find((record) => !record.view_key) : undefined)
+    : existing[0];
   return graph ? String(graph.id) : null;
 }
 

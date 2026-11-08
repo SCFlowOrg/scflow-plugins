@@ -44,12 +44,26 @@ export interface InstalledManifest {
   digest: string;
 }
 
+/** What opening a document found. */
+export interface OpeningReport {
+  /** Instances that break a declared rule: the document is then read only. */
+  violations: { rule: string; schema: string; key: string; message?: string }[];
+  /** Why an upgrade was refused, when it was and no rule says so. */
+  refusal?: string;
+  /** Modules that moved to another major version on open. */
+  major: { module: string; from: string; to: string }[];
+}
+
 /** The access to documents; a helper reaches the actions of a document through `runAction`. */
 export interface DocumentAccess extends MclAccess {
   runAction(locator: string, id: string, params: unknown): Promise<unknown>;
 }
 
 const VERSION_FIELDS = ["model_major_version", "model_minor_version", "data_major_version", "data_minor_version"] as const;
+/** The version a file written before modules is converted to, so that it upgrades, and is checked, on open. */
+const BEFORE_MODULES = "0.0.0";
+const REFUSED_UPGRADES = new Set(["rule_violation", "incompatible_upgrade"]);
+const majorOf = (version: string) => version.split(".")[0];
 const OWN_SECTIONS = ["modules", "model", "data"];
 const isQuery = (command: Command) => (command as { kind?: unknown }).kind === "query" || "query" in (command as object);
 
@@ -87,6 +101,8 @@ export interface CorePluginApi {
   /** Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal. */
   installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[] }): Promise<void>;
   installedManifests(): Promise<readonly InstalledManifest[]>;
+  /** The manifests a file from before modules embeds once converted. */
+  convertibleManifests(): Promise<readonly InstalledManifest[]>;
   registerDocumentType(type: CoreDocumentType): () => void;
   ensureModule(docId: string, key: string): Promise<string[]>;
   registerModelActions(actions: readonly (HostAction & Record<string, unknown>)[]): void;
@@ -106,6 +122,7 @@ export function createDocumentRuntime() {
   const hostActions = new Map<string, HostAction>();
   const qualified = new Map<string, string>();
   const manifests: InstalledManifest[] = [];
+  const reports = new Map<string, OpeningReport>();
 
   function notify(docId: string): void {
     for (const key of [docId, null]) {
@@ -131,6 +148,10 @@ export function createDocumentRuntime() {
     return docId;
   }
 
+  function refuseIfReadOnly(docId: string): void {
+    if (documentOf(docId).readOnly) throw new DocumentRuntimeError("read_only_document", "This document is read only");
+  }
+
   function track(docId: string, doc: Doc): string {
     documents.set(docId, doc);
     byLocator.set(doc.locator, docId);
@@ -140,6 +161,7 @@ export function createDocumentRuntime() {
   const mcl: DocumentAccess = {
     async runCommand(locator, command) {
       const docId = docIdAt(locator);
+      if (!isQuery(command)) refuseIfReadOnly(docId);
       const result = await documentOf(docId).dataset.query(command);
       if (!isQuery(command) && !transactions.has(docId)) notify(docId);
       return result;
@@ -155,6 +177,8 @@ export function createDocumentRuntime() {
 
   const history = {
     async begin(docId: string, label?: string): Promise<void> {
+      // A gesture on a read-only document writes nothing: its writes are refused one by one.
+      if (documentOf(docId).readOnly) return;
       await documentOf(docId).dataset.begin(label);
       transactions.add(docId);
     },
@@ -228,6 +252,12 @@ export function createDocumentRuntime() {
       }
     },
     /** The installed manifests with their digests, dependencies first as they were installed. */
+    async convertibleManifests(): Promise<readonly InstalledManifest[]> {
+      return Promise.all(manifests.map(async ({ manifest }) => {
+        const before = { ...manifest, version: BEFORE_MODULES } as ModuleManifest;
+        return { manifest: before, digest: await moduleDigest(before) };
+      }));
+    },
     async installedManifests(): Promise<readonly InstalledManifest[]> {
       for (const entry of manifests) entry.digest ||= await moduleDigest(entry.manifest);
       return manifests;
@@ -241,6 +271,7 @@ export function createDocumentRuntime() {
       const host = hostActions.get(actionId);
       if (host) {
         if (host.kind === "read") return (await host.execute(mcl, doc.locator, params)) as T;
+        refuseIfReadOnly(docId);
         return runInTransaction(docId, host.title, async () => (await host.execute(mcl, doc.locator, params)) as T);
       }
       const declared = doc.dataset.actions().find((action) => action.id === actionId);
@@ -252,9 +283,25 @@ export function createDocumentRuntime() {
       return track(docId, await workspace.create({ id: docId, modules: [...modules], ...envelope }));
     },
     async loadDocument(docId: string, sections: unknown, envelope: DocumentEnvelope): Promise<string> {
-      const entries = Object.entries(sections as Record<string, unknown>);
-      return track(docId, await workspace.open(docId, { ...envelope, sections: new Map(entries) }));
+      const content = { ...envelope, sections: new Map(Object.entries(sections as Record<string, unknown>)) };
+      const report: OpeningReport = { violations: [], major: [] };
+      let doc: Doc;
+      try {
+        doc = await workspace.open(docId, content);
+      } catch (error) {
+        const { code, message, details } = error as { code?: string; message?: string; details?: { violations?: OpeningReport["violations"] } };
+        if (!code || !REFUSED_UPGRADES.has(code)) throw error;
+        report.violations = details?.violations ?? [];
+        if (report.violations.length === 0) report.refusal = message ?? code;
+        doc = await workspace.open(docId, content, { readOnly: true });
+      }
+      report.major = doc.dataset.upgrades
+        .filter(({ from, to }) => from !== BEFORE_MODULES && majorOf(from) !== majorOf(to))
+        .map(({ module, from, to }) => ({ module, from, to }));
+      reports.set(docId, report);
+      return track(docId, doc);
     },
+    openingReport: (docId: string): OpeningReport => reports.get(docId) ?? { violations: [], major: [] },
     async saveDocument(docId: string): Promise<Record<string, unknown>> {
       const { sections } = await documentOf(docId).content();
       return Object.fromEntries(OWN_SECTIONS.map((key) => [key, sections.get(key)]));
@@ -269,6 +316,7 @@ export function createDocumentRuntime() {
       const doc = documents.get(docId);
       if (!doc) return;
       documents.delete(docId);
+      reports.delete(docId);
       byLocator.delete(doc.locator);
       transactions.delete(docId);
       await doc.close();
