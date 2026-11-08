@@ -16,16 +16,16 @@ export type DeleteSchema =
 export interface DeleteTarget { schema: DeleteSchema; ref: string }
 
 const DELETE_ACTION: Record<DeleteSchema, { id: string; param: string }> = {
-  flow: { id: "scflow/delete_flow", param: "flow" },
-  conversion: { id: "scflow/delete_conversion", param: "conversion" },
-  item_at_actor: { id: "scflow/release_held_item", param: "item_at_actor" },
-  transformation: { id: "scflow/delete_transformation", param: "transformation" },
-  item: { id: "scflow/delete_item", param: "item" },
-  actor: { id: "scflow/delete_actor", param: "actor" },
-  transformation_type: { id: "scflow/delete_transformation_type", param: "type" },
-  item_type: { id: "scflow/delete_item_type", param: "type" },
-  actor_type: { id: "scflow/delete_actor_type", param: "type" },
-  scope: { id: "scflow/delete_scope", param: "scope" },
+  flow: { id: "scflow/delete_flow", param: "id" },
+  conversion: { id: "scflow/delete_conversion", param: "id" },
+  item_at_actor: { id: "scflow/release_held_item", param: "id" },
+  transformation: { id: "scflow/delete_transformation", param: "id" },
+  item: { id: "scflow/delete_item", param: "id" },
+  actor: { id: "scflow/delete_actor", param: "id" },
+  transformation_type: { id: "scflow/delete_transformation_type", param: "id" },
+  item_type: { id: "scflow/delete_item_type", param: "id" },
+  actor_type: { id: "scflow/delete_actor_type", param: "id" },
+  scope: { id: "scflow/delete_scope", param: "id" },
 };
 /** Narrow entities first, so a wider cascade never deletes a later target. */
 const ORDER: DeleteSchema[] = ["flow", "conversion", "item_at_actor", "transformation", "item", "actor", "transformation_type", "item_type", "actor_type", "scope"];

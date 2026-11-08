@@ -247,7 +247,8 @@
       "graph.openDetail": "Open actor detail graph",
       "graph.contextAll": "Context: entire model",
       "graph.contextOf": "Context: {name}",
-      "graph.detailTitle": "Graph ({name})"
+      "graph.detailTitle": "Graph ({name})",
+      "document.converted": "Fields the current model no longer has were left out"
     },
     "fr": {
       "name": "SCFLOW",
@@ -495,7 +496,8 @@
       "graph.openDetail": "Ouvrir le graphe de détail de l’acteur",
       "graph.contextAll": "Contexte : modèle complet",
       "graph.contextOf": "Contexte : {name}",
-      "graph.detailTitle": "Graphe ({name})"
+      "graph.detailTitle": "Graphe ({name})",
+      "document.converted": "Des champs absents du modèle actuel ont été ignorés"
     }
   },
   "views": [

@@ -9,10 +9,10 @@
  * fields in the parent's propertyForm.
  */
 import type { PluginContext, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
-import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import type { DocumentRuntime } from "document-runtime-core";
 import type { CrudWriter } from "./crud";
 
-type Runtime = ReturnType<typeof createCoreRuntime>;
+type Runtime = DocumentRuntime;
 type Row = Record<string, unknown>;
 
 export const childTableId = (child: string, key: string) => `children__${child}__${key}`;

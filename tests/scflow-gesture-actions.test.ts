@@ -1,10 +1,11 @@
 import { expect, test, spyOn } from "bun:test";
-import { createCoreRuntime } from "@scfloworg/core-plugin-core";
-import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
+import { createScflowTestRuntime } from "./helpers/runtime";
+import { SCHEMAS } from "@scfloworg/scflow-core";
+import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 import { GRAPH_SCHEMAS, addItemsToActor, createActorsFromTypes, createTypeFromPalette, ensureGraph, projectNodes } from "scflow-graph-core";
 
 async function setup(area: string) {
-  const core = createCoreRuntime({ area });
+  const core = createScflowTestRuntime({ area });
   await core.init();
   await core.registerSchemas("scflow", {
     scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -19,15 +20,13 @@ test("palette creation executes the four domain actions with physical defaults",
   const { core, locator, query } = await setup("gesture-palette-actions");
   try {
     for (const schema of ["actor_type", "item_type", "transformation_type", "scope"] as const) {
-      const action = ACTIONS.find((entry) => entry.id === `scflow/create_${schema}`);
-      if (!action) throw new Error(`Missing ${schema} action`);
-      const spy = spyOn(action, "execute");
+      const spy = spyOn(core.mcl, "runAction");
       try {
         const id = await createTypeFromPalette(core.mcl, locator, schema, "fr");
         expect(spy).toHaveBeenCalledTimes(1);
-        expect((await query(schema))[0]?.id).toBe(id);
-        if (schema === "actor_type") expect((await query(schema))[0]?.domains).toEqual(["physical"]);
-        if (schema === "item_type") expect((await query(schema))[0]?.domain).toBe("physical");
+        expect((await query(`scflow.${schema}`))[0]?.id).toBe(id);
+        if (schema === "actor_type") expect((await query(`scflow.${schema}`))[0]?.domains).toEqual(["physical"]);
+        if (schema === "item_type") expect((await query(`scflow.${schema}`))[0]?.domain).toBe("physical");
       } finally { spy.mockRestore(); }
     }
   } finally { await core.disposeDocument("doc"); }
@@ -47,8 +46,8 @@ test("actor creation and graph placement are undone together at the requested co
     await core.history.begin("doc", "Undo drop");
     await core.history.revert("doc", prepared.delta);
     await core.history.commit("doc");
-    expect(await query("actor")).toHaveLength(0);
-    expect(await query("graph_node")).toHaveLength(0);
+    expect(await query("scflow.actor")).toHaveLength(0);
+    expect(await query("graph.graph_node")).toHaveLength(0);
   } finally { await core.disposeDocument("doc"); }
 });
 
@@ -59,14 +58,13 @@ test("an incompatible item drop fails domain validation and rolls back item crea
     const graph = await ensureGraph(core.mcl, locator);
     const [actor] = await createActorsFromTypes(core.mcl, locator, graph, [type], { x: 0, y: 0 });
     if (!actor) throw new Error("Missing actor");
-    const itemAction = ACTIONS.find((entry) => entry.id === "scflow/create_item_type");
-    if (!itemAction) throw new Error("Missing item type action");
-    const itemType = await itemAction.execute(core.mcl, locator, { name: "Payment", domain: "financial" });
+    const itemType = await executeModelAction<{ id: string }>(core.mcl, locator, "scflow/create_item_type", { display_name: "Payment", domain: "financial" });
     await core.history.begin("doc", "Drop incompatible item");
-    await expect(addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [itemType.id] }, { actorId: actor, nodeId: "unused" }, { x: 0, y: 0 })).rejects.toThrow("not among the domains");
+    await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [itemType.id] }, { actorId: actor, nodeId: "unused" }, { x: 0, y: 0 });
+    await expect(core.history.prepare("doc")).rejects.toThrow();
     await core.history.rollback("doc");
-    expect(await query("item")).toHaveLength(0);
-    expect(await query("item_at_actor")).toHaveLength(0);
-    expect(await query("graph_node")).toHaveLength(1);
+    expect(await query("scflow.item")).toHaveLength(0);
+    expect(await query("scflow.item_at_actor")).toHaveLength(0);
+    expect(await query("graph.graph_node")).toHaveLength(1);
   } finally { await core.disposeDocument("doc"); }
 });

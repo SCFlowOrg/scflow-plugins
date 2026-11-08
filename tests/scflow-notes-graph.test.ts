@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, createActorsFromTypes, createTypeFromPalette, ensureGraph, hideNote, moveAnnotation, projectAnnotations, projectNodes, showNote } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 
 async function setup(area: string) {
-  const core = createCoreRuntime({ area });
+  const core = createScflowTestRuntime({ area });
   await core.init();
   await core.registerSchemas("scflow", {
     scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -23,7 +23,7 @@ async function setup(area: string) {
 test("a note shown in the graph targets its actor's node, once; hiding removes it", async () => {
   const { core, locator, act, graph, actor, query } = await setup("notes-show");
   try {
-    const note = await act<{ id: string }>("scflow/add_note", { entity: actor, content: "Check capacity" });
+    const note = await act<{ id: string }>("scflow/add_note", { annotated: actor, content: "Check capacity" });
     expect(await act<unknown[]>("scflow/find_notes", { entity: actor })).toHaveLength(1);
     await showNote(core.mcl, locator, graph, note.id);
     await showNote(core.mcl, locator, graph, note.id);
@@ -34,21 +34,21 @@ test("a note shown in the graph targets its actor's node, once; hiding removes i
     await moveAnnotation(core.mcl, locator, views[0]!.id, { x: 12, y: -34 });
     expect((await projectAnnotations(core.mcl, locator, graph, "en"))[0]!.offset).toEqual({ x: 12, y: -34 });
     await hideNote(core.mcl, locator, graph, note.id);
-    expect(await query("graph_annotation")).toHaveLength(0);
-    expect(await query("note")).toHaveLength(1);
+    expect(await query("graph.graph_annotation")).toHaveLength(0);
+    expect(await query("scflow.note")).toHaveLength(1);
   } finally { await core.disposeDocument("doc"); }
 });
 
 test("removing the note or the actor hides its graph annotation", async () => {
   const { core, locator, act, graph, actor } = await setup("notes-delete");
   try {
-    const kept = await act<{ id: string }>("scflow/add_note", { entity: actor, content: "A" });
-    const gone = await act<{ id: string }>("scflow/add_note", { entity: actor, content: "B" });
+    const kept = await act<{ id: string }>("scflow/add_note", { annotated: actor, content: "A" });
+    const gone = await act<{ id: string }>("scflow/add_note", { annotated: actor, content: "B" });
     await showNote(core.mcl, locator, graph, kept.id);
     await showNote(core.mcl, locator, graph, gone.id);
-    await act("scflow/remove_note", { note: gone.id });
+    await act("scflow/remove_note", { id: gone.id });
     expect((await projectAnnotations(core.mcl, locator, graph, "en")).map((a) => a.noteId)).toEqual([kept.id]);
-    await act("scflow/delete_actor", { actor, cascade: true });
+    await act("scflow/delete_actor", { id: actor, cascade: true });
     expect(await projectAnnotations(core.mcl, locator, graph, "en")).toEqual([]);
   } finally { await core.disposeDocument("doc"); }
 });
@@ -56,8 +56,8 @@ test("removing the note or the actor hides its graph annotation", async () => {
 test("a note whose entity is not in the graph is not drawn", async () => {
   const { core, locator, act, graph } = await setup("notes-absent");
   try {
-    const scope = await act<{ id: string }>("scflow/create_scope", { name: "North" });
-    const note = await act<{ id: string }>("scflow/add_note", { entity: scope.id, content: "Region" });
+    const scope = await act<{ id: string }>("scflow/create_scope", { display_name: "North" });
+    const note = await act<{ id: string }>("scflow/add_note", { annotated: scope.id, content: "Region" });
     await showNote(core.mcl, locator, graph, note.id);
     expect(await projectAnnotations(core.mcl, locator, graph, "en")).toEqual([]);
   } finally { await core.disposeDocument("doc"); }
@@ -67,7 +67,7 @@ test("a note on a conversion targets the conversion edge", async () => {
   const { core, locator, act, graph, actor, query } = await setup("notes-conversion");
   try {
     const { addItemsToActor, createEdge, projectAnnotations, projectEdges, projectNodes, resolveContainer } = await import("scflow-graph-core");
-    const [part] = ((await core.mcl.runCommand(locator, { kind: "create", schema: "item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
+    const [part] = ((await core.mcl.runCommand(locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
     const partId = String(part!.id);
     const nodes = await projectNodes(core.mcl, locator, graph, "en");
     const actorNode = nodes.find((n) => n.actorId === actor)!;
@@ -77,9 +77,9 @@ test("a note on a conversion targets the conversion edge", async () => {
     const na = inner.find((n) => n.itemAtActorId === a)!.id;
     const nb = inner.find((n) => n.itemAtActorId === b)!.id;
     expect((await createEdge(core.mcl, locator, graph, na, nb)).length).toBe(1);
-    const [conversion] = await query("conversion");
+    const [conversion] = await query("scflow.conversion");
     const [conversionEdge] = (await projectEdges(core.mcl, locator, graph, "en")).filter((e) => e.kind === "conversion");
-    const note = await act<{ id: string }>("scflow/add_note", { entity: String(conversion!.id), content: "Cook 5 min" });
+    const note = await act<{ id: string }>("scflow/add_note", { annotated: String(conversion!.id), content: "Cook 5 min" });
     await showNote(core.mcl, locator, graph, note.id);
     const views = await projectAnnotations(core.mcl, locator, graph, "en");
     expect(views).toHaveLength(1);
@@ -92,16 +92,16 @@ test("edge look properties are projected with defaults and saved values", async 
   try {
     const { addCreatedToGraph, projectEdges, snapshotModel } = await import("scflow-graph-core");
     const before = await snapshotModel(core.mcl, locator);
-    const other = await act<{ id: string }>("scflow/create_actor", { name: "Depot", type: (await query("actor_type"))[0]!.id });
+    const other = await act<{ id: string }>("scflow/create_actor", { display_name: "Depot", type: (await query("scflow.actor_type"))[0]!.id });
     await act("scflow/create_flow", { source: actor, destination: other.id });
     await addCreatedToGraph(core.mcl, locator, graph, before);
     const [edge] = await projectEdges(core.mcl, locator, graph, "en");
     expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false });
     expect(edge!.color).toBeUndefined();
     expect(edge!.taxiTurn ?? 0.5).toBe(0.5);
-    await core.mcl.runCommand(locator, { kind: "update", schema: "graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", taxi_turn: 0.25 } } as never);
+    await core.mcl.runCommand(locator, { kind: "update", schema: "graph.graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", taxi_turn: 0.25 } } as never);
     // The two-way arrow comes from the flow itself, edited through scflow/update_flow.
-    await act("scflow/update_flow", { flow: edge!.flowId, bidirectional: true });
+    await act("scflow/update_flow", { id: edge!.flowId, bidirectional: true });
     expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ color: "#ff0000", lineStyle: "dashed", bidirectional: true, taxiTurn: 0.25 });
   } finally { await core.disposeDocument("doc"); }
 });

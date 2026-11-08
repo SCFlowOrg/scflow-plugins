@@ -49,37 +49,39 @@ function compactConstraints(raw: unknown): Row | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Compact description of every business schema and scalar type of the built-in. */
-export async function describeModel(mcl: MclAccess, builtin: string): Promise<ModelDescription> {
-  const schemas = (await mcl.runCommand(builtin, { kind: "query", schema: "schema" } as never)).after as Row[];
-  const scalars = (await mcl.runCommand(builtin, { kind: "query", schema: "scalar_type" } as never)).after as Row[];
+interface ManifestLike {
+  namespace?: unknown;
+  schemas?: Row[];
+  scalar_types?: Row[];
+}
+
+/** Compact description of the schemas and enum types of the modules, under their qualified names. */
+export function describeModel(modules: readonly { manifest: ManifestLike }[]): ModelDescription {
+  const qualified = ({ namespace }: ManifestLike, name: unknown) => `${String(namespace)}.${String(name)}`;
   return {
-    schemas: schemas
-      .filter((s) => typeof s.name === "string" && !META.has(s.name as string))
-      .map((s) => {
-        const constraints = (s.constraints ?? {}) as Row;
-        const properties = ((s.properties ?? []) as Row[])
-          .filter((p) => !((p.constraints as Row | undefined)?.__generated))
-          .map((p) => {
-            const info: PropertyInfo = { name: String(p.name), type: String(p.type) };
-            const c = compactConstraints(p.constraints);
-            if (c) info.constraints = c;
-            if (p.default_value !== null && p.default_value !== undefined) info.default = p.default_value;
-            return info;
-          });
-        const info: SchemaInfo = { name: String(s.name), properties };
+    schemas: modules.flatMap(({ manifest }) =>
+      (manifest.schemas ?? []).filter((s) => !s.facet_of).map((s) => {
+        const properties = ((s.properties ?? []) as Row[]).map((p) => {
+          const info: PropertyInfo = { name: String(p.name), type: String(p.type) };
+          const c = compactConstraints(p);
+          if (c) info.constraints = c;
+          if (p.default_value !== null && p.default_value !== undefined) info.default = p.default_value;
+          return info;
+        });
+        const info: SchemaInfo = { name: qualified(manifest, s.name), properties };
         if (typeof s.description === "string" && s.description) info.description = s.description;
         if (typeof s.extends === "string" && s.extends) info.extends = s.extends;
-        if (s.singleton === true || constraints.singleton === true) info.singleton = true;
+        if (s.singleton === true) info.singleton = true;
         return info;
       }),
-    scalar_types: scalars
-      .filter((t) => Array.isArray((t.constraints as Row | undefined)?.enum) || Array.isArray(t.enum))
-      .map((t) => ({
-        name: String(t.name),
+    ),
+    scalar_types: modules.flatMap(({ manifest }) =>
+      (manifest.scalar_types ?? []).filter((t) => Array.isArray(t.enum)).map((t) => ({
+        name: qualified(manifest, t.name),
         extends: typeof t.extends === "string" ? t.extends : undefined,
-        enum: ((t.constraints as Row | undefined)?.enum ?? t.enum) as unknown[],
+        enum: t.enum as unknown[],
       })),
+    ),
   };
 }
 

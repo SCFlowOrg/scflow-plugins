@@ -14,9 +14,6 @@ import { buildSystemPrompt, describeDataset, describeModel } from "ai-assistant-
 import "../../core-plugin/src/api";
 import type { AiApi, AiAssistantApi } from "./ai";
 
-/** Built-in dataset holding every registered schema (core-plugin area `app`). */
-const BUILTIN = "js:app";
-
 const TOOLS = ["describe_model", "describe_dataset"];
 
 const plugin: PluginDefinition = {
@@ -66,7 +63,8 @@ const plugin: PluginDefinition = {
         parameters: { type: "object", properties: {} },
         execute: async () => {
           const doc = activeDoc();
-          const model = await describeModel(core.mcl, BUILTIN);
+          if (!doc) return noDoc;
+          const model = describeModel(await core.installedManifests() as never);
           return { ...model, guidelines: doc ? [...(guidelines.get(doc.typeId) ?? [])] : [] };
         },
       },
@@ -83,7 +81,7 @@ const plugin: PluginDefinition = {
           if (!doc) return noDoc;
           const names = Array.isArray(schemas) && schemas.length
             ? schemas.map(String)
-            : (await describeModel(core.mcl, BUILTIN)).schemas.map((s) => s.name);
+            : describeModel(await core.installedManifests() as never).schemas.map((s) => s.name);
           return describeDataset(core.mcl, doc.locator, names);
         },
       },

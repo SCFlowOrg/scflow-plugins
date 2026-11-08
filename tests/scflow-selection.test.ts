@@ -1,19 +1,19 @@
 import { expect, test } from "bun:test";
 import type { PluginContext } from "@app/kernel/plugin-api";
-import { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, projectNodes } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
 
 test("table-origin drop and subsequent node/edge clicks activate the target graph tab", async () => {
-  const core = createCoreRuntime({ area: "selection-drop-regression" });
+  const core = createScflowTestRuntime({ area: "selection-drop-regression" });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
   const query = async (command: unknown) => (await core.mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
-  const [type] = await query({ kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const [type] = await query({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
   if (!type) throw new Error("Missing type");
-  const [actor] = await query({ kind: "create", schema: "actor", input: { display_name: { en: "Existing" }, type: type.id } });
+  const [actor] = await query({ kind: "create", schema: "scflow.actor", input: { display_name: { en: "Existing" }, type: type.id } });
   if (!actor) throw new Error("Missing actor");
   const graph = await ensureGraph(core.mcl, locator);
   await placeActors(core.mcl, locator, graph, [String(actor.id)], { x: 10, y: 20 });
@@ -52,14 +52,14 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   expect(bindings.values.graphSelectedIds.get(target.context)).toEqual([created.id]);
   for (const node of nodes) {
     await invoke("scflow/graph.select", { ...target, nodeId: node.id });
-    expect(first(selected)).toMatchObject({ kind: "core-plugin:actor", ids: [node.actorId], context: { docId: "doc", schema: "actor" } });
+    expect(first(selected)).toMatchObject({ kind: "core-plugin:actor", ids: [node.actorId], context: { docId: "doc", schema: "scflow.actor" } });
     expect(emitted.at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
     expect(bindings.values.graphSelectedIds.get(target.context)).toEqual([node.id]);
   }
   await invoke("scflow/graph.edge.select", { ...target, edgeIds: [] });
   expect(emitted.at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
   await core.history.begin("doc", "delete actor");
-  await query({ kind: "delete", schema: "actor", filters: { id: actor.id } });
+  await query({ kind: "delete", schema: "scflow.actor", filters: { id: actor.id } });
   const deletion = await core.history.prepare("doc");
   await core.history.commit("doc");
   expect((await projectNodes(core.mcl, locator, graph, "en")).map((n) => n.actorId)).not.toContain(String(actor.id));
@@ -72,7 +72,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
 });
 
 test("palette selects and creates all three types in its own scope without a graph", async () => {
-  const core = createCoreRuntime({ area: "palette-selection-regression" });
+  const core = createScflowTestRuntime({ area: "palette-selection-regression" });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
@@ -120,17 +120,17 @@ test("palette selects and creates all three types in its own scope without a gra
     const selected = selections.get(scope);
     expect(selected).toMatchObject({ kind: `core-plugin:${schema}`, context: { docId: "doc", schema } });
     const id = selected.ids[0];
-    const result = await core.mcl.runCommand(locator, { kind: "query", schema, filters: { id } } as never);
+    const result = await core.mcl.runCommand(locator, { kind: "query", schema: core.qualify(schema), filters: { id } } as never);
     expect((result.after as any[])[0].display_name).toEqual({ fr: name });
     expect(bindings.values.paletteSelectedIds.get(context)).toEqual([id]);
     selections.set(scope, null);
     await invoke("scflow/palette.select", { sectionId, id, context });
     expect(selections.get(scope)?.ids).toEqual([id]);
-    await core.mcl.runCommand(locator, { kind: "update", schema, filters: { id }, input: { display_name: { fr: "Modifié" } } } as never);
+    await core.mcl.runCommand(locator, { kind: "update", schema: core.qualify(schema), filters: { id }, input: { display_name: { fr: "Modifié" } } } as never);
     await invoke("scflow/palette.add", { sectionId, context });
     expect(bindings.values[binding].get(context).find((node: any) => node.id === id)?.label).toBe("Modifié");
     await invoke("scflow/palette.select", { sectionId, id, context });
-    await core.mcl.runCommand(locator, { kind: "delete", schema, filters: { id } } as never);
+    await core.mcl.runCommand(locator, { kind: "delete", schema: core.qualify(schema), filters: { id } } as never);
     await invoke("scflow/palette.add", { sectionId, context });
     expect(bindings.values.paletteSelectedIds.get(context)).not.toContain(id);
   }

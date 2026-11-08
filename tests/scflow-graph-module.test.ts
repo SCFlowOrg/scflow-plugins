@@ -4,8 +4,7 @@ import { createModuleSet, readModuleManifest, type ModuleManifest } from "@scflo
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createJsPersistenceInterface } from "@scfloworg/format-js/browser";
 import { defineModule } from "@scfloworg/module";
-// @ts-expect-error the bundle of a module is published with no declaration
-import scflowCore from "../packages/scflow-core/dist/module.js";
+import { SCFLOW_MODULE as scflowCore } from "../packages/scflow-graph-core/scflowModule";
 
 const dir = "packages/scflow-graph-core";
 const text = fs.readFileSync(`${dir}/module.yaml`, "utf8");

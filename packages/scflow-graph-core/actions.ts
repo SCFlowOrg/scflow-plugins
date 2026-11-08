@@ -35,7 +35,7 @@ async function resolve(mcl: MclAccess, locator: string, schema: string, ref: unk
 
 /** The graph designated by `ref`, or the document's graph. */
 async function graphOf(mcl: MclAccess, locator: string, ref: unknown): Promise<string> {
-  if (ref !== undefined && ref !== null && ref !== "") return String((await resolve(mcl, locator, "flow_graph", ref, "graph")).id);
+  if (ref !== undefined && ref !== null && ref !== "") return String((await resolve(mcl, locator, "graph.flow_graph", ref, "graph")).id);
   const graphId = await findGraph(mcl, locator);
   if (!graphId) throw new Error("the document has no graph yet");
   return graphId;
@@ -64,7 +64,7 @@ const NODE_LOOK_KEYS = Object.keys(NODE_LOOK);
 /** A style action editing the flat look fields of one type schema. */
 function styleAction(schema: string, noun: string): GraphAction {
   return {
-    id: `scflow/style_${schema}`,
+    id: `scflow/style_${schema.slice(schema.indexOf(".") + 1)}`,
     title: `Style ${noun}`,
     description: `Changes the look of the graph nodes of every ${noun.replace(/ type$/, "")} of one ${noun}, in all graphs. Only the given fields change.`,
     parameters: {
@@ -76,16 +76,16 @@ function styleAction(schema: string, noun: string): GraphAction {
     async execute(mcl, locator, params: Row) {
       const type = await resolve(mcl, locator, schema, params.type, "type");
       const input = changes(params, NODE_LOOK_KEYS);
-      await run(mcl, locator, { kind: "update", schema, filters: { id: type.id }, input });
+      await run(mcl, locator, { kind: "update", schema, filters: { id: type.id }, input: { graph: input } });
       return { type: type.id, ...input };
     },
   };
 }
 
 export const GRAPH_ACTIONS: readonly GraphAction[] = [
-  styleAction("actor_type", "actor type"),
-  styleAction("item_type", "item type"),
-  styleAction("transformation_type", "transformation type"),
+  styleAction("scflow.actor_type", "actor type"),
+  styleAction("scflow.item_type", "item type"),
+  styleAction("scflow.transformation_type", "transformation type"),
   {
     id: "scflow/style_scope",
     title: "Style scope lane",
@@ -101,9 +101,9 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
       additionalProperties: false,
     },
     async execute(mcl, locator, params: Row) {
-      const scope = await resolve(mcl, locator, "scope", params.scope, "scope");
+      const scope = await resolve(mcl, locator, "scflow.scope", params.scope, "scope");
       const input = changes(params, ["color", "group"]);
-      await run(mcl, locator, { kind: "update", schema: "scope", filters: { id: scope.id }, input });
+      await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scope.id }, input: { graph: input } });
       return { scope: scope.id, ...input };
     },
   },
@@ -132,10 +132,10 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
         const turn = Number(input.taxi_turn);
         if (!Number.isFinite(turn) || turn < 0 || turn > 1) throw new Error('parameter "taxi_turn": expected a number from 0 to 1');
       }
-      const edges = (await run(mcl, locator, { kind: "query", schema: "graph_edge", filters: { graph: graphId } }))
+      const edges = (await run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } }))
         .filter((e) => refId(e.flow) === params.flow);
       if (edges.length === 0) throw new Error(`flow "${String(params.flow)}" is not shown in this graph`);
-      await run(mcl, locator, { kind: "update", schema: "graph_edge", filters: { or: edges.map((e) => ({ id: e.id })) }, input });
+      await run(mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { or: edges.map((e) => ({ id: e.id })) }, input });
       return { flow: params.flow, graph: graphId, edges: edges.map((e) => e.id), ...input };
     },
   },
@@ -154,7 +154,7 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
         throw new Error('parameter "orientation": expected "left-to-right" or "right-to-left"');
       }
       const graphId = await graphOf(mcl, locator, params.graph);
-      await run(mcl, locator, { kind: "update", schema: "flow_graph", filters: { id: graphId }, input: { orientation: params.orientation } });
+      await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { orientation: params.orientation } });
       return { graph: graphId, orientation: params.orientation };
     },
   },
@@ -178,17 +178,17 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
       const x = Number(params.x), y = Number(params.y);
       if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('parameters "x" and "y": expected numbers');
       const graphId = await graphOf(mcl, locator, params.graph);
-      const actor = await resolve(mcl, locator, "actor", params.actor, "actor");
+      const actor = await resolve(mcl, locator, "scflow.actor", params.actor, "actor");
       let laneId: string | null | undefined;
       if (params.lane === "") laneId = null;
       else if (params.lane !== undefined) {
-        const scope = await resolve(mcl, locator, "scope", params.lane, "lane");
-        const lanes = await run(mcl, locator, { kind: "query", schema: "graph_lane", filters: { graph: graphId } });
+        const scope = await resolve(mcl, locator, "scflow.scope", params.lane, "lane");
+        const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
         const lane = lanes.find((l) => refId(l.scope) === scope.id);
         if (!lane) throw new Error(`scope "${String(params.lane)}" has no lane in this graph`);
         laneId = String(lane.id);
       }
-      const nodes = await run(mcl, locator, { kind: "query", schema: "graph_node", filters: { graph: graphId } });
+      const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
       let nodeId = nodes.find((n) => refId(n.actor) === actor.id)?.id as string | undefined;
       if (!nodeId) [nodeId] = await placeActors(mcl, locator, graphId, [String(actor.id)], { x, y }, laneId);
       await moveNode(mcl, locator, nodeId!, { x, y }, laneId);
@@ -213,15 +213,15 @@ export const GRAPH_ACTIONS: readonly GraphAction[] = [
     },
     async execute(mcl, locator, params: Row) {
       const graphId = await graphOf(mcl, locator, params.graph);
-      const [note] = await run(mcl, locator, { kind: "query", schema: "note", filters: { id: String(params.note ?? "") } });
+      const [note] = await run(mcl, locator, { kind: "query", schema: "scflow.note", filters: { id: String(params.note ?? "") } });
       if (!note) throw new Error(`parameter "note": no note with id "${String(params.note)}"`);
       const id = await showNote(mcl, locator, graphId, String(note.id));
       if (params.x !== undefined || params.y !== undefined) {
-        const [current] = await run(mcl, locator, { kind: "query", schema: "graph_annotation", filters: { id } });
+        const [current] = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { id } });
         await moveAnnotation(mcl, locator, id, { x: Number(params.x ?? current?.x ?? 40), y: Number(params.y ?? current?.y ?? -60) });
       }
       if (params.width !== undefined) {
-        await run(mcl, locator, { kind: "update", schema: "graph_annotation", filters: { id }, input: { width: Number(params.width) } });
+        await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id }, input: { width: Number(params.width) } });
       }
       return { annotation: id, graph: graphId };
     },

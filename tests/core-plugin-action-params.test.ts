@@ -5,11 +5,11 @@ import { toFrameworkParameters } from "../plugins/core-plugin/src/actionParams";
 test("union parameters (string or language map) leave the framework schema but stay required", () => {
   const create = ACTIONS.find((a) => a.id === "scflow/create_actor")!;
   const { schema, note } = toFrameworkParameters(create.parameters as never);
-  expect(schema.properties.name).toBeUndefined();
+  expect(schema.properties.display_name).toBeUndefined();
   expect(schema.properties.type).toBeDefined();
-  expect(schema.required).toContain("name");
+  expect(schema.required).toContain("display_name");
   expect(schema.additionalProperties).toBeUndefined();
-  expect(note).toContain("- name:");
+  expect(note).toContain("- display_name:");
 });
 
 test("every scflow parameter left in the framework schema has a single supported type", () => {
