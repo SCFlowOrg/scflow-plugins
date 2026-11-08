@@ -50,7 +50,7 @@ const plugin: PluginDefinition = {
     if (!core) throw new Error("scflow needs core-plugin");
 
     await core.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE], { crudHidden: PRESENTATION_SCHEMAS });
-    const convertible = (await core.installedManifests()) as readonly ConvertibleModule[];
+    const convertible = (await core.convertibleManifests()) as readonly ConvertibleModule[];
     disposeGraph = registerGraph(ctx, core);
     const docs = ctx.useApi("documents");
     core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {

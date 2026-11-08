@@ -93,7 +93,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const graphOf = (docId: string, source: unknown, create = false) => {
     const viewKey = graphViewKey(source) ?? activeGraphViewKey(docs, docId);
     keyOf(source);
-    return create
+    return create && !core.isReadOnly(docId)
       ? core.ensureModule(docId, "scflow:graph").then(() => ensureGraph(core.mcl, core.locatorOf(docId), ctx.i18n.t("graph.default"), defaultOrientation(), viewKey))
       : findGraph(core.mcl, core.locatorOf(docId), viewKey);
   };

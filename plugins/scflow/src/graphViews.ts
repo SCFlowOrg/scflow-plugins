@@ -74,6 +74,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         requested.delete(id);
         return;
       }
+      if (core.isReadOnly(payload.docId)) return;
       const locator = core.locatorOf(payload.docId);
       const existing = await findGraph(core.mcl, locator, payload.key);
       const graph = await ensureGraph(core.mcl, locator, ctx.i18n.t("graph.default"), defaultOrientation(), payload.key);
