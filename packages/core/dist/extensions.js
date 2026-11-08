@@ -1,5 +1,6 @@
 import { BUILTIN_SCALAR_TYPES, isBaseScalarType } from "./builtins.js";
 import { modelError } from "./errors.js";
+import { facetOfProperty } from "./facets.js";
 import { parseMapType } from "./mapTypes.js";
 /**
  * Extensions: a schema whose `extension` relation targets another schema adds
@@ -37,9 +38,9 @@ export function extensionNamesOf(schema) {
 export function propertiesOfExtension(schema, extensionName) {
     return schema.properties.filter((p) => extensionOfProperty(p) === extensionName);
 }
-/** Whether `prop` belongs to its schema itself rather than being generated on it by an extension. */
+/** Whether `prop` belongs to its schema itself rather than being generated on it by an extension or added by a facet (see `facets.ts`). */
 export function isOwnProperty(prop) {
-    return extensionOfProperty(prop) === undefined;
+    return extensionOfProperty(prop) === undefined && facetOfProperty(prop) === undefined;
 }
 /** The properties an extension schema adds to its target: all its own, except the `extension` relation. */
 export function addedProperties(extension) {

@@ -12,7 +12,7 @@ export declare const ErrorCode: {
     readonly dataset_not_found: "dataset_not_found";
     /** A `schema` or a `scalar_type` is created under a name the model already uses. */
     readonly duplicate_name: "duplicate_name";
-    /** A storage operation names a key that no instance holds. */
+    /** A storage operation names a key that no instance holds, or a module set is asked for a module it does not hold. */
     readonly key_not_found: "key_not_found";
     /** A dump does not parse, or lacks the structure `dumpDataset` writes. */
     readonly invalid_dump: "invalid_dump";
@@ -22,7 +22,12 @@ export declare const ErrorCode: {
     readonly ambiguous_command_kind: "ambiguous_command_kind";
     /** A command carries a key other than `kind`, `schema`, `namespace`, `filters`, `input`, `result` and `as`. */
     readonly unknown_command_property: "unknown_command_property";
-    /** `schema` of a command names no schema of the model, or an embedded schema, which is not queryable. */
+    /**
+     * `schema` of a command names no schema of the model, or an embedded schema,
+     * which is not queryable. In a module set, a name that does not resolve where
+     * it is written (`ModuleSet.requireSchema`): a short name is never searched
+     * for across modules.
+     */
     readonly unknown_schema: "unknown_schema";
     /** An `update` carries no `input`. */
     readonly empty_input: "empty_input";
@@ -32,7 +37,8 @@ export declare const ErrorCode: {
      * as a `ui_access` outside its three levels), for `create` and `delete` on
      * `dataset`, and for a text or map operation used where it does not apply, and
      * for a map whose key, value or entry count breaks its type or constraints, and
-     * for a schema that breaks the rules of an `extension` relation (see `docs/authoring.md`, *Extensions*).
+     * for a schema that breaks the rules of an `extension` relation (see `docs/authoring.md`, *Extensions*),
+     * or of a facet (see `docs/modules.md`, *Facets*).
      */
     readonly constraint_violation: "constraint_violation";
     /**
@@ -62,16 +68,37 @@ export declare const ErrorCode: {
     readonly unknown_relation_target: "unknown_relation_target";
     /** `schema` of a command names an extension schema, whose instances are reached only through the schema it extends. */
     readonly extension_not_addressable: "extension_not_addressable";
+    /** `schema` of a command names a facet: its values are reached only through its target (see `docs/modules.md`, *Facets*). */
+    readonly facet_not_addressable: "facet_not_addressable";
     /** A `schema` or `scalar_type` command runs against a locator that is not an upgrade locator. */
     readonly not_upgrade_locator: "not_upgrade_locator";
     /** A data command runs against an upgrade locator. */
     readonly upgrade_locator: "upgrade_locator";
     /**
      * A model change cannot be applied to the stored instances
-     * (`upgradeDataset`), or an instance cannot take the current definition of a
-     * built-in schema (`restoreDataset`). Nothing is changed.
+     * (`upgradeDataset`, `setLocalModule`, and `upgradeModule` after its
+     * migrations, or a migration it cannot run), or an instance cannot take the
+     * current definition of a built-in schema (`restoreDataset`). Nothing is
+     * changed.
      */
     readonly incompatible_upgrade: "incompatible_upgrade";
+    /** An action id names no action that the caller can reach: no module of the dataset declares it, or it belongs to a module the calling action does not depend on. */
+    readonly unknown_action: "unknown_action";
+    /** An action writes a schema outside its `writes`, or a property of a facet of another module (see Action, Write limit, in `docs/spec/meta-model.md`). */
+    readonly write_not_declared: "write_not_declared";
+    /** A `fail` step of a procedure runs: the procedure, and its transaction, are refused with its message. */
+    readonly procedure_failed: "procedure_failed";
+    /** A step of a script or a procedure is not exactly one of a command, a `call`, an `each` with its `do`, or a `fail`. */
+    readonly invalid_script_step: "invalid_script_step";
+    /** An action that writes runs on a dataset a host opened read only, on request or because a module it uses is not installed at its version (see Model Upgrade, Opening a dataset, in `docs/spec/meta-model.md`). */
+    readonly read_only_dataset: "read_only_dataset";
+    /**
+     * The end of a transaction finds a declared rule broken (`checks`, `unique`,
+     * `acyclic`, see `docs/rules.md`). `details` gives the first breach as `rule`,
+     * `schema` and `key`, and every breach found in `violations`. Nothing the
+     * transaction wrote is kept.
+     */
+    readonly rule_violation: "rule_violation";
     /** A transaction or `revert` call on a locator whose format does not set `supportsTransactions`. */
     readonly transactions_not_supported: "transactions_not_supported";
     /** `prepareTransaction`, `commitTransaction`, `rollbackTransaction` or `revert` on a locator with no open transaction in this session. */
@@ -82,6 +109,8 @@ export declare const ErrorCode: {
     readonly transaction_not_outermost: "transaction_not_outermost";
     /** A command, script, script session, `revert`, `beginTransaction` or `prepareTransaction` on a locator whose open transaction is already prepared. */
     readonly transaction_prepared: "transaction_prepared";
+    readonly transaction_open: "transaction_open";
+    readonly no_transaction: "no_transaction";
     /** `revert` with a value that is not a delta returned by `prepareTransaction`. */
     readonly invalid_delta: "invalid_delta";
     /** `revert` when the dataset's versions differ from the versions the delta embeds. */
@@ -103,6 +132,19 @@ export declare const ErrorCode: {
     readonly inverse_name_conflict: "inverse_name_conflict";
     /** A property `type` is neither a known scalar type nor a schema. */
     readonly unknown_scalar_type: "unknown_scalar_type";
+    /**
+     * A schema or a scalar type of a module refers, by a qualified name, to a
+     * module that is neither its own, nor a dependency, nor `mcl:core`.
+     */
+    readonly reference_outside_module: "reference_outside_module";
+    /** Two modules of one module set declare the same namespace, or a module declares `mcl`, the namespace of `mcl:core`. */
+    readonly namespace_conflict: "namespace_conflict";
+    /** A command creates an `import`: only `createImport` does. */
+    readonly import_cannot_be_created: "import_cannot_be_created";
+    /** `createImport` meets one of the issues `checkImport` reports. */
+    readonly cannot_import: "cannot_import";
+    /** `refreshImport` finds the imported dataset using a version of a module the dataset has not upgraded to. */
+    readonly import_not_upgraded: "import_not_upgraded";
     /** A filter is not a mapping, an `and` or `or` is not an array, or a `not` is not a mapping. */
     readonly invalid_filter: "invalid_filter";
     /** A property path of a filter, a name in `result.properties`, or the property given to `uiAccessOf` does not exist. */
@@ -116,10 +158,16 @@ export declare const ErrorCode: {
 };
 /** The name of one code of `ErrorCode`. */
 export type ErrorCodeName = keyof typeof ErrorCode;
-/** The error the engine throws: `code` names the cause (see `ErrorCode`), `message` describes it. */
+/**
+ * The error the engine throws: `code` names the cause (see `ErrorCode`),
+ * `message` describes it, and `details`, when a code defines it, holds what a
+ * caller reads without parsing the message (see `rule_violation`).
+ */
 export declare class ModelError extends Error {
     readonly code: ErrorCodeName;
-    constructor(code: ErrorCodeName, message?: string);
+    readonly details?: Readonly<Record<string, unknown>>;
+    constructor(code: ErrorCodeName, message?: string, details?: Record<string, unknown>);
 }
 /** Builds a `ModelError`; `message` defaults to the code. */
-export declare function modelError(code: ErrorCodeName, message?: string): ModelError;
+export declare function modelError(code: ErrorCodeName, message?: string, details?: Record<string, unknown>): ModelError;
+//# sourceMappingURL=errors.d.ts.map

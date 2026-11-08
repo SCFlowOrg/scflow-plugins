@@ -1,5 +1,5 @@
-import type { MclAccess } from "@scfloworg/core";
-import type { Instance } from "./refs.js";
+import { type Instance } from "./refs.js";
+import { type ActionAccess } from "./params.js";
 /**
  * Every instance that a deletion can reach, read once so that the dependency
  * closure is computed in memory.
@@ -27,7 +27,7 @@ export interface DeletionSet {
     conversions: Set<string>;
 }
 /** Reads the instances that a deletion can reach. */
-export declare function loadSnapshot(access: MclAccess, locator: string): Promise<Snapshot>;
+export declare function loadSnapshot(context: ActionAccess): Promise<Snapshot>;
 /** An empty deletion set. */
 export declare function newDeletionSet(): DeletionSet;
 /** Adds actors to the set, each with all its descendants through `parent_actor`. */
@@ -40,19 +40,14 @@ export declare function addActorTrees(snapshot: Snapshot, set: DeletionSet, acto
  * One pass is enough: each kind depends only on the kinds computed before it.
  */
 export declare function closeDeletionSet(snapshot: Snapshot, set: DeletionSet): void;
-/** Deletes items with the held records and the flows that reference them and the lines of those records. */
-export declare function deleteItems(access: MclAccess, locator: string, snapshot: Snapshot, itemIds: readonly string[]): Promise<void>;
-/** Deletes transformations with their lines. */
-export declare function deleteTransformations(access: MclAccess, locator: string, snapshot: Snapshot, transformationIds: readonly string[]): Promise<void>;
-/** Deletes conversions. */
-export declare function deleteConversions(access: MclAccess, locator: string, snapshot: Snapshot, conversionIds: readonly string[]): Promise<void>;
 /** The ids of every instance of the set, whatever its kind. */
 export declare function allIds(set: DeletionSet): Set<string>;
 /** The notes that annotate one of the given entities. */
 export declare function notesOn(snapshot: Snapshot, ids: ReadonlySet<string>): Instance[];
 /**
- * Deletes the instances of the set in dependency order: lines, conversions, held items,
- * transformations, flows, actors from the deepest to the root, then items. The notes of a deleted
- * instance go with it.
+ * Deletes one instance. The relations of the schemas say what happens to what
+ * references it: with `on_delete: confirm`, a plain delete is refused and
+ * `cascade` removes the referencing instances too.
  */
-export declare function executeDeletion(access: MclAccess, locator: string, snapshot: Snapshot, set: DeletionSet): Promise<void>;
+export declare function deleteById(context: ActionAccess, schema: string, id: string, cascade?: boolean): Promise<void>;
+//# sourceMappingURL=delete-impact.d.ts.map

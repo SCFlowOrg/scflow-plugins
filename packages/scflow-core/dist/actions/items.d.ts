@@ -1,43 +1,48 @@
-import type { MclAccess, ModelActionDefinition } from "@scfloworg/core";
 import { type Instance } from "./refs.js";
+import { type ActionAccess, type ScflowActionDefinition } from "./params.js";
 /** A text parameter: a string, or a map of language to string. */
 type Text = string | Record<string, string>;
 /** Parameters of `scflow/create_item_type`. */
 export interface CreateItemTypeParams {
-    name: Text;
+    display_name: Text;
     domain: string;
     description?: Text;
+    tags?: string[];
 }
 /** Parameters of `scflow/create_item`. */
 export interface CreateItemParams {
-    name: Text;
+    display_name: Text;
     type: string;
+    description?: Text;
     tags?: string[];
 }
 /** Parameters of `scflow/update_item`. */
 export interface UpdateItemParams {
-    item: string;
-    name?: Text;
+    id: string;
+    display_name?: Text;
     description?: Text;
     type?: string;
+    tags?: string[];
 }
 /** Parameters of `scflow/hold_item`. */
 export interface HoldItemParams {
     actor: string;
     item: string;
+    tags?: string[];
 }
 /** Parameters of `scflow/release_held_item`. */
 export interface ReleaseHeldItemParams {
-    item_at_actor: string;
+    id: string;
+    cascade?: boolean;
 }
 /** Parameters of `scflow/delete_item`. */
 export interface DeleteItemParams {
-    item: string;
+    id: string;
     cascade?: boolean;
 }
 /** Parameters of `scflow/delete_item_type`. */
 export interface DeleteItemTypeParams {
-    type: string;
+    id: string;
     cascade?: boolean;
 }
 /** The result of `scflow/create_item_type`. */
@@ -59,56 +64,37 @@ export interface HeldItemSummary {
     item: string;
 }
 /** Creates an item type; see `scflow/create_item_type` in `docs/actions.md`. */
-export declare const createItemTypeAction: ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>;
+export declare const createItemTypeAction: ScflowActionDefinition<CreateItemTypeParams, ItemTypeSummary>;
 /** Creates an item; see `scflow/create_item` in `docs/actions.md`. */
-export declare const createItemAction: ModelActionDefinition<CreateItemParams, ItemSummary>;
+export declare const createItemAction: ScflowActionDefinition<CreateItemParams, ItemSummary>;
 /** Updates an item; see `scflow/update_item` in `docs/actions.md`. */
-export declare const updateItemAction: ModelActionDefinition<UpdateItemParams, ItemSummary>;
+export declare const updateItemAction: ScflowActionDefinition<UpdateItemParams, ItemSummary>;
 /** Makes an actor hold an item; see `scflow/hold_item` in `docs/actions.md`. */
-export declare const holdItemAction: ModelActionDefinition<HoldItemParams, HeldItemSummary>;
+export declare const holdItemAction: ScflowActionDefinition<HoldItemParams, HeldItemSummary>;
 /** Removes an item from an actor; see `scflow/release_held_item` in `docs/actions.md`. */
-export declare const releaseHeldItemAction: ModelActionDefinition<ReleaseHeldItemParams, {
+export declare const releaseHeldItemAction: ScflowActionDefinition<ReleaseHeldItemParams, {
     id: string;
 }>;
 /** Deletes an item; see `scflow/delete_item` in `docs/actions.md`. */
-export declare const deleteItemAction: ModelActionDefinition<DeleteItemParams, {
+export declare const deleteItemAction: ScflowActionDefinition<DeleteItemParams, {
     id: string;
 }>;
 /** Deletes an item type; see `scflow/delete_item_type` in `docs/actions.md`. */
-export declare const deleteItemTypeAction: ModelActionDefinition<DeleteItemTypeParams, {
+export declare const deleteItemTypeAction: ScflowActionDefinition<DeleteItemTypeParams, {
     id: string;
 }>;
 /** The actions of the lot items and inventory, in catalog order. */
-export declare const ITEM_ACTIONS: readonly [ModelActionDefinition<CreateItemTypeParams, ItemTypeSummary>, ModelActionDefinition<CreateItemParams, ItemSummary>, ModelActionDefinition<UpdateItemParams, ItemSummary>, ModelActionDefinition<HoldItemParams, HeldItemSummary>, ModelActionDefinition<ReleaseHeldItemParams, {
+export declare const ITEM_ACTIONS: readonly [ScflowActionDefinition<CreateItemTypeParams, ItemTypeSummary>, ScflowActionDefinition<CreateItemParams, ItemSummary>, ScflowActionDefinition<UpdateItemParams, ItemSummary>, ScflowActionDefinition<HoldItemParams, HeldItemSummary>, ScflowActionDefinition<ReleaseHeldItemParams, {
     id: string;
-}>, ModelActionDefinition<DeleteItemParams, {
+}>, ScflowActionDefinition<DeleteItemParams, {
     id: string;
-}>, ModelActionDefinition<DeleteItemTypeParams, {
+}>, ScflowActionDefinition<DeleteItemTypeParams, {
     id: string;
 }>];
 /**
- * Checks that an actor can hold an item: the domain of the item, which is the
- * domain of its type, is among the domains of the type of the actor.
- *
- * @param param The name of the parameter that gave the item, quoted in the error message.
- * @throws When the domain of the item is not among the domains of the actor.
- */
-export declare function assertHoldable(access: MclAccess, locator: string, actor: Instance, item: Instance, param: string): Promise<void>;
-/**
- * Checks that a flow can carry an item: the domain of the item, which is the
- * domain of its type, is among the domains of the type of the source actor and
- * among the domains of the type of the destination actor of the flow.
- *
- * @param source The source actor of the flow.
- * @param destination The destination actor of the flow.
- * @throws When the domain of the item is not among the domains of an end of the flow.
- */
-export declare function assertCarryable(access: MclAccess, locator: string, source: Instance, destination: Instance, item: Instance): Promise<void>;
-/**
  * Returns the `item_at_actor` record of an actor and an item, and creates it when the
- * actor does not hold the item yet. It checks nothing: call {@link assertHoldable} first.
+ * actor does not hold the item yet. The engine refuses a breach of the rules of the record.
  */
-export declare function holdItem(access: MclAccess, locator: string, actor: Instance, item: Instance): Promise<Instance>;
-/** The flow domain of an item, which is the domain of its type. */
-export declare function domainOfItem(access: MclAccess, locator: string, item: Instance): Promise<string>;
+export declare function holdItem(context: ActionAccess, actor: string, item: string, tags?: string[]): Promise<Instance>;
 export {};
+//# sourceMappingURL=items.d.ts.map

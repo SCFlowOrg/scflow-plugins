@@ -1,18 +1,18 @@
 /** Reads the instances that a deletion can reach. */
-export async function loadSnapshot(access, locator) {
+export async function loadSnapshot(context) {
     const all = async (schema) => {
-        const { after } = await access.runCommand(locator, { kind: "query", schema });
+        const { after } = await context.runCommand(context.locator, { kind: "query", schema });
         return after;
     };
     return {
-        actors: await all("actor"),
-        flows: await all("flow"),
-        items: await all("item"),
-        held: await all("item_at_actor"),
-        transformations: await all("transformation"),
-        lines: await all("transformation_line"),
-        conversions: await all("conversion"),
-        notes: await all("note"),
+        actors: await all("scflow.actor"),
+        flows: await all("scflow.flow"),
+        items: await all("scflow.item"),
+        held: await all("scflow.item_at_actor"),
+        transformations: await all("scflow.transformation"),
+        lines: await all("scflow.transformation_line"),
+        conversions: await all("scflow.conversion"),
+        notes: await all("scflow.note"),
     };
 }
 /** An empty deletion set. */
@@ -84,32 +84,6 @@ export function closeDeletionSet(snapshot, set) {
         }
     }
 }
-/** Deletes items with the held records and the flows that reference them and the lines of those records. */
-export async function deleteItems(access, locator, snapshot, itemIds) {
-    const set = newDeletionSet();
-    for (const id of itemIds) {
-        set.items.add(id);
-    }
-    closeDeletionSet(snapshot, set);
-    await executeDeletion(access, locator, snapshot, set);
-}
-/** Deletes transformations with their lines. */
-export async function deleteTransformations(access, locator, snapshot, transformationIds) {
-    const set = newDeletionSet();
-    for (const id of transformationIds) {
-        set.transformations.add(id);
-    }
-    closeDeletionSet(snapshot, set);
-    await executeDeletion(access, locator, snapshot, set);
-}
-/** Deletes conversions. */
-export async function deleteConversions(access, locator, snapshot, conversionIds) {
-    const set = newDeletionSet();
-    for (const id of conversionIds) {
-        set.conversions.add(id);
-    }
-    await executeDeletion(access, locator, snapshot, set);
-}
 /** The ids of every instance of the set, whatever its kind. */
 export function allIds(set) {
     return new Set([
@@ -127,43 +101,11 @@ export function notesOn(snapshot, ids) {
     return snapshot.notes.filter((note) => ids.has(note.annotated));
 }
 /**
- * Deletes the instances of the set in dependency order: lines, conversions, held items,
- * transformations, flows, actors from the deepest to the root, then items. The notes of a deleted
- * instance go with it.
+ * Deletes one instance. The relations of the schemas say what happens to what
+ * references it: with `on_delete: confirm`, a plain delete is refused and
+ * `cascade` removes the referencing instances too.
  */
-export async function executeDeletion(access, locator, snapshot, set) {
-    const remove = async (schema, ids) => {
-        if (ids.length > 0) {
-            await access.runCommand(locator, { kind: "delete", schema, filters: { id: { in: ids } } });
-        }
-    };
-    await remove("transformation_line", [...set.lines]);
-    await remove("conversion", [...set.conversions]);
-    await remove("item_at_actor", [...set.held]);
-    await remove("transformation", [...set.transformations]);
-    await remove("flow", [...set.flows]);
-    for (const level of actorsByDepth(snapshot, set.actors)) {
-        await remove("actor", level);
-    }
-    await remove("item", [...set.items]);
-}
-/** The actors of the set grouped by depth in the `parent_actor` tree, the deepest group first. */
-function actorsByDepth(snapshot, ids) {
-    const parentOf = new Map(snapshot.actors.map((actor) => [actor.id, actor.parent_actor]));
-    const depthOf = (id) => {
-        let depth = 0;
-        const seen = new Set();
-        for (let current = parentOf.get(id); current && !seen.has(current); current = parentOf.get(current)) {
-            seen.add(current);
-            depth += 1;
-        }
-        return depth;
-    };
-    const levels = new Map();
-    for (const id of ids) {
-        const depth = depthOf(id);
-        levels.set(depth, [...(levels.get(depth) ?? []), id]);
-    }
-    return [...levels.entries()].sort(([a], [b]) => b - a).map(([, level]) => level);
+export async function deleteById(context, schema, id, cascade) {
+    await context.runCommand(context.locator, { kind: "delete", schema, filters: { id }, cascade: cascade === true });
 }
 //# sourceMappingURL=delete-impact.js.map

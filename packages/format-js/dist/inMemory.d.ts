@@ -60,3 +60,4 @@ export declare function areaOf(rest: string): string;
  * `rest` that does not.
  */
 export declare function createJsPersistenceInterfaceCore(name: string, diskFallback?: (rest: string) => Promise<DatasetState | null>): PersistenceInterface;
+//# sourceMappingURL=inMemory.d.ts.map

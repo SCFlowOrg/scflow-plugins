@@ -13,7 +13,16 @@ export interface Resolvers {
     ctx: TypeResolutionContext;
     schemas: Map<string, NormalizedSchema>;
     scalarTypes: Map<string, NormalizedScalarType>;
+    /**
+     * The namespaces of the imports of the dataset, each ending with a dot: an
+     * instance whose key starts with one is an imported instance, read-only and
+     * reached by a `query` that names its namespace (see `docs/datasets.md`,
+     * Imports). Absent: none.
+     */
+    importNamespaces?: string[];
 }
+/** The namespace of the import that `key` belongs to, or `undefined` for an instance of the dataset itself. */
+export declare function importNamespaceOf(key: string, namespaces: readonly string[]): string | undefined;
 /**
  * A deferred, re-callable way to get a locator's `Resolvers` — what
  * script.ts's `createScriptSession`/`runScript` take instead of a resolved
@@ -26,3 +35,4 @@ export interface Resolvers {
  */
 export type ResolversLookup = () => Promise<Resolvers>;
 export declare function loadResolvers(impl: PersistenceInterface, rest: string): Promise<Resolvers>;
+//# sourceMappingURL=resolvers.d.ts.map

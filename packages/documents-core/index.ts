@@ -1,11 +1,10 @@
 /**
  * documents-core — the pure half of the `documents` plugin: what an open
- * document is, the views created inside it, the file envelope and the
+ * document is, the views created inside it and the
  * undo / redo stacks. No kernel, no React: unit-testable, and the types of the
  * `documents` public API that business plugins program against.
  */
 export * from "./history";
-export * from "./file";
 export * from "./api";
 
 /** A view created inside a document: `tasks:2` is the second tasks view. */

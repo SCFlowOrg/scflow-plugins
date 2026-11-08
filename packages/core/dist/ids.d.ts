@@ -12,3 +12,4 @@ export declare function generateUuid(): string;
  * `schema` holds yet, otherwise `constraint_violation`.
  */
 export declare function resolveCreateId(impl: PersistenceInterface, rest: string, schema: string, entry: TransientObject, propertyRoles: Record<string, string>): Promise<Key>;
+//# sourceMappingURL=ids.d.ts.map

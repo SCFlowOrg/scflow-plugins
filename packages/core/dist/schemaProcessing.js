@@ -3,9 +3,11 @@ import { validateUiAccessConstraints } from "./uiAccess.js";
 import { parseMapType } from "./mapTypes.js";
 import { modelError } from "./errors.js";
 import { validateExtensionSchema } from "./extensions.js";
+import { validateFacetSchema } from "./facets.js";
+import { processRuleDeclarations } from "./ruleDeclarations.js";
 /**
  * Turning an authored (sugared) schema / property / scalar_type description into
- * its normalized form, per document_part-feature-schema_processing.md.
+ * its normalized form, per packages/core/docs/spec/model-command-language.md#schema-processing.
  *
  * Because a schema's `extends` target must already exist (and already be
  * normalized) before it can be named, `properties` and `constraints` are fully
@@ -82,6 +84,19 @@ function normalizeValueField(propName, field, value) {
     throw modelError("constraint_violation", `property "${propName}"'s \`${field}\` must be a string, number, boolean, or null`);
 }
 /**
+ * A `default_value` as stored: what `normalizeValueField` keeps, or, for an
+ * array or a map, the list or the mapping as written (see Property). Whether
+ * it suits the type is checked once the type resolves, in
+ * `validateMapProperties`.
+ */
+function normalizeDefaultValue(propName, value) {
+    if (Array.isArray(value))
+        return value;
+    if (value !== null && typeof value === "object")
+        return value;
+    return normalizeValueField(propName, "default_value", value);
+}
+/**
  * Normalizes an authored property: the `[type]` sugar becomes `is_array`, and
  * every key the meta-model does not declare becomes a constraint. `inherited`
  * is the property of the same name on the parent schema: its type, default
@@ -115,7 +130,7 @@ export function processPropertyDescription(raw, inherited) {
     return {
         name: obj.name,
         type,
-        default_value: "default_value" in obj ? normalizeValueField(obj.name, "default_value", obj.default_value) : (inherited?.default_value ?? null),
+        default_value: "default_value" in obj ? normalizeDefaultValue(obj.name, obj.default_value) : (inherited?.default_value ?? null),
         null_value: "null_value" in obj ? normalizeValueField(obj.name, "null_value", obj.null_value) : (inherited?.null_value ?? null),
         constraints: inherited ? { ...inherited.constraints, ...constraints } : constraints,
     };
@@ -186,7 +201,16 @@ export function processSchemaDescription(raw, ctx) {
             merged.set(p.name, p);
         properties = [...merged.values()];
         constraints = { ...parent.constraints, ...ownConstraints };
+        // each schema states these for itself: `crud` belongs to its module, and the child of an abstract schema has instances
+        for (const own of ["crud", "abstract"])
+            if (!(own in ownConstraints))
+                delete constraints[own];
     }
+    // the rules of the parent are kept, and the schema adds its own (see Rules)
+    const rules = processRuleDeclarations(obj.name, ownConstraints, parent?.constraints, properties);
+    delete constraints.checks;
+    delete constraints.unique;
+    Object.assign(constraints, rules);
     // Inherited properties count toward "at most one per role" too — a subclass
     // can't add a second is_content/is_folder property just because its own
     // ownProperties list doesn't mention the parent's.
@@ -200,6 +224,7 @@ export function processSchemaDescription(raw, ctx) {
     validateOnDeleteConstraints(obj.name, properties, ctx);
     validateUiAccessConstraints(obj.name, properties, constraints);
     validateExtensionSchema(obj.name, properties, constraints, ctx);
+    validateFacetSchema(obj.name, properties, constraints, parent, ctx);
     return {
         name: obj.name,
         description: typeof obj.description === "string" ? obj.description : "",
@@ -244,8 +269,9 @@ export function processScalarTypeDescription(raw, resolveScalarType) {
  * or by its format's built-in overlay (`ctx.resolveScalarType`) takes
  * precedence over the placeholder of `BUILTIN_SCALAR_TYPES`, which serves only
  * when none is declared: the pattern of the format's `identifier` governs, not
- * the placeholder's empty pattern. A name that is neither a scalar type nor a
- * schema throws `unknown_scalar_type`.
+ * the placeholder's empty pattern. A context that sets `builtinScalarTypes` to
+ * `false` gets no placeholder at all. A name that is neither a scalar type nor
+ * a schema throws `unknown_scalar_type`.
  */
 export function resolveType(typeName, ctx) {
     const mapParts = parseMapType(typeName);
@@ -263,7 +289,8 @@ export function resolveType(typeName, ctx) {
     if (isBaseScalarType(typeName)) {
         return { kind: "scalar", base: typeName, constraints: {} };
     }
-    const builtin = BUILTIN_SCALAR_TYPES[typeName];
+    const builtins = ctx.builtinScalarTypes !== false;
+    const builtin = builtins ? BUILTIN_SCALAR_TYPES[typeName] : undefined;
     const scalarType = ctx.resolveScalarType(typeName) ?? builtin;
     if (scalarType) {
         // walk the extends chain to the base, merging constraints child-over-parent
@@ -279,7 +306,7 @@ export function resolveType(typeName, ctx) {
                     constraints = { ...constraints, ...st.constraints };
                 return { kind: "scalar", base: current.extends, constraints };
             }
-            current = BUILTIN_SCALAR_TYPES[current.extends] ?? ctx.resolveScalarType(current.extends);
+            current = (builtins ? BUILTIN_SCALAR_TYPES[current.extends] : undefined) ?? ctx.resolveScalarType(current.extends);
         }
         for (const st of chain)
             constraints = { ...constraints, ...st.constraints };
@@ -300,8 +327,8 @@ export function scalarNullValue(resolved) {
     return baseScalarNull(resolved.base);
 }
 // ---------------------------------------------------------------------------
-// Property roles — is_content/is_folder, per document_part-definition-
-// property_constraints.md's "Property roles" and
+// Property roles — is_content/is_folder, per packages/core/docs/spec/meta-model.md#property-constraints's
+// "Property roles" and
 // the `getInstance` doc comment of `PersistenceInterface`. Neither changes what's valid
 // data; each just marks which (at most one) property a persistent format may
 // treat specially. Validated here, at Schema Processing time, rather than
@@ -442,20 +469,22 @@ export function derivePropertyRoles(schema) {
 export const NO_ROLES = Object.freeze({});
 /**
  * The `schema` meta-schema's own roles — its `content` property carries
- * `is_content` (document_part-definition-schema.md), so a `schema` instance
+ * `is_content` (packages/core/docs/spec/meta-model.md#schema), so a `schema` instance
  * reaches storage with a content role the same way any other instance does,
  * and every call site reading or writing one passes this rather than
  * `NO_ROLES`. Derived once from `META_SCHEMAS`, which is fixed at build time.
  */
 export const SCHEMA_ROLES = Object.freeze(derivePropertyRoles(META_SCHEMAS.schema));
 /** The values of the `on_delete` relation constraint. */
-export const ON_DELETE_VALUES = ["restrict", "cascade", "set_null"];
+export const ON_DELETE_VALUES = ["restrict", "cascade", "set_null", "confirm"];
 /**
  * `on_delete` says what the deletion of the target of a relation does to the
- * instance declaring it: `restrict`, `cascade` or `set_null`. It is valid on a
- * relation only, never on an `owner` or `extension` relation (the owner already
- * removes the instance with it), and `set_null` is refused on a `mandatory`
- * relation, which cannot be null. Each breach is a `constraint_violation`.
+ * instance declaring it: `restrict`, `cascade`, `set_null` or `confirm`. It is
+ * valid on a relation only; on an `owner` relation `confirm` is the only value
+ * allowed (the owner otherwise removes the instance with it silently), it is
+ * never valid on an `extension` relation, and `set_null` is refused on a
+ * `mandatory` relation, which cannot be null. Each breach is a
+ * `constraint_violation`.
  */
 function validateOnDeleteConstraints(schemaName, properties, ctx) {
     for (const prop of properties) {
@@ -468,8 +497,8 @@ function validateOnDeleteConstraints(schemaName, properties, ctx) {
         if (resolveType(prop.type, ctx).kind !== "relation") {
             throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "on_delete" but is not a relation`);
         }
-        if (prop.constraints.owner === true || prop.constraints.extension === true) {
-            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "on_delete" but is an owner or extension relation — its owner already removes the instance with it`);
+        if (prop.constraints.extension === true || (prop.constraints.owner === true && value !== "confirm")) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "on_delete: ${value}" but is an owner or extension relation — its owner already removes the instance with it, and only "confirm" asks for consent on an owner relation`);
         }
         if (value === "set_null" && prop.constraints.mandatory === true) {
             throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is "mandatory" and cannot be "on_delete: set_null"`);
@@ -522,15 +551,29 @@ function validateUniqueProperties(schemaName, properties, ctx) {
  */
 function validateMapProperties(schemaName, properties, ctx) {
     for (const prop of properties) {
-        if (parseMapType(prop.type) === null)
+        const isMap = parseMapType(prop.type) !== null;
+        // a default written as a list belongs to an array, and one written as a mapping to a map
+        if (Array.isArray(prop.default_value) && (isMap || prop.constraints.is_array !== true)) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has a list as "default_value" but is not an array`);
+        }
+        if (isPlainMapping(prop.default_value) && !isMap) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has a mapping as "default_value" but is not a map`);
+        }
+        if (!isMap)
             continue;
         resolveType(prop.type, ctx);
         if (prop.constraints.is_array === true) {
             throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is a map but has "is_array" — a map is single-valued`);
         }
-        if (prop.default_value !== null || prop.null_value !== null) {
-            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is a map and takes neither "default_value" nor "null_value" — its default and null value are {}`);
+        if (prop.null_value !== null) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is a map and takes no "null_value" — its null value is {}`);
+        }
+        if (typeof prop.default_value === "string" && !/^\$\{[^}]*\}$/.test(prop.default_value.trim())) {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is a map: its "default_value" is a mapping, or one placeholder giving one`);
         }
     }
+}
+function isPlainMapping(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 //# sourceMappingURL=schemaProcessing.js.map

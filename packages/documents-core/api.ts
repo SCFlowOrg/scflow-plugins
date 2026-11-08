@@ -3,7 +3,7 @@
  * through `ctx.useApi<DocumentsApi>("documents")`. Type-only: importing it
  * adds nothing to a bundle.
  */
-import type { DocumentMeta, DocumentsModel } from "./index";
+import type { DocumentMeta, DocumentView, DocumentsModel } from "./index";
 
 /** A plugin callback may answer now or later: `documents` always awaits it. */
 export type MaybePromise<T> = T | Promise<T>;
@@ -51,9 +51,23 @@ export interface DocumentTypeDefinition {
   defaultExtension?: (() => string) | undefined;
   /** Put a new, empty document in memory. */
   create(docId: string): MaybePromise<void>;
-  /** Put a document read from a file in memory. `data` is the envelope's. */
+  /** The `type` of the file, as `publisher:type`. Default: `id`. */
+  fileType?: string | undefined;
+  /**
+   * Top-level file sections this type owns. Default: `["data"]`, which holds a
+   * dataset; a type with other content declares its own key. With one section
+   * `load` and `save` use its value, with several an object by key.
+   */
+  sections?: string[] | undefined;
+  /** Sections of the `data` of an `app-document` file, when not the only section. */
+  convertData?: ((data: unknown) => Record<string, unknown>) | undefined;
+  /** Data version of an open document, `<major>.<minor>`, saved in the section `ui`. */
+  dataVersion?: ((docId: string) => string | undefined) | undefined;
+  /** Whether the references of a view still hold; asked when the data version changed. */
+  viewExists?: ((docId: string, view: DocumentView) => boolean) | undefined;
+  /** Put a document read from a file in memory, from its sections. */
   load(docId: string, data: unknown): MaybePromise<void>;
-  /** What goes into the envelope's `data` when saving. */
+  /** What goes into its sections when saving. */
   save(docId: string): MaybePromise<unknown>;
   /**
    * Read a file written before the envelope existed. Return `null` when the
@@ -112,7 +126,7 @@ export interface ViewTypeProvider {
 
 /** Extra data another plugin stores in the same file. */
 export interface DocumentExtension {
-  /** Stored under `extensions[<id>]`. */
+  /** The key of its section in the file. */
   id: string;
   save(document: DocumentMeta): MaybePromise<unknown>;
   load(document: DocumentMeta, value: unknown): MaybePromise<void>;

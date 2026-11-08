@@ -1361,9 +1361,17 @@ docs.registerViewTypes(
 
 - A view's tab is titled `<document> · <view name>` and gets
   `params: { docId, viewKey, ...offer.params }`.
-- File format: `{ format: "app-document", version, type, title, data, views,
-  viewState, extensions }`. Files without the envelope go to each type's
-  `parseLegacy`.
+- File format: a `scflow-project` from `@scfloworg/project-file`: the envelope
+  (`format`, `version`, `type`, `title`), then one key per section. The type
+  owns the sections it declares (`sections`, default `data`, which holds a
+  dataset), each extension one section named by its id, and `documents` the
+  section `ui` (`version`, `data_version`, `views`, `viewState`). A section
+  nobody declares is written back unchanged; two owners of a key are refused
+  at registration. A former `app-document` converts in memory on open and is
+  written in the new shape at the next save (`convertData` splits its `data`).
+  When `data_version` differs from `dataVersion(docId)`, `viewExists` decides
+  which views stay. Only the single-file shape is opened; files without an
+  envelope go to each type's `parseLegacy`.
 - Undo / redo, two strategies per document type:
   - **Transactional store (preferred):** give the type `history:
     DocumentHistory<D>`. Around every user transaction `documents` calls
@@ -1755,28 +1763,31 @@ An action is a business operation with an id, a description and a JSON
 Schema for its parameters. One declaration serves the AI (function calling),
 macros, ui.json commands and buttons, and undo:
 
-- `execute(id, params, context?)` validates the parameters (types, `enum`,
-  `required`, `additionalProperties: false`, `default` applied — an
-  `invalid_params` error lists every problem), resolves the context
+- An id is `namespace/name`, both identifiers (no hyphen: use `my_plugin/run`);
+  any other id, or a schema with an unknown JSON Schema keyword, is refused at
+  registration. The contract comes from `@scfloworg/actions`.
+- `execute(id, params, context?)` validates the parameters against their JSON
+  Schema (draft 2020-12, `default` applied — an error with the code
+  `invalid_parameters` lists every problem), resolves the context
   (`viewId` = active tab, `selection` = current selection, `docId` = its
   document; overrides win) and runs `run(params, context)` in **one
   transaction**: one undo step per document, everything rolled back if `run`
   throws. Called from inside a running handler, it joins that transaction.
 - `kind: "read"` actions run outside any transaction and need no approval.
-- `executeBatch([{ action, params, as? }])` runs a macro: all steps are checked
-  first, then run in one transaction (one undo step); results come back in
-  order. A step can use an earlier step's result: `as: "taskA"` names it, and
-  a string parameter that is exactly `"$taskA"` or `"$taskA.id"` (any path) is
-  replaced by that value, of any type, before the step is validated. Every
-  result is also `$step1`, `$step2`… A reference to an unknown or later name
-  refuses the whole batch before anything runs; `"$$x"` is the literal `"$x"`.
+- `executeBatch([{ action, params, as? }])` runs a macro in one transaction
+  (one undo step); results come back in order, as plain JSON. A step can use
+  an earlier step's result: `as: "taskA"` names it, and `"${taskA}"` or
+  `"${taskA.id}"` (any path) is replaced by that value before the step is
+  validated, keeping its type when the placeholder is the whole string. A
+  reference to an unknown or later name, or any refused step, stops the batch
+  and rolls every step back.
   Actions should therefore return what later steps need (e.g. `{ id }`).
 
   ```ts
   await ctx.actions.executeBatch([
-    { action: "notes-tsx/create_task", params: { name: "A" }, as: "a" },
-    { action: "notes-tsx/create_task", params: { name: "B" }, as: "b" },
-    { action: "notes-tsx/link_tasks", params: { source: "$a.id", target: "$b.id" } },
+    { action: "notes_tsx/create_task", params: { name: "A" }, as: "a" },
+    { action: "notes_tsx/create_task", params: { name: "B" }, as: "b" },
+    { action: "notes_tsx/link_tasks", params: { source: "${a.id}", target: "${b.id}" } },
   ]);
   ```
 - `getAiTools()` returns `{ name, description, parameters, kind, actionId }`,

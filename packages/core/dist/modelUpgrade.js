@@ -1,10 +1,11 @@
 import { modelError } from "./errors.js";
+import { isFacet } from "./facets.js";
 import { addedProperties, extensionOfProperty, extensionRelationOf } from "./extensions.js";
 import { checkFilter, matchFilter } from "./filter.js";
 import { NO_ROLES, SCHEMA_ROLES, processScalarTypeDescription, processSchemaDescription } from "./schemaProcessing.js";
 /**
  * Shared internals for changing a dataset's model (`schema`/`scalar_type`)
- * through an upgrade locator, per document_part-definition-model_upgrade.md
+ * through an upgrade locator, per packages/core/docs/spec/meta-model.md#model-upgrade
  * and `docs/model-upgrade.md`.
  *
  * Split out from command.ts/api.ts so command.ts's engine (the single choke
@@ -35,7 +36,7 @@ export function isModelSchema(name) {
 // `runCommand`/`runScript`, since callers only ever address `schema`/
 // `scalar_type`/user schemas by name). This makes "is `rest` an upgrade
 // locator" resolvable purely from the dataset's own storage, per
-// document_part-definition-persistence_interface.md's "a schema, scalar_type
+// packages/core/docs/spec/typescript-reference-implementation.md#persistence-interface's "a schema, scalar_type
 // or import is not special storage-wise" — an upgrade marker isn't either.
 // An in-memory registry (module-scoped Map, like the persistent-format
 // registry in api.ts) was the other option; this one survives independently
@@ -63,7 +64,7 @@ export async function setUpgradeSnapshot(impl, rest, snapshot) {
 // ---------------------------------------------------------------------------
 // Applying a virtual inverse relation, moved here unchanged (aside from the
 // new `acc` param) from api.ts's old addSchema/updateSchema — see
-// document_part-feature-schema_processing.md's "Virtual relations".
+// packages/core/docs/spec/model-command-language.md#schema-processing's "Virtual relations".
 // ---------------------------------------------------------------------------
 /**
  * Whether `prop` is inherited rather than declared by `schema` — that is,
@@ -140,7 +141,7 @@ export async function applyInverseRelations(impl, rest, schemas, schema, acc) {
                 is_array: prop.constraints.inverse_is_array === true,
                 mandatory: prop.constraints.inverse_is_mandatory === true,
                 // A relation declared `owns` (rather than `owner`) puts the ownership
-                // flag on the *declaring* side — document_part-concept-ownership.md's
+                // flag on the *declaring* side — packages/core/docs/spec/meta-model.md#ownership's
                 // "Ownership goes through Relations with the owns or owner
                 // constraints" treats the two as equivalent, so the generated inverse
                 // needs `owner: true` here for ownerProperties (schema.ts) to
@@ -185,6 +186,17 @@ export async function applyInverseRelations(impl, rest, schemas, schema, acc) {
             acc.updatedAfter.push(clone(updatedTarget));
         }
     }
+}
+/**
+ * A schema of the dataset itself belongs to no module, and a facet carries the
+ * namespace of its module: `facet_of` is refused here with
+ * `constraint_violation`. A facet is declared in a module (see `docs/modules.md`).
+ */
+function refuseFacetOutsideModule(schema) {
+    if (isFacet(schema)) {
+        throw modelError("constraint_violation", `schema "${schema.name}" has "facet_of" but belongs to no module — a facet is declared in a module, whose namespace its properties carry`);
+    }
+    return schema;
 }
 /** `target` and every schema extending it, directly or through further extension. */
 function withExtendingSchemas(schemas, target) {
@@ -381,7 +393,7 @@ export async function runSchemaCommand(impl, rest, command, resolvers) {
                 if (typeof name === "string" && resolvers.schemas.has(name)) {
                     throw modelError("duplicate_name", `schema "${name}" already exists`);
                 }
-                const normalized = processSchemaDescription(item, resolvers.ctx);
+                const normalized = refuseFacetOutsideModule(processSchemaDescription(item, resolvers.ctx));
                 await impl.putInstance(rest, "schema", normalized.name, normalized, SCHEMA_ROLES);
                 resolvers.schemas.set(normalized.name, normalized);
                 created.push(normalized);
@@ -418,7 +430,7 @@ export async function runSchemaCommand(impl, rest, command, resolvers) {
                 if (patch === null || typeof patch !== "object" || Array.isArray(patch)) {
                     throw modelError("constraint_violation", "update input entries must be objects");
                 }
-                const normalized = processSchemaDescription({ ...patch, name: prev.name }, resolvers.ctx);
+                const normalized = refuseFacetOutsideModule(processSchemaDescription({ ...patch, name: prev.name }, resolvers.ctx));
                 // preserve virtual properties injected by other schemas' inverse relations,
                 // which the freshly-authored `patch` won't mention. They come from the current schema:
                 // an earlier entry of this command may have generated one since `matched` was read.
@@ -509,7 +521,7 @@ export async function computeModelDiff(impl, rest) {
     }
     // extends-cascade: every schema (in the ORIGINAL/snapshot model) that
     // transitively `extends` a name in changedOrDeletedSchemaNames is
-    // "considered as deleted" too, per document_part-definition-model_upgrade.md,
+    // "considered as deleted" too, per packages/core/docs/spec/meta-model.md#model-upgrade,
     // unless it was itself already directly changed/deleted above.
     const childrenOf = new Map();
     for (const s of Object.values(snapshot.schemas)) {

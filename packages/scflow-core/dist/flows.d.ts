@@ -49,34 +49,28 @@ export declare function getCommonFlowDomains(mcl: MclAccess, locator: string, in
  *
  * The flow takes `input.bidirectional` as its `bidirectional` flag, and
  * `input.display_name`, `input.description` and `input.tags` when they are
- * given. The domains of the two actors are not checked. Flows already linking
- * the two actors are neither reused nor reported: the flow is always created.
+ * given. Flows already linking the two actors are neither reused nor reported:
+ * the flow is always created.
  *
- * A flow between an actor and one of its child actors, in either direction, is
- * a transport inside the actor and must carry an item (rule
- * `internal_flow_item`). When `input.item` is given, its domain must be among
- * the domains of both actors (rule `carried_item_domain`), and the flow makes
- * the source and the destination hold it (rule `flow_ends_hold_item`): an
- * `item_at_actor` is created for each end that lacks one. Everything is checked
- * before anything is written.
+ * When `input.item` is given, an `item_at_actor` is created for each end that
+ * lacks one, as the rule `flow_ends_hold_item` requires. The engine refuses a
+ * breach of the rules of a flow, such as `internal_flow_item` and
+ * `carried_item_domain`.
  *
  * @returns The created flow.
- * @throws When an actor or the item does not exist, when a flow between an actor
- *   and its child gives no item, or when the domain of the item is not among
- *   the domains of an end.
+ * @throws When an actor or the item does not exist, or when a rule is broken.
  */
 export declare function createFlow(mcl: MclAccess, locator: string, input: CreateFlowInput): Promise<Record<string, unknown>>;
 /**
- * Sets the item of a flow that carries none.
+ * Sets the item of a flow.
  *
- * The item of a flow never changes and is never removed, so the call throws
- * when the flow carries another item, and changes nothing when it already
- * carries `input.item`. The domain of the item must be among the domains of both
- * ends of the flow (rule `carried_item_domain`), and an `item_at_actor` is
- * created for each end that lacks one (rule `flow_ends_hold_item`).
+ * An `item_at_actor` is created for each end that lacks one, as the rule
+ * `flow_ends_hold_item` requires. The `item` of a flow is `set_once`, so another
+ * item is refused and the same item changes nothing. The engine refuses a breach
+ * of the rule `carried_item_domain`.
  *
  * @returns The flow.
- * @throws When the flow or the item does not exist, when the flow carries another
- *   item, or when the domain of the item is not among the domains of an end.
+ * @throws When the flow or the item does not exist, or when a rule is broken.
  */
 export declare function setFlowItem(mcl: MclAccess, locator: string, input: SetFlowItemInput): Promise<Record<string, unknown>>;
+//# sourceMappingURL=flows.d.ts.map

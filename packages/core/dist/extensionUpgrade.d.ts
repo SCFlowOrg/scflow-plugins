@@ -9,3 +9,4 @@ import type { PersistenceInterface, TransientValue } from "./types.js";
  * extension instance is left as it is. Returns the number of instances created.
  */
 export declare function ensureExtensionInstances(impl: PersistenceInterface, rest: string, resolvers: Resolvers, datasetValue: TransientValue): Promise<number>;
+//# sourceMappingURL=extensionUpgrade.d.ts.map

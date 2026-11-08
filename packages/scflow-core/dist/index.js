@@ -3,7 +3,7 @@ export { createActor } from "./actors.js";
 export { createFlow, getCommonFlowDomains, setFlowItem } from "./flows.js";
 export { ACTIONS } from "./actions/index.js";
 /**
- * The SCFLOW scalar types and schemas, compiled from `schemas.yaml`.
+ * The SCFLOW scalar types and schemas, compiled from the manifest `module.yaml`.
  * Structurally a `SchemaPackage` of core-plugin, without importing it.
  */
 export const SCHEMAS = {

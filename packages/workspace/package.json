@@ -1,0 +1,36 @@
+{
+  "name": "@scfloworg/workspace",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "description": "The workspace of SCFlow: documents, their sections, transactions and undo, over an environment. No UI. See README.md.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "default": "./dist/host.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "dependencies": {
+    "@scfloworg/core": "^0.1.0",
+    "@scfloworg/environment": "^0.1.0",
+    "@scfloworg/format-file": "^0.1.0",
+    "@scfloworg/project-file": "^0.1.0"
+  }
+}
