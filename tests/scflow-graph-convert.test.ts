@@ -5,8 +5,7 @@ import { createEnvironment } from "@scfloworg/environment/browser";
 import { createSectionsFormat } from "@scfloworg/format-file/browser";
 import { defineModule } from "@scfloworg/module";
 import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
-// @ts-expect-error the bundle of a module is published with no declaration
-import scflowCore from "../packages/scflow-core/dist/module.js";
+import { SCFLOW_MODULE as scflowCore } from "../packages/scflow-graph-core/scflowModule";
 import { convertLegacyDump } from "scflow-graph-core";
 
 const read = (file: string): ModuleManifest => readModuleManifest(fs.readFileSync(file, "utf8"));

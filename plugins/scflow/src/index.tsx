@@ -6,8 +6,8 @@
  * is wired in graph.ts.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_ACTIONS, GRAPH_SCHEMAS } from "scflow-graph-core";
+import { ACTIONS } from "@scfloworg/scflow-core";
+import { GRAPH_ACTIONS, GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, type ConvertibleModule } from "scflow-graph-core";
 import { withGraphFollowUp } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
@@ -49,24 +49,31 @@ const plugin: PluginDefinition = {
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
 
-    await core.registerSchemas("scflow", {
-      scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
-      schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
-    } as never, { crudHidden: PRESENTATION_SCHEMAS });
+    await core.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE], { crudHidden: PRESENTATION_SCHEMAS });
+    const convertible = (await core.installedManifests()) as readonly ConvertibleModule[];
     disposeGraph = registerGraph(ctx, core);
     const docs = ctx.useApi("documents");
     core.registerModelActions([...withGraphFollowUp(ACTIONS, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
       return doc ? activeGraphViewKey(docs, doc.id) : undefined;
-    }), ...GRAPH_ACTIONS]);
+    }), ...GRAPH_ACTIONS] as never);
     await ctx.ui.load("ui.json");
     disposeNotes = registerNotes(ctx, core);
 
     core.registerDocumentType({
       id: DOC_TYPE,
       title: ctx.i18n.key("document.model"),
+      modules: ["scflow:core", "scflow:graph"],
       schemaOwner: "scflow",
-    } as never);
+      convertData(data) {
+        const { sections, dropped } = convertLegacyDump(data, convertible);
+        if (dropped.length > 0) {
+          const list = dropped.map((entry) => `${entry.schema}${entry.property ? `.${entry.property}` : ""} (${entry.count})`).join(", ");
+          void ctx.getServices().notifications.notify(ctx.i18n.t("document.converted"), list);
+        }
+        return sections;
+      },
+    });
 
     // Domain guidelines for the optional AI model assistant (loaded before or after us).
     // An event, not useApi: scflow must not depend on the assistant.

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, addScopeLanes, ensureGraph, filterPaletteByDomains, projectLanes, scopeOfLane } from "scflow-graph-core";
 
@@ -15,11 +15,11 @@ test("palette domain filter keeps a type when one of its domains is checked", ()
 });
 
 test("a lane resolves to the scope it shows", async () => {
-  const core = createCoreRuntime({ area: "palette-filter-lane" });
+  const core = createScflowTestRuntime({ area: "palette-filter-lane" });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
-  const [scope] = (await core.mcl.runCommand(locator, { kind: "create", schema: "scope", input: { display_name: { en: "MAKE" } } } as never)).after as Record<string, unknown>[];
+  const [scope] = (await core.mcl.runCommand(locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "MAKE" } } } as never)).after as Record<string, unknown>[];
   const graph = await ensureGraph(core.mcl, locator);
   await addScopeLanes(core.mcl, locator, graph, [String(scope!.id)], { x: 0, y: 0 });
   const [lane] = await projectLanes(core.mcl, locator, graph, "en");

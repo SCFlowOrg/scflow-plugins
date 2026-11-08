@@ -1,0 +1,7 @@
+{
+  "name": "document-runtime-core",
+  "description": "Runtime of core-plugin: documents on an environment and a workspace, no kernel and no React.",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}

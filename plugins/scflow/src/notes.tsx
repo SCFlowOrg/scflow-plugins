@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import type { AppSelection, PluginContext } from "@app/kernel/plugin-api";
-import type { CorePluginApi } from "@scfloworg/core-plugin-core";
+import type { CorePluginApi } from "document-runtime-core";
 import { graphTargetOf, hideNote, shownNotes, showNote } from "scflow-graph-core";
 import { activeGraph } from "./graphViews";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
@@ -38,13 +38,13 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   const act = (docId: string, id: string, params: Record<string, unknown>) =>
     executeModelAction(core.mcl, core.locatorOf(docId), id, params);
   ctx.registerHandler<Payload>("scflow/notes.add", async ({ payload }) => {
-    if (payload?.docId && payload.entity && payload.content) await act(payload.docId, "scflow/add_note", { entity: payload.entity, content: payload.content });
+    if (payload?.docId && payload.entity && payload.content) await act(payload.docId, "scflow/add_note", { annotated: payload.entity, content: payload.content });
   });
   ctx.registerHandler<Payload>("scflow/notes.update", async ({ payload }) => {
-    if (payload?.docId && payload.note && payload.content) await act(payload.docId, "scflow/update_note", { note: payload.note, content: payload.content });
+    if (payload?.docId && payload.note && payload.content) await act(payload.docId, "scflow/update_note", { id: payload.note, content: payload.content });
   });
   ctx.registerHandler<Payload>("scflow/notes.remove", async ({ payload }) => {
-    if (payload?.docId && payload.note) await act(payload.docId, "scflow/remove_note", { note: payload.note });
+    if (payload?.docId && payload.note) await act(payload.docId, "scflow/remove_note", { id: payload.note });
   });
   ctx.registerHandler<Payload>("scflow/notes.showInGraph", async ({ payload }) => {
     if (!payload?.docId || !payload.note) return;

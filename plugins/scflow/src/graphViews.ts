@@ -1,5 +1,5 @@
 import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
-import type { CorePluginApi } from "@scfloworg/core-plugin-core";
+import type { CorePluginApi } from "document-runtime-core";
 import { ensureGraph, findGraph, setGraphContext } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 

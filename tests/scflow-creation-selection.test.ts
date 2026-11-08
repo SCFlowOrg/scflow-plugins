@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import type { PluginContext } from "@app/kernel/plugin-api";
-import { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, projectNodes, projectEdges } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
 
 async function setup(area: string) {
-  const core = createCoreRuntime({ area });
+  const core = createScflowTestRuntime({ area });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
@@ -38,10 +38,10 @@ async function setup(area: string) {
 test("each repeated item drop selects only the new representation, with item properties first", async () => {
   const s = await setup("new-item-node-selection");
   try {
-    const [type] = await s.query({ kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-    const [actor] = await s.query({ kind: "create", schema: "actor", input: { display_name: { en: "Plant" }, type: type?.id } });
-    const [itemType] = await s.query({ kind: "create", schema: "item_type", input: { display_name: { en: "Product" }, domain: "physical" } });
-    const [item] = await s.query({ kind: "create", schema: "item", input: { display_name: { en: "Product" }, type: itemType?.id } });
+    const [type] = await s.query({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+    const [actor] = await s.query({ kind: "create", schema: "scflow.actor", input: { display_name: { en: "Plant" }, type: type?.id } });
+    const [itemType] = await s.query({ kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Product" }, domain: "physical" } });
+    const [item] = await s.query({ kind: "create", schema: "scflow.item", input: { display_name: { en: "Product" }, type: itemType?.id } });
     const graph = await ensureGraph(s.core.mcl, s.locator);
     const [parent] = await placeActors(s.core.mcl, s.locator, graph, [String(actor?.id)], { x: 0, y: 0 });
     const drop = { targetNodeId: parent, items: [{ id: String(item?.id), kind: "scflow/item", source: { params: { docId: "doc" } } }], position: { x: 20, y: 30 } };
@@ -55,15 +55,15 @@ test("each repeated item drop selects only the new representation, with item pro
     expect(second).toHaveLength(1);
     expect(second[0]).not.toBe(first[0]);
     expect((await projectNodes(s.core.mcl, s.locator, graph, "en")).filter((node) => node.kind === "item_at_actor")).toHaveLength(2);
-    expect(await s.query({ kind: "query", schema: "item_at_actor" })).toHaveLength(1);
+    expect(await s.query({ kind: "query", schema: "scflow.item_at_actor" })).toHaveLength(1);
   } finally { await s.core.disposeDocument("doc"); }
 });
 
 test("edge creation replaces node selection with the new flow and graph edge", async () => {
   const s = await setup("new-edge-selection");
   try {
-    const [type] = await s.query({ kind: "create", schema: "actor_type", input: { display_name: { en: "Plant" }, domains: ["physical", "information"] } });
-    const actors = await s.query({ kind: "create", schema: "actor", input: [{ display_name: { en: "A" }, type: type?.id }, { display_name: { en: "B" }, type: type?.id }] });
+    const [type] = await s.query({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical", "information"] } });
+    const actors = await s.query({ kind: "create", schema: "scflow.actor", input: [{ display_name: { en: "A" }, type: type?.id }, { display_name: { en: "B" }, type: type?.id }] });
     const graph = await ensureGraph(s.core.mcl, s.locator);
     const [source, target] = await placeActors(s.core.mcl, s.locator, graph, actors.map((actor) => String(actor.id)), { x: 0, y: 0 });
     await s.invoke("scflow/graph.select", { nodeId: source });

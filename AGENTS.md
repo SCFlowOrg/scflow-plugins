@@ -59,17 +59,18 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 
 ## MCL plugins (core-plugin)
 
-- Every business plugin declares `dependsOn: ["core-plugin"]` and gets `ctx.useApi("core-plugin")` (`CorePluginApi`, types in `@scfloworg/core-plugin-core`) — one place owns the engine, datasets and undo/redo.
-- One dataset per document at `js:app/<encoded docId>`; all plugin schemas live in the shared built-in `js:app`, registered with `registerSchemas` during setup.
-- Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `@scfloworg/core-plugin-core/testing`.
-- `packages/core-plugin-core/` is synced from the `scflow-core` repository, not published yet — never edit it here; resolve through `tsconfig.json` paths to `dist/`.
+- Every business plugin declares `dependsOn: ["core-plugin"]` and gets `ctx.useApi("core-plugin")` (`CorePluginApi`, types in `document-runtime-core`) — one place owns the environment, the documents and undo/redo.
+- One dataset per document, using the modules its type names; a plugin installs its modules with `installModules` during setup and changes no document. A name in MCL is qualified (`scflow.actor`, `graph.graph_node`), a facet value nests under its namespace (`graph.color`); only the generic tables and forms of `core-plugin` keep the short name of their view.
+- Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `tests/helpers/runtime.ts`.
+- `document-runtime-core` is the runtime of `core-plugin`, local and tested with `bun test`: the workspace creates, opens and saves documents, and the phases of the framework transaction run on the dataset of the document because undo needs its delta.
+- `packages/core-plugin-core/` is an unused copy until phase G removes it upstream — never edit it here.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.
 - `scripts/gen-tables.ts` generates tables and `propertyForms` (shared shell properties panel; singletons keep a rightPanel form); singletons have no tables, `generated:false` entries stay untouched. SCFLOW: `bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/module.yaml`; included schemas enrich existing targets without extra views.
 - Subdirectories have their own `AGENTS.md`; read them before editing. SCFLOW graph gestures reuse domain actions; graph presentation writes retain MCL.
-- core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin (extension field until `CoreDocumentType` gains it upstream).
-- `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Node looks are native type extensions (graph_node_style on actor_type, graph_item_style on item_type, graph_transformation_style on transformation_type, same field names): query/edit flat style fields on the type, never address the extension directly; core owns its lifecycle.
+- core-plugin seeds singletons on document creation for the doc type's `schemaOwner` plugin.
+- `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Node looks are facets (graph_node_style on actor_type, graph_item_style on item_type, graph_transformation_style on transformation_type, graph_lane_style on scope, same field names): read and write them under `graph` on the target, never address the facet directly.
 - The generator maps graph_* extension color/icon to shared shell pickers; shape stays enum.
 - SCFLOW delegates layout to the integrated flow-layout provider contract; orientation belongs to flow_graph and depth to a native flow extension (presentation stays out of synced schemas).
 - Generic record updates fill absent extension defaults in the same transaction; preserve saved values and undo when old files predate extensions.

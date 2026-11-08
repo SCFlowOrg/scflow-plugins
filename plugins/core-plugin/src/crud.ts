@@ -204,7 +204,6 @@ export function synthesizeSchemaActions(
 function explicitParamFor(action: ModelActionDefinition, key: string): string | undefined {
   const props = (action.parameters as { properties?: Row }).properties ?? {};
   if (key in props) return key;
-  if (key === "display_name" && "name" in props) return "name";
   return undefined;
 }
 const targetParam = (action: ModelActionDefinition) => (action.parameters as { required?: readonly string[] }).required?.[0];

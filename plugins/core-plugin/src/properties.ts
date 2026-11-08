@@ -13,11 +13,11 @@
  * every dataset change, selection change and active-document change.
  */
 import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
-import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import type { DocumentRuntime } from "document-runtime-core";
 import { effectiveSchemas } from "../../../scripts/schema-properties";
 import type { CrudWriter } from "./crud";
 
-type Runtime = ReturnType<typeof createCoreRuntime>;
+type Runtime = DocumentRuntime;
 type Row = Record<string, unknown>;
 
 interface Selection {

@@ -1,7 +1,8 @@
 # core-plugin
 
-- core-plugin is the only bundle containing `@scfloworg/core` and the `js` format; other plugins import only types from `@scfloworg/core` — a single engine instance and model cache.
-- Undo/redo is `documents`' `DocumentHistory` mapped onto `ApiSession` transactions; deltas are stored as is, but `revert` rebases their embedded versions onto the current dataset (src/history.ts) because each revert bumps the version and would make the rest of the LIFO stack `stale_delta`.
+- core-plugin is the only bundle containing the engine, through `document-runtime-core`; other plugins import only types from `@scfloworg/core`, and bundle the code of their modules.
+- Undo/redo is `documents`' `DocumentHistory` mapped onto the phases of the document's dataset; deltas are stored as is, but `revert` rebases their embedded versions onto the current dataset, because each revert bumps the version and would make the rest of the LIFO stack `stale_delta`.
+- Document types declare `modules` and own the sections `modules`, `model` and `data`; a document opens read only when a module is missing or newer than the installed one (`isReadOnly`). A presentation module joins with `ensureModule` when its view opens.
 - core-plugin provides the generic table source `"ref": "core-plugin:tableRows"`: the view id in ui.json is the schema name, the document arrives as `context.params.docId`. Business plugins use it instead of writing their own row provider.
 - core-plugin handles `core-plugin/row.create|update|delete` generically (schema = `payload.schema` or the view id in `context.viewId`) — business tables need no CRUD handlers.
 - User edits never write raw MCL outside model actions (src/crud.ts): tables, property forms and child tables route to the explicit `<plugin>/update_<schema>` / `delete_<schema>` action when it covers the field (target = first required param, `display_name`→`name`), else to internal `core-plugin/*_record` actions — business rules live in actions, defined only where needed.

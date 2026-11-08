@@ -1,0 +1,36 @@
+/** A document runtime with the SCFLOW modules installed, for the tests of the plugins. */
+import fs from "node:fs";
+import { readModuleManifest } from "@scfloworg/core";
+import { defineModule } from "@scfloworg/module";
+import { SCFLOW_MODULE as scflowCore } from "../../packages/scflow-graph-core/scflowModule";
+import { createDocumentRuntime, type HostAction } from "document-runtime-core";
+
+const manifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
+const graphModule = defineModule(manifest as never, {});
+
+export function createScflowTestRuntime(_options?: unknown) {
+  const runtime = createDocumentRuntime();
+  runtime.installModules([scflowCore, graphModule] as never);
+  const envelope = (title: string) => ({ type: "scflow-model", title });
+  return {
+    ...runtime,
+    init: async () => {},
+    registerSchemas: async (..._args: unknown[]) => {},
+    createDocument: (docId: string) => runtime.createDocument(docId, ["scflow:graph"], envelope(docId)),
+    loadDocument: async (docId: string, sections: unknown) => {
+      await runtime.disposeDocument(docId);
+      return runtime.loadDocument(docId, sections, envelope(docId));
+    },
+    registerModelActions: (actions: readonly unknown[]) => runtime.registerHostActions(actions as HostAction[]),
+    getModelActions: () => runtime.getHostActions(),
+  };
+}
+
+let counter = 0;
+export async function createTestDocument(_schemas?: unknown) {
+  const runtime = createScflowTestRuntime();
+  counter += 1;
+  const docId = `doc${counter}`;
+  const locator = await runtime.createDocument(docId);
+  return { runtime, mcl: runtime.mcl, locator, docId };
+}
