@@ -68,7 +68,7 @@ export function registerProperties(
   };
   const query = async (docId: string, schema: string, filters?: Row): Promise<Row[]> => {
     const result = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema, ...(filters ? { filters } : {}) } as never);
-    return [...(result.after as Row[])];
+    return (result.after as Row[]).map(runtime.flattenFacets);
   };
 
   let generation = 0;

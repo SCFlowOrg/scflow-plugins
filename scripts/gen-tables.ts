@@ -1,6 +1,8 @@
 /**
  * gen:tables — generate table views in plugins/<name>/ui.json from the MCL
- * schemas of packages/<name>-core/schemas.yaml (or .json).
+ * manifest of packages/<name>-core/module.yaml (or schemas.yaml, .json). It runs
+ * with `bun run build`. The properties of a facet are not generated: a table
+ * gets those columns when its plugin starts (document-runtime-core/facets.ts).
  *
  * Also generates property forms: one `propertyForms` section per root schema
  * (shell-owned shared properties panel, selection kind `core-plugin:<schema>`);
@@ -40,7 +42,7 @@ const pkgDir = join(root, "packages", `${plugin}-core`);
 const uiPath = join(root, "plugins", plugin, "ui.json");
 
 function loadSchemas(): Json {
-  for (const name of ["schemas.yaml", "schemas.yml", "schemas.json", "src/schemas.yaml", "src/schemas.yml", "src/schemas.json"]) {
+  for (const name of ["module.yaml", "schemas.yaml", "schemas.yml", "schemas.json", "src/schemas.yaml", "src/schemas.yml", "src/schemas.json"]) {
     const p = join(pkgDir, name);
     if (existsSync(p)) {
       const text = readFileSync(p, "utf8");
@@ -91,11 +93,6 @@ function isTagType(type: string, scalars: Map<string, Json>): boolean {
 
 /** Maps a core property type to a shell column `{ type, config? }`, following `extends` chains. */
 function columnType(prop: Json, scalars: Map<string, Json>, schemaNames: Set<string>): Json | null {
-  // Graph appearance stays ordinary MCL data; reuse the shell's Notes editors.
-  if (typeof prop.__extension === "string" && prop.__extension.startsWith("graph_")) {
-    if (prop.name === "color") return { type: "color" };
-    if (prop.name === "icon") return { type: "icon", config: { allowEmpty: true } };
-  }
   let t = String(prop.type ?? "string");
   if (prop.is_array || prop.is_set) {
     // Scalars extending `tag` -> free tag editor with document-wide suggestions.
@@ -151,14 +148,27 @@ function mergeMissing(target: Json, source: Json): Json {
   return target;
 }
 
-const model = loadSchemas();
+/** A manifest as the generator reads it: names of dependencies lose their namespace, facets are left out. */
+function localNames(pkg: Json): Json {
+  const short = (name: unknown) => (typeof name === "string" && !name.startsWith("{") ? name.slice(name.lastIndexOf(".") + 1) : name);
+  return {
+    ...pkg,
+    schemas: (pkg.schemas ?? []).filter((schema: Json) => !schema.facet_of).map((schema: Json) => ({
+      ...schema,
+      ...(schema.extends ? { extends: short(schema.extends) } : {}),
+      properties: (schema.properties ?? []).map((property: Json) => ({ ...property, type: short(property.type) })),
+    })),
+  };
+}
+
+const model = localNames(loadSchemas());
 const included: Json[] = [];
 for (let i = 0; i < rest.length; i++) {
   if (rest[i] !== "--include") continue;
   const path = rest[i + 1];
   if (!path) throw new Error("--include requires a schemas file");
   const text = readFileSync(join(root, path), "utf8");
-  included.push((path.endsWith(".json") ? JSON.parse(text) : yaml.load(text)) as Json);
+  included.push(localNames((path.endsWith(".json") ? JSON.parse(text) : yaml.load(text)) as Json));
   i += 1;
 }
 // Additional packages enrich primary tables, but do not introduce extra views.

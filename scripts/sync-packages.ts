@@ -5,7 +5,7 @@
  *  - packages: the published files (as listed by `bun pm pack`) of the `scflow-core` repository (`core`,
  *    `format-js`, `core-plugin-core` and `scflow-core`, copied into packages/<name>/ without the devDependencies and
  *    scripts of their package.json.
- *  - harness: shell/, plugin-api, documents-core, the React bridge, tools/ and
+ *  - harness: shell/, plugin-api, the React bridge, tools/ and
  *    docs/, copied from templates/plugin-studio of scflow-framework.
  *
  * Copies are never edited by hand: every run replaces them.
@@ -58,7 +58,6 @@ const HARNESS = {
   folders: [
     "shell",
     "packages/plugin-api",
-    "packages/documents-core",
     "plugins/_runtime",
     "tools",
     "docs",

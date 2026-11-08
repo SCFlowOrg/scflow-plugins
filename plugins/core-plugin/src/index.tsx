@@ -36,7 +36,7 @@ function createTableRows(runtime: DocumentRuntime): TableDataProvider {
       const docId = docIdFrom(context as Record<string, unknown> | undefined);
       if (typeof schema !== "string" || !schema || !docId) return { rows: [], total: 0 };
       const result = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: runtime.qualify(schema) });
-      const all = [...result.after] as TableRow[];
+      const all = (result.after as Record<string, unknown>[]).map(runtime.flattenFacets) as TableRow[];
       const sort = request.sort;
       if (sort) {
         const dir = sort.direction === "desc" ? -1 : 1;
