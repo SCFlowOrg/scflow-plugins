@@ -139,7 +139,7 @@ Columns marked `"generated": false` are never touched.
 |---|---|
 | `registerDocumentType({ id, title, modules, onCreate })` | one document type = one dataset per document, using `modules` |
 | `core-plugin:tableRows` | generic table source (the view id = the schema) |
-| `core-plugin/row.create\|update\|delete` | generic CRUD handlers of tables |
+| `core-plugin/row.create\|update\|delete` | table edits, routed to the actions the schema declares |
 | undo/redo | wired onto the document history, nothing to do in the plugin |
 
 The model-side mechanisms (`installModules`, `mcl`, `locatorOf`,

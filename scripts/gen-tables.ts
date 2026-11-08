@@ -176,7 +176,7 @@ const all = effectiveSchemas([...(model.schemas ?? []), ...included.flatMap((pkg
 const primaryNames = new Set((model.schemas ?? []).map((s: Json) => s.name));
 const schemas: Json[] = all.filter((s) => primaryNames.has(s.name));
 const scalars = new Map<string, Json>([...(model.scalar_types ?? []), ...included.flatMap((pkg) => pkg.scalar_types ?? [])].map((s: Json) => [s.name, s]));
-const schemaNames = new Set(all.filter((s) => !s.properties?.some((p) => p.extension === true)).map((s) => s.name));
+const schemaNames = new Set(all.map((s) => s.name));
 // Every property typed with a scalar extending `tag`: suggestion sources of the tag editor.
 const tagSources: Json[] = all.filter((s) => !all.some((o) => o.extends === s.name)).flatMap((s) =>
   (s.properties ?? []).filter((p: Json) => (p.is_array || p.is_set) && isTagType(String(p.type ?? ""), scalars)).map((p: Json) => ({ schema: s.name, key: p.name })),
@@ -195,7 +195,7 @@ const report: string[] = [];
 const baseNames = new Set(all.map((s) => s.extends).filter(Boolean));
 for (const schema of schemas) {
   if (baseNames.has(schema.name)) continue;
-  if (!schema.is_root || schema.embedded || schema.ui_access === "hidden" || schema.properties?.some((p: Json) => p.extension === true)) continue;
+  if (!schema.is_root || schema.embedded || schema.ui_access === "hidden") continue;
   const singleton = schema.singleton === true;
   const readOnly = schema.ui_access === "read_only";
   const name: string = schema.name;
@@ -214,7 +214,7 @@ for (const schema of schemas) {
       title: titleKey,
       // `constant` properties are set at creation: editable in the table's input row
       // (MCL refuses later changes), read-only in the properties panel.
-      editable: !readOnly && prop.ui_access !== "read_only",
+      editable: !readOnly && prop.ui_access !== "read_only" && (schema.crud?.update !== "none" || typeof prop.updated_by === "string"),
       ...(prop.constant ? { constant: true } : {}),
       order,
     });
@@ -245,8 +245,8 @@ for (const schema of schemas) {
     type: "table",
     config: {
       rows: { ref: "core-plugin:tableRows" },
-      creatable: !readOnly,
-      deletable: !readOnly,
+      creatable: !readOnly && schema.crud?.create !== "none",
+      deletable: !readOnly && schema.crud?.delete !== "none",
       emptyText: emptyKey,
       createEvent: "core-plugin/row.create",
       commitEvent: "core-plugin/row.update",
@@ -400,7 +400,7 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
 // `type: "table"` field (named after the inverse) in the parent's propertyForm,
 // fed by core-plugin's `children__<child>__<key>` source and events.
 for (const child of all) {
-  if (child.properties?.some((p: Json) => p.extension === true) || child.singleton) continue;
+  if (child.singleton) continue;
   for (const rel of child.properties ?? []) {
     if (rel.owner !== true || !rel.inverse_is_array || typeof rel.inverse_name !== "string") continue;
     const form = (ui.propertyForms ?? []).find((f: Json) => f.id === rel.type && f.selection === `core-plugin:${rel.type}`);

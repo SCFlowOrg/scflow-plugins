@@ -5,7 +5,7 @@
  * filtered MclAccess) to the `documents` plugin. No UI of its own.
  */
 import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
-import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocumentRuntime, type HostAction } from "document-runtime-core";
+import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocumentRuntime } from "document-runtime-core";
 import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
@@ -14,9 +14,7 @@ import { registerEnumSetType } from "./enumSet";
 import { registerTagSetType } from "./tagSet";
 import { registerProperties, type SchemaInput } from "./properties";
 import { registerChildTables } from "./children";
-import { toFrameworkParameters, type JsonObjectSchema } from "./actionParams";
-import { createCrudWriter, recordActions, synthesizeSchemaActions, type CrudWriter } from "./crud";
-import type { ModelActionDefinition } from "@scfloworg/core";
+import { createTableWriter, type TableWriter } from "./tableWriter";
 
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
@@ -88,7 +86,7 @@ const plugin: PluginDefinition = {
     registerLocalizedTypes(ctx);
     registerEnumSetType(ctx);
     registerTagSetType(ctx, runtime, () => docs.model.get().activeDocId);
-    const writerRef: { current: CrudWriter | null } = { current: null };
+    const writerRef: { current: TableWriter | null } = { current: null };
     const properties = registerProperties(ctx, runtime, docs.model, writerRef);
     const children = registerChildTables(ctx, runtime, { tableRows: createTableRows(runtime) }, properties, writerRef);
 
@@ -96,17 +94,34 @@ const plugin: PluginDefinition = {
     const docOf = (context: { docId?: string }) =>
       [context.docId, docs.model.get().activeDocId].find((d): d is string => typeof d === "string" && runtime.isOpen(d));
 
-    // ---- Schema-driven CRUD: every user edit is a model action (crud.ts). ----
-    /** schema -> plugin that registered it. */
-    const schemaOwners = new Map<string, string>();
-    /** Schemas whose synthesized CRUD actions stay internal (not offered to UIs and the AI). */
+    /** Schemas whose generated actions stay out of the AI tools: presentation records with their own actions. */
     const crudHidden = new Set<string>();
-    /** Explicit business actions by id; they shadow synthesized ones. */
-    const explicit = new Map<string, ExplicitAction>();
-    /** Ids of synthesized actions already offered to the framework. */
+    /** Ids of the actions already offered to the framework. */
     const exposed = new Set<string>();
-    const generic = (action: ModelActionDefinition): HostAction => ({ ...action, execute: (mcl, locator, params) => action.execute(qualifyingAccess(mcl, documents.qualify), locator, params) });
-    runtime.registerHostActions(recordActions(properties.schemaDef, properties.createInput).map(generic));
+    /** Offers the actions of the modules; the target document is resolved at each call. */
+    const exposeActions = async () => {
+      const generated = (id: string) => [...crudHidden].some((name) => id.endsWith(`/create_${name}`) || id.endsWith(`/update_${name}`) || id.endsWith(`/delete_${name}`));
+      for (const action of await runtime.actionsOfModules()) {
+        if (exposed.has(action.id)) continue;
+        exposed.add(action.id);
+        ctx.actions.register({
+          ...(action as never as object),
+          ...(generated(action.id) ? { exposure: "hidden" } : {}),
+          id: action.id,
+          run: async (params: Record<string, unknown> | undefined, context: { docId?: string }) => {
+            const docId = docOf(context);
+            try {
+              if (!docId) throw new Error(`Action ${action.id} needs an open document`);
+              return await runtime.runModelAction(docId, action.id, params ?? {});
+            } catch (error) {
+              // Full error in the browser console: chat cards may truncate it.
+              console.error(`[core-plugin] action ${action.id} failed`, { params, docId, error });
+              throw error;
+            }
+          },
+        } as never);
+      }
+    };
     /** Shows a refused edit to the user: event log plus a modal error box when interactive. */
     const reportRefusal = (error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -124,17 +139,7 @@ const plugin: PluginDefinition = {
         throw error;
       }
     };
-    const baseWriter = createCrudWriter({
-      schemaDef: properties.schemaDef,
-      ownerOf: (schema) => schemaOwners.get(schema),
-      createInput: properties.createInput,
-      enumOf: properties.enumOf,
-      isLocalizedType: properties.isLocalizedType,
-      isSchema: (type) => properties.schemaDef(type) !== undefined,
-      baseOf: properties.baseOf,
-      explicitAction: (id) => explicit.get(id) as never,
-      runModelAction: (docId, actionId, params) => runtime.runModelAction(docId, actionId, params),
-    });
+    const baseWriter = createTableWriter(runtime);
     writerRef.current = {
       ...baseWriter,
       setProperty: reporting(baseWriter.setProperty),
@@ -142,50 +147,6 @@ const plugin: PluginDefinition = {
       deleteRows: reporting(baseWriter.deleteRows),
     };
     const writer = writerRef.current;
-
-    /** Offer synthesized actions for schemas without an explicit action of the same id. */
-    let exposeTimer: ReturnType<typeof setTimeout> | undefined;
-    const exposeCrud = () => {
-      exposeTimer = undefined;
-      const bases = new Set<string>();
-      for (const [schema] of schemaOwners) {
-        const ext = (properties.schemaDef(schema) as { extends?: unknown } | undefined)?.extends;
-        for (const b of Array.isArray(ext) ? ext : [ext]) if (typeof b === "string") bases.add(b);
-      }
-      for (const [schema, owner] of schemaOwners) {
-        const def = properties.schemaDef(schema);
-        if (!def || crudHidden.has(schema)) continue;
-        const deps = {
-          enumOf: properties.enumOf,
-          isLocalizedType: properties.isLocalizedType,
-          isSchema: (type: string) => properties.schemaDef(type) !== undefined,
-          baseOf: properties.baseOf,
-          createInput: properties.createInput,
-          isAbstract: (name: string) => bases.has(name),
-        };
-        for (const synth of synthesizeSchemaActions(owner, def, deps)) {
-          if (explicit.has(synth.id) || exposed.has(synth.id)) continue;
-          exposed.add(synth.id);
-          ctx.actions.register({
-            id: synth.id,
-            title: synth.title,
-            description: synth.description,
-            parameters: synth.parameters,
-            kind: "action",
-            run: async (params, context) => {
-              const docId = docOf(context);
-              if (!docId) throw new Error(`Action ${synth.id} needs an open document`);
-              const record = synth.toRecord((params ?? {}) as Record<string, unknown>);
-              return runtime.runModelAction(docId, record.action, record.params);
-            },
-          });
-        }
-      }
-    };
-    // Deferred: business plugins register their explicit actions right after their schemas.
-    const scheduleExpose = () => {
-      if (exposeTimer === undefined) exposeTimer = setTimeout(exposeCrud, 0);
-    };
 
     /** An environment keeps one version of a module: closing the documents, with their offer to save, then restarting. */
     const offerRestart = async () => {
@@ -281,51 +242,6 @@ const plugin: PluginDefinition = {
       onChange: runtime.onChange,
       registerModelActions(actions) {
         runtime.registerHostActions(actions);
-        for (const action of actions) explicit.set(action.id, action);
-        // Bridge each model action to the framework registry so UIs and the AI can run it.
-        // The framework owns the transaction; runModelAction joins it.
-        for (const action of actions) {
-          const adapted = toFrameworkParameters(action.parameters as unknown as JsonObjectSchema);
-          const description = action.description as string;
-          ctx.actions.register({
-            id: action.id,
-            title: action.title,
-            description: adapted.note ? `${description}\n${adapted.note}` : description,
-            parameters: adapted.schema as never,
-            // "read" actions run outside any transaction and need no AI approval.
-            kind: action.kind ?? "action",
-            run: async (params, context) => {
-              // Selection document first, then the active document (AI calls often have no selection).
-              const docId = docOf(context);
-              try {
-                if (!docId) throw new Error(`Action ${action.id} needs an open document`);
-                return await runtime.runModelAction(docId, action.id, params ?? {});
-              } catch (error) {
-                // Full error in the browser console: chat cards may truncate it.
-                console.error(`[core-plugin] action ${action.id} failed`, { params, docId, error });
-                throw error;
-              }
-            },
-          });
-        }
-      },
-      registerActionsOfModules(actions) {
-        for (const action of actions) {
-          const adapted = toFrameworkParameters(action.parameters as unknown as JsonObjectSchema);
-          const description = String(action.description ?? "");
-          ctx.actions.register({
-            id: action.id,
-            title: action.title,
-            description: adapted.note ? `${description}\n${adapted.note}` : description,
-            parameters: adapted.schema as never,
-            kind: (action.kind as "read" | "action" | undefined) ?? "action",
-            run: async (params, context) => {
-              const docId = docOf(context);
-              if (!docId) throw new Error(`Action ${action.id} needs an open document`);
-              return runtime.runModelAction(docId, action.id, params ?? {});
-            },
-          });
-        }
       },
       runOutsideHistory: runtime.runOutsideHistory,
       getModelActions: () => runtime.getHostActions(),
@@ -348,9 +264,8 @@ const plugin: PluginDefinition = {
         const input = { scalar_types: manifests.flatMap((manifest) => manifest.scalar_types), schemas } as unknown as SchemaInput;
         properties.trackSchemas(pluginId, input);
         children.track(schemas as never);
-        for (const schema of schemas) if (typeof schema.name === "string") schemaOwners.set(schema.name, pluginId);
         for (const name of options?.crudHidden ?? []) crudHidden.add(name);
-        scheduleExpose();
+        await exposeActions();
       },
       registerDocumentType(type) {
         return docs.registerDocumentType({
@@ -361,8 +276,6 @@ const plugin: PluginDefinition = {
           defaultViews: type.defaultViews,
           async create(docId) {
             const locator = await runtime.createDocument(docId, type.modules, { type: type.id, title: "" });
-            // Extension field (not yet in CoreDocumentType): the plugin whose singletons are seeded.
-            await properties.seedSingletons(type.schemaOwner, locator);
             await type.onCreate?.(docId, runtime.mcl, locator);
           },
           load: async (docId, data) => {

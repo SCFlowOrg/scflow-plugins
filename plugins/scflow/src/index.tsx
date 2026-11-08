@@ -55,10 +55,7 @@ const plugin: PluginDefinition = {
     disposeGraph = registerGraph(ctx, core);
     const docs = ctx.useApi("documents");
     const installed = await core.installedManifests();
-    const declared = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]);
-    const business = declared.filter((action) => action.id.startsWith("scflow/"));
-    const graphActions = declared.filter((action) => action.id.startsWith("graph/") && action.exposure !== "hidden");
-    core.registerActionsOfModules(graphActions as never);
+    const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter((action) => action.id.startsWith("scflow/"));
     core.registerModelActions([...withGraphFollowUp(business, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
       return doc ? activeGraphViewKey(docs, doc.id) : undefined;
@@ -70,7 +67,6 @@ const plugin: PluginDefinition = {
       id: DOC_TYPE,
       title: ctx.i18n.key("document.model"),
       modules: ["scflow:core", "scflow:graph"],
-      schemaOwner: "scflow",
       convertData(data) {
         const { sections, dropped } = convertLegacyDump(data, convertible);
         if (dropped.length > 0) {

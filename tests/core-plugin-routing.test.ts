@@ -1,0 +1,84 @@
+import { expect, test } from "bun:test";
+import { routeCreate, routeDelete, routeEdit, type RoutingManifest } from "document-runtime-core/routing";
+import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
+import { createTestDocument } from "./helpers/runtime";
+
+const manifests: RoutingManifest[] = [
+  {
+    namespace: "scflow",
+    schemas: [
+      { name: "annotable", properties: [{ name: "tags", type: "string" }] },
+      { name: "actor_type", crud: { create: "scflow/create_actor_type", delete: "scflow/delete_actor_type" }, extends: "annotable", properties: [{ name: "display_name", type: "string" }] },
+      { name: "flow", crud: { update: "scflow/update_flow" }, properties: [{ name: "item", type: "item", updated_by: "scflow/set_flow_item" }, { name: "bidirectional", type: "boolean" }] },
+      { name: "log", crud: { create: "none", update: "none", delete: "none" }, properties: [{ name: "text", type: "string" }] },
+    ],
+  },
+  {
+    namespace: "graph",
+    schemas: [{ name: "graph_node_style", facet_of: "scflow.actor_type", properties: [{ name: "color", type: "string" }] }],
+  },
+];
+
+test("an edit goes to the action the schema declares", () => {
+  expect(routeEdit(manifests, "actor_type", "display_name")).toEqual({ action: "scflow/update_actor_type", param: "display_name" });
+  expect(routeEdit(manifests, "flow", "bidirectional")).toEqual({ action: "scflow/update_flow", param: "bidirectional" });
+  expect(routeEdit(manifests, "flow", "item")).toEqual({ action: "scflow/set_flow_item", param: "item" });
+  expect(routeEdit(manifests, "actor_type", "tags")).toEqual({ action: "scflow/update_actor_type", param: "tags" });
+});
+
+test("an edit of a facet goes to the action of the facet", () => {
+  expect(routeEdit(manifests, "actor_type", "graph.color")).toEqual({ action: "graph/update_graph_node_style", param: "color" });
+});
+
+test("create and delete follow crud, and none means the operation does not exist", () => {
+  expect(routeCreate(manifests, "actor_type")).toBe("scflow/create_actor_type");
+  expect(routeCreate(manifests, "flow")).toBe("scflow/create_flow");
+  expect(routeDelete(manifests, "flow")).toBe("scflow/delete_flow");
+  expect(routeCreate(manifests, "log")).toBeNull();
+  expect(routeDelete(manifests, "log")).toBeNull();
+  expect(routeEdit(manifests, "log", "text")).toBeNull();
+});
+
+async function setup() {
+  const doc = await createTestDocument();
+  const writer = createTableWriter(doc.runtime);
+  const read = async (schema: string) => (await doc.mcl.runCommand(doc.locator, { kind: "query", schema } as never)).after as any[];
+  const run = (id: string, params: Record<string, unknown>) => doc.runtime.runModelAction(doc.docId, id, params) as Promise<any>;
+  return { ...doc, writer, read, run };
+}
+
+test("a table creates, edits and deletes through the actions", async () => {
+  const { writer, docId, read } = await setup();
+  await writer.createRow(docId, "scope", { display_name: { en: "North" } });
+  const [scope] = await read("scflow.scope");
+  await writer.setProperty(docId, "scope", scope.id, "display_name", { en: "South" });
+  await writer.setProperty(docId, "scope", scope.id, "graph.color", "#123456");
+  const [edited] = await read("scflow.scope");
+  expect(edited.display_name).toEqual({ en: "South" });
+  expect(edited.graph.color).toBe("#123456");
+  await writer.deleteRows(docId, "scope", [scope.id]);
+  expect(await read("scflow.scope")).toHaveLength(0);
+});
+
+test("a refusal of the action reaches the table", async () => {
+  const { writer, docId, run } = await setup();
+  await run("scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
+  const a = await run("scflow/create_actor", { display_name: "A", type: "Plant" });
+  const b = await run("scflow/create_actor", { display_name: "B", type: "Plant", parent_actor: a.id });
+  await expect(writer.setProperty(docId, "actor", a.id, "parent_actor", b.id)).rejects.toThrow(/parent_actor/);
+});
+
+test("a table edit runs the action of the module, not the graph follow-up of the host", async () => {
+  const { writer, docId, runtime } = await setup();
+  let hosted = 0;
+  runtime.registerHostActions([{ id: "scflow/create_scope", title: "Wrapped", execute: () => { hosted += 1; } }]);
+  await writer.createRow(docId, "scope", { display_name: { en: "North" } });
+  expect(hosted).toBe(0);
+});
+
+test("the actions of the modules are listed once, generated ones included", async () => {
+  const { runtime } = await setup();
+  const ids = (await runtime.actionsOfModules()).map((action) => action.id);
+  expect(ids).toEqual(expect.arrayContaining(["scflow/create_actor", "graph/style_actor_type", "graph/update_graph_edge", "graph/update_graph_node_style"]));
+  expect(new Set(ids).size).toBe(ids.length);
+});

@@ -5,9 +5,9 @@
  *   (emitted by generated tables).
  * - Bindings `core-plugin:selectedId`, `core-plugin:selected_<schema>` and
  *   `core-plugin:singleton_<schema>` feed right-panel forms.
- * - `core-plugin/<schema>.property.set` commits one field through a model action
- *   (crud.ts): the domain action when it covers the field, else the generic record update.
- * - Singleton schemas (`singleton: true`) are seeded when a document is created.
+ * - `core-plugin/<schema>.property.set` commits one field through the action its
+ *   schema declares (tableWriter.ts).
+ * - Singleton instances are created with the dataset, by the engine.
  *
  * MCL is async while bindings are sync: values are cached and refreshed on
  * every dataset change, selection change and active-document change.
@@ -15,7 +15,7 @@
 import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
 import type { DocumentRuntime } from "document-runtime-core";
 import { effectiveSchemas } from "../../../scripts/schema-properties";
-import type { CrudWriter } from "./crud";
+import type { TableWriter } from "./tableWriter";
 
 type Runtime = DocumentRuntime;
 type Row = Record<string, unknown>;
@@ -49,7 +49,7 @@ export function registerProperties(
   ctx: PluginContext,
   runtime: Runtime,
   docsModel: Readable<{ activeDocId: string | null }>,
-  writer: { current: CrudWriter | null },
+  writer: { current: TableWriter | null },
 ) {
   /** pluginId -> singleton schema names (from registerSchemas). */
   const singletonsByPlugin = new Map<string, string[]>();
@@ -137,7 +137,6 @@ export function registerProperties(
       const name = String(s.name ?? "");
       if (!name) continue;
       authoredDefs.set(name, s);
-      if (s.properties?.some((p) => p.extension === true)) continue;
       if (s.singleton === true) singles.push(name);
       defineFor(name, s.singleton === true);
       registerPropertyHandler(name, s.singleton === true);
@@ -145,7 +144,7 @@ export function registerProperties(
     singletonsByPlugin.set(pluginId, singles);
     schemaDefs.clear();
     for (const s of effectiveSchemas([...authoredDefs.values()])) {
-      if (!s.properties?.some((p) => p.extension === true)) schemaDefs.set(s.name, s);
+      schemaDefs.set(s.name, s);
     }
     void refresh();
   }
@@ -216,16 +215,6 @@ export function registerProperties(
     }
     return undefined;
   };
-
-  /** Seed the singletons of `pluginId` in a fresh document. */
-  async function seedSingletons(pluginId: string | undefined, locator: string) {
-    const names = pluginId ? singletonsByPlugin.get(pluginId) ?? [] : [];
-    for (const schema of names) {
-      const existing = await runtime.mcl.runCommand(locator, { kind: "query", schema } as never);
-      if ((existing.after as Row[]).length > 0) continue;
-      await runtime.mcl.runCommand(locator, { kind: "create", schema, input: { name: "main", ...defaultsFor(schema) } } as never);
-    }
-  }
 
   type SelectPayload = { docId?: string; viewKey?: string; rowId?: string; rowIds?: string[]; id?: string; schema?: string; context?: Row & { params?: Row } };
   ctx.registerHandler<SelectPayload>("core-plugin/row.select", ({ payload }) => {
@@ -329,7 +318,6 @@ export function registerProperties(
 
   return {
     trackSchemas,
-    seedSingletons,
     defaultsFor,
     createInput,
     updateProperty,

@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import { effectiveSchemas } from "../scripts/schema-properties";
-import { GRAPH_SCHEMAS } from "scflow-graph-core";
-import { SCHEMAS } from "@scfloworg/scflow-core";
 
-test("extension fields are inherited and conflicting names are rejected", () => {
+test("a schema inherits the properties of its parent", () => {
   const schemas = [
-    { name: "actor_type", properties: [{ name: "name", type: "string" }] },
-    { name: "special_type", extends: "actor_type", properties: [] },
-    { name: "style", properties: [{ name: "type", type: "actor_type", extension: true }, { name: "color", type: "string", default_value: "red" }] },
+    { name: "base", properties: [{ name: "tags", type: "string" }] },
+    { name: "child", extends: "base", properties: [{ name: "label", type: "string" }] },
   ];
-  expect(effectiveSchemas(schemas).find((s) => s.name === "special_type")?.properties?.map((p) => p.name)).toEqual(["name", "color"]);
-  expect(() => effectiveSchemas([...schemas, { name: "other_style", properties: [{ name: "type", type: "actor_type", extension: true }, { name: "color", type: "string" }] }])).toThrow("Extension property collision");
+  expect(effectiveSchemas(schemas).find((s) => s.name === "child")?.properties?.map((p) => p.name)).toEqual(["tags", "label"]);
+});
+
+test("a cycle of inheritance is refused", () => {
+  expect(() => effectiveSchemas([{ name: "a", extends: "b" }, { name: "b", extends: "a" }])).toThrow(/Cyclic/);
 });
