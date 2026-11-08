@@ -6,7 +6,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { getCommonFlowDomains } from "@scfloworg/scflow-core";
 import { executeModelAction } from "./modelActions";
-import schemasYaml from "./schemas.yaml";
+import schemasYaml from "./module.yaml";
 import { graphPaletteContext, nearestScopeLane } from "./context";
 export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, setGraphContext } from "./context";
 

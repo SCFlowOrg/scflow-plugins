@@ -1,6 +1,7 @@
 {
   "name": "scflow-graph-core",
-  "description": "Graph views of the SCFLOW model: MCL schemas (maintained in this repo, not synced).",
+  "version": "1.0.0",
+  "description": "Graph views of the SCFLOW model: the module scflow:graph (maintained in this repo, not synced).",
   "private": true,
   "type": "module",
   "main": "index.ts"
