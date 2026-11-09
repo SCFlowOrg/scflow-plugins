@@ -9,6 +9,7 @@
  */
 import { moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
+import type { RoutingManifest } from "./routing";
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createSectionsFormat } from "@scfloworg/format-file/browser";
 import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
@@ -85,8 +86,6 @@ export interface CoreDocumentType {
   extensions?: string[];
   defaultExtension?: () => string;
   defaultViews?: string[];
-  /** The plugin whose singletons are seeded. */
-  schemaOwner?: string;
   /** Converts the content of a file written before modules. */
   convertData?: (data: unknown) => Record<string, unknown>;
   onCreate?: (docId: string, mcl: MclAccess, locator: string) => Promise<void> | void;
@@ -111,8 +110,6 @@ export interface CorePluginApi {
   getModelActions(): readonly HostAction[];
   runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T>;
   runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined>;
-  /** Offers actions declared by modules to the user interface and the AI. */
-  registerActionsOfModules(actions: readonly { id: string; title: string; [key: string]: unknown }[]): void;
 }
 
 export function createDocumentRuntime() {
@@ -295,6 +292,29 @@ export function createDocumentRuntime() {
       const { result } = await doc.dataset.run(actionId, params);
       notify(docId);
       return result as T;
+    },
+    /** Runs an action of the modules of a document, without the wrapper the host may add around it. */
+    async runDeclaredAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
+      const doc = documentOf(docId);
+      const declared = doc.dataset.actions().find((action) => action.id === actionId);
+      if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
+      if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
+      return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
+    },
+    /** The names of the parameters of an action of a document, or `undefined` when it has none declared. */
+    actionParameters(docId: string, actionId: string): string[] | undefined {
+      const action = documentOf(docId).dataset.actions().find((entry) => entry.id === actionId);
+      const properties = (action?.parameters as { properties?: Record<string, unknown> } | undefined)?.properties;
+      return properties ? Object.keys(properties) : undefined;
+    },
+    routingManifests: () => manifests.map((entry) => entry.manifest as unknown as RoutingManifest),
+    /** The actions of the installed modules, generated ones included, read from a dataset that uses them all. */
+    async actionsOfModules() {
+      if (manifests.length === 0) return [];
+      const scratch = await workspace.create({ id: "__actions__", modules: manifests.map((entry) => entry.manifest.name as string), type: "actions", title: "" });
+      const actions = [...scratch.dataset.actions()];
+      await scratch.close();
+      return actions;
     },
     async createDocument(docId: string, modules: readonly string[], envelope: DocumentEnvelope): Promise<string> {
       return track(docId, await workspace.create({ id: docId, modules: [...modules], ...envelope }));

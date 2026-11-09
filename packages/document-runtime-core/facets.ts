@@ -62,10 +62,11 @@ export function addFacetColumns<T extends Json>(ui: T, manifests: readonly Facet
         title: `${target}.${String(property.name)}`,
         order: 500 + index * 10,
       }));
+      const editable = facet.crud?.update !== "none";
       const view = (out.views ?? []).find((entry: Json) => entry.id === target && entry.config?.columns);
-      if (view) addMissing(view.config.columns, cells.map((cell) => ({ ...cell, editable: true })));
+      if (view) addMissing(view.config.columns, cells.map((cell) => ({ ...cell, editable })));
       const form = (out.propertyForms ?? []).find((entry: Json) => entry.id === target);
-      if (form) addMissing(form.fields, cells.map(({ title, ...cell }) => ({ ...cell, label: title })));
+      if (form) addMissing(form.fields, cells.map(({ title, ...cell }) => ({ ...cell, label: title, ...(editable ? {} : { readonly: true }) })));
     }
   }
   return out as T;

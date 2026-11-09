@@ -5,7 +5,6 @@ import {
   GRAPH_SCHEMAS, ITEM_NODE_STYLE, TRANSFORMATION_NODE_STYLE, addItemsToActor, addTransformationsFromTypes,
   createTypeFromPalette, ensureGraph, placeActors, projectMergedTypePalette, projectNodes, projectTypePalette, resolveContainer,
 } from "scflow-graph-core";
-import { effectiveSchemas } from "../scripts/schema-properties";
 
 const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] };
 const at = { x: 0, y: 0 };
