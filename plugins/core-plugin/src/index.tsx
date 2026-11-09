@@ -170,7 +170,7 @@ const plugin: PluginDefinition = {
     };
 
     /** What opening found, told to the user; a major upgrade offers a copy of the file as it was. */
-    const reportOpening = async (docId: string, data: unknown) => {
+    const reportOpening = async (docId: string, data: unknown, text?: string) => {
       const report = runtime.openingReport(docId);
       const services = ctx.getServices();
       if (report.violations.length > 0 || report.refusal) {
@@ -190,7 +190,7 @@ const plugin: PluginDefinition = {
           message: report.major.map((entry) => `${entry.module}: ${entry.from} to ${entry.to}`).join("\n"),
           choices: [{ id: "copy", label: "Save a copy of the previous file" }, { id: "skip", label: "Continue", variant: "outline" }],
         });
-        if (answer === "copy") await services.files.saveTextFile(JSON.stringify(data, null, 2), { suggestedName: "previous-version.json" });
+        if (answer === "copy") await services.files.saveTextFile(text ?? JSON.stringify(data, null, 2), { suggestedName: "previous-version.json" });
       }
     };
 
@@ -278,9 +278,9 @@ const plugin: PluginDefinition = {
             const locator = await runtime.createDocument(docId, type.modules, { type: type.id, title: "" });
             await type.onCreate?.(docId, runtime.mcl, locator);
           },
-          load: async (docId, data) => {
+          load: async (docId, data, text) => {
             await runtime.loadDocument(docId, data, { type: type.id, title: "" });
-            void reportOpening(docId, data);
+            void reportOpening(docId, data, text);
           },
           save: (docId) => runtime.saveDocument(docId),
           sections: ["modules", "model", "data"],

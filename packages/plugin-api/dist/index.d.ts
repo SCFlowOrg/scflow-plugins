@@ -1899,8 +1899,11 @@ export interface DocumentTypeDefinition {
 	dataVersion?: ((docId: string) => string | undefined) | undefined;
 	/** Whether the references of a view still hold; asked when the data version changed. */
 	viewExists?: ((docId: string, view: DocumentView) => boolean) | undefined;
-	/** Put a document read from a file in memory, from its sections. */
-	load(docId: string, data: unknown): MaybePromise<void>;
+	/**
+	 * Put a document read from a file in memory, from its sections. `text` is the
+	 * whole file as it was read, absent when the data does not come from a file.
+	 */
+	load(docId: string, data: unknown, text?: string): MaybePromise<void>;
 	/** What goes into its sections when saving. */
 	save(docId: string): MaybePromise<unknown>;
 	/**
