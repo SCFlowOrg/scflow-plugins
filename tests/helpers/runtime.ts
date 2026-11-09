@@ -9,9 +9,15 @@ import { createDocumentRuntime, type HostAction } from "document-runtime-core";
 const manifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
 const graphModule = defineModule(manifest as never, GRAPH_CODE as never);
 
-export function createScflowTestRuntime(_options?: unknown) {
+/** A document runtime with both SCFLOW modules installed; each document chooses its modules. */
+export function createModulesRuntime() {
   const runtime = createDocumentRuntime();
   runtime.installModules([scflowCore, graphModule] as never);
+  return runtime;
+}
+
+export function createScflowTestRuntime(_options?: unknown) {
+  const runtime = createModulesRuntime();
   const envelope = (title: string) => ({ type: "scflow-model", title });
   return {
     ...runtime,

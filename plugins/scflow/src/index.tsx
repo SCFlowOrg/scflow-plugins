@@ -7,7 +7,7 @@
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, type ConvertibleModule } from "scflow-graph-core";
-import { addFacetColumns } from "document-runtime-core/facets";
+import { addFacetColumns, columnsByDocument } from "document-runtime-core/facets";
 import uiManifest from "../ui.json";
 import { withGraphFollowUp, type DeclaredAction } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
@@ -52,7 +52,12 @@ const plugin: PluginDefinition = {
 
     await core.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE], { crudHidden: PRESENTATION_SCHEMAS });
     const convertible = (await core.convertibleManifests()) as readonly ConvertibleModule[];
-    disposeGraph = registerGraph(ctx, core);
+    const manifests = (await core.installedManifests()).map((entry) => entry.manifest as never);
+    const facets = columnsByDocument(addFacetColumns(uiManifest, manifests), manifests, {
+      modulesOf: core.modulesOf,
+      subscribe: (listener) => core.onChange(null, () => listener()),
+    });
+    disposeGraph = registerGraph(ctx, core, facets.values);
     const docs = ctx.useApi("documents");
     const installed = await core.installedManifests();
     const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter((action) => action.id.startsWith("scflow/"));
@@ -60,7 +65,7 @@ const plugin: PluginDefinition = {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
       return doc ? activeGraphViewKey(docs, doc.id) : undefined;
     }), ] as never);
-    ctx.ui.apply(addFacetColumns(uiManifest, (await core.installedManifests()).map((entry) => entry.manifest as never)));
+    ctx.ui.apply(facets.ui);
     disposeNotes = registerNotes(ctx, core);
 
     core.registerDocumentType({

@@ -971,6 +971,22 @@ Tables report Ctrl/Cmd-click (toggle), Shift-click (range) and Ctrl+A in
 - `panel.form` / `panel.forms` still work for plugin-owned panels, but new
   plugins should use `propertyForms`.
 
+#### Columns and fields that depend on the document
+
+The `columns` of a table and the `fields` of a `propertyForms` entry are a fixed
+list, or a value selector when they depend on the view:
+
+```json
+{ "id": "tasks", "type": "table", "config": { "rows": { "ref": "taskRows" }, "columns": { "ref": "taskColumns" } } }
+```
+
+- Register the source under `values`. It is evaluated with the placement context,
+  as `rows` is; for `fields`, with the selection, as `values` is.
+- It returns the same declarations as a fixed list: titles and labels are i18n
+  keys. An entry with no `key` or `type` is left out.
+- Return the same array while nothing changed: the table reads the source on
+  every render.
+
 #### A table of sub-items in a form
 
 A form field of type `table` embeds a table; its `config` is a whole table

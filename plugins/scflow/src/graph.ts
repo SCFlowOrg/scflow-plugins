@@ -55,7 +55,7 @@ type Payload = Record<string, unknown> & {
   };
 };
 
-export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
+export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValues: Record<string, unknown> = {}) {
   const docs = ctx.useApi("documents") as DocumentsApi | undefined;
   const offViews = registerGraphViews(ctx, core, docs);
   const detailGraphs = registerDetailGraphs(ctx);
@@ -284,6 +284,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     },
     payloads: { graphTarget: (context: unknown) => context },
     values: {
+      ...(facetValues as Record<string, never>),
       paletteSelectedIds: {
         subscribe,
         get: (context: unknown) => {

@@ -1,12 +1,14 @@
 /**
  * The properties of facets in tables and forms. A view is generated from the
  * schemas of its plugin; the columns of a facet are added when the plugin
- * starts, from the installed modules. A cell names a value `namespace.property`.
+ * starts, from the installed modules, and each document shows those of the
+ * modules it uses. A cell names a value `namespace.property`.
  */
 type Row = Record<string, unknown>;
 type Json = Record<string, any>;
 
 export interface FacetManifest {
+  name?: unknown;
   namespace?: unknown;
   schemas?: Json[];
   scalar_types?: Json[];
@@ -70,4 +72,72 @@ export function addFacetColumns<T extends Json>(ui: T, manifests: readonly Facet
     }
   }
   return out as T;
+}
+
+/** What `columnsByDocument` needs to know of the open documents. */
+export interface DocumentModules {
+  /** The modules of an open document; `undefined` when it is not open. */
+  modulesOf(docId: string): readonly string[] | undefined;
+  subscribe(listener: () => void): () => void;
+}
+
+interface ListSource {
+  subscribe(listener: () => void): () => void;
+  get(context: Json): unknown;
+}
+
+function documentOfContext(context: Json): string | undefined {
+  const selection = context.selection?.context;
+  const id = context.params?.docId ?? context.docId ?? selection?.docId ?? selection?.params?.docId;
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * Makes the columns and the fields holding a facet depend on the document:
+ * each list becomes a `ref`, and a cell of a facet shows only for a document
+ * using its module. Lists are cached so that a read keeps its identity.
+ */
+export function columnsByDocument<T extends Json>(
+  ui: T,
+  manifests: readonly FacetManifest[],
+  documents: DocumentModules,
+): { ui: T; values: Record<string, ListSource> } {
+  const out = structuredClone(ui) as Json;
+  const values: Record<string, ListSource> = {};
+  const moduleOf = new Map(manifests.map((manifest) => [String(manifest.namespace), String(manifest.name)]));
+  const moduleOfCell = (cell: Json) => {
+    const key = String(cell.key);
+    const dot = key.indexOf(".");
+    return dot < 0 ? undefined : moduleOf.get(key.slice(0, dot));
+  };
+  const toSource = (list: Json[]): ListSource => {
+    const cache = new Map<string, Json[]>();
+    return {
+      subscribe: (listener) => documents.subscribe(listener),
+      get: (context) => {
+        const docId = documentOfContext(context);
+        const modules = docId === undefined ? undefined : documents.modulesOf(docId);
+        if (!modules) return list;
+        const key = [...modules].sort().join(" ");
+        let shown = cache.get(key);
+        if (!shown) {
+          shown = list.filter((cell) => {
+            const module = moduleOfCell(cell);
+            return module === undefined || modules.includes(module);
+          });
+          cache.set(key, shown);
+        }
+        return shown;
+      },
+    };
+  };
+  const bind = (owner: Json, property: string, ref: string) => {
+    const list = owner[property];
+    if (!Array.isArray(list) || !list.some((cell) => moduleOfCell(cell) !== undefined)) return;
+    values[ref] = toSource(list);
+    owner[property] = { ref };
+  };
+  for (const view of out.views ?? []) if (view.config) bind(view.config, "columns", `facetColumns_${view.id}`);
+  for (const form of out.propertyForms ?? []) bind(form, "fields", `facetFields_${form.id}`);
+  return { ui: out as T, values };
 }
