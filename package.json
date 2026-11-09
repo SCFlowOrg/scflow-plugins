@@ -14,7 +14,6 @@
     "plugin:new": "bun run tools/plugins/cli.ts new",
     "check": "bunx tsc --noEmit",
     "test": "bun test tests/",
-    "sync:packages": "bun run scripts/sync-packages.ts",
     "gen:tables": "bun run ./scripts/gen-tables.ts",
     "gen:all": "bun run gen:tables scflow --document scflow-model --include packages/scflow-graph-core/module.yaml"
   },
