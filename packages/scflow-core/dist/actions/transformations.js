@@ -1,28 +1,33 @@
-import { deleteTransformations, loadSnapshot } from "./delete-impact.js";
-import { assertHoldable, holdItem } from "./items.js";
-import { localizedTextParam, optionalBoolean, optionalStringList, refParam, requireRole } from "./params.js";
-import { labelOf, resolveRef } from "./refs.js";
+import { cascadeParam, unique, tagsParam, localizedTextParam, refParam } from "./params.js";
+import { deleteById } from "./delete-impact.js";
+import { holdItem } from "./items.js";
 import { toLocalized } from "./text.js";
 /** Creates a transformation type; see `scflow/create_transformation_type` in `docs/actions.md`. */
 export const createTransformationTypeAction = {
     id: "scflow/create_transformation_type",
+    writes: ["transformation_type"],
     title: "Create a transformation type",
     description: "Creates a transformation type, a kind of operation such as assembly, machining, packaging or inspection, and returns it.",
     parameters: {
         type: "object",
         properties: {
-            name: localizedTextParam("Display name of the transformation type, a string or a map of language to string."),
+            display_name: localizedTextParam("Display name of the transformation type, a string or a map of language to string."),
             description: localizedTextParam("Markdown description of the transformation type."),
+            tags: tagsParam("Tags of the transformation type."),
         },
-        required: ["name"],
+        required: ["display_name"],
         additionalProperties: false,
     },
-    async execute(access, locator, params) {
-        const input = { display_name: toLocalized(params.name, "name") };
+    async run(params, context) {
+        const input = { display_name: toLocalized(params.display_name) };
         if (params.description !== undefined) {
-            input.description = toLocalized(params.description, "description");
+            input.description = toLocalized(params.description);
         }
-        const { after } = await access.runCommand(locator, { kind: "create", schema: "transformation_type", input });
+        const tags = unique(params.tags);
+        if (tags !== undefined) {
+            input.tags = tags;
+        }
+        const { after } = await context.runCommand(context.locator, { kind: "create", schema: "scflow.transformation_type", input });
         const type = after[0];
         return { id: type.id, display_name: type.display_name };
     },
@@ -30,57 +35,56 @@ export const createTransformationTypeAction = {
 /** Creates a transformation; see `scflow/create_transformation` in `docs/actions.md`. */
 export const createTransformationAction = {
     id: "scflow/create_transformation",
+    writes: ["transformation"],
     title: "Create a transformation",
     description: "Creates a transformation of a given type inside an actor, with no line yet, and returns it. " +
         "The transformation is named after its type when no name is given.",
     parameters: {
         type: "object",
         properties: {
-            actor: refParam("Id or name of the actor that executes the transformation."),
-            type: refParam("Id or name of the transformation type."),
-            name: localizedTextParam("Display name of the transformation; the name of its type when omitted."),
+            actor: refParam("actor", "Id or name of the actor that executes the transformation."),
+            type: refParam("transformation_type", "Id or name of the transformation type."),
+            display_name: localizedTextParam("Display name of the transformation; the name of its type when omitted."),
+            description: localizedTextParam("Markdown description of the transformation."),
+            tags: tagsParam("Tags of the transformation."),
         },
         required: ["actor", "type"],
         additionalProperties: false,
     },
-    async execute(access, locator, params) {
-        const actor = await resolveRef(access, locator, "actor", params.actor, "actor");
-        const type = await resolveRef(access, locator, "transformation_type", params.type, "type");
-        const name = params.name === undefined ? undefined : toLocalized(params.name, "name");
-        return insertTransformation(access, locator, actor, type, name);
+    async run(params, context) {
+        return insertTransformation(context, params.actor, params.type, {
+            ...(params.display_name === undefined ? {} : { display_name: toLocalized(params.display_name) }),
+            ...(params.description === undefined ? {} : { description: toLocalized(params.description) }),
+            ...(params.tags === undefined ? {} : { tags: unique(params.tags) }),
+        });
     },
 };
 /** Connects a held item to a transformation; see `scflow/connect_transformation_line` in `docs/actions.md`. */
 export const connectTransformationLineAction = {
     id: "scflow/connect_transformation_line",
+    writes: ["transformation_line"],
     title: "Connect a transformation line",
     description: "Connects an item held by the actor of a transformation to that transformation, as an input (consumed) or an output " +
         "(produced), and returns the line. When the same line exists, it is returned. Give the id of the held-item record.",
     parameters: {
         type: "object",
         properties: {
-            transformation: refParam("Id or name of the transformation."),
-            held_item: refParam("Id of the item-at-actor record, held by the actor of the transformation."),
+            transformation: refParam("transformation", "Id or name of the transformation."),
+            held_item: refParam("item_at_actor", "Id of the item-at-actor record, held by the actor of the transformation."),
             role: { type: "string", enum: ["consumed", "produced"], description: "Whether the transformation consumes or produces the item." },
+            tags: tagsParam("Tags of the line, when the action creates it."),
         },
         required: ["transformation", "held_item", "role"],
         additionalProperties: false,
     },
-    async execute(access, locator, params) {
-        const transformation = await resolveRef(access, locator, "transformation", params.transformation, "transformation");
-        const held = await resolveRef(access, locator, "item_at_actor", params.held_item, "held_item");
-        const role = requireRole(params.role, "role");
-        if (held.actor !== transformation.actor) {
-            const owner = await resolveRef(access, locator, "actor", held.actor, "held_item");
-            const executor = await resolveRef(access, locator, "actor", transformation.actor, "transformation");
-            throw new Error(`parameter "held_item": the record is held by "${labelOf(owner)}", not by "${labelOf(executor)}", the actor of the transformation`);
-        }
-        return summarizeLine(await insertLine(access, locator, transformation.id, held.id, role));
+    async run(params, context) {
+        return summarizeLine(await insertLine(context, params.transformation, params.held_item, params.role, unique(params.tags)));
     },
 };
 /** Defines a whole process in one step; see `scflow/define_process` in `docs/actions.md`. */
 export const defineProcessAction = {
     id: "scflow/define_process",
+    writes: ["transformation", "item_at_actor", "transformation_line"],
     title: "Define a process",
     description: "Creates a transformation of a given type at an actor, makes the actor hold the consumed and produced items that it does not " +
         "hold yet, and attaches a line for each of them, in one step. Every item must be in a domain of the actor. " +
@@ -88,44 +92,34 @@ export const defineProcessAction = {
     parameters: {
         type: "object",
         properties: {
-            actor: refParam("Id or name of the actor."),
-            transformation_type: refParam("Id or name of the transformation type."),
+            actor: refParam("actor", "Id or name of the actor."),
+            transformation_type: refParam("transformation_type", "Id or name of the transformation type."),
             consumed_items: {
                 type: "array",
-                items: { type: "string" },
+                items: { type: "string", ref: "item" },
                 description: "Ids or names of the items consumed.",
             },
             produced_items: {
                 type: "array",
-                items: { type: "string" },
+                items: { type: "string", ref: "item" },
                 description: "Ids or names of the items produced.",
             },
         },
         required: ["actor", "transformation_type"],
         additionalProperties: false,
     },
-    async execute(access, locator, params) {
-        const actor = await resolveRef(access, locator, "actor", params.actor, "actor");
-        const type = await resolveRef(access, locator, "transformation_type", params.transformation_type, "transformation_type");
-        const consumed = await resolveItems(access, locator, params.consumed_items, "consumed_items");
-        const produced = await resolveItems(access, locator, params.produced_items, "produced_items");
-        for (const [param, items] of [
-            ["consumed_items", consumed],
-            ["produced_items", produced],
-        ]) {
-            for (const item of items) {
-                await assertHoldable(access, locator, actor, item, param);
-            }
-        }
-        const transformation = await insertTransformation(access, locator, actor, type, undefined);
+    async run(params, context) {
+        const transformation = await insertTransformation(context, params.actor, params.transformation_type, {});
+        const consumed = unique(params.consumed_items) ?? [];
+        const produced = unique(params.produced_items) ?? [];
         const lines = [];
         for (const [role, items] of [
             ["consumed", consumed],
             ["produced", produced],
         ]) {
             for (const item of items) {
-                const held = await holdItem(access, locator, actor, item);
-                lines.push(summarizeLine(await insertLine(access, locator, transformation.id, held.id, role)));
+                const held = await holdItem(context, params.actor, item);
+                lines.push(summarizeLine(await insertLine(context, transformation.id, held.id, role)));
             }
         }
         return { transformation, lines };
@@ -134,60 +128,45 @@ export const defineProcessAction = {
 /** Deletes a transformation; see `scflow/delete_transformation` in `docs/actions.md`. */
 export const deleteTransformationAction = {
     id: "scflow/delete_transformation",
+    writes: ["transformation", "transformation_line"],
+    destructive: true,
     title: "Delete a transformation",
     description: "Deletes a transformation with its lines and notes, and returns its id. The held items that its lines used are kept. " +
         "The cascade parameter is accepted for consistency with the other delete actions and changes nothing.",
     parameters: {
         type: "object",
         properties: {
-            transformation: refParam("Id or name of the transformation to delete."),
-            cascade: {
-                type: "boolean",
-                default: false,
-                description: "Has no effect: the lines and the notes of a transformation are always deleted with it.",
-            },
+            id: refParam("transformation", "Id or name of the transformation to delete."),
+            cascade: cascadeParam("Has no effect: the lines and the notes of a transformation are always deleted with it."),
         },
-        required: ["transformation"],
+        required: ["id"],
         additionalProperties: false,
     },
-    async execute(access, locator, params) {
-        const transformation = await resolveRef(access, locator, "transformation", params.transformation, "transformation");
-        optionalBoolean(params.cascade, "cascade");
-        const snapshot = await loadSnapshot(access, locator);
-        await deleteTransformations(access, locator, snapshot, [transformation.id]);
-        return { id: transformation.id };
+    async run(params, context) {
+        await deleteById(context, "scflow.transformation", params.id);
+        return { id: params.id };
     },
 };
 /** Deletes a transformation type; see `scflow/delete_transformation_type` in `docs/actions.md`. */
 export const deleteTransformationTypeAction = {
     id: "scflow/delete_transformation_type",
+    writes: ["transformation", "transformation_line", "transformation_type"],
+    destructive: true,
     title: "Delete a transformation type",
     description: "Deletes a transformation type. It is refused while transformations have this type, unless cascade is true, which deletes " +
         "those transformations first, with their lines and notes.",
     parameters: {
         type: "object",
         properties: {
-            type: refParam("Id or name of the transformation type to delete."),
-            cascade: {
-                type: "boolean",
-                default: false,
-                description: "When true, also deletes the transformations of this type with their lines and notes.",
-            },
+            id: refParam("transformation_type", "Id or name of the transformation type to delete."),
+            cascade: cascadeParam("When true, also deletes the transformations of this type with their lines and notes."),
         },
-        required: ["type"],
+        required: ["id"],
         additionalProperties: false,
     },
-    async execute(access, locator, params) {
-        const type = await resolveRef(access, locator, "transformation_type", params.type, "type");
-        const cascade = optionalBoolean(params.cascade, "cascade") ?? false;
-        const snapshot = await loadSnapshot(access, locator);
-        const transformations = snapshot.transformations.filter((transformation) => transformation.type === type.id);
-        if (transformations.length > 0 && !cascade) {
-            throw new Error(`parameter "type": "${labelOf(type)}" is used by ${transformations.length} transformation(s); use cascade: true to delete them`);
-        }
-        await deleteTransformations(access, locator, snapshot, transformations.map((transformation) => transformation.id));
-        await access.runCommand(locator, { kind: "delete", schema: "transformation_type", filters: { id: type.id } });
-        return { id: type.id };
+    async run(params, context) {
+        await deleteById(context, "scflow.transformation_type", params.id, params.cascade);
+        return { id: params.id };
     },
 };
 /** The actions of the lot transformations and processes, in catalog order. */
@@ -199,12 +178,12 @@ export const TRANSFORMATION_ACTIONS = [
     deleteTransformationAction,
     deleteTransformationTypeAction,
 ];
-/** Creates a transformation, named after its type unless a name is given. */
-async function insertTransformation(access, locator, actor, type, name) {
-    const { after } = await access.runCommand(locator, {
+/** Creates a transformation; the schema names it after its type unless a name is given. */
+async function insertTransformation(context, actor, type, extra) {
+    const { after } = await context.runCommand(context.locator, {
         kind: "create",
-        schema: "transformation",
-        input: { display_name: name ?? { ...type.display_name }, type: type.id, actor: actor.id },
+        schema: "scflow.transformation",
+        input: { ...extra, type, actor },
     });
     const transformation = after[0];
     return {
@@ -215,33 +194,21 @@ async function insertTransformation(access, locator, actor, type, name) {
     };
 }
 /** Returns the line of a transformation for a held item and a role, and creates it when it does not exist. */
-async function insertLine(access, locator, transformation, heldItem, role) {
-    const existing = await access.runCommand(locator, {
+async function insertLine(context, transformation, heldItem, role, tags) {
+    const existing = await context.runCommand(context.locator, {
         kind: "query",
-        schema: "transformation_line",
+        schema: "scflow.transformation_line",
         filters: { transformation, held_item: heldItem, role },
     });
     if (existing.after.length > 0) {
         return existing.after[0];
     }
-    const { after } = await access.runCommand(locator, {
+    const { after } = await context.runCommand(context.locator, {
         kind: "create",
-        schema: "transformation_line",
-        input: { transformation, held_item: heldItem, role },
+        schema: "scflow.transformation_line",
+        input: { transformation, held_item: heldItem, role, ...(tags === undefined ? {} : { tags }) },
     });
     return after[0];
-}
-/** Resolves a list of item references to distinct items, in the order given. */
-async function resolveItems(access, locator, refs, param) {
-    const list = optionalStringList(refs, param) ?? [];
-    const items = [];
-    for (const ref of list) {
-        const item = await resolveRef(access, locator, "item", ref, param);
-        if (!items.some((known) => known.id === item.id)) {
-            items.push(item);
-        }
-    }
-    return items;
 }
 function summarizeLine(line) {
     return {

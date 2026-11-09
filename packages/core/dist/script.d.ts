@@ -1,10 +1,10 @@
 import type { ResolversLookup } from "./resolvers.js";
 import type { CommandResult, PersistenceInterface, Script, ScriptCommand, TransientValue } from "./types.js";
 /**
- * Script processing, per document_part-definition-script.md.
+ * Script processing, per packages/core/docs/spec/model-command-language.md#script.
  *
  * The named-results context a script builds up as it runs (`namedResults` in
- * document_part-definition-script.md's "Chaining" section) is factored out
+ * packages/core/docs/spec/model-command-language.md#script's "Chaining" section) is factored out
  * into `createScriptSession` below, so it can outlive a single `runScript`
  * call. `runScript` is a thin loop over one session, for a complete `Script`
  * run start-to-finish in one call. `@scfloworg/repl` uses the same session
@@ -43,3 +43,4 @@ export interface ScriptSession {
  */
 export declare function createScriptSession(impl: PersistenceInterface, rest: string, getResolvers: ResolversLookup): Promise<ScriptSession>;
 export declare function runScript(impl: PersistenceInterface, rest: string, script: Script, getResolvers: ResolversLookup): Promise<CommandResult>;
+//# sourceMappingURL=script.d.ts.map

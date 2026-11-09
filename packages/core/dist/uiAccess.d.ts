@@ -18,3 +18,4 @@ export declare function validateUiAccessConstraints(schemaName: string, properti
  * Throws `unknown_property` when the schema has no such property.
  */
 export declare function uiAccessOf(schema: NormalizedSchema, propertyName?: string): UiAccess;
+//# sourceMappingURL=uiAccess.d.ts.map

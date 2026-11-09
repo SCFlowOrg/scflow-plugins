@@ -247,7 +247,25 @@
       "graph.openDetail": "Open actor detail graph",
       "graph.contextAll": "Context: entire model",
       "graph.contextOf": "Context: {name}",
-      "graph.detailTitle": "Graph ({name})"
+      "graph.detailTitle": "Graph ({name})",
+      "document.converted": "Fields the current model no longer has were left out",
+      "actor.location": "Location",
+      "location.tags": "Tags",
+      "location.display_name": "Display name",
+      "location.description": "Description",
+      "location.latitude": "Latitude",
+      "location.longitude": "Longitude",
+      "location.address": "Address",
+      "location.postal_code": "Postal code",
+      "location.city": "City",
+      "location.country_code": "Country code",
+      "location.un_locode": "Un locode",
+      "location.timezone": "Timezone",
+      "location.properties": "Location",
+      "location.propertiesEmpty": "Select a row in the location table.",
+      "location.propertiesMany": "Location (multiple)",
+      "location.view": "Location",
+      "location.empty": "No row."
     },
     "fr": {
       "name": "SCFLOW",
@@ -495,7 +513,25 @@
       "graph.openDetail": "Ouvrir le graphe de détail de l’acteur",
       "graph.contextAll": "Contexte : modèle complet",
       "graph.contextOf": "Contexte : {name}",
-      "graph.detailTitle": "Graphe ({name})"
+      "graph.detailTitle": "Graphe ({name})",
+      "document.converted": "Des champs absents du modèle actuel ont été ignorés",
+      "actor.location": "Location",
+      "location.tags": "Tags",
+      "location.display_name": "Display name",
+      "location.description": "Description",
+      "location.latitude": "Latitude",
+      "location.longitude": "Longitude",
+      "location.address": "Address",
+      "location.postal_code": "Postal code",
+      "location.city": "City",
+      "location.country_code": "Country code",
+      "location.un_locode": "Un locode",
+      "location.timezone": "Timezone",
+      "location.properties": "Location",
+      "location.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "location.propertiesMany": "Location (plusieurs)",
+      "location.view": "Location",
+      "location.empty": "Aucune ligne."
     }
   },
   "views": [
@@ -561,100 +597,6 @@
             "order": 30
           },
           {
-            "key": "color",
-            "type": "color",
-            "title": "actor_type.color",
-            "editable": true,
-            "order": 40
-          },
-          {
-            "key": "icon",
-            "type": "icon",
-            "title": "actor_type.icon",
-            "editable": true,
-            "order": 50,
-            "config": {
-              "allowEmpty": true
-            }
-          },
-          {
-            "key": "icon_variant",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "outline",
-                  "label": "graph_icon_variant.outline"
-                },
-                {
-                  "value": "silhouette",
-                  "label": "graph_icon_variant.silhouette"
-                }
-              ]
-            },
-            "title": "actor_type.icon_variant",
-            "editable": true,
-            "order": 60
-          },
-          {
-            "key": "shape",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "none",
-                  "label": "graph_node_shape.none"
-                },
-                {
-                  "value": "round-rectangle",
-                  "label": "graph_node_shape.round-rectangle"
-                },
-                {
-                  "value": "rectangle",
-                  "label": "graph_node_shape.rectangle"
-                },
-                {
-                  "value": "ellipse",
-                  "label": "graph_node_shape.ellipse"
-                },
-                {
-                  "value": "diamond",
-                  "label": "graph_node_shape.diamond"
-                },
-                {
-                  "value": "hexagon",
-                  "label": "graph_node_shape.hexagon"
-                }
-              ]
-            },
-            "title": "actor_type.shape",
-            "editable": true,
-            "order": 70
-          },
-          {
-            "key": "label_position",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "inside",
-                  "label": "graph_label_position.inside"
-                },
-                {
-                  "value": "above",
-                  "label": "graph_label_position.above"
-                },
-                {
-                  "value": "below",
-                  "label": "graph_label_position.below"
-                }
-              ]
-            },
-            "title": "actor_type.label_position",
-            "editable": true,
-            "order": 80
-          },
-          {
             "key": "default_scope",
             "type": "core-plugin:relation",
             "config": {
@@ -715,6 +657,10 @@
                 },
                 {
                   "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
                   "key": "tags"
                 }
               ]
@@ -785,100 +731,6 @@
             }
           },
           {
-            "key": "color",
-            "type": "color",
-            "title": "item_type.color",
-            "editable": true,
-            "order": 40
-          },
-          {
-            "key": "icon",
-            "type": "icon",
-            "config": {
-              "allowEmpty": true
-            },
-            "title": "item_type.icon",
-            "editable": true,
-            "order": 50
-          },
-          {
-            "key": "icon_variant",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "outline",
-                  "label": "graph_icon_variant.outline"
-                },
-                {
-                  "value": "silhouette",
-                  "label": "graph_icon_variant.silhouette"
-                }
-              ]
-            },
-            "title": "item_type.icon_variant",
-            "editable": true,
-            "order": 60
-          },
-          {
-            "key": "shape",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "none",
-                  "label": "graph_node_shape.none"
-                },
-                {
-                  "value": "round-rectangle",
-                  "label": "graph_node_shape.round-rectangle"
-                },
-                {
-                  "value": "rectangle",
-                  "label": "graph_node_shape.rectangle"
-                },
-                {
-                  "value": "ellipse",
-                  "label": "graph_node_shape.ellipse"
-                },
-                {
-                  "value": "diamond",
-                  "label": "graph_node_shape.diamond"
-                },
-                {
-                  "value": "hexagon",
-                  "label": "graph_node_shape.hexagon"
-                }
-              ]
-            },
-            "title": "item_type.shape",
-            "editable": true,
-            "order": 70
-          },
-          {
-            "key": "label_position",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "inside",
-                  "label": "graph_label_position.inside"
-                },
-                {
-                  "value": "above",
-                  "label": "graph_label_position.above"
-                },
-                {
-                  "value": "below",
-                  "label": "graph_label_position.below"
-                }
-              ]
-            },
-            "title": "item_type.label_position",
-            "editable": true,
-            "order": 80
-          },
-          {
             "key": "tags",
             "type": "core-plugin:tag_set",
             "title": "item_type.tags",
@@ -928,6 +780,10 @@
                 },
                 {
                   "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
                   "key": "tags"
                 }
               ]
@@ -1047,6 +903,10 @@
                 {
                   "schema": "scope",
                   "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
                 }
               ]
             }
@@ -1061,6 +921,17 @@
             "title": "actor.parent_actor",
             "editable": true,
             "order": 50
+          },
+          {
+            "key": "location",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "location",
+              "optional": true
+            },
+            "title": "actor.location",
+            "editable": true,
+            "order": 60
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -1167,6 +1038,10 @@
                 },
                 {
                   "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
                   "key": "tags"
                 }
               ]
@@ -1295,6 +1170,10 @@
                 {
                   "schema": "scope",
                   "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
                 }
               ]
             }
@@ -1406,20 +1285,6 @@
             "order": 20
           },
           {
-            "key": "color",
-            "type": "color",
-            "title": "scope.color",
-            "editable": true,
-            "order": 30
-          },
-          {
-            "key": "group",
-            "type": "text",
-            "title": "scope.group",
-            "editable": true,
-            "order": 40
-          },
-          {
             "key": "tags",
             "type": "core-plugin:tag_set",
             "title": "scope.tags",
@@ -1470,6 +1335,10 @@
                 {
                   "schema": "scope",
                   "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
                 }
               ]
             }
@@ -1515,100 +1384,6 @@
             "title": "transformation_type.description",
             "editable": true,
             "order": 20
-          },
-          {
-            "key": "color",
-            "type": "color",
-            "title": "transformation_type.color",
-            "editable": true,
-            "order": 30
-          },
-          {
-            "key": "icon",
-            "type": "icon",
-            "config": {
-              "allowEmpty": true
-            },
-            "title": "transformation_type.icon",
-            "editable": true,
-            "order": 40
-          },
-          {
-            "key": "icon_variant",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "outline",
-                  "label": "graph_icon_variant.outline"
-                },
-                {
-                  "value": "silhouette",
-                  "label": "graph_icon_variant.silhouette"
-                }
-              ]
-            },
-            "title": "transformation_type.icon_variant",
-            "editable": true,
-            "order": 50
-          },
-          {
-            "key": "shape",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "none",
-                  "label": "graph_node_shape.none"
-                },
-                {
-                  "value": "round-rectangle",
-                  "label": "graph_node_shape.round-rectangle"
-                },
-                {
-                  "value": "rectangle",
-                  "label": "graph_node_shape.rectangle"
-                },
-                {
-                  "value": "ellipse",
-                  "label": "graph_node_shape.ellipse"
-                },
-                {
-                  "value": "diamond",
-                  "label": "graph_node_shape.diamond"
-                },
-                {
-                  "value": "hexagon",
-                  "label": "graph_node_shape.hexagon"
-                }
-              ]
-            },
-            "title": "transformation_type.shape",
-            "editable": true,
-            "order": 60
-          },
-          {
-            "key": "label_position",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "inside",
-                  "label": "graph_label_position.inside"
-                },
-                {
-                  "value": "above",
-                  "label": "graph_label_position.above"
-                },
-                {
-                  "value": "below",
-                  "label": "graph_label_position.below"
-                }
-              ]
-            },
-            "title": "transformation_type.label_position",
-            "editable": true,
-            "order": 70
           },
           {
             "key": "tags",
@@ -1660,6 +1435,10 @@
                 },
                 {
                   "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
                   "key": "tags"
                 }
               ]
@@ -2098,6 +1877,158 @@
       },
       "document": "scflow-model",
       "generated": false
+    },
+    {
+      "id": "location",
+      "title": "location.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "location.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "location.tags",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "display_name",
+            "type": "core-plugin:localized_string",
+            "title": "location.display_name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "location.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "latitude",
+            "type": "number",
+            "title": "location.latitude",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "longitude",
+            "type": "number",
+            "title": "location.longitude",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "address",
+            "type": "text",
+            "title": "location.address",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "postal_code",
+            "type": "text",
+            "title": "location.postal_code",
+            "editable": true,
+            "order": 70
+          },
+          {
+            "key": "city",
+            "type": "text",
+            "title": "location.city",
+            "editable": true,
+            "order": 80
+          },
+          {
+            "key": "country_code",
+            "type": "text",
+            "title": "location.country_code",
+            "editable": true,
+            "order": 90
+          },
+          {
+            "key": "un_locode",
+            "type": "text",
+            "title": "location.un_locode",
+            "editable": true,
+            "order": 100
+          },
+          {
+            "key": "timezone",
+            "type": "text",
+            "title": "location.timezone",
+            "editable": true,
+            "order": 110
+          }
+        ]
+      },
+      "document": "scflow-model"
     }
   ],
   "commands": [
@@ -2393,95 +2324,6 @@
           }
         },
         {
-          "key": "color",
-          "type": "color",
-          "label": "actor_type.color",
-          "order": 40
-        },
-        {
-          "key": "icon",
-          "type": "icon",
-          "label": "actor_type.icon",
-          "order": 50,
-          "config": {
-            "allowEmpty": true
-          }
-        },
-        {
-          "key": "icon_variant",
-          "type": "enum",
-          "label": "actor_type.icon_variant",
-          "order": 60,
-          "config": {
-            "options": [
-              {
-                "value": "outline",
-                "label": "graph_icon_variant.outline"
-              },
-              {
-                "value": "silhouette",
-                "label": "graph_icon_variant.silhouette"
-              }
-            ]
-          }
-        },
-        {
-          "key": "shape",
-          "type": "enum",
-          "label": "actor_type.shape",
-          "order": 70,
-          "config": {
-            "options": [
-              {
-                "value": "none",
-                "label": "graph_node_shape.none"
-              },
-              {
-                "value": "round-rectangle",
-                "label": "graph_node_shape.round-rectangle"
-              },
-              {
-                "value": "rectangle",
-                "label": "graph_node_shape.rectangle"
-              },
-              {
-                "value": "ellipse",
-                "label": "graph_node_shape.ellipse"
-              },
-              {
-                "value": "diamond",
-                "label": "graph_node_shape.diamond"
-              },
-              {
-                "value": "hexagon",
-                "label": "graph_node_shape.hexagon"
-              }
-            ]
-          }
-        },
-        {
-          "key": "label_position",
-          "type": "enum",
-          "label": "actor_type.label_position",
-          "order": 80,
-          "config": {
-            "options": [
-              {
-                "value": "inside",
-                "label": "graph_label_position.inside"
-              },
-              {
-                "value": "above",
-                "label": "graph_label_position.above"
-              },
-              {
-                "value": "below",
-                "label": "graph_label_position.below"
-              }
-            ]
-          }
-        },
-        {
           "key": "default_scope",
           "type": "core-plugin:relation",
           "label": "actor_type.default_scope",
@@ -2541,6 +2383,10 @@
               {
                 "schema": "scope",
                 "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
               }
             ]
           }
@@ -2597,95 +2443,6 @@
           }
         },
         {
-          "key": "color",
-          "type": "color",
-          "label": "item_type.color",
-          "order": 40
-        },
-        {
-          "key": "icon",
-          "type": "icon",
-          "label": "item_type.icon",
-          "order": 50,
-          "config": {
-            "allowEmpty": true
-          }
-        },
-        {
-          "key": "icon_variant",
-          "type": "enum",
-          "label": "item_type.icon_variant",
-          "order": 60,
-          "config": {
-            "options": [
-              {
-                "value": "outline",
-                "label": "graph_icon_variant.outline"
-              },
-              {
-                "value": "silhouette",
-                "label": "graph_icon_variant.silhouette"
-              }
-            ]
-          }
-        },
-        {
-          "key": "shape",
-          "type": "enum",
-          "label": "item_type.shape",
-          "order": 70,
-          "config": {
-            "options": [
-              {
-                "value": "none",
-                "label": "graph_node_shape.none"
-              },
-              {
-                "value": "round-rectangle",
-                "label": "graph_node_shape.round-rectangle"
-              },
-              {
-                "value": "rectangle",
-                "label": "graph_node_shape.rectangle"
-              },
-              {
-                "value": "ellipse",
-                "label": "graph_node_shape.ellipse"
-              },
-              {
-                "value": "diamond",
-                "label": "graph_node_shape.diamond"
-              },
-              {
-                "value": "hexagon",
-                "label": "graph_node_shape.hexagon"
-              }
-            ]
-          }
-        },
-        {
-          "key": "label_position",
-          "type": "enum",
-          "label": "item_type.label_position",
-          "order": 80,
-          "config": {
-            "options": [
-              {
-                "value": "inside",
-                "label": "graph_label_position.inside"
-              },
-              {
-                "value": "above",
-                "label": "graph_label_position.above"
-              },
-              {
-                "value": "below",
-                "label": "graph_label_position.below"
-              }
-            ]
-          }
-        },
-        {
           "key": "tags",
           "type": "core-plugin:tag_set",
           "label": "item_type.tags",
@@ -2734,6 +2491,10 @@
               },
               {
                 "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
                 "key": "tags"
               }
             ]
@@ -2833,6 +2594,10 @@
               {
                 "schema": "scope",
                 "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
               }
             ]
           }
@@ -2844,6 +2609,16 @@
           "order": 50,
           "config": {
             "targetSchema": "actor",
+            "optional": true
+          }
+        },
+        {
+          "key": "location",
+          "type": "core-plugin:relation",
+          "label": "actor.location",
+          "order": 60,
+          "config": {
+            "targetSchema": "location",
             "optional": true
           }
         },
@@ -2911,6 +2686,10 @@
                     },
                     {
                       "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
                       "key": "tags"
                     }
                   ]
@@ -2996,6 +2775,10 @@
                     },
                     {
                       "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
                       "key": "tags"
                     }
                   ]
@@ -3095,6 +2878,10 @@
                     },
                     {
                       "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
                       "key": "tags"
                     }
                   ]
@@ -3232,6 +3019,10 @@
               },
               {
                 "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
                 "key": "tags"
               }
             ]
@@ -3444,6 +3235,10 @@
               {
                 "schema": "scope",
                 "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
               }
             ]
           }
@@ -3498,18 +3293,6 @@
           "order": 20
         },
         {
-          "key": "color",
-          "type": "color",
-          "label": "scope.color",
-          "order": 30
-        },
-        {
-          "key": "group",
-          "type": "text",
-          "label": "scope.group",
-          "order": 40
-        },
-        {
           "key": "tags",
           "type": "core-plugin:tag_set",
           "label": "scope.tags",
@@ -3558,6 +3341,10 @@
               },
               {
                 "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
                 "key": "tags"
               }
             ]
@@ -3679,95 +3466,6 @@
           "order": 20
         },
         {
-          "key": "color",
-          "type": "color",
-          "label": "transformation_type.color",
-          "order": 30
-        },
-        {
-          "key": "icon",
-          "type": "icon",
-          "label": "transformation_type.icon",
-          "order": 40,
-          "config": {
-            "allowEmpty": true
-          }
-        },
-        {
-          "key": "icon_variant",
-          "type": "enum",
-          "label": "transformation_type.icon_variant",
-          "order": 50,
-          "config": {
-            "options": [
-              {
-                "value": "outline",
-                "label": "graph_icon_variant.outline"
-              },
-              {
-                "value": "silhouette",
-                "label": "graph_icon_variant.silhouette"
-              }
-            ]
-          }
-        },
-        {
-          "key": "shape",
-          "type": "enum",
-          "label": "transformation_type.shape",
-          "order": 60,
-          "config": {
-            "options": [
-              {
-                "value": "none",
-                "label": "graph_node_shape.none"
-              },
-              {
-                "value": "round-rectangle",
-                "label": "graph_node_shape.round-rectangle"
-              },
-              {
-                "value": "rectangle",
-                "label": "graph_node_shape.rectangle"
-              },
-              {
-                "value": "ellipse",
-                "label": "graph_node_shape.ellipse"
-              },
-              {
-                "value": "diamond",
-                "label": "graph_node_shape.diamond"
-              },
-              {
-                "value": "hexagon",
-                "label": "graph_node_shape.hexagon"
-              }
-            ]
-          }
-        },
-        {
-          "key": "label_position",
-          "type": "enum",
-          "label": "transformation_type.label_position",
-          "order": 70,
-          "config": {
-            "options": [
-              {
-                "value": "inside",
-                "label": "graph_label_position.inside"
-              },
-              {
-                "value": "above",
-                "label": "graph_label_position.above"
-              },
-              {
-                "value": "below",
-                "label": "graph_label_position.below"
-              }
-            ]
-          }
-        },
-        {
           "key": "tags",
           "type": "core-plugin:tag_set",
           "label": "transformation_type.tags",
@@ -3816,6 +3514,10 @@
               },
               {
                 "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
                 "key": "tags"
               }
             ]
@@ -4153,6 +3855,137 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "location",
+      "selection": "core-plugin:location",
+      "title": "location.properties",
+      "titleMany": "location.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "location.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "display_name",
+          "type": "core-plugin:localized_string",
+          "label": "location.display_name",
+          "order": 20
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "location.description",
+          "order": 30
+        },
+        {
+          "key": "latitude",
+          "type": "number",
+          "label": "location.latitude",
+          "order": 40
+        },
+        {
+          "key": "longitude",
+          "type": "number",
+          "label": "location.longitude",
+          "order": 50
+        },
+        {
+          "key": "address",
+          "type": "text",
+          "label": "location.address",
+          "order": 60
+        },
+        {
+          "key": "postal_code",
+          "type": "text",
+          "label": "location.postal_code",
+          "order": 70
+        },
+        {
+          "key": "city",
+          "type": "text",
+          "label": "location.city",
+          "order": 80
+        },
+        {
+          "key": "country_code",
+          "type": "text",
+          "label": "location.country_code",
+          "order": 90
+        },
+        {
+          "key": "un_locode",
+          "type": "text",
+          "label": "location.un_locode",
+          "order": 100
+        },
+        {
+          "key": "timezone",
+          "type": "text",
+          "label": "location.timezone",
+          "order": 110
         }
       ]
     }

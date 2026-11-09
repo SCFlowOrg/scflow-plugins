@@ -1,22 +1,26 @@
-import type { ModelActionDefinition } from "@scfloworg/core";
+import { type ScflowActionDefinition } from "./params.js";
 /** A text parameter: a string, or a map of language to string. */
 type Text = string | Record<string, string>;
 /** Parameters of `scflow/create_transformation_type`. */
 export interface CreateTransformationTypeParams {
-    name: Text;
+    display_name: Text;
     description?: Text;
+    tags?: string[];
 }
 /** Parameters of `scflow/create_transformation`. */
 export interface CreateTransformationParams {
     actor: string;
     type: string;
-    name?: Text;
+    display_name?: Text;
+    description?: Text;
+    tags?: string[];
 }
 /** Parameters of `scflow/connect_transformation_line`. */
 export interface ConnectTransformationLineParams {
     transformation: string;
     held_item: string;
     role: "consumed" | "produced";
+    tags?: string[];
 }
 /** Parameters of `scflow/define_process`. */
 export interface DefineProcessParams {
@@ -27,12 +31,12 @@ export interface DefineProcessParams {
 }
 /** Parameters of `scflow/delete_transformation`. */
 export interface DeleteTransformationParams {
-    transformation: string;
+    id: string;
     cascade?: boolean;
 }
 /** Parameters of `scflow/delete_transformation_type`. */
 export interface DeleteTransformationTypeParams {
-    type: string;
+    id: string;
     cascade?: boolean;
 }
 /** The result of `scflow/create_transformation_type`. */
@@ -60,25 +64,26 @@ export interface DefinedProcess {
     lines: TransformationLineSummary[];
 }
 /** Creates a transformation type; see `scflow/create_transformation_type` in `docs/actions.md`. */
-export declare const createTransformationTypeAction: ModelActionDefinition<CreateTransformationTypeParams, TransformationTypeSummary>;
+export declare const createTransformationTypeAction: ScflowActionDefinition<CreateTransformationTypeParams, TransformationTypeSummary>;
 /** Creates a transformation; see `scflow/create_transformation` in `docs/actions.md`. */
-export declare const createTransformationAction: ModelActionDefinition<CreateTransformationParams, TransformationSummary>;
+export declare const createTransformationAction: ScflowActionDefinition<CreateTransformationParams, TransformationSummary>;
 /** Connects a held item to a transformation; see `scflow/connect_transformation_line` in `docs/actions.md`. */
-export declare const connectTransformationLineAction: ModelActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>;
+export declare const connectTransformationLineAction: ScflowActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>;
 /** Defines a whole process in one step; see `scflow/define_process` in `docs/actions.md`. */
-export declare const defineProcessAction: ModelActionDefinition<DefineProcessParams, DefinedProcess>;
+export declare const defineProcessAction: ScflowActionDefinition<DefineProcessParams, DefinedProcess>;
 /** Deletes a transformation; see `scflow/delete_transformation` in `docs/actions.md`. */
-export declare const deleteTransformationAction: ModelActionDefinition<DeleteTransformationParams, {
+export declare const deleteTransformationAction: ScflowActionDefinition<DeleteTransformationParams, {
     id: string;
 }>;
 /** Deletes a transformation type; see `scflow/delete_transformation_type` in `docs/actions.md`. */
-export declare const deleteTransformationTypeAction: ModelActionDefinition<DeleteTransformationTypeParams, {
+export declare const deleteTransformationTypeAction: ScflowActionDefinition<DeleteTransformationTypeParams, {
     id: string;
 }>;
 /** The actions of the lot transformations and processes, in catalog order. */
-export declare const TRANSFORMATION_ACTIONS: readonly [ModelActionDefinition<CreateTransformationTypeParams, TransformationTypeSummary>, ModelActionDefinition<CreateTransformationParams, TransformationSummary>, ModelActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>, ModelActionDefinition<DefineProcessParams, DefinedProcess>, ModelActionDefinition<DeleteTransformationParams, {
+export declare const TRANSFORMATION_ACTIONS: readonly [ScflowActionDefinition<CreateTransformationTypeParams, TransformationTypeSummary>, ScflowActionDefinition<CreateTransformationParams, TransformationSummary>, ScflowActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>, ScflowActionDefinition<DefineProcessParams, DefinedProcess>, ScflowActionDefinition<DeleteTransformationParams, {
     id: string;
-}>, ModelActionDefinition<DeleteTransformationTypeParams, {
+}>, ScflowActionDefinition<DeleteTransformationTypeParams, {
     id: string;
 }>];
 export {};
+//# sourceMappingURL=transformations.d.ts.map

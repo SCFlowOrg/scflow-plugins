@@ -2,7 +2,7 @@ import type { Resolvers } from "./resolvers.js";
 import type { Command, CommandResult, NormalizedScalarType, NormalizedSchema, PersistenceInterface, TransientValue } from "./types.js";
 /**
  * Shared internals for changing a dataset's model (`schema`/`scalar_type`)
- * through an upgrade locator, per document_part-definition-model_upgrade.md
+ * through an upgrade locator, per packages/core/docs/spec/meta-model.md#model-upgrade
  * and `docs/model-upgrade.md`.
  *
  * Split out from command.ts/api.ts so command.ts's engine (the single choke
@@ -122,3 +122,4 @@ export interface ModelDiff {
     cascadeDeleted: ModelDiffEntry[];
 }
 export declare function computeModelDiff(impl: PersistenceInterface, rest: string): Promise<ModelDiff>;
+//# sourceMappingURL=modelUpgrade.d.ts.map

@@ -19,3 +19,4 @@ export declare function createJsPersistenceInterface(name?: string): Persistence
 export declare const jsFormat: PersistenceInterface;
 /** `jsFormat` under the export name `--format-module` loaders read. */
 export declare const format: PersistenceInterface;
+//# sourceMappingURL=browser.d.ts.map

@@ -1,5 +1,5 @@
-import { addActorTrees, allIds, closeDeletionSet, loadSnapshot, newDeletionSet, notesOn, } from "./delete-impact.js";
 import { labelOf, namesOf, resolveRef } from "./refs.js";
+import { addActorTrees, allIds, closeDeletionSet, loadSnapshot, newDeletionSet, notesOn, } from "./delete-impact.js";
 /** The kinds of entity that `scflow/inspect_delete_impact` accepts as a target. */
 export const DELETE_TARGET_SCHEMAS = [
     "actor",
@@ -16,6 +16,7 @@ export const DELETE_TARGET_SCHEMAS = [
 /** Reports what a cascading delete would remove; see `scflow/inspect_delete_impact` in `docs/actions.md`. */
 export const inspectDeleteImpactAction = {
     id: "scflow/inspect_delete_impact",
+    writes: [],
     title: "Inspect the impact of a delete",
     description: "Lists what deleting the given entities with cascade true would remove besides the entities themselves: actors, flows, items, " +
         "held items, transformations, transformation lines, conversions and notes, with counts. An entity reached from several targets " +
@@ -32,7 +33,7 @@ export const inspectDeleteImpactAction = {
                     type: "object",
                     properties: {
                         schema: { type: "string", enum: [...DELETE_TARGET_SCHEMAS], description: "The kind of the entity." },
-                        ref: { type: "string", description: "Id or name of the entity; the id only for a flow and an item_at_actor." },
+                        ref: { type: "string", minLength: 1, description: "Id or name of the entity; the id only for a flow and an item_at_actor." },
                     },
                     required: ["schema", "ref"],
                     additionalProperties: false,
@@ -42,15 +43,14 @@ export const inspectDeleteImpactAction = {
         required: ["targets"],
         additionalProperties: false,
     },
-    async execute(access, locator, params) {
-        const requested = readTargets(params.targets);
-        const snapshot = await loadSnapshot(access, locator);
+    async run(params, context) {
+        const snapshot = await loadSnapshot(context);
         const set = newDeletionSet();
         const direct = newDeletionSet();
         const targets = [];
         const targetIds = new Set();
-        for (const [index, target] of requested.entries()) {
-            const instance = await resolveRef(access, locator, target.schema, target.ref, `targets[${index}].ref`);
+        for (const [index, target] of params.targets.entries()) {
+            const instance = await resolveRef(context, `scflow.${target.schema}`, target.ref, `targets[${index}].ref`);
             if (targetIds.has(instance.id)) {
                 continue;
             }
@@ -65,22 +65,6 @@ export const inspectDeleteImpactAction = {
 };
 /** The actions of the lot inspection, in catalog order. */
 export const INSPECT_ACTIONS = [inspectDeleteImpactAction];
-/** Validates the `targets` parameter. */
-function readTargets(value) {
-    if (!Array.isArray(value) || value.length === 0) {
-        throw new Error('parameter "targets": expected a non-empty list of { schema, ref }');
-    }
-    return value.map((entry, index) => {
-        const target = entry;
-        if (typeof target?.schema !== "string" || !DELETE_TARGET_SCHEMAS.includes(target.schema)) {
-            throw new Error(`parameter "targets[${index}].schema": expected one of ${DELETE_TARGET_SCHEMAS.join(", ")}`);
-        }
-        if (typeof target.ref !== "string" || target.ref === "") {
-            throw new Error(`parameter "targets[${index}].ref": expected the id or the name of a ${target.schema}`);
-        }
-        return { schema: target.schema, ref: target.ref };
-    });
-}
 /**
  * Adds a target to the deletion set. `direct` records the entities named as targets, which the
  * result does not list as cascaded.

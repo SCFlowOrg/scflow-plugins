@@ -9,8 +9,9 @@ import { TRANSFORMATION_ACTIONS } from "./transformations.js";
 /**
  * The model actions of `scflow-core`, in catalog order (`docs/actions.md`).
  *
- * The package exports them as data. The host registers them on its runtime, for
- * example with `registerModelActions(ACTIONS)` in `@scfloworg/core-plugin-core`.
+ * The package exports them as data. Their bodies reach an environment through
+ * the bundle of the module (`src/module.ts`), and their declarations through
+ * `module.yaml`, which a test keeps in agreement.
  */
 export const ACTIONS = [
     ...ACTOR_ACTIONS,
@@ -22,4 +23,12 @@ export const ACTIONS = [
     ...TAG_ACTIONS,
     ...INSPECT_ACTIONS,
 ];
+/**
+ * The body of each action, by its name: the part of its id after the slash, in
+ * the form `defineModule` of `@scfloworg/module` takes: the context, then the parameters.
+ */
+export const ACTION_BODIES = Object.fromEntries(ACTIONS.map((action) => [
+    action.id.slice(action.id.indexOf("/") + 1),
+    (context, params) => action.run(params, context),
+]));
 //# sourceMappingURL=index.js.map

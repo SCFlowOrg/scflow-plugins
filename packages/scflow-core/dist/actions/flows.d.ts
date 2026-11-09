@@ -1,30 +1,31 @@
-import type { ModelActionDefinition } from "@scfloworg/core";
+import { type ScflowActionDefinition } from "./params.js";
 /** Parameters of `scflow/create_flow`. */
 export interface CreateFlowParams {
     source: string;
     destination: string;
     item?: string;
     bidirectional?: boolean;
-    name?: string | Record<string, string>;
+    display_name?: string | Record<string, string>;
     description?: string | Record<string, string>;
     tags?: string[];
 }
 /** Parameters of `scflow/set_flow_item`. */
 export interface SetFlowItemParams {
-    flow: string;
+    id: string;
     item: string;
 }
 /** Parameters of `scflow/update_flow`. */
 export interface UpdateFlowParams {
-    flow: string;
-    name?: string | Record<string, string> | null;
+    id: string;
+    display_name?: string | Record<string, string> | null;
     bidirectional?: boolean;
     description?: string | Record<string, string>;
     tags?: string[];
 }
 /** Parameters of `scflow/delete_flow`. */
 export interface DeleteFlowParams {
-    flow: string;
+    id: string;
+    cascade?: boolean;
 }
 /** A flow as `scflow/create_flow` returns it; `display_name` is absent when the flow has no name, and `item` when it carries none. */
 export interface FlowSummary {
@@ -36,16 +37,17 @@ export interface FlowSummary {
     bidirectional: boolean;
 }
 /** Creates a flow between two actors; see `scflow/create_flow` in `docs/actions.md`. */
-export declare const createFlowAction: ModelActionDefinition<CreateFlowParams, FlowSummary>;
+export declare const createFlowAction: ScflowActionDefinition<CreateFlowParams, FlowSummary>;
 /** Sets the item of a flow; see `scflow/set_flow_item` in `docs/actions.md`. */
-export declare const setFlowItemAction: ModelActionDefinition<SetFlowItemParams, FlowSummary>;
+export declare const setFlowItemAction: ScflowActionDefinition<SetFlowItemParams, FlowSummary>;
 /** Updates a flow; see `scflow/update_flow` in `docs/actions.md`. */
-export declare const updateFlowAction: ModelActionDefinition<UpdateFlowParams, FlowSummary>;
+export declare const updateFlowAction: ScflowActionDefinition<UpdateFlowParams, FlowSummary>;
 /** Deletes a flow; see `scflow/delete_flow` in `docs/actions.md`. */
-export declare const deleteFlowAction: ModelActionDefinition<DeleteFlowParams, {
+export declare const deleteFlowAction: ScflowActionDefinition<DeleteFlowParams, {
     id: string;
 }>;
 /** The actions of the lot flows and connectivity, in catalog order. */
-export declare const FLOW_ACTIONS: readonly [ModelActionDefinition<CreateFlowParams, FlowSummary>, ModelActionDefinition<UpdateFlowParams, FlowSummary>, ModelActionDefinition<SetFlowItemParams, FlowSummary>, ModelActionDefinition<DeleteFlowParams, {
+export declare const FLOW_ACTIONS: readonly [ScflowActionDefinition<CreateFlowParams, FlowSummary>, ScflowActionDefinition<UpdateFlowParams, FlowSummary>, ScflowActionDefinition<SetFlowItemParams, FlowSummary>, ScflowActionDefinition<DeleteFlowParams, {
     id: string;
 }>];
+//# sourceMappingURL=flows.d.ts.map

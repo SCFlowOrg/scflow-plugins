@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, addItemsToActor, createEdge, createActorsFromTypes, createTypeFromPalette, ensureGraph, deleteTargets, impactLines, inspectDelete, projectEdges, projectNodes, removeEdges, resolveContainer, targetsFromGraph, targetsFromSelection } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 
 async function setup(area: string) {
-  const core = createCoreRuntime({ area });
+  const core = createScflowTestRuntime({ area });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
@@ -22,9 +22,9 @@ test("deleting an actor reports and removes its flow", async () => {
   try {
     const impact = await inspectDelete(core.mcl, locator, [{ schema: "actor", ref: a }]);
     expect(impactLines(impact)).toEqual([{ key: "delete.impact.flows", count: 1 }]);
-    await deleteTargets(core.mcl, locator, [{ schema: "flow", ref: String((await query("flow"))[0]!.id) }, { schema: "actor", ref: a }]);
-    expect(await query("flow")).toHaveLength(0);
-    expect((await query("actor")).map((r) => r.id)).not.toContain(a);
+    await deleteTargets(core.mcl, locator, [{ schema: "flow", ref: String((await query("scflow.flow"))[0]!.id) }, { schema: "actor", ref: a }]);
+    expect(await query("scflow.flow")).toHaveLength(0);
+    expect((await query("scflow.actor")).map((r) => r.id)).not.toContain(a);
   } finally { void core; }
 });
 
@@ -60,16 +60,16 @@ test("deleting a conversion arrow resolves and deletes its model entity without 
   expect(impact.targets.map((t) => t.id)).toEqual([s.conversionId]);
   await deleteTargets(s.core.mcl, s.locator, targets);
   await removeEdges(s.core.mcl, s.locator, s.edgeIds);
-  expect(await s.query("conversion")).toHaveLength(0);
-  expect(await s.query("item")).toHaveLength(2);
-  expect(await s.query("item_at_actor")).toHaveLength(2);
-  expect(await s.query("actor")).toHaveLength(2);
+  expect(await s.query("scflow.conversion")).toHaveLength(0);
+  expect(await s.query("scflow.item")).toHaveLength(2);
+  expect(await s.query("scflow.item_at_actor")).toHaveLength(2);
+  expect(await s.query("scflow.actor")).toHaveLength(2);
   expect(await projectEdges(s.core.mcl, s.locator, s.graph, "en")).toHaveLength(0);
 });
 
 test("removing a conversion arrow from the graph only preserves its model entity", async () => {
   const s = await conversionSetup("delete-conversion-graph-only");
   await removeEdges(s.core.mcl, s.locator, s.edgeIds);
-  expect((await s.query("conversion")).map((c) => c.id)).toEqual([s.conversionId]);
+  expect((await s.query("scflow.conversion")).map((c) => c.id)).toEqual([s.conversionId]);
   expect(await projectEdges(s.core.mcl, s.locator, s.graph, "en")).toHaveLength(0);
 });

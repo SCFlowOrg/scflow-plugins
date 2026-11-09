@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import type { PluginContext, ValueDisplayProps, ValueEditorProps } from "@app/kernel/plugin-api";
-import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import type { DocumentRuntime } from "document-runtime-core";
 import { addTags, removeTag, suggestTags, tagList } from "./tagValue";
 
 export interface TagSetConfig {
@@ -18,7 +18,7 @@ export interface TagSetConfig {
 /** Tags of a value in either mode: a string (single) or a string array. */
 const tagsOf = (value: unknown): string[] => (typeof value === "string" ? (value ? [value] : []) : tagList(value));
 
-type Runtime = ReturnType<typeof createCoreRuntime>;
+type Runtime = DocumentRuntime;
 
 const chip = { display: "inline-flex", alignItems: "center", gap: 2, padding: "0 6px", marginRight: 4, borderRadius: 8, border: "1px solid currentColor", fontSize: "0.85em", opacity: 0.85 } as const;
 

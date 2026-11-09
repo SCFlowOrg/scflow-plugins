@@ -31,3 +31,4 @@ export declare function readAreaYaml(path: string): Promise<ParsedAreaDump | nul
  */
 export declare function resolveAreaYamlState(rest: string): Promise<DatasetState | null>;
 export {};
+//# sourceMappingURL=areaYaml.d.ts.map

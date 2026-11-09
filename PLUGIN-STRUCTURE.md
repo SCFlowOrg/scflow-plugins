@@ -22,7 +22,7 @@ Guiding principles:
   are declared in `ui.json` and handled by the generic mechanisms of
   `core-plugin`.
 - **A single MCL engine**: `core-plugin` is the only bundle that embeds
-  `@scfloworg/core` and the `js` format. Business packages import only
+  the engine, through `document-runtime-core`. Business packages import only
   its **types**.
 
 ## 1. The business package — `packages/<name>-core/`
@@ -57,8 +57,8 @@ const plugin: PluginDefinition = {
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("<name> needs core-plugin");
 
-    // 1. publish the schemas into the shared builtin js:app
-    await core.registerSchemas("<name>", SCHEMAS);
+    // 1. install the module of the plugin; no document changes
+    await core.installModules("<name>", [MODULE]);
 
     // 2. load the UI declaration
     await ctx.ui.load("ui.json");
@@ -67,6 +67,7 @@ const plugin: PluginDefinition = {
     core.registerDocumentType({
       id: "<name>-docs",
       title: ctx.i18n.key("document.title"),
+      modules: ["<publisher>:<name>"],
       async onCreate(_docId, mcl, locator) {
         // initial document content, via the business package functions
       },
@@ -119,8 +120,8 @@ order, i18n titles, hidden columns. Generation is non-destructive.
 ## 3. Table generation — `bun run gen:tables <name>`
 
 The script `scripts/gen-tables.ts` (outside `tools/`, so never
-overwritten by `sync:packages`) reads
-`packages/<name>-core/schemas.yaml` and produces or updates the view in
+overwritten by `sync:packages`), run by `bun run build`, reads
+`packages/<name>-core/module.yaml` and produces or updates the view in
 `plugins/<name>/ui.json`:
 
 - MCL type → column type (`string`→text, `boolean`→boolean,
@@ -136,13 +137,13 @@ Columns marked `"generated": false` are never touched.
 
 | Mechanism | Role |
 |---|---|
-| `registerDocumentType({ id, title, onCreate })` | one document type = one dataset `js:app/<docId>` |
+| `registerDocumentType({ id, title, modules, onCreate })` | one document type = one dataset per document, using `modules` |
 | `core-plugin:tableRows` | generic table source (the view id = the schema) |
-| `core-plugin/row.create\|update\|delete` | generic CRUD handlers of tables |
+| `core-plugin/row.create\|update\|delete` | table edits, routed to the actions the schema declares |
 | undo/redo | wired onto the document history, nothing to do in the plugin |
 
-The model-side mechanisms (`registerSchemas`, `mcl`, `locatorOf`,
-`onChange`) are listed in the business-model document.
+The model-side mechanisms (`installModules`, `mcl`, `locatorOf`,
+`onChange`, `ensureModule`, `isReadOnly`) are listed in the business-model document.
 
 ## 5. Checklist for a new business plugin
 

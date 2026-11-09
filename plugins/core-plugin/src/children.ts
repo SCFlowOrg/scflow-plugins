@@ -9,10 +9,10 @@
  * fields in the parent's propertyForm.
  */
 import type { PluginContext, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
-import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
-import type { CrudWriter } from "./crud";
+import type { DocumentRuntime } from "document-runtime-core";
+import type { TableWriter } from "./tableWriter";
 
-type Runtime = ReturnType<typeof createCoreRuntime>;
+type Runtime = DocumentRuntime;
 type Row = Record<string, unknown>;
 
 export const childTableId = (child: string, key: string) => `children__${child}__${key}`;
@@ -27,7 +27,7 @@ export function registerChildTables(
     createInput(schema: string, values: Row | undefined): Row;
     updateProperty(docId: string, schema: string, id: string, key: string, value: unknown): Promise<void>;
   },
-  writer: { current: CrudWriter | null },
+  writer: { current: TableWriter | null },
 ) {
   const tables: Record<string, TableDataProvider> = { ...baseTables };
   const done = new Set<string>();
@@ -90,7 +90,6 @@ export function registerChildTables(
     const before = done.size;
     for (const s of schemas) {
       const props = (s.properties ?? []) as Row[];
-      if (props.some((p) => p.extension === true)) continue;
       for (const p of props) {
         if (p.owner === true && typeof p.inverse_name === "string" && p.inverse_is_array) add(String(s.name), String(p.name));
       }

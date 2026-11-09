@@ -46,3 +46,4 @@ export interface ModelActionDefinition<TParams = Record<string, unknown>, TResul
      */
     execute(access: MclAccess, locator: string, params: TParams): Promise<TResult>;
 }
+//# sourceMappingURL=action.d.ts.map

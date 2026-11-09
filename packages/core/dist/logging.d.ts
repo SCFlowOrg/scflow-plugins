@@ -31,3 +31,4 @@ export interface Logger {
 export declare function createLogger(write: (level: LogLevel, message: string, context: Record<string, unknown> | undefined) => void, initialLevel?: LogLevel): Logger;
 /** A `Logger` that discards everything — `@scfloworg/core`'s own default, and every host's default before it wires up a real sink. */
 export declare const noopLogger: Logger;
+//# sourceMappingURL=logging.d.ts.map

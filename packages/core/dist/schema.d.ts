@@ -1,7 +1,7 @@
 import type { NormalizedProperty, NormalizedSchema } from "./types.js";
 /**
  * Small helpers reading the schema-level constraints defined in
- * document_part-definition-schema_constraints.md / document_part-concept-ownership.md.
+ * packages/core/docs/spec/meta-model.md#schema-constraints / packages/core/docs/spec/meta-model.md#ownership.
  * Centralized here so command.ts, filter.ts and api.ts agree on what they mean.
  */
 /** Whether the schema is `embedded`: its instances live inside their owner and have no key of their own. */
@@ -18,3 +18,4 @@ export declare function keyPropertyName(schema: NormalizedSchema): "name" | "id"
 export declare function findProperty(schema: NormalizedSchema, name: string): NormalizedProperty | undefined;
 /** Relation properties that own the instance they point at ("this is owned by that"). */
 export declare function ownerProperties(schema: NormalizedSchema): NormalizedProperty[];
+//# sourceMappingURL=schema.d.ts.map

@@ -4,7 +4,7 @@
  * actor table, move, remove). Model logic lives in scflow-graph-core.
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
-import type { CorePluginApi } from "@scfloworg/core-plugin-core";
+import type { CorePluginApi } from "document-runtime-core";
 import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, edgeRecordId, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
@@ -93,8 +93,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
   const graphOf = (docId: string, source: unknown, create = false) => {
     const viewKey = graphViewKey(source) ?? activeGraphViewKey(docs, docId);
     keyOf(source);
-    return create
-      ? ensureGraph(core.mcl, core.locatorOf(docId), ctx.i18n.t("graph.default"), defaultOrientation(), viewKey)
+    return create && !core.isReadOnly(docId)
+      ? core.ensureModule(docId, "scflow:graph").then(() => ensureGraph(core.mcl, core.locatorOf(docId), ctx.i18n.t("graph.default"), defaultOrientation(), viewKey))
       : findGraph(core.mcl, core.locatorOf(docId), viewKey);
   };
   const clearStalePaletteSelections = () => {
@@ -500,7 +500,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const actorId = ctx.selection.getAll(payload as never).find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
     if (!actorId) return;
     const locator = core.locatorOf(docId);
-    const graphs = (await core.mcl.runCommand(locator, { kind: "query", schema: "flow_graph" })).after as Record<string, unknown>[];
+    const graphs = (await core.mcl.runCommand(locator, { kind: "query", schema: "graph.flow_graph" })).after as Record<string, unknown>[];
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && refId(graph.context_actor) === actorId));
     detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
@@ -539,7 +539,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const docId = docOf(payload);
     const info = contextInfo.get(keyOf(payload));
     if (!docId || !info) return;
-    ctx.selection.set(payload as never, { kind: ACTOR_SELECTION, ids: [info.actorId], context: { docId, schema: "actor" } });
+    ctx.selection.set(payload as never, { kind: ACTOR_SELECTION, ids: [info.actorId], context: { docId, schema: "scflow.actor" } });
   });
 
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
@@ -649,7 +649,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     if (!docId || !payload?.laneId) return;
     const cached = (laneCache.get(keyOf(payload)) ?? []).find((l) => l.id === payload.laneId)?.scopeId;
     const scopeId = cached ?? await scopeOfLane(core.mcl, core.locatorOf(docId), payload.laneId);
-    ctx.selection.set(payload as never, scopeId ? { kind: SCOPE_SELECTION, ids: [scopeId], context: { docId, schema: "scope" } } : null);
+    ctx.selection.set(payload as never, scopeId ? { kind: SCOPE_SELECTION, ids: [scopeId], context: { docId, schema: "scflow.scope" } } : null);
   });
   const selectType = (payload: Payload, docId: string, schema: string, id: string) => {
     const scope = paletteScope(payload);
@@ -768,12 +768,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     }
     // A held item selects the shared item first, then its item_at_actor record.
     const entries = docId ? [
-      ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "actor", graphNodeIds: ids } }] : []),
-      ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "item", graphNodeIds: ids } }] : []),
-      ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "item_at_actor", graphNodeIds: ids } }] : []),
-      ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "transformation", graphNodeIds: ids } }] : []),
+      ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "scflow.actor", graphNodeIds: ids } }] : []),
+      ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "scflow.item", graphNodeIds: ids } }] : []),
+      ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "scflow.item_at_actor", graphNodeIds: ids } }] : []),
+      ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "scflow.transformation", graphNodeIds: ids } }] : []),
       // Per-graph presentation of actor nodes (collapse toggle).
-      ...(mapped.actorNodeIds.length ? [{ kind: "core-plugin:graph_node", ids: mapped.actorNodeIds, context: { docId, schema: "graph_node", graphNodeIds: ids } }] : []),
+      ...(mapped.actorNodeIds.length ? [{ kind: "core-plugin:graph_node", ids: mapped.actorNodeIds, context: { docId, schema: "graph.graph_node", graphNodeIds: ids } }] : []),
     ] : [];
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };
@@ -808,12 +808,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi) {
     const transformationIds = [...new Set(edges.flatMap((edge) => edge.transformationId ? [edge.transformationId] : []))];
     const conversionIds = [...new Set(edges.flatMap((edge) => edge.conversionId ? [edge.conversionId] : []))];
     const entries = [
-      ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "conversion" } }] : []),
-      ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "flow" } }] : []),
-      ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { docId, schema: "transformation" } }] : []),
-      ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "transformation_line" } }] : []),
+      ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "scflow.conversion" } }] : []),
+      ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
+      ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { docId, schema: "scflow.transformation" } }] : []),
+      ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "scflow.transformation_line" } }] : []),
       // Derived per-item edges edit their template record until they get their own.
-      { kind: GRAPH_EDGE_SELECTION, ids: [...new Set(edges.map((e) => edgeRecordId(e.id)))], context: { docId, schema: "graph_edge", graphEdgeIds: edges.map((e) => e.id) } },
+      { kind: GRAPH_EDGE_SELECTION, ids: [...new Set(edges.map((e) => edgeRecordId(e.id)))], context: { docId, schema: "graph.graph_edge", graphEdgeIds: edges.map((e) => e.id) } },
     ];
     ctx.selection.set(payload as never, entries);
   };

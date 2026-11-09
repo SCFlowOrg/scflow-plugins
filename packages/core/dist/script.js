@@ -19,14 +19,16 @@ export async function createScriptSession(impl, rest, getResolvers) {
             const command = {
                 kind: scriptCommand.kind,
                 schema: scriptCommand.schema,
+                // A `${this...}` operand is a path on the instance being tested, resolved
+                // per instance by the filter (see Filter, *Paths on the right*): left as is.
                 filters: scriptCommand.filters
-                    ? substitutePlaceholders(scriptCommand.filters, context)
+                    ? substituteKeepingThis(scriptCommand.filters, context)
                     : undefined,
                 // A `schema`/`scalar_type` command's input is a description, and a
                 // `${...}` in one of its `default_value`s belongs to the instances
-                // that schema will later construct — document_part-feature-schema_processing.md's
+                // that schema will later construct — packages/core/docs/spec/model-command-language.md#schema-processing's
                 // "Out of scope: placeholders" leaves it a literal string all the way
-                // into storage, and document_part-definition-placeholders.md resolves
+                // into storage, and packages/core/docs/spec/meta-model.md#placeholders resolves
                 // it at construction time, against a `this` that exists only then.
                 // Resolving it here would consume it against the script's own context
                 // instead, where `this` is absent. Filters carry no such payload and
@@ -44,7 +46,7 @@ export async function createScriptSession(impl, rest, getResolvers) {
                     : undefined,
                 // Carried through as authored. `script_command` extends `command`, so
                 // a step is shaped exactly as a standalone command is
-                // (document_part-definition-command.md's "Result shaping") — including
+                // (packages/core/docs/spec/model-command-language.md#command's "Result shaping") — including
                 // the result a step names with `as`, which is then what the following
                 // steps' placeholders can reach. No substitution: `result` holds
                 // property names and a flag, never a value read off an earlier step.
@@ -58,6 +60,17 @@ export async function createScriptSession(impl, rest, getResolvers) {
             return result;
         },
     };
+}
+/** `substitutePlaceholders`, leaving every string that names a path on `this` as it is. */
+function substituteKeepingThis(value, context) {
+    if (typeof value === "string")
+        return /\$\{\s*this[.}\s]/.test(value) ? value : substitutePlaceholders(value, context);
+    if (Array.isArray(value))
+        return value.map((v) => substituteKeepingThis(v, context));
+    if (value !== null && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substituteKeepingThis(v, context)]));
+    }
+    return value;
 }
 export async function runScript(impl, rest, script, getResolvers) {
     if (!script.commands || script.commands.length === 0) {

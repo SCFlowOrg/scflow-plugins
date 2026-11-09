@@ -1,4 +1,4 @@
-import type { ModelActionDefinition } from "@scfloworg/core";
+import { type ScflowActionDefinition } from "./params.js";
 /** The kinds of entity that `scflow/inspect_delete_impact` accepts as a target. */
 export declare const DELETE_TARGET_SCHEMAS: readonly ["actor", "actor_type", "scope", "item", "item_type", "flow", "transformation", "transformation_type", "conversion", "item_at_actor"];
 /** The kind of a deletion target. */
@@ -67,6 +67,7 @@ export interface DeleteImpactResult {
     hasSideEffects: boolean;
 }
 /** Reports what a cascading delete would remove; see `scflow/inspect_delete_impact` in `docs/actions.md`. */
-export declare const inspectDeleteImpactAction: ModelActionDefinition<InspectDeleteImpactParams, DeleteImpactResult>;
+export declare const inspectDeleteImpactAction: ScflowActionDefinition<InspectDeleteImpactParams, DeleteImpactResult>;
 /** The actions of the lot inspection, in catalog order. */
-export declare const INSPECT_ACTIONS: readonly [ModelActionDefinition<InspectDeleteImpactParams, DeleteImpactResult>];
+export declare const INSPECT_ACTIONS: readonly [ScflowActionDefinition<InspectDeleteImpactParams, DeleteImpactResult>];
+//# sourceMappingURL=inspect.d.ts.map

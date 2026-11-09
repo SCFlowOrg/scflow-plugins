@@ -1,4 +1,4 @@
-import type { ModelActionDefinition } from "@scfloworg/core";
+import { type ScflowActionDefinition } from "./params.js";
 /** Parameters of `scflow/add_tags`. */
 export interface AddTagsParams {
     entity: string;
@@ -15,8 +15,9 @@ export interface TaggedSummary {
     tags: string[];
 }
 /** Appends tags to an entity; see `scflow/add_tags` in `docs/actions.md`. */
-export declare const addTagsAction: ModelActionDefinition<AddTagsParams, TaggedSummary>;
+export declare const addTagsAction: ScflowActionDefinition<AddTagsParams, TaggedSummary>;
 /** Removes tags from an entity; see `scflow/remove_tags` in `docs/actions.md`. */
-export declare const removeTagsAction: ModelActionDefinition<RemoveTagsParams, TaggedSummary>;
+export declare const removeTagsAction: ScflowActionDefinition<RemoveTagsParams, TaggedSummary>;
 /** The actions of the lot tags, in catalog order. */
-export declare const TAG_ACTIONS: readonly [ModelActionDefinition<AddTagsParams, TaggedSummary>, ModelActionDefinition<RemoveTagsParams, TaggedSummary>];
+export declare const TAG_ACTIONS: readonly [ScflowActionDefinition<AddTagsParams, TaggedSummary>, ScflowActionDefinition<RemoveTagsParams, TaggedSummary>];
+//# sourceMappingURL=tags.d.ts.map

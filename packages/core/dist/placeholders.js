@@ -60,7 +60,7 @@ function isArrayIndex(segment) {
 /**
  * Resolves `segments` against `current`, recursively — the array-aware part
  * of `resolvePath` below, factored out so the `*` map segment
- * (document_part-definition-placeholders.md's "Mapping over an array") can
+ * (packages/core/docs/spec/meta-model.md#placeholders's "Mapping over an array") can
  * recurse into "resolve the *rest* of the path against every element of an
  * array, collecting the results" without needing its own separate walker.
  * `fullPath` is just the original dotted path, carried through for error
@@ -90,7 +90,7 @@ function resolveSegments(current, segments, fullPath) {
             return resolveSegments(current[index], rest, fullPath);
         }
         // `segment` isn't a numeric index or "*" — an omitted index defaults to 0
-        // (document_part-definition-placeholders.md: an array path segment
+        // (packages/core/docs/spec/meta-model.md#placeholders: an array path segment
         // that isn't itself an index resolves against its first element), so
         // `after.name` reads the same as `after.0.name`. `segments` (not `rest`)
         // is passed through unconsumed, so `segment` is re-processed against
@@ -142,31 +142,37 @@ function stringifyForInterpolation(value) {
         return JSON.stringify(value);
     return String(value);
 }
+/** `true` for the content of a placeholder that reads the clock, such as `now()` or `year(now())`. */
+export function readsClock(content) {
+    return /\bnow\s*\(/.test(content);
+}
 /**
  * Resolves every ${...} in `value` (recursively through arrays/objects).
  * A string that is *entirely* one placeholder returns the resolved value
  * unconverted (so `${now()}` on a date_time property yields a string, and a
  * hypothetical placeholder resolving to a number or object round-trips as
  * such); a string with a placeholder embedded in more text interpolates it
- * as a string.
+ * as a string. A placeholder whose content `keep` accepts stays as it is.
  */
-export function substitutePlaceholders(value, context) {
+export function substitutePlaceholders(value, context, keep) {
     if (typeof value === "string") {
         const wholeMatch = /^\$\{([^}]*)\}$/.exec(value.trim());
         if (wholeMatch) {
+            if (keep?.(wholeMatch[1]))
+                return value;
             return evalContent(wholeMatch[1], context);
         }
         if (!value.includes("${"))
             return value;
-        return value.replace(PLACEHOLDER_RE, (_full, inner) => stringifyForInterpolation(evalContent(inner, context)));
+        return value.replace(PLACEHOLDER_RE, (full, inner) => keep?.(inner) ? full : stringifyForInterpolation(evalContent(inner, context)));
     }
     if (Array.isArray(value)) {
-        return value.map((item) => substitutePlaceholders(item, context));
+        return value.map((item) => substitutePlaceholders(item, context, keep));
     }
     if (value !== null && typeof value === "object") {
         const result = {};
         for (const [k, v] of Object.entries(value)) {
-            result[k] = substitutePlaceholders(v, context);
+            result[k] = substitutePlaceholders(v, context, keep);
         }
         return result;
     }

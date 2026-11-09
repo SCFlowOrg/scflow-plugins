@@ -20,3 +20,4 @@ export declare function writeExtensionInstance(impl: PersistenceInterface, rest:
 export declare function writeExtensionInstances(impl: PersistenceInterface, rest: string, ctx: TypeResolutionContext, schema: NormalizedSchema, key: Key, instance: TransientObject): Promise<void>;
 /** Deletes, for each extension of `schema`, the instance stored under `key`, when there is one. */
 export declare function deleteExtensionInstances(impl: PersistenceInterface, rest: string, ctx: TypeResolutionContext, schema: NormalizedSchema, key: Key): Promise<void>;
+//# sourceMappingURL=extensionData.d.ts.map

@@ -22,3 +22,4 @@ export interface MapTypeParts {
  * supports.
  */
 export declare function parseMapType(typeName: string): MapTypeParts | null;
+//# sourceMappingURL=mapTypes.d.ts.map

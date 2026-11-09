@@ -1,11 +1,26 @@
 # @scfloworg/scflow-core
 
 Business package of the supply chain flow model: MCL schemas and pure domain logic.
-The model is stated in the `scflow_model` document of the `core` dataset.
+The model is stated in its [specification](docs/spec/README.md).
+
+## Module
+
+The package is the module `scflow:core`, namespace `scflow`. Its manifest, `module.yaml`, holds
+its identity, its scalar types, its schemas and the declarations of its actions, and is read by
+`readModuleManifest` of `@scfloworg/core`. Its `version` is always the `version` of
+`package.json`, and its actions agree with `ACTIONS`: `tests/module.test.ts` checks both.
+
+Its code is one bundle, `dist/module.js`, built from `src/module.ts` by `buildModule` of
+`@scfloworg/module` (see its [docs](../module/docs/module-packages.md)): the default export
+`defineModule(manifest, { actions })` gives each action of `ACTIONS` as a body that calls its `run(params, context)`.
+The package imports only types from `@scfloworg/core`, so the bundle holds no copy of the
+engine. A host loads the module with `modules.load(folder)` of `@scfloworg/module/host`;
+`tests/bundle.test.ts` builds, checks and loads the bundle. `tsc -b` leaves `src/module.ts` out,
+since it imports `module.yaml`; `tsconfig.module.json` type-checks it.
 
 ## Exports
 
-- `SCHEMAS`: the scalar types and schemas, compiled from `src/schemas.yaml`.
+- `SCHEMAS`: the scalar types and schemas, compiled from `module.yaml`.
 - `createActor(mcl, locator, { display_name, type, scope?, location?, description?, parent_actor?, tags? })`: creates an
   actor and returns it. The actor takes `scope` when given, otherwise the `default_scope`
   of its type, and no scope when the type has none; the default is applied at creation
@@ -16,16 +31,14 @@ The model is stated in the `scflow_model` document of the `core` dataset.
   drop: an empty list refuses it. It throws when an actor does not exist.
 - `createFlow(mcl, locator, { source, destination, item?, bidirectional?, display_name?, description?, tags? })`:
   creates one flow from `source` to `destination` and returns it. A flow has no domain, so
-  it does not check the domains of the actors. A flow between an actor and one of its child actors
-  must carry an `item`. A given `item` must have a domain among the domains of both actors, and
-  the call creates the `item_at_actor` that the source and the destination lack. It throws when an
-  actor or the item does not exist, or when one of these rules fails.
-- `setFlowItem(mcl, locator, { flow, item })`: sets the item of a flow that carries none, with the same
-  checks and holdings as `createFlow`. The item of a flow never changes and is never removed: it throws when
-  the flow carries another item, and changes nothing when it already carries `item`.
-- `ACTIONS`: the model actions of the package, as `ModelActionDefinition` values for UIs, AI
-  assistants and macros. The host registers them, for example with
-  `registerModelActions(ACTIONS)` in `@scfloworg/core-plugin-core`. The package exports
+  it does not check the domains of the actors. With an `item`, the call creates the `item_at_actor`
+  that the source and the destination lack. It throws when an actor or the item does not exist, or
+  when a rule of the network is broken.
+- `setFlowItem(mcl, locator, { flow, item })`: sets the item of a flow, with the same holdings as
+  `createFlow`. The item of a flow is `set_once`: another item is refused, and the same item changes nothing.
+- `ACTIONS`: the model actions of the package, each with its declaration and its body
+  `run(params, context)`, for UIs, AI assistants and macros. An environment runs them through
+  the module. The package exports
   `create_actor`, `update_actor`, `delete_actor`, `create_actor_type`, `create_scope`,
   `create_flow`, `update_flow`, `set_flow_item`, `delete_flow`, `create_item_type`, `create_item`, `update_item`, `hold_item`,
   `release_held_item`, `create_transformation_type`,
@@ -48,14 +61,22 @@ given by id or display name; the package ships no action that creates or changes
 
 ## Actions
 
+The rules of the network are declared on the schemas of `module.yaml` (`docs/spec/implementation.md`,
+Network Rules): the engine refuses a breach at the end of any transaction with `rule_violation`, and a
+body only writes what a rule cannot, such as the holdings of the ends of a flow.
+
 An action takes the id or the display name of every entity it references, and a plain string
-or a map of language to string for every text. It checks its parameters and throws an error
-that names the faulty parameter, before it writes anything. It opens no transaction: the host
-runs it in one, so a failure leaves the dataset unchanged and a success is one undoable step.
+or a map of language to string for every text. It declares its parameters as JSON Schema, which
+the registry checks before the body runs, and the schemas it writes in `writes`. An action that
+takes the place of a CRUD operation is named by the `crud` of its schema and follows the CRUD
+parameters. It opens no transaction: the host runs it in one, so a failure leaves the dataset
+unchanged and a success is one undoable step.
 
 ```ts
-import { ACTIONS } from "@scfloworg/scflow-core";
+const env = createEnvironment({ formats: [createJsPersistenceInterface()] });
+await env.modules.load(folderOfThePackage);
+const dataset = await env.datasets.create({ locator: "js:network", modules: ["scflow:core"] });
 
-runtime.registerModelActions(ACTIONS);
-await runtime.runModelAction(docId, "scflow/create_actor", { name: "Main warehouse", type: "Warehouse" });
+await dataset.run("scflow/create_actor_type", { display_name: "Warehouse" });
+await dataset.run("scflow/create_actor", { display_name: "Main warehouse", type: "Warehouse" });
 ```

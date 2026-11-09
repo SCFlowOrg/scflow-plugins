@@ -42,6 +42,13 @@ export type ResolvedType = ResolvedScalar | {
 export interface TypeResolutionContext {
     resolveSchema(name: string): NormalizedSchema | undefined;
     resolveScalarType(name: string): NormalizedScalarType | undefined;
+    /**
+     * Whether `resolveType` falls back on `BUILTIN_SCALAR_TYPES` for a name the
+     * context does not resolve. `true` when absent. A module set (modules.ts)
+     * sets it to `false`: it resolves the standard types of `mcl:core` itself, and
+     * a definition of a module that shadows one of them must win.
+     */
+    builtinScalarTypes?: boolean;
 }
 /**
  * Resolves a property `type` to a map of two scalar types when it is a map type
@@ -51,8 +58,9 @@ export interface TypeResolutionContext {
  * or by its format's built-in overlay (`ctx.resolveScalarType`) takes
  * precedence over the placeholder of `BUILTIN_SCALAR_TYPES`, which serves only
  * when none is declared: the pattern of the format's `identifier` governs, not
- * the placeholder's empty pattern. A name that is neither a scalar type nor a
- * schema throws `unknown_scalar_type`.
+ * the placeholder's empty pattern. A context that sets `builtinScalarTypes` to
+ * `false` gets no placeholder at all. A name that is neither a scalar type nor
+ * a schema throws `unknown_scalar_type`.
  */
 export declare function resolveType(typeName: string, ctx: TypeResolutionContext): ResolvedType;
 export declare function scalarDefaultValue(resolved: Extract<ResolvedType, {
@@ -82,13 +90,14 @@ export declare function derivePropertyRoles(schema: NormalizedSchema): Record<st
 export declare const NO_ROLES: Record<string, string>;
 /**
  * The `schema` meta-schema's own roles — its `content` property carries
- * `is_content` (document_part-definition-schema.md), so a `schema` instance
+ * `is_content` (packages/core/docs/spec/meta-model.md#schema), so a `schema` instance
  * reaches storage with a content role the same way any other instance does,
  * and every call site reading or writing one passes this rather than
  * `NO_ROLES`. Derived once from `META_SCHEMAS`, which is fixed at build time.
  */
 export declare const SCHEMA_ROLES: Record<string, string>;
 /** The values of the `on_delete` relation constraint. */
-export declare const ON_DELETE_VALUES: readonly ["restrict", "cascade", "set_null"];
+export declare const ON_DELETE_VALUES: readonly ["restrict", "cascade", "set_null", "confirm"];
 /** What the deletion of the target of a relation does to the declaring instance. */
 export type OnDelete = (typeof ON_DELETE_VALUES)[number];
+//# sourceMappingURL=schemaProcessing.d.ts.map

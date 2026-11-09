@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import type { PluginContext, ValueDisplayProps, ValueEditorProps } from "@app/kernel/plugin-api";
-import type { createCoreRuntime } from "@scfloworg/core-plugin-core";
+import type { DocumentRuntime } from "document-runtime-core";
 import { resolveLocalized } from "./localizedValue";
 
 export interface RelationConfig {
@@ -24,7 +24,7 @@ interface Option {
   label: unknown;
 }
 
-type Runtime = ReturnType<typeof createCoreRuntime>;
+type Runtime = DocumentRuntime;
 
 export function registerRelationType(ctx: PluginContext, runtime: Runtime, activeDocId: () => string | null): void {
   const load = async (config: RelationConfig | undefined): Promise<Option[]> => {

@@ -20,3 +20,4 @@ export declare function isPlainObject(value: unknown): value is Record<string, T
  * (without `all: true`) or at least once (with it).
  */
 export declare function resolveTextOperation(prop: NormalizedProperty, resolved: ResolvedType, schemaName: string, current: TransientValue | undefined, operation: Record<string, TransientValue>): string;
+//# sourceMappingURL=textOperations.d.ts.map

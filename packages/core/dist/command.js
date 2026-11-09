@@ -1,16 +1,19 @@
 import { modelError } from "./errors.js";
 import { deleteExtensionInstances, mergeExtensionValues, writeExtensionInstances } from "./extensionData.js";
 import { extensionRelationOf } from "./extensions.js";
+import { deleteFacetInstances, facetOfProperty, flattenQualified, generatedInverseName, isFacet, mergeFacetValues, nestQualified, qualifiedNamespacesOf, writeFacetValues, } from "./facets.js";
 import { resolveCreateId } from "./ids.js";
-import { checkFilter, checkFilterOnCandidates, matchFilter } from "./filter.js";
+import { checkFilter, checkFilterOnCandidates, matchFilter, valueOnPath } from "./filter.js";
+import { facetNamesOf as facetNamesOfSchema } from "./facets.js";
 import { isModelSchema, getUpgradeMarker, runSchemaCommand } from "./modelUpgrade.js";
 import { substitutePlaceholders } from "./placeholders.js";
 import { isPlainObject, resolveTextOperation } from "./textOperations.js";
+import { importNamespaceOf } from "./resolvers.js";
 import { findProperty, isRoot, isSharedByName, keyPropertyName, ownerProperties } from "./schema.js";
 import { derivePropertyRoles, resolveType, scalarDefaultValue, scalarNullValue, NO_ROLES, SCHEMA_ROLES } from "./schemaProcessing.js";
 import { COMMAND_KINDS } from "./types.js";
 /**
- * Command processing, per document_part-definition-command.md's "Processing" section.
+ * Command processing, per packages/core/docs/spec/model-command-language.md#command's "Processing" section.
  */
 function clone(value) {
     return JSON.parse(JSON.stringify(value));
@@ -49,7 +52,7 @@ function projectObject(value, keep) {
     return projected;
 }
 /**
- * Narrows a result per `command.result`, per document_part-definition-command.md's
+ * Narrows a result per `command.result`, per packages/core/docs/spec/model-command-language.md#command's
  * "Result shaping". Runs on the way out of runCommand, after everything the
  * command does has already happened — shaping never changes which instances
  * are acted on, only how much of them comes back.
@@ -57,12 +60,19 @@ function projectObject(value, keep) {
 function shapeResult(result, schema, options, kind) {
     let shaped = result;
     if (options?.properties !== undefined) {
+        const namespaces = qualifiedNamespacesOf(schema);
         for (const name of options.properties) {
-            if (!KEY_PROPERTIES.includes(name) && !findProperty(schema, name)) {
+            if (!KEY_PROPERTIES.includes(name) && !findProperty(schema, name) && !namespaces.includes(name)) {
                 throw modelError("unknown_property", `"${name}" is not a property of "${schema.name}"`);
             }
         }
+        // a namespace keeps every property it qualifies
         const keep = new Set([...KEY_PROPERTIES, ...options.properties]);
+        for (const prop of schema.properties) {
+            const dot = prop.name.indexOf(".");
+            if (dot > 0 && keep.has(prop.name.slice(0, dot)))
+                keep.add(prop.name);
+        }
         shaped = {
             before: result.before.map((v) => projectObject(v, keep)),
             after: result.after.map((v) => projectObject(v, keep)),
@@ -74,7 +84,7 @@ function shapeResult(result, schema, options, kind) {
     // Defaults to `false` for a query (before and after are always identical
     // copies there, so filling both is pure duplication) and to `true`
     // otherwise (create/update/delete's before and after differ and both
-    // carry information) — see document_part-definition-command.md's "Result
+    // carry information) — see packages/core/docs/spec/model-command-language.md#command's "Result
     // shaping".
     const fillBefore = options?.before ?? kind !== "query";
     if (!fillBefore) {
@@ -85,7 +95,7 @@ function shapeResult(result, schema, options, kind) {
 /**
  * The only properties a resolved command mapping may carry — `command`'s own
  * (`kind`/`schema`/`namespace`/`filters`/`input`) plus `as`, which
- * `script_command` adds (document_part-definition-script.md: "extends
+ * `script_command` adds (packages/core/docs/spec/model-command-language.md#script: "extends
  * command" for a result name). `resolveCommandForm` doesn't distinguish a
  * bare `command` from a `script_command` — both funnel through the same
  * function (see api.ts's `runCommand`/`runScript`, and the REPL's
@@ -93,8 +103,8 @@ function shapeResult(result, schema, options, kind) {
  * a plain (non-script) command; an `as` outside a script is harmless, just
  * unused.
  */
-const ALLOWED_COMMAND_KEYS = new Set(["kind", "schema", "namespace", "filters", "input", "result", "as"]);
-/** The only keys `result` may carry — document_part-definition-command.md's "Result shaping". */
+const ALLOWED_COMMAND_KEYS = new Set(["kind", "schema", "namespace", "filters", "input", "cascade", "result", "as"]);
+/** The only keys `result` may carry — packages/core/docs/spec/model-command-language.md#command's "Result shaping". */
 const ALLOWED_RESULT_KEYS = new Set(["properties", "before"]);
 /**
  * Structural validation of `result`, done here rather than in shapeResult
@@ -123,7 +133,7 @@ function validateResultOptions(raw) {
 }
 /**
  * Resolves a command's authored (possibly sugared) form to its canonical
- * `kind`/`schema` shape, per document_part-definition-command.md's
+ * `kind`/`schema` shape, per packages/core/docs/spec/model-command-language.md#command's
  * "Authored form": `query`/`create`/`update`/`delete` are also accepted as
  * top-level keys — the key names `kind`, its value names `schema`. Exactly
  * one of `kind` or one sugar key must be given. Idempotent: a command
@@ -164,7 +174,13 @@ export function resolveCommandForm(raw) {
     }
     const unknownKeys = Object.keys(obj).filter((k) => !ALLOWED_COMMAND_KEYS.has(k));
     if (unknownKeys.length > 0) {
-        throw modelError("unknown_command_property", `unrecognized command propert${unknownKeys.length === 1 ? "y" : "ies"} ${unknownKeys.map((k) => `"${k}"`).join(", ")} — expected one of kind, schema, namespace, filters, input, result, as`);
+        throw modelError("unknown_command_property", `unrecognized command propert${unknownKeys.length === 1 ? "y" : "ies"} ${unknownKeys.map((k) => `"${k}"`).join(", ")} — expected one of kind, schema, namespace, filters, input, cascade, result, as`);
+    }
+    if (obj.cascade !== undefined) {
+        if (obj.kind !== "delete")
+            throw modelError("constraint_violation", `"cascade" belongs to a delete, not to a ${String(obj.kind)}`);
+        if (typeof obj.cascade !== "boolean")
+            throw modelError("constraint_violation", `"cascade" is a boolean`);
     }
     validateResultOptions(obj.result);
     return obj;
@@ -307,9 +323,14 @@ function validateMapValue(propName, resolved, propConstraints, value) {
 function computePropertyValue(prop, hasProvided, providedRaw, resolved, instanceSoFar, schema, datasetValue) {
     const isArray = prop.constraints.is_array === true;
     if (resolved.kind === "map") {
+        if (!hasProvided && prop.default_value !== null) {
+            // a mapping written as such, or one whole placeholder giving one
+            const value = substitutePlaceholders(prop.default_value, { this: { ...instanceSoFar, schema: schema }, dataset: datasetValue });
+            return computeMapValue(prop, true, value, resolved, schema.name);
+        }
         return computeMapValue(prop, hasProvided, providedRaw, resolved, schema.name);
     }
-    // `this.schema` is the root document_part-definition-placeholders.md names
+    // `this.schema` is the root packages/core/docs/spec/meta-model.md#placeholders names
     // for the schema of the instance under construction — layered over the
     // instance rather than kept beside it, so `${this.schema.name}` reaches the
     // schema even on an instance whose own properties include one called
@@ -323,9 +344,20 @@ function computePropertyValue(prop, hasProvided, providedRaw, resolved, instance
     if (resolved.kind === "relation") {
         if (hasProvided)
             return providedRaw === undefined ? null : providedRaw;
+        // a default that is a key, or one whole placeholder giving one
+        if (prop.default_value !== null && !isArray) {
+            const key = substitutePlaceholders(prop.default_value, context);
+            return key === "" || key === undefined ? null : key;
+        }
         return isArray ? [] : null;
     }
     // scalar
+    if (!hasProvided && isArray && prop.default_value !== null) {
+        // a list written as such, or one whole placeholder giving one; a single value is a list of one
+        const resolvedVal = substitutePlaceholders(prop.default_value, context);
+        const values = (Array.isArray(resolvedVal) ? resolvedVal : resolvedVal === null || resolvedVal === "" ? [] : [resolvedVal]).map((v) => coerceScalar(v, resolved.base));
+        return prop.constraints.is_set === true ? canonicalSet(prop.name, values, { ...resolved.constraints, ...prop.constraints }) : values;
+    }
     if (hasProvided) {
         if (providedRaw === null || providedRaw === undefined) {
             const raw = prop.null_value;
@@ -352,6 +384,88 @@ function computePropertyValue(prop, hasProvided, providedRaw, resolved, instance
         return coerceScalar(resolvedVal, resolved.base);
     }
     return scalarDefaultValue(resolved);
+}
+const PLACEHOLDER = /\$\{([^}]*)\}/g;
+/**
+ * The `default_value` of `prop` with every placeholder that crosses a relation
+ * of `schema` (`${this.type.default_scope}`) replaced by the value it reads,
+ * since `computePropertyValue`, which resolves the others, reads no instance
+ * (see Placeholders, *Across relations*). A whole placeholder keeps the type of
+ * its value. A path that meets a null relation, or reaches no value, gives
+ * `null`: the property then takes its ordinary default. Any other placeholder
+ * is left for `computePropertyValue`.
+ */
+async function crossRelations(impl, rest, resolvers, schema, prop, instanceSoFar) {
+    const crossing = (content) => {
+        const path = content.trim().split(".");
+        if (path[0] !== "this" || path.length < 3)
+            return undefined;
+        const first = findProperty(schema, path[1]);
+        if (!first || first.constraints.is_array === true)
+            return undefined;
+        return resolveType(first.type, resolvers.ctx).kind === "relation" ? path.slice(1) : undefined;
+    };
+    const ctx = { ...resolvers.ctx, impl, rest };
+    let missing = false;
+    const rewrite = async (value) => {
+        if (typeof value === "string") {
+            const whole = /^\$\{([^}]*)\}$/.exec(value.trim());
+            if (whole) {
+                const path = crossing(whole[1]);
+                if (!path)
+                    return value;
+                const found = await valueOnPath(instanceSoFar, schema, path, ctx);
+                if (found === undefined)
+                    missing = true;
+                return found ?? null;
+            }
+            let out = "";
+            let last = 0;
+            for (const match of value.matchAll(PLACEHOLDER)) {
+                const path = crossing(match[1]);
+                out += value.slice(last, match.index);
+                last = match.index + match[0].length;
+                if (!path) {
+                    out += match[0];
+                    continue;
+                }
+                const found = await valueOnPath(instanceSoFar, schema, path, ctx);
+                if (found === undefined)
+                    missing = true;
+                out += found === undefined || found === null ? "" : typeof found === "object" ? JSON.stringify(found) : String(found);
+            }
+            return out + value.slice(last);
+        }
+        if (Array.isArray(value))
+            return Promise.all(value.map(rewrite));
+        if (value !== null && typeof value === "object") {
+            const out = {};
+            for (const [k, v] of Object.entries(value))
+                out[k] = await rewrite(v);
+            return out;
+        }
+        return value;
+    };
+    const template = prop.default_value;
+    if (template === null)
+        return null;
+    const rewritten = await rewrite(template);
+    if (missing)
+        return null;
+    return rewritten;
+}
+/** Whether a default reads a placeholder that may cross a relation, so `crossRelations` must run before the instance is built. */
+function mayCrossRelations(prop) {
+    return prop.default_value !== null && /\$\{\s*this\.[A-Za-z_][A-Za-z0-9_]*\./.test(JSON.stringify(prop.default_value));
+}
+/**
+ * Whether `value` is no value for `set_once` (see Property Constraints): a null
+ * relation, or a scalar equal to the default of its base type.
+ */
+function isNoValue(value, resolved) {
+    if (value === null || value === undefined)
+        return true;
+    return resolved.kind === "scalar" && value === scalarDefaultValue(resolved);
 }
 /** Whether the constraints of a property require its entries to be distinct: `is_set` and `is_unique`. */
 function requiresDistinct(constraints) {
@@ -413,20 +527,23 @@ function validateScalarValue(propName, base, value, eff) {
 /**
  * Validates `instance` against `schema`'s constraints. Returns `true` when
  * this is an `update` (`options.isUpdate`) that leaves an otherwise-owned
- * instance with no owner at all — per document_part-concept-ownership.md,
+ * instance with no owner at all — per packages/core/docs/spec/meta-model.md#ownership,
  * "When an instance is updated if it loses its owner it is automatically
  * deleted," not rejected. The caller (runCommand's `update` case) is the one
  * that actually performs that deletion; this function only detects the
  * condition, since it has no business writing to storage itself. `create`
  * (`!options.isUpdate`) still throws for a missing owner — "When an instance
  * is created it must have an owner" — and *more than one* owner is always a
- * `constraint_violation`, update or not (see document_part-concept-ownership.md's
+ * `constraint_violation`, update or not (see packages/core/docs/spec/meta-model.md#ownership's
  * "on an instance one and only one will be non null at any time").
  */
 function validateInstance(schema, instance, resolvers, options) {
     for (const prop of schema.properties) {
-        const resolved = resolveType(prop.type, resolvers.ctx);
         const value = instance[prop.name];
+        // an unset value of a facet is valid: it is stored by omission
+        if (facetOfProperty(prop) !== undefined && (value === undefined || value === null))
+            continue;
+        const resolved = resolveType(prop.type, resolvers.ctx);
         const isArray = prop.constraints.is_array === true;
         if (resolved.kind === "relation") {
             if (prop.constraints.mandatory === true) {
@@ -554,7 +671,7 @@ async function buildLiveJoinIndex(impl, rest, resolvers, root, prop) {
 /**
  * Every key of a `declaringSchema`-family instance whose `prop` currently
  * references `targetKey` — the live join a virtual (generated) relation's
- * value is computed from, per document_part-definition-relations.md: "The
+ * value is computed from, per packages/core/docs/spec/meta-model.md#relations: "The
  * generic layer computes its value on demand — a join over the declaring
  * schema's instances, matching on the declaring property". Reads from
  * `cache`'s per-command reverse index (building it on first use for this
@@ -581,6 +698,8 @@ async function resolveVirtualProperties(impl, rest, resolvers, schema, instance,
     const key = keyOf(schema, instance);
     // the values the extensions of the schema hold for this instance are read in, so every reader sees them as its own
     await mergeExtensionValues(impl, rest, resolvers.ctx, schema, key, instance);
+    // and so are the values of its facets, under their qualified names
+    await mergeFacetValues(impl, rest, resolvers.ctx, schema, key, instance);
     return resolveInverseRelations(impl, rest, resolvers, schema, instance, cache);
 }
 /** The generated (inverse) relations of `instance`, computed by a live join. */
@@ -599,14 +718,14 @@ async function resolveInverseRelations(impl, rest, resolvers, schema, instance, 
 }
 /**
  * Strips every generated (virtual) relation property from `instance` before
- * it reaches a persistent format — per document_part-definition-relations.md,
+ * it reaches a persistent format — per packages/core/docs/spec/meta-model.md#relations,
  * "a virtual relation is never stored: a persistent format never sees it, in
  * putInstance's instance argument or anywhere else."
  */
 function withoutVirtualRelations(schema, instance) {
     const stripped = { ...instance };
     for (const prop of schema.properties) {
-        if (prop.constraints.__generated === true || prop.constraints.__extension !== undefined) {
+        if (prop.constraints.__generated === true || prop.constraints.__extension !== undefined || facetOfProperty(prop) !== undefined) {
             delete stripped[prop.name];
         }
     }
@@ -616,7 +735,7 @@ function withoutVirtualRelations(schema, instance) {
  * Reports (but never writes) a target instance's generated inverse property
  * changing as a side effect of `sourceSchema`'s own `sourceKey` instance's
  * `prop` changing from `oldValue` to `newValue` — per
- * document_part-definition-relations.md, the value is computed on demand,
+ * packages/core/docs/spec/meta-model.md#relations, the value is computed on demand,
  * never stored, so there is nothing here to write to the target; the target
  * instance itself already reflects the current, correct state the next time
  * anything reads it through resolveVirtualProperties.
@@ -629,9 +748,10 @@ function withoutVirtualRelations(schema, instance) {
  * not, since the instance is about to be removed) or not yet.
  */
 async function propagateInverseChange(impl, rest, resolvers, sourceSchema, sourceKey, prop, oldValue, newValue, acc, cache) {
-    const inverseName = prop.constraints.inverse_name;
-    if (typeof inverseName !== "string")
+    if (typeof prop.constraints.inverse_name !== "string")
         return;
+    // the name of the virtual relation on the target, qualified when it comes from another module
+    const inverseName = generatedInverseName(declaringRootSchema(sourceSchema, resolvers, prop).name, prop);
     const inverseIsArray = prop.constraints.inverse_is_array === true;
     const targetSchemaName = prop.type;
     const targetSchema = resolvers.schemas.get(targetSchemaName);
@@ -699,9 +819,13 @@ function removalId(schema, key) {
  */
 function onDeleteOf(prop) {
     const declared = prop.constraints.on_delete;
-    if (declared === "restrict" || declared === "cascade" || declared === "set_null")
+    if (declared === "restrict" || declared === "cascade" || declared === "set_null" || declared === "confirm")
         return declared;
     return prop.constraints.mandatory === true ? "restrict" : "set_null";
+}
+/** Whether the delete removes the instances reached through `mode`: `cascade` always, `confirm` with `cascade: true`. */
+function removesWith(mode, cascade) {
+    return mode === "cascade" || (mode === "confirm" && cascade);
 }
 /**
  * The instances holding a relation to the instance `key` of `schema`. A
@@ -711,7 +835,8 @@ function onDeleteOf(prop) {
 async function findReferrers(impl, rest, resolvers, schema, key) {
     const found = [];
     for (const [, refSchema] of resolvers.schemas) {
-        if (!keyPropertyName(refSchema))
+        // the relations of a facet are reached through its target, which carries them
+        if (!keyPropertyName(refSchema) || isFacet(refSchema))
             continue;
         const refProps = refSchema.properties.filter((p) => p.constraints.__generated !== true &&
             p.constraints.owner !== true &&
@@ -722,12 +847,15 @@ async function findReferrers(impl, rest, resolvers, schema, key) {
         if (refProps.length === 0)
             continue;
         const readsExtension = refProps.some((p) => p.constraints.__extension !== undefined);
+        const readsFacet = refProps.some((p) => facetOfProperty(p) !== undefined);
         const candidates = await impl.listInstances(rest, refSchema.name, derivePropertyRoles(refSchema));
         for (const candidate of candidates) {
             const candKey = keyOf(refSchema, candidate);
-            const values = readsExtension
+            let values = readsExtension
                 ? await mergeExtensionValues(impl, rest, resolvers.ctx, refSchema, candKey, { ...candidate })
                 : candidate;
+            if (readsFacet)
+                values = await mergeFacetValues(impl, rest, resolvers.ctx, refSchema, candKey, { ...values });
             for (const prop of refProps) {
                 if (values[prop.name] === key)
                     found.push({ schema: refSchema, key: candKey, prop, mode: onDeleteOf(prop) });
@@ -742,7 +870,7 @@ async function findReferrers(impl, rest, resolvers, schema, key) {
  * them through a `cascade` relation, transitively. Each entry carries its
  * referrers, which `assertDeletable` checks.
  */
-async function planRemoval(impl, rest, resolvers, roots) {
+async function planRemoval(impl, rest, resolvers, roots, cascade) {
     const plan = new Map();
     const pending = [...roots];
     while (pending.length > 0) {
@@ -772,13 +900,21 @@ async function planRemoval(impl, rest, resolvers, roots) {
                     continue;
                 const candidates = await impl.listInstances(rest, targetSchema.name, derivePropertyRoles(targetSchema));
                 for (const candidate of candidates) {
-                    if (candidate[ownerProp.name] === key)
-                        pending.push({ schema: targetSchema, key: keyOf(targetSchema, candidate) });
+                    if (candidate[ownerProp.name] !== key)
+                        continue;
+                    const ownedKey = keyOf(targetSchema, candidate);
+                    // an owner relation with `on_delete: confirm` asks for consent: without it, the owned instance blocks the delete
+                    if (ownerProp.constraints.on_delete === "confirm" && !cascade) {
+                        referrers.push({ schema: targetSchema, key: ownedKey, prop: ownerProp, mode: "confirm" });
+                    }
+                    else {
+                        pending.push({ schema: targetSchema, key: ownedKey });
+                    }
                 }
             }
         }
         for (const referrer of referrers) {
-            if (referrer.mode === "cascade")
+            if (removesWith(referrer.mode, cascade))
                 pending.push({ schema: referrer.schema, key: referrer.key });
         }
     }
@@ -789,15 +925,50 @@ async function planRemoval(impl, rest, resolvers, roots) {
  * references one it removes through a `restrict` relation. An instance the
  * same delete removes does not block it.
  */
-async function assertDeletable(impl, rest, resolvers, roots) {
-    const plan = await planRemoval(impl, rest, resolvers, roots);
+async function assertDeletable(impl, rest, resolvers, roots, cascade = false) {
+    const plan = await planRemoval(impl, rest, resolvers, roots, cascade);
     for (const { schema, key, referrers } of plan.values()) {
+        for (const referrer of referrers) {
+            const blocks = referrer.mode === "restrict" || (referrer.mode === "confirm" && !cascade);
+            if (!blocks || plan.has(removalId(referrer.schema, referrer.key)))
+                continue;
+            throw modelError("constraint_violation", referrer.mode === "confirm"
+                ? `cannot delete "${key}" of "${schema.name}" without consent: "${referrer.key}" of "${referrer.schema.name}" goes with it through "${referrer.prop.name}" (on_delete: confirm) — delete with cascade: true`
+                : `cannot delete "${key}" of "${schema.name}": "${referrer.key}" of "${referrer.schema.name}" references it through "${referrer.prop.name}", which restricts its deletion`);
+        }
+    }
+}
+/**
+ * The impact of deleting the instances of `schemaName` matched by `filters`.
+ * Writes nothing. Throws what a `query` of them throws.
+ */
+export async function deleteImpact(impl, rest, resolvers, schemaName, filters) {
+    const { after } = await runCommand(impl, rest, { kind: "query", schema: schemaName, filters }, resolvers);
+    const declared = resolvers.schemas.get(schemaName);
+    const roots = [];
+    for (const instance of after) {
+        const key = keyOf(declared, instance);
+        const found = await findInstanceByKey(impl, rest, resolvers, declared, key);
+        roots.push({ schema: found ? found.schema : declared, key });
+    }
+    // the impact is what the delete would remove with `cascade: true`, so `confirm` relations are followed
+    const plan = await planRemoval(impl, rest, resolvers, roots, true);
+    const removed = [];
+    const blocked = [];
+    for (const { schema, key, referrers } of plan.values()) {
+        removed.push({ schema: schema.name, key });
+        for (const facetName of facetNamesOfSchema(schema)) {
+            const facet = resolvers.ctx.resolveSchema(facetName);
+            if (facet && (await impl.getInstance(rest, facetName, key, derivePropertyRoles(facet))) !== null)
+                removed.push({ schema: facetName, key });
+        }
         for (const referrer of referrers) {
             if (referrer.mode !== "restrict" || plan.has(removalId(referrer.schema, referrer.key)))
                 continue;
-            throw modelError("constraint_violation", `cannot delete "${key}" of "${schema.name}": "${referrer.key}" of "${referrer.schema.name}" references it through "${referrer.prop.name}", which restricts its deletion`);
+            blocked.push({ schema: referrer.schema.name, key: referrer.key, property: referrer.prop.name, target: { schema: schema.name, key } });
         }
     }
+    return { removed, blocked };
 }
 /**
  * Applies `set_null` to one referrer: its relation is cleared. The instance is
@@ -810,13 +981,19 @@ async function clearReference(impl, rest, resolvers, referrer, acc, cache) {
     const stored = await impl.getInstance(rest, referrer.schema.name, referrer.key, roles);
     if (!stored)
         return;
-    const current = await mergeExtensionValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, { ...stored });
+    const current = await mergeFacetValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, await mergeExtensionValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, { ...stored }));
     if (current[referrer.prop.name] === null || current[referrer.prop.name] === undefined)
         return;
     const updated = { ...current, [referrer.prop.name]: null };
+    // a value of a facet is unset rather than set to null
+    const isFacetValue = facetOfProperty(referrer.prop) !== undefined;
+    if (isFacetValue)
+        delete updated[referrer.prop.name];
     acc.updatedBefore.push(clone(await resolveVirtualProperties(impl, rest, resolvers, referrer.schema, clone(current), cache)));
     await impl.putInstance(rest, referrer.schema.name, referrer.key, withoutVirtualRelations(referrer.schema, updated), roles);
     await writeExtensionInstances(impl, rest, resolvers.ctx, referrer.schema, referrer.key, updated);
+    if (isFacetValue)
+        await writeFacetValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, { [referrer.prop.name]: null });
     acc.updatedAfter.push(clone(await resolveVirtualProperties(impl, rest, resolvers, referrer.schema, clone(updated), cache)));
 }
 async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade, cache) {
@@ -845,8 +1022,8 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
             // The owned children are this instance's own real, declared array/
             // scalar — read directly instead of scanning every other schema's
             // storage for a generated owner field that (per this redesign) is
-            // never written in the first place. See document_part-definition-
-            // relations.md's "cascade-deletion ... must instead walk from the
+            // never written in the first place. See packages/core/docs/spec/meta-model.md#relations's
+            // "cascade-deletion ... must instead walk from the
             // owns side's own declared relation."
             const targetSchema = resolvers.schemas.get(prop.type);
             for (const ownedKey of toKeyArray(oldValue)) {
@@ -884,7 +1061,8 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
     for (const referrer of await findReferrers(impl, rest, resolvers, schema, key)) {
         if (referrer.schema.name === schema.name && referrer.key === key)
             continue;
-        if (referrer.mode === "cascade") {
+        // `confirm` without consent was refused by `assertDeletable`, or the instance goes with this delete anyway
+        if (removesWith(referrer.mode, acc.cascade === true)) {
             await performDelete(impl, rest, resolvers, referrer.schema, referrer.key, acc, true, cache);
         }
         else if (referrer.mode === "set_null") {
@@ -892,6 +1070,8 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
         }
     }
     await deleteExtensionInstances(impl, rest, resolvers.ctx, schema, key);
+    // the facet instances go with their target, whatever their module
+    await deleteFacetInstances(impl, rest, resolvers.ctx, schema, key);
     await impl.deleteInstance(rest, schema.name, key);
 }
 /**
@@ -921,7 +1101,7 @@ function isSchemaOrDescendant(schema, ancestorName, resolvers) {
 }
 /**
  * Resolves a property name against the *virtual* (inverse) properties a
- * schema exposes, per document_part-definition-relations.md: a relation
+ * schema exposes, per packages/core/docs/spec/meta-model.md#relations: a relation
  * declared with `inverse_name` on some other schema creates a property of
  * that name on this schema's own instances — already readable (computed on
  * demand by resolveVirtualProperties, never stored) and, from here, settable
@@ -935,7 +1115,9 @@ function isSchemaOrDescendant(schema, ancestorName, resolvers) {
 function findInverseProperty(resolvers, schema, name) {
     for (const candidate of resolvers.schemas.values()) {
         for (const prop of candidate.properties) {
-            if (prop.constraints.inverse_name === name && isSchemaOrDescendant(schema, prop.type, resolvers)) {
+            if (typeof prop.constraints.inverse_name === "string" &&
+                generatedInverseName(candidate.name, prop) === name &&
+                isSchemaOrDescendant(schema, prop.type, resolvers)) {
                 return { sourceSchema: candidate, sourceProp: prop };
             }
         }
@@ -1009,10 +1191,10 @@ async function runUpdateOne(impl, rest, resolvers, sourceSchema, sourceKey, sour
 /**
  * Every schema whose instances a command targeting `schema` should match:
  * `schema` itself, plus every schema extending it, directly or through
- * further extension — per document_part-definition-schema.md's `extends`
+ * further extension — per packages/core/docs/spec/meta-model.md#schema's `extends`
  * ("A command's `schema` matches instances of that schema and,
  * transitively, instances of every schema extending it") and
- * document_part-definition-command.md's Processing step 4. Walks each
+ * packages/core/docs/spec/model-command-language.md#command's Processing step 4. Walks each
  * candidate's own `extends` chain up to the root rather than walking
  * `schema`'s descendants down, since NormalizedSchema only carries the
  * parent link (`extends`), not a materialized list of children.
@@ -1037,8 +1219,8 @@ function collectExtendingSchemas(schema, resolvers) {
 /**
  * Validates that every relation property on `instance` whose value is set
  * resolves, by key, to an instance of that relation's declared schema or a
- * schema extending it (transitively) — see document_part-definition-
- * relations.md. Nothing else checks this: computePropertyValue stores a
+ * schema extending it (transitively) — see packages/core/docs/spec/meta-model.md#relations.
+ * Nothing else checks this: computePropertyValue stores a
  * relation's value as an opaque key with no lookup at all, so without this
  * check a relation could point at a nonexistent key or at an instance of a
  * completely unrelated schema and nothing would notice. One exception,
@@ -1101,13 +1283,16 @@ export async function runCommand(impl, rest, command, resolvers) {
     if (extensionRelationOf(schema)) {
         throw modelError("extension_not_addressable", `"${command.schema}" is an extension schema — its instances are reached through "${extensionRelationOf(schema)?.type}"`);
     }
+    if (isFacet(schema)) {
+        throw modelError("facet_not_addressable", `"${command.schema}" is a facet — its values are reached through "${String(schema.constraints.facet_of)}"`);
+    }
     // `input` is typed as an array (types.ts), but nothing enforced that at the
     // MCP boundary or here — a caller passing a bare object reached create's
     // for-of or update's indexing and failed in kind-specific, sometimes
     // untyped ways (see script.ts's own guard on the same shape). One check at
     // this single choke point gives every kind and every caller the same
     // typed error instead — and, since a bare object is an unambiguous
-    // shorthand for a one-element array (document_part-feature-command_examples.md's
+    // shorthand for a one-element array (packages/core/docs/spec/model-command-language.md#examples's
     // "A single instance shorthand"), wraps it rather than rejecting it.
     // Anything else that isn't an array is still malformed: there's no
     // sensible single-instance reading of a string, a number, or `null`.
@@ -1119,8 +1304,43 @@ export async function runCommand(impl, rest, command, resolvers) {
             throw modelError("constraint_violation", `${command.kind} input must be an array of objects, one per instance — wrap a single instance in [ ]`);
         }
     }
+    // the namespaces of the facets and of the virtual relations of other modules are nested mappings in an input
+    const descendants = collectExtendingSchemas(schema, resolvers);
+    if (command.kind !== "query" && Array.isArray(command.input) && descendants.some((s) => qualifiedNamespacesOf(s).length > 0)) {
+        command = { ...command, input: command.input.map((item) => flattenInput(item, descendants)) };
+    }
     const result = await executeCommand(impl, rest, command, resolvers, schema);
-    return shapeResult(result, schema, command.result, command.kind);
+    return nestResult(shapeResult(result, schema, command.result, command.kind));
+}
+/**
+ * An input entry with its namespaces flattened (see `flattenQualified`),
+ * against the first of `schemas` (the command's schema, then those extending
+ * it) that has every qualified name it gives, so an update reaching a
+ * descendant can name what only the descendant carries.
+ */
+function flattenInput(item, schemas) {
+    if (item === null || typeof item !== "object" || Array.isArray(item))
+        return item;
+    let firstError;
+    for (const candidate of schemas) {
+        try {
+            return flattenQualified(candidate, item);
+        }
+        catch (err) {
+            firstError ??= err;
+        }
+    }
+    throw firstError;
+}
+/** `result` with the qualified properties of every instance nested by namespace, as a command returns them. */
+function nestResult(result) {
+    return {
+        before: result.before.map(nestQualified),
+        after: result.after.map(nestQualified),
+        "cascade-deleted": result["cascade-deleted"].map(nestQualified),
+        "updated-before": result["updated-before"].map(nestQualified),
+        "updated-after": result["updated-after"].map(nestQualified),
+    };
 }
 async function executeCommand(impl, rest, command, resolvers, schema) {
     // Handle dataset singleton commands first
@@ -1149,6 +1369,30 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
             throw modelError("upgrade_locator", `an upgrade locator holds a copy of the model only — "${command.schema}" is a data schema`);
         }
     }
+    // `import` is constant: only the import API creates, refreshes or removes one.
+    if (command.schema === "import" && command.kind !== "query") {
+        if (command.kind === "create") {
+            throw modelError("import_cannot_be_created", `an import is created by createImport, never by a command`);
+        }
+        throw modelError("constraint_violation", `an import is constant: ${command.kind} it with refreshImport or removeImport`);
+    }
+    const namespace = command.namespace ?? "";
+    if (typeof namespace !== "string")
+        throw modelError("constraint_violation", `the namespace of a command is a string`);
+    if (namespace !== "") {
+        if (command.kind !== "query") {
+            throw modelError("constraint_violation", `imported instances are read-only: a ${command.kind} reaches the dataset's own instances only, with no namespace`);
+        }
+        if (namespace !== "*" && !(resolvers.importNamespaces ?? []).includes(namespace)) {
+            throw modelError("constraint_violation", `"${namespace}" is the namespace of no import of the dataset`);
+        }
+    }
+    const inNamespace = (key) => {
+        if (namespace === "*")
+            return true;
+        const of = importNamespaceOf(key, (resolvers.importNamespaces ?? []));
+        return namespace === "" ? of === undefined : of === namespace;
+    };
     const datasetValue = await impl.getDataset(rest);
     // command.kind !== "query" already ruled out isModelSchema(command.schema)
     // above (delegated to runSchemaCommand instead) — schema is always an
@@ -1174,7 +1418,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
             const candidateRoles = derivePropertyRoles(candidateSchema);
             // A query against `schema`/`scalar_type` transparently includes the
             // area's built-in instances too, merged live with `rest`'s own — own
-            // wins on a name collision — per document_part-definition-import.md's
+            // wins on a name collision — per packages/core/docs/spec/meta-model.md#import's
             // "Built-in — virtual, not imported". Every other command kind against
             // these two schemas is already rejected above (the `isModelSchema`
             // gating at the top of `executeCommand`), so this only ever runs for a
@@ -1192,10 +1436,12 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
             for (const raw of await impl.listInstances(rest, candidateSchema.name, candidateRoles)) {
                 byKey.set(keyOf(candidateSchema, raw), raw);
             }
-            for (const raw of byKey.values()) {
+            for (const [rawKey, raw] of byKey) {
+                if (!inNamespace(rawKey))
+                    continue;
                 // Every virtual (generated) relation property is resolved before
-                // filtering and before it's returned — per document_part-definition-
-                // relations.md, "every time a virtual relation is read, whether as a
+                // filtering and before it's returned — per packages/core/docs/spec/meta-model.md#relations,
+                // "every time a virtual relation is read, whether as a
                 // returned property or as the left-hand side of a filter."
                 const instance = await resolveVirtualProperties(impl, rest, resolvers, candidateSchema, clone(raw), cache);
                 if (await matchFilter(instance, command.filters, candidateSchema, filterCtx)) {
@@ -1235,21 +1481,30 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 // order) see no change.
                 const withResolved = schema.properties.map((prop) => ({ prop, resolved: resolveType(prop.type, resolvers.ctx) }));
                 const computed = {};
+                // a value of a facet given no value, or null, stays unset
+                const unsetFacet = (prop) => facetOfProperty(prop) !== undefined && (itemObj[prop.name] === undefined || itemObj[prop.name] === null);
+                // a default whose placeholder crosses a relation reads the related instance first
+                const effective = async (prop, hasProvided) => !hasProvided && mayCrossRelations(prop)
+                    ? { ...prop, default_value: await crossRelations(impl, rest, resolvers, schema, prop, computed) }
+                    : prop;
                 for (const { prop, resolved } of withResolved) {
-                    if (resolved.kind !== "relation")
+                    if (resolved.kind !== "relation" || unsetFacet(prop))
                         continue;
                     const hasProvided = Object.prototype.hasOwnProperty.call(itemObj, prop.name);
-                    computed[prop.name] = computePropertyValue(prop, hasProvided, hasProvided ? itemObj[prop.name] : undefined, resolved, computed, schema, datasetValue);
+                    computed[prop.name] = computePropertyValue(await effective(prop, hasProvided), hasProvided, hasProvided ? itemObj[prop.name] : undefined, resolved, computed, schema, datasetValue);
                 }
                 for (const { prop, resolved } of withResolved) {
-                    if (resolved.kind === "relation")
+                    if (resolved.kind === "relation" || unsetFacet(prop))
                         continue;
                     const hasProvided = Object.prototype.hasOwnProperty.call(itemObj, prop.name);
-                    computed[prop.name] = computePropertyValue(prop, hasProvided, hasProvided ? itemObj[prop.name] : undefined, resolved, computed, schema, datasetValue);
+                    computed[prop.name] = computePropertyValue(await effective(prop, hasProvided), hasProvided, hasProvided ? itemObj[prop.name] : undefined, resolved, computed, schema, datasetValue);
                 }
                 const instance = {};
-                for (const prop of schema.properties)
+                for (const prop of schema.properties) {
+                    if (facetOfProperty(prop) !== undefined && computed[prop.name] === undefined)
+                        continue;
                     instance[prop.name] = computed[prop.name];
+                }
                 let key;
                 if (isSharedByName(schema)) {
                     if (typeof instance.name !== "string" || !instance.name) {
@@ -1271,11 +1526,18 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 }
                 await validateRelationTargets(impl, rest, resolvers, schema, instance);
                 validateInstance(schema, instance, resolvers, { isUpdate: false });
-                // Per document_part-definition-relations.md, a virtual relation is
+                // Per packages/core/docs/spec/meta-model.md#relations, a virtual relation is
                 // never stored — stripped before this instance ever reaches
                 // putInstance's `instance` argument.
                 await impl.putInstance(rest, schema.name, key, withoutVirtualRelations(schema, instance), roles);
                 await writeExtensionInstances(impl, rest, resolvers.ctx, schema, key, instance);
+                // the first value set creates the instance of a facet
+                const facetValues = {};
+                for (const prop of schema.properties) {
+                    if (facetOfProperty(prop) !== undefined && instance[prop.name] !== undefined)
+                        facetValues[prop.name] = instance[prop.name];
+                }
+                await writeFacetValues(impl, rest, resolvers.ctx, schema, key, facetValues);
                 for (const prop of schema.properties) {
                     if (typeof prop.constraints.inverse_name === "string") {
                         const isArray = prop.constraints.is_array === true;
@@ -1286,7 +1548,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 // *generated* (inverse) property given a value at creation is only
                 // reflected in `instance`'s own in-memory value — the declaring
                 // instance's own relation never gains this key. Per
-                // document_part-definition-relations.md a virtual relation is an
+                // packages/core/docs/spec/meta-model.md#relations a virtual relation is an
                 // ordinary relation to write through, so creation delegates to the
                 // declaring side the same way `update` does below, after this
                 // instance's own write so the declaring side finds it already in
@@ -1338,6 +1600,8 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 const updated = { ...instance };
                 const relationChanges = [];
                 const virtualChanges = [];
+                // the values of facets the patch names: a patch changes only those, and null unsets one
+                const facetChanges = {};
                 for (const [propName, rawValue] of Object.entries(patch)) {
                     if (propName === instKeyProp) {
                         throw modelError("constraint_violation", `"${propName}" is the key of "${instSchema.name}" and cannot be updated`);
@@ -1348,7 +1612,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                     // — see modelUpgrade.ts's applyInverseRelations, which materializes
                     // the *other* side's `inverse_name` as a real declared property so
                     // it's readable and filterable) is never written directly here.
-                    // Per document_part-definition-relations.md — "The virtual relation
+                    // Per packages/core/docs/spec/meta-model.md#relations — "The virtual relation
                     // can be used in the modelling language as a regular relation" — a
                     // write to it is delegated to the declaring side below instead.
                     if (!prop || prop.constraints.__generated === true) {
@@ -1363,6 +1627,11 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                     if (prop.constraints.constant === true) {
                         throw modelError("constraint_violation", `"${propName}" is constant on "${instSchema.name}"`);
                     }
+                    if (facetOfProperty(prop) !== undefined && (rawValue === null || rawValue === undefined)) {
+                        delete updated[propName];
+                        facetChanges[propName] = null;
+                        continue;
+                    }
                     const resolved = resolveType(prop.type, resolvers.ctx);
                     if (resolved.kind === "relation" && typeof prop.constraints.inverse_name === "string") {
                         relationChanges.push({ prop, oldValue: instance[propName] ?? null });
@@ -1375,11 +1644,21 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                         ? resolvePatchMapping(prop, resolved, instSchema.name, instance[propName], rawValue)
                         : rawValue;
                     updated[propName] = computePropertyValue(prop, true, providedValue, resolved, updated, instSchema, datasetValue);
+                    if (prop.constraints.set_once === true) {
+                        // set at most once: from no value to a value; the same value again changes nothing
+                        const current = instance[propName];
+                        const next = updated[propName];
+                        if (JSON.stringify(current ?? null) !== JSON.stringify(next ?? null) && !isNoValue(current, resolved)) {
+                            throw modelError("constraint_violation", `"${propName}" is set_once on "${instSchema.name}" and already holds ${JSON.stringify(current)}`);
+                        }
+                    }
+                    if (facetOfProperty(prop) !== undefined)
+                        facetChanges[propName] = updated[propName];
                 }
                 await validateRelationTargets(impl, rest, resolvers, instSchema, updated);
                 const losesOwner = validateInstance(instSchema, updated, resolvers, { isUpdate: true });
                 if (losesOwner) {
-                    // Per document_part-concept-ownership.md: "When an instance is
+                    // Per packages/core/docs/spec/meta-model.md#ownership: "When an instance is
                     // updated if it loses its owner it is automatically deleted." Never
                     // written as `updated` (still holding a null owner) — deleted
                     // outright instead. performDelete re-reads the instance from
@@ -1395,11 +1674,12 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                     await performDelete(impl, rest, resolvers, instSchema, key, acc, true, cache);
                     continue;
                 }
-                // Per document_part-definition-relations.md, a virtual relation is
+                // Per packages/core/docs/spec/meta-model.md#relations, a virtual relation is
                 // never stored — stripped before this instance ever reaches
                 // putInstance's `instance` argument.
                 await impl.putInstance(rest, instSchema.name, key, withoutVirtualRelations(instSchema, updated), instRoles);
                 await writeExtensionInstances(impl, rest, resolvers.ctx, instSchema, key, updated);
+                await writeFacetValues(impl, rest, resolvers.ctx, instSchema, key, facetChanges);
                 for (const { prop, oldValue } of relationChanges) {
                     await propagateInverseChange(impl, rest, resolvers, instSchema, key, prop, oldValue, updated[prop.name], acc, cache);
                 }
@@ -1423,10 +1703,11 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
             };
         }
         case "delete": {
-            const acc = { updatedBefore: [], updatedAfter: [], cascadeDeleted: [] };
+            const cascade = command.cascade === true;
+            const acc = { updatedBefore: [], updatedAfter: [], cascadeDeleted: [], cascade };
             const before = matched.map((m) => clone(m.instance));
-            // refused as a whole, before anything is written, when an instance that stays restricts it
-            await assertDeletable(impl, rest, resolvers, matched.map((m) => ({ schema: m.schema, key: m.key })));
+            // refused as a whole, before anything is written, when an instance that stays restricts it, or goes with it without consent
+            await assertDeletable(impl, rest, resolvers, matched.map((m) => ({ schema: m.schema, key: m.key })), cascade);
             for (const m of matched) {
                 // Delete against the matched instance's own schema — it may be
                 // `schema` itself or one extending it (see collectExtendingSchemas).
@@ -1475,7 +1756,8 @@ async function buildDatasetTransientForm(impl, rest) {
         ...info,
         schemas: [...names(schemas), ...overlaySchemaNames],
         scalar_types: [...names(scalarTypes), ...overlayScalarTypeNames],
-        imports: [],
+        modules: Array.isArray(info.modules) ? info.modules : [],
+        imports: (await impl.listInstances(rest, "import", NO_ROLES)).map((i) => i.name),
     };
 }
 /**
@@ -1495,6 +1777,8 @@ async function executeDatasetCommand(impl, rest, command, resolvers, schema) {
         "model_only",
         "schemas",
         "scalar_types",
+        "modules",
+        "imports",
     ];
     switch (command.kind) {
         case "query": {
@@ -1580,5 +1864,5 @@ async function executeDatasetCommand(impl, rest, command, resolvers, schema) {
             throw modelError("constraint_violation", `unknown command kind "${command.kind}"`);
     }
 }
-export { emptyResult, keyOf, clone, validateScalarValue, assertDistinct, requiresDistinct, validateMapValue, computePropertyValue };
+export { emptyResult, keyOf, clone, coerceScalar, validateScalarValue, assertDistinct, requiresDistinct, validateMapValue, computePropertyValue, collectExtendingSchemas, resolveVirtualProperties, isSchemaOrDescendant };
 //# sourceMappingURL=command.js.map

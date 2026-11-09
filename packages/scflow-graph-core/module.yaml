@@ -1,0 +1,750 @@
+# Topological graph views of an SCFLOW model: the manifest of the module
+# scflow:graph, its identity, scalar types and schemas.
+# Only flow_graph is a root (it gets a table); nodes, edges and lanes are owned
+# by their graph and never get tables.
+
+name: scflow:graph
+namespace: graph
+# always the version of package.json
+version: 1.0.0
+mcl: ^1.0
+title: Graph views of a supply chain flow model
+dependencies:
+  - module: scflow:core
+    version: ^1.1
+
+scalar_types:
+  - name: graph_orientation
+    extends: string
+    # Retain legacy values for saved documents; new graphs use flow direction.
+    enum: [left-to-right, right-to-left, horizontal, vertical]
+
+  - name: graph_node_kind
+    extends: string
+    enum: [actor, item_at_actor, transformation]
+
+  - name: graph_edge_kind
+    extends: string
+    # transformation_line: item <-> transformation node (explicit operation);
+    # transformation: legacy implicit item -> item transformation;
+    # conversion: item -> item in one actor (scflow-core conversion).
+    enum: [flow, containment, transformation_line, transformation, conversion]
+
+  - name: graph_node_shape
+    extends: string
+    enum: [none, round-rectangle, rectangle, ellipse, diamond, hexagon]
+
+  - name: graph_icon_variant
+    extends: string
+    enum: [outline, silhouette]
+
+  - name: graph_label_position
+    extends: string
+    enum: [inside, above, below]
+
+  - name: graph_edge_routing
+    extends: string
+    enum: [taxi, straight, curved]
+
+  - name: graph_edge_line_style
+    extends: string
+    enum: [solid, dashed, dotted]
+
+  # Tag style variants: "" means "keep the type look" (sparse override).
+  - name: tag_icon_variant
+    extends: string
+    enum: ["", outline, silhouette]
+
+  - name: tag_node_shape
+    extends: string
+    enum: ["", none, round-rectangle, rectangle, ellipse, diamond, hexagon]
+
+  - name: tag_label_position
+    extends: string
+    enum: ["", inside, above, below]
+
+  - name: tag_edge_line_style
+    extends: string
+    enum: ["", solid, dashed, dotted]
+
+schemas:
+  - name: flow_graph
+    description: A graph view of the flow network, e.g. physical or information flows
+    is_root: true
+    properties:
+      - name: display_name
+        type: localized_string
+        min_length: 1
+      - name: description
+        type: localized_markdown
+      - name: domains
+        type: scflow.flow_domain
+        is_set: true
+      - name: orientation
+        type: graph_orientation
+        default_value: left-to-right
+      - name: view_key
+        type: string
+      - name: context_actor
+        type: scflow.actor
+      - name: show_external
+        type: boolean
+        default_value: false
+
+  - name: graph_lane
+    description: A lane of a graph, usually showing one scope
+    unique:
+      - name: lane_scope_unique
+        properties: [graph, scope]
+    properties:
+      - name: graph
+        type: flow_graph
+        owner: true
+        inverse_name: lanes
+        inverse_is_array: true
+      - name: scope
+        type: scflow.scope
+        inverse_name: graph_lanes
+        inverse_is_array: true
+      - name: label
+        type: localized_string
+      - name: x
+        type: number
+        default_value: 0
+      - name: y
+        type: number
+        default_value: 0
+      - name: width
+        type: number
+        default_value: 800
+      - name: height
+        type: number
+        default_value: 200
+
+  - name: graph_node
+    description: A node of a graph, showing an actor or an item held at an actor
+    # A held item may have several nodes in one graph, so it has no group here.
+    unique:
+      - name: actor_node_unique
+        properties: [graph, actor]
+      - name: transformation_node_unique
+        properties: [graph, transformation]
+    checks:
+      - name: node_lane_in_graph
+        when: { lane: { exists: true } }
+        require: { lane.graph: { eq: "${this.graph}" } }
+    properties:
+      - name: graph
+        type: flow_graph
+        owner: true
+        inverse_name: nodes
+        inverse_is_array: true
+      - name: kind
+        type: graph_node_kind
+        default_value: actor
+      - name: actor
+        type: scflow.actor
+        inverse_name: graph_nodes
+        inverse_is_array: true
+      - name: item_at_actor
+        type: scflow.item_at_actor
+        inverse_name: graph_nodes
+        inverse_is_array: true
+      - name: transformation
+        type: scflow.transformation
+        inverse_name: graph_nodes
+        inverse_is_array: true
+      # No parent field: the containing node is derived from the model owner
+      # (actor.parent_actor, item_at_actor.actor, transformation.actor).
+      - name: lane
+        type: graph_lane
+        inverse_name: nodes
+        inverse_is_array: true
+      - name: x
+        type: number
+        default_value: 0
+      - name: y
+        type: number
+        default_value: 0
+      # Actor nodes only: hide the actor's content in this graph (leaf look).
+      - name: collapsed
+        type: boolean
+        default_value: false
+
+  - name: graph_edge
+    description: An edge of a graph, showing a flow or linking an item node to its actor node
+    checks:
+      - name: edge_ends_in_graph
+        require:
+          and:
+            - source.graph: { eq: "${this.graph}" }
+            - target.graph: { eq: "${this.graph}" }
+    properties:
+      - name: graph
+        type: flow_graph
+        owner: true
+        inverse_name: edges
+        inverse_is_array: true
+      - name: kind
+        type: graph_edge_kind
+        default_value: flow
+      - name: source
+        type: graph_node
+        mandatory: true
+        inverse_name: outgoing_edges
+        inverse_is_array: true
+      - name: target
+        type: graph_node
+        mandatory: true
+        inverse_name: incoming_edges
+        inverse_is_array: true
+      - name: flow
+        type: scflow.flow
+        inverse_name: graph_edges
+        inverse_is_array: true
+      # Per-item line of a flow: this record holds the route/look of the edge
+      # drawn for one carried item; empty = the flow's actor-to-actor edge.
+      - name: item
+        type: scflow.item
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: transformation_line
+        type: scflow.transformation_line
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: transformation
+        type: scflow.transformation
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: conversion
+        type: scflow.conversion
+        inverse_name: graph_edges
+        inverse_is_array: true
+      # Per graph: the same flow can sit at different depths in different graphs.
+      - name: layout_depth
+        type: integer
+        default_value: 1
+      - name: routing
+        type: graph_edge_routing
+        default_value: taxi
+      # Per-graph look of the edge; an empty color uses the graph default.
+      - name: color
+        type: string
+      - name: line_style
+        type: graph_edge_line_style
+        default_value: solid
+      # Position of a taxi edge's middle segment, from 0 to 1 (0.5 = centred).
+      - name: taxi_turn
+        type: number
+        default_value: 0.5
+        minimum: 0
+        maximum: 1
+      # Signed offset in graph pixels of a curved edge's control point from the
+      # chord midpoint; edited only through the canvas handle.
+      - name: curve_distance
+        type: number
+        default_value: 40
+
+  # A note shown in one graph. The target (node, edge or lane) is derived from
+  # the note's entity, never stored; a missing note hides the annotation.
+  - name: graph_annotation
+    description: A note of an entity displayed in a graph
+    unique:
+      - name: annotation_note_unique
+        properties: [graph, note]
+    properties:
+      - name: graph
+        type: flow_graph
+        owner: true
+        inverse_name: annotations
+        inverse_is_array: true
+      - name: note
+        type: scflow.note
+        inverse_name: graph_annotations
+        inverse_is_array: true
+      - name: x
+        type: number
+        default_value: 40
+      - name: y
+        type: number
+        default_value: -60
+      - name: width
+        type: number
+        default_value: 220
+
+  # Shared look of the nodes of every actor of one actor type. One style per
+  # type, stored apart once a value is set.
+  - name: graph_node_style
+    description: Shared look of graph nodes for the actors of one actor type
+    facet_of: scflow.actor_type
+    properties:
+      - name: color
+        type: string
+        default_value: "#3b82f6"
+      - name: icon
+        type: string
+        default_value: factory
+      - name: icon_variant
+        type: graph_icon_variant
+        default_value: outline
+      - name: shape
+        type: graph_node_shape
+        default_value: round-rectangle
+      - name: label_position
+        type: graph_label_position
+        default_value: inside
+
+  # Shared look of the item_at_actor nodes whose item has this item type.
+  - name: graph_item_style
+    description: Shared look of graph item nodes for the items of one item type
+    facet_of: scflow.item_type
+    properties:
+      - name: color
+        type: string
+        default_value: "#64748b"
+      - name: icon
+        type: string
+        default_value: database
+      - name: icon_variant
+        type: graph_icon_variant
+        default_value: outline
+      - name: shape
+        type: graph_node_shape
+        default_value: rectangle
+      - name: label_position
+        type: graph_label_position
+        default_value: inside
+
+  # Shared look of the transformation nodes of one transformation type.
+  - name: graph_transformation_style
+    description: Shared look of graph transformation nodes for one transformation type
+    facet_of: scflow.transformation_type
+    properties:
+      - name: color
+        type: string
+        default_value: "#f59e0b"
+      - name: icon
+        type: string
+        default_value: gear
+      - name: icon_variant
+        type: graph_icon_variant
+        default_value: outline
+      - name: shape
+        type: graph_node_shape
+        default_value: ellipse
+      - name: label_position
+        type: graph_label_position
+        default_value: inside
+
+  # Shared look of the lanes showing one scope in every graph. One style per
+  # scope, stored apart once a value is set.
+  - name: graph_lane_style
+    description: Shared look of the graph lanes of one scope
+    facet_of: scflow.scope
+    properties:
+      - name: color
+        type: string
+        default_value: "#64748b"
+      - name: group
+        type: string
+        default_value: ""
+
+  # Tag styles: a light semantic look layered over the type look. When an
+  # actor or item carries a tag with a style, the style's set fields take
+  # precedence over the type style; the first styled tag of the entity wins.
+  # Fields are sparse (no defaults): an empty field keeps the type look.
+  - name: tag_node_style
+    description: Look override of actor and item nodes carrying a tag
+    is_root: true
+    properties:
+      - name: tag
+        type: scflow.tag
+        mandatory: true
+        min_length: 1
+      - name: display_name
+        type: localized_string
+      - name: color
+        type: string
+      - name: icon
+        type: string
+      - name: icon_variant
+        type: tag_icon_variant
+        default_value: ""
+      - name: shape
+        type: tag_node_shape
+        default_value: ""
+      - name: label_position
+        type: tag_label_position
+        default_value: ""
+
+  # Look override of flow edges carrying a tag; wins over per-graph edge looks.
+  - name: tag_edge_style
+    description: Look override of flow edges carrying a tag
+    is_root: true
+    properties:
+      - name: tag
+        type: scflow.tag
+        mandatory: true
+        min_length: 1
+      - name: display_name
+        type: localized_string
+      - name: color
+        type: string
+      - name: line_style
+        type: tag_edge_line_style
+        default_value: ""
+
+# The bodies are in actions.ts.
+actions:
+  - id: graph/style_actor_type
+    title: Style actor type
+    description: >-
+      Changes the look of the graph nodes of every actor of one actor type, in all graphs. Only the
+      given fields change.
+    kind: action
+    writes:
+      - graph_node_style
+    parameters:
+      type: object
+      properties:
+        type:
+          type: string
+          ref: scflow.actor_type
+          description: Id or name of the actor type.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        icon:
+          type: string
+          description: Lucide icon name, e.g. "truck".
+        icon_variant:
+          type: string
+          enum:
+            - outline
+            - silhouette
+        shape:
+          type: string
+          enum:
+            - none
+            - round-rectangle
+            - rectangle
+            - ellipse
+            - diamond
+            - hexagon
+        label_position:
+          type: string
+          enum:
+            - inside
+            - above
+            - below
+      required:
+        - type
+      anyOf:
+        - required: [color]
+        - required: [icon]
+        - required: [icon_variant]
+        - required: [shape]
+        - required: [label_position]
+      additionalProperties: false
+  - id: graph/style_item_type
+    title: Style item type
+    description: >-
+      Changes the look of the graph nodes of every item of one item type, in all graphs. Only the
+      given fields change.
+    kind: action
+    writes:
+      - graph_item_style
+    parameters:
+      type: object
+      properties:
+        type:
+          type: string
+          ref: scflow.item_type
+          description: Id or name of the item type.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        icon:
+          type: string
+          description: Lucide icon name, e.g. "truck".
+        icon_variant:
+          type: string
+          enum:
+            - outline
+            - silhouette
+        shape:
+          type: string
+          enum:
+            - none
+            - round-rectangle
+            - rectangle
+            - ellipse
+            - diamond
+            - hexagon
+        label_position:
+          type: string
+          enum:
+            - inside
+            - above
+            - below
+      required:
+        - type
+      anyOf:
+        - required: [color]
+        - required: [icon]
+        - required: [icon_variant]
+        - required: [shape]
+        - required: [label_position]
+      additionalProperties: false
+  - id: graph/style_transformation_type
+    title: Style transformation type
+    description: >-
+      Changes the look of the graph nodes of every transformation of one transformation type, in all
+      graphs. Only the given fields change.
+    kind: action
+    writes:
+      - graph_transformation_style
+    parameters:
+      type: object
+      properties:
+        type:
+          type: string
+          ref: scflow.transformation_type
+          description: Id or name of the transformation type.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        icon:
+          type: string
+          description: Lucide icon name, e.g. "truck".
+        icon_variant:
+          type: string
+          enum:
+            - outline
+            - silhouette
+        shape:
+          type: string
+          enum:
+            - none
+            - round-rectangle
+            - rectangle
+            - ellipse
+            - diamond
+            - hexagon
+        label_position:
+          type: string
+          enum:
+            - inside
+            - above
+            - below
+      required:
+        - type
+      anyOf:
+        - required: [color]
+        - required: [icon]
+        - required: [icon_variant]
+        - required: [shape]
+        - required: [label_position]
+      additionalProperties: false
+  - id: graph/style_scope
+    title: Style scope lane
+    description: Changes the color or the group of the lanes showing one scope, in all graphs.
+    kind: action
+    writes:
+      - graph_lane_style
+    parameters:
+      type: object
+      properties:
+        scope:
+          type: string
+          ref: scflow.scope
+          description: Id or name of the scope.
+        color:
+          type: string
+          description: CSS color, e.g. "#22c55e".
+        group:
+          type: string
+          description: Lane group name; empty = ungrouped.
+      required:
+        - scope
+      anyOf:
+        - required: [color]
+        - required: [group]
+      additionalProperties: false
+  - id: graph/format_edge
+    title: Format flow edge
+    description: >-
+      Changes how one flow is drawn in one graph (color, line style, routing, bend position). Other
+      graphs keep their own look.
+    kind: action
+    writes:
+      - graph_edge
+    parameters:
+      type: object
+      properties:
+        flow:
+          type: string
+          ref: scflow.flow
+          description: Id of the flow.
+        graph:
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
+        color:
+          type: string
+          description: CSS color; empty string = graph default.
+        line_style:
+          type: string
+          enum:
+            - solid
+            - dashed
+            - dotted
+        routing:
+          type: string
+          enum:
+            - taxi
+            - straight
+            - curved
+        taxi_turn:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Position of the middle segment of a taxi edge, 0 to 1 (0.5 = centred).
+        curve_distance:
+          type: number
+          description: Signed bend of a curved edge in graph pixels (default 40).
+      required:
+        - flow
+      anyOf:
+        - required: [color]
+        - required: [line_style]
+        - required: [routing]
+        - required: [taxi_turn]
+        - required: [curve_distance]
+      additionalProperties: false
+  - id: graph/set_graph_orientation
+    title: Set graph orientation
+    description: Sets the flow direction of a graph.
+    kind: action
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        graph:
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
+        orientation:
+          type: string
+          enum:
+            - left-to-right
+            - right-to-left
+      required:
+        - orientation
+      additionalProperties: false
+  - id: graph/move_node
+    title: Move actor node
+    description: >-
+      Places an actor at a position of a graph (adding it to the graph when absent), optionally in
+      the lane of a scope; lane "" leaves every lane.
+    kind: action
+    writes:
+      - graph_node
+      - graph_lane
+    parameters:
+      type: object
+      properties:
+        actor:
+          type: string
+          ref: scflow.actor
+          description: Id or name of the actor.
+        x:
+          type: number
+        'y':
+          type: number
+        lane:
+          type: string
+          description: Id or name of the scope whose lane receives the node; "" = no lane.
+        graph:
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
+      required:
+        - actor
+        - x
+        - 'y'
+      additionalProperties: false
+  - id: graph/show_note_annotation
+    title: Show note in graph
+    description: >-
+      Draws a note as a callout next to its entity in a graph; x/y are the offset from the entity,
+      width the callout width.
+    kind: action
+    writes:
+      - graph_annotation
+    parameters:
+      type: object
+      properties:
+        note:
+          type: string
+          ref: scflow.note
+          description: Id of the note.
+        graph:
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
+        x:
+          type: number
+        'y':
+          type: number
+        width:
+          type: number
+      required:
+        - note
+      additionalProperties: false
+  - id: graph/hide_note_annotation
+    title: Hide note in graph
+    description: Removes the callout of a note from a graph; the note itself stays.
+    kind: action
+    writes:
+      - graph_annotation
+    parameters:
+      type: object
+      properties:
+        note:
+          type: string
+          ref: scflow.note
+          description: Id of the note.
+        graph:
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
+      required:
+        - note
+      additionalProperties: false
+  - id: graph/ensure_graph
+    title: Prepare the graph of a view
+    description: Finds the graph of a view, or creates it. A view runs it when it opens.
+    kind: action
+    exposure: hidden
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        view_key:
+          type: string
+        name:
+          type: string
+        orientation:
+          type: string
+          enum:
+            - left-to-right
+            - right-to-left
+        context_actor:
+          type: string
+      required:
+        - view_key
+        - name
+      additionalProperties: false

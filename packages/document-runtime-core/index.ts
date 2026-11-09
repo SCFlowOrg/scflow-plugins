@@ -1,0 +1,364 @@
+/**
+ * Documents of `core-plugin` over an environment and a browser workspace: one
+ * dataset per document, the phases of the framework transaction, and a filtered
+ * `MclAccess`. No kernel, no React.
+ *
+ * The framework owns undo and needs the delta of each transaction, so the phases
+ * run on the dataset of the document, which gives it. The workspace creates,
+ * opens and saves the documents.
+ */
+import { moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
+import { flattenFacets } from "./facets";
+import type { RoutingManifest } from "./routing";
+import { createEnvironment } from "@scfloworg/environment/browser";
+import { createSectionsFormat } from "@scfloworg/format-file/browser";
+import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
+
+type Workspace = ReturnType<typeof createSectionsWorkspace>;
+type Doc = Awaited<ReturnType<Workspace["open"]>>;
+type Environment = ReturnType<typeof createEnvironment>;
+export type ModuleDefinition = Parameters<Environment["modules"]["install"]>[0];
+type Command = Parameters<MclAccess["runCommand"]>[1];
+type CommandResult = Awaited<ReturnType<MclAccess["runCommand"]>>;
+
+export class DocumentRuntimeError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+export interface DocumentEnvelope {
+  type: string;
+  title: string;
+}
+
+/** A model action of the host, until the module that owns it declares it. */
+export interface HostAction {
+  id: string;
+  title: string;
+  kind?: "read" | "action";
+  execute(mcl: MclAccess, locator: string, params: Record<string, unknown>): Promise<unknown> | unknown;
+}
+
+/** A module as a conversion needs it, its digest computed ahead. */
+export interface InstalledManifest {
+  manifest: ModuleManifest;
+  digest: string;
+}
+
+/** What opening a document found. */
+export interface OpeningReport {
+  /** Instances that break a declared rule: the document is then read only. */
+  violations: { rule: string; schema: string; key: string; message?: string }[];
+  /** Why an upgrade was refused, when it was and no rule says so. */
+  refusal?: string;
+  /** Modules that moved to another major version on open. */
+  major: { module: string; from: string; to: string }[];
+}
+
+/** The access to documents; a helper reaches the actions of a document through `runAction`. */
+export interface DocumentAccess extends MclAccess {
+  runAction(locator: string, id: string, params: unknown): Promise<unknown>;
+}
+
+const VERSION_FIELDS = ["model_major_version", "model_minor_version", "data_major_version", "data_minor_version"] as const;
+/** The version a file written before modules is converted to, so that it upgrades, and is checked, on open. */
+const BEFORE_MODULES = "0.0.0";
+const REFUSED_UPGRADES = new Set(["rule_violation", "incompatible_upgrade"]);
+const majorOf = (version: string) => version.split(".")[0];
+const OWN_SECTIONS = ["modules", "model", "data"];
+const isQuery = (command: Command) => (command as { kind?: unknown }).kind === "query" || "query" in (command as object);
+
+/** An access that takes the short names of views, for the generic tables and forms only. */
+export function qualifyingAccess<T extends MclAccess>(mcl: T, qualify: (name: string) => string): T {
+  const named = <C>(command: C): C => {
+    const schema = (command as { schema?: unknown }).schema;
+    return typeof schema === "string" ? { ...command, schema: qualify(schema) } : command;
+  };
+  return { ...mcl, runCommand: (locator: string, command: Command) => mcl.runCommand(locator, named(command)) };
+}
+
+/** A kind of document of a business plugin, stored as one dataset that uses `modules`. */
+export interface CoreDocumentType {
+  id: string;
+  title: string;
+  modules: string[];
+  extensions?: string[];
+  defaultExtension?: () => string;
+  defaultViews?: string[];
+  /** Converts the content of a file written before modules. */
+  convertData?: (data: unknown) => Record<string, unknown>;
+  onCreate?: (docId: string, mcl: MclAccess, locator: string) => Promise<void> | void;
+}
+
+/** The contract of `core-plugin`, as a business plugin sees it through `ctx.useApi("core-plugin")`. */
+export interface CorePluginApi {
+  mcl: DocumentAccess;
+  locatorOf(docId: string): string;
+  isOpen(docId: string): boolean;
+  isReadOnly(docId: string): boolean;
+  onChange(docId: string | null, listener: (docId: string) => void): () => void;
+  /** Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal. */
+  installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[] }): Promise<void>;
+  installedManifests(): Promise<readonly InstalledManifest[]>;
+  /** The manifests a file from before modules embeds once converted. */
+  convertibleManifests(): Promise<readonly InstalledManifest[]>;
+  registerDocumentType(type: CoreDocumentType): () => void;
+  ensureModule(docId: string, key: string): Promise<string[]>;
+  registerModelActions(actions: readonly (HostAction & Record<string, unknown>)[]): void;
+  /** The actions the host adds to those of the modules, or wraps. */
+  getModelActions(): readonly HostAction[];
+  runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T>;
+  runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined>;
+}
+
+export function createDocumentRuntime() {
+  const file = createSectionsFormat();
+  const environment = createEnvironment({ formats: [file] });
+  const workspace = createSectionsWorkspace({ environment, file });
+  const documents = new Map<string, Doc>();
+  const byLocator = new Map<string, string>();
+  const transactions = new Set<string>();
+  const listeners = new Map<string | null, Set<(docId: string) => void>>();
+  const hostActions = new Map<string, HostAction>();
+  const qualified = new Map<string, string>();
+  const manifests: InstalledManifest[] = [];
+  const facetNamespaces = new Set<string>();
+  const reports = new Map<string, OpeningReport>();
+
+  function notify(docId: string): void {
+    for (const key of [docId, null]) {
+      for (const listener of listeners.get(key) ?? []) {
+        try {
+          listener(docId);
+        } catch (error) {
+          console.error("[core-plugin] change listener failed", error);
+        }
+      }
+    }
+  }
+
+  function documentOf(docId: string): Doc {
+    const doc = documents.get(docId);
+    if (!doc) throw new DocumentRuntimeError("document_not_open", `Document "${docId}" is not open`);
+    return doc;
+  }
+
+  function docIdAt(locator: string): string {
+    const docId = byLocator.get(locator);
+    if (docId === undefined) throw new DocumentRuntimeError("locator_refused", `Locator "${locator}" is not an open document`);
+    return docId;
+  }
+
+  function refuseIfReadOnly(docId: string): void {
+    if (documentOf(docId).readOnly) throw new DocumentRuntimeError("read_only_document", "This document is read only");
+  }
+
+  function track(docId: string, doc: Doc): string {
+    documents.set(docId, doc);
+    byLocator.set(doc.locator, docId);
+    return doc.locator;
+  }
+
+  const mcl: DocumentAccess = {
+    async runCommand(locator, command) {
+      const docId = docIdAt(locator);
+      if (!isQuery(command)) refuseIfReadOnly(docId);
+      const result = await documentOf(docId).dataset.query(command);
+      if (!isQuery(command) && !transactions.has(docId)) notify(docId);
+      return result;
+    },
+    async runScript() {
+      // An open dataset runs actions and commands; no plugin writes with a script.
+      throw new DocumentRuntimeError("script_unsupported", "A document does not run scripts: use an action");
+    },
+    async runAction(locator, id, params) {
+      return (await documentOf(docIdAt(locator)).dataset.run(id, params)).result;
+    },
+  };
+
+  const history = {
+    async begin(docId: string, label?: string): Promise<void> {
+      // A gesture on a read-only document writes nothing: its writes are refused one by one.
+      if (documentOf(docId).readOnly) return;
+      await documentOf(docId).dataset.begin(label);
+      transactions.add(docId);
+    },
+    async prepare(docId: string): Promise<{ changed: boolean; delta: unknown }> {
+      if (!transactions.has(docId)) return { changed: false, delta: null };
+      const { changed, delta } = await documentOf(docId).dataset.prepare();
+      return { changed, delta: changed ? delta : null };
+    },
+    async commit(docId: string): Promise<void> {
+      if (!transactions.has(docId)) return;
+      // A commit a rule refuses leaves the transaction open, for its rollback.
+      await documentOf(docId).dataset.commit();
+      transactions.delete(docId);
+      notify(docId);
+    },
+    async rollback(docId: string): Promise<void> {
+      if (!transactions.delete(docId)) return;
+      // A refused action has already rolled back the transaction it joined.
+      await documentOf(docId).dataset.rollback().catch((error: { code?: string }) => {
+        if (error.code !== "no_transaction") throw error;
+      });
+      notify(docId);
+    },
+    /** A revert moves the data version; the stack guarantees the state, so the delta takes the current versions. */
+    async revert(docId: string, delta: unknown): Promise<void> {
+      const dataset = documentOf(docId).dataset;
+      const info = (await dataset.info()) as Record<string, unknown>;
+      const versions = { ...(delta as { versions: Record<string, unknown> }).versions };
+      for (const field of VERSION_FIELDS) if (typeof info[field] === "number") versions[field] = info[field];
+      await dataset.revert({ ...(delta as object), versions } as never);
+    },
+  };
+
+  async function runInTransaction<T>(docId: string, label: string, work: () => Promise<T>): Promise<T> {
+    if (transactions.has(docId)) return work();
+    await history.begin(docId, label);
+    try {
+      const result = await work();
+      await history.commit(docId);
+      return result;
+    } catch (error) {
+      await history.rollback(docId).catch((rollback) => console.error("[core-plugin] rollback failed", rollback));
+      throw error;
+    }
+  }
+
+  return {
+    mcl,
+    history,
+    environment,
+    locatorOf: (docId: string) => documentOf(docId).locator,
+    isOpen: (docId: string) => documents.has(docId),
+    isReadOnly: (docId: string) => documentOf(docId).readOnly,
+    /** The name of an installed schema, for the short names of views; an unknown name stays as it is. */
+    qualify: (name: string) => qualified.get(name) ?? name,
+    /** A row with the values of its facets also under `namespace.property`, for the cells of a table. */
+    flattenFacets: (row: Record<string, unknown>) => flattenFacets(row, [...facetNamespaces]),
+    onChange(docId: string | null, listener: (docId: string) => void): () => void {
+      const set = listeners.get(docId) ?? new Set();
+      listeners.set(docId, set);
+      set.add(listener);
+      return () => set.delete(listener);
+    },
+    /** Installs modules at start-up and changes no document; another version of an installed module is refused. */
+    installModules(modules: readonly ModuleDefinition[]): void {
+      for (const module of modules) {
+        const installed = environment.modules.install(module);
+        if (manifests.some((entry) => entry.manifest.name === installed.manifest.name)) continue;
+        manifests.push({ manifest: installed.manifest, digest: "" });
+        for (const schema of installed.manifest.schemas) {
+          if (schema.facet_of) facetNamespaces.add(String(installed.manifest.namespace));
+          qualified.set(schema.name as string, `${installed.manifest.namespace}.${schema.name as string}`);
+        }
+      }
+    },
+    /** The installed manifests with their digests, dependencies first as they were installed. */
+    async convertibleManifests(): Promise<readonly InstalledManifest[]> {
+      return Promise.all(manifests.map(async ({ manifest }) => {
+        const before = { ...manifest, version: BEFORE_MODULES } as ModuleManifest;
+        return { manifest: before, digest: await moduleDigest(before) };
+      }));
+    },
+    async installedManifests(): Promise<readonly InstalledManifest[]> {
+      for (const entry of manifests) entry.digest ||= await moduleDigest(entry.manifest);
+      return manifests;
+    },
+    registerHostActions(actions: readonly HostAction[]): void {
+      for (const action of actions) hostActions.set(action.id, action);
+    },
+    getHostActions: (): readonly HostAction[] => [...hostActions.values()],
+    async runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
+      const doc = documentOf(docId);
+      const host = hostActions.get(actionId);
+      if (host) {
+        if (host.kind === "read") return (await host.execute(mcl, doc.locator, params)) as T;
+        refuseIfReadOnly(docId);
+        return runInTransaction(docId, host.title, async () => (await host.execute(mcl, doc.locator, params)) as T);
+      }
+      const declared = doc.dataset.actions().find((action) => action.id === actionId);
+      if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
+      if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
+      return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
+    },
+    /** Runs an action the user did not ask for, such as preparing a view, in no framework transaction. */
+    async runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined> {
+      while (transactions.has(docId)) await new Promise((resolve) => setTimeout(resolve, 25));
+      const doc = documentOf(docId);
+      if (doc.readOnly) return undefined;
+      const { result } = await doc.dataset.run(actionId, params);
+      notify(docId);
+      return result as T;
+    },
+    /** Runs an action of the modules of a document, without the wrapper the host may add around it. */
+    async runDeclaredAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
+      const doc = documentOf(docId);
+      const declared = doc.dataset.actions().find((action) => action.id === actionId);
+      if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
+      if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
+      return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
+    },
+    /** The names of the parameters of an action of a document, or `undefined` when it has none declared. */
+    actionParameters(docId: string, actionId: string): string[] | undefined {
+      const action = documentOf(docId).dataset.actions().find((entry) => entry.id === actionId);
+      const properties = (action?.parameters as { properties?: Record<string, unknown> } | undefined)?.properties;
+      return properties ? Object.keys(properties) : undefined;
+    },
+    routingManifests: () => manifests.map((entry) => entry.manifest as unknown as RoutingManifest),
+    /** The actions of the installed modules, generated ones included, read from a dataset that uses them all. */
+    async actionsOfModules() {
+      if (manifests.length === 0) return [];
+      const scratch = await workspace.create({ id: "__actions__", modules: manifests.map((entry) => entry.manifest.name as string), type: "actions", title: "" });
+      const actions = [...scratch.dataset.actions()];
+      await scratch.close();
+      return actions;
+    },
+    async createDocument(docId: string, modules: readonly string[], envelope: DocumentEnvelope): Promise<string> {
+      return track(docId, await workspace.create({ id: docId, modules: [...modules], ...envelope }));
+    },
+    async loadDocument(docId: string, sections: unknown, envelope: DocumentEnvelope): Promise<string> {
+      const content = { ...envelope, sections: new Map(Object.entries(sections as Record<string, unknown>)) };
+      const report: OpeningReport = { violations: [], major: [] };
+      let doc: Doc;
+      try {
+        doc = await workspace.open(docId, content);
+      } catch (error) {
+        const { code, message, details } = error as { code?: string; message?: string; details?: { violations?: OpeningReport["violations"] } };
+        if (!code || !REFUSED_UPGRADES.has(code)) throw error;
+        report.violations = details?.violations ?? [];
+        if (report.violations.length === 0) report.refusal = message ?? code;
+        doc = await workspace.open(docId, content, { readOnly: true });
+      }
+      report.major = doc.dataset.upgrades
+        .filter(({ from, to }) => from !== BEFORE_MODULES && majorOf(from) !== majorOf(to))
+        .map(({ module, from, to }) => ({ module, from, to }));
+      reports.set(docId, report);
+      return track(docId, doc);
+    },
+    openingReport: (docId: string): OpeningReport => reports.get(docId) ?? { violations: [], major: [] },
+    async saveDocument(docId: string): Promise<Record<string, unknown>> {
+      const { sections } = await documentOf(docId).content();
+      return Object.fromEntries(OWN_SECTIONS.map((key) => [key, sections.get(key)]));
+    },
+    /** Adds a module the document was created without, such as a presentation module; safe on each view opening. */
+    async ensureModule(docId: string, key: string): Promise<string[]> {
+      const doc = documentOf(docId);
+      if (doc.readOnly || doc.dataset.modules.some((entry) => entry.module === key)) return [];
+      return doc.addModule(key);
+    },
+    async disposeDocument(docId: string): Promise<void> {
+      const doc = documents.get(docId);
+      if (!doc) return;
+      documents.delete(docId);
+      reports.delete(docId);
+      byLocator.delete(doc.locator);
+      transactions.delete(docId);
+      await doc.close();
+    },
+  };
+}
+
+export type DocumentRuntime = ReturnType<typeof createDocumentRuntime>;

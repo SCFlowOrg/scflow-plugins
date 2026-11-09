@@ -21,3 +21,4 @@ export declare const jsFormat: PersistenceInterface;
  * persistent format module exports its `PersistenceInterface` as `format`.
  */
 export declare const format: PersistenceInterface;
+//# sourceMappingURL=index.d.ts.map

@@ -1,4 +1,5 @@
 import type { MclAccess } from "@scfloworg/core";
+import { runRecords } from "./modelActions";
 import { refId } from "./index";
 
 type Row = Record<string, unknown>;
@@ -8,7 +9,7 @@ async function rows(mcl: MclAccess, locator: string, schema: string, filters?: R
 
 /** Context is presentation only; deleting its actor restores an unrestricted view. */
 export async function graphContext(mcl: MclAccess, locator: string, graphId: string) {
-  const [graph] = await rows(mcl, locator, "flow_graph", { id: graphId });
+  const [graph] = await rows(mcl, locator, "graph.flow_graph", { id: graphId });
   return { actorId: refId(graph?.context_actor), showExternal: graph?.show_external === true };
 }
 
@@ -47,18 +48,18 @@ export function nearestScopeLane(actorId: string, actors: Map<string, Row>, lane
 /** Entity and scope palettes use this per-graph mask; type palettes stay unrestricted. */
 export async function graphPaletteContext(mcl: MclAccess, locator: string, graphId: string) {
   const context = await graphContext(mcl, locator, graphId);
-  const actors = await rows(mcl, locator, "actor");
+  const actors = await rows(mcl, locator, "scflow.actor");
   if (!context.actorId || !actors.some((actor) => String(actor.id) === context.actorId)) return undefined;
   const internal = actorDescendants(actors, context.actorId);
   const allowed = new Set(internal);
-  const flows = context.showExternal ? await rows(mcl, locator, "flow") : [];
+  const flows = context.showExternal ? await rows(mcl, locator, "scflow.flow") : [];
   for (const flow of flows) {
     const source = refId(flow.source), target = refId(flow.destination);
     if (source && target && internal.has(source) !== internal.has(target)) {
       allowed.add(source); allowed.add(target);
     }
   }
-  const held = await rows(mcl, locator, "item_at_actor");
+  const held = await rows(mcl, locator, "scflow.item_at_actor");
   const items = new Set(held.filter((h) => allowed.has(refId(h.actor) ?? "")).flatMap((h) => {
     const item = refId(h.item); return item ? [item] : [];
   }));
@@ -80,6 +81,6 @@ export async function graphPaletteContext(mcl: MclAccess, locator: string, graph
 }
 
 export async function setGraphContext(mcl: MclAccess, locator: string, graphId: string, actorId: string | null, showExternal: boolean) {
-  if (actorId && !(await rows(mcl, locator, "actor", { id: actorId })).length) throw new Error("Graph context actor does not exist");
-  await mcl.runCommand(locator, { kind: "update", schema: "flow_graph", filters: { id: graphId }, input: { context_actor: actorId, show_external: showExternal } } as never);
+  if (actorId && !(await rows(mcl, locator, "scflow.actor", { id: actorId })).length) throw new Error("Graph context actor does not exist");
+  await runRecords(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { context_actor: actorId, show_external: showExternal } });
 }

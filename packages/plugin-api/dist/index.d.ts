@@ -647,7 +647,7 @@ export interface ActionExecutionContext {
 	[key: string]: unknown;
 }
 export interface ActionDefinition<TParams = Record<string, unknown>, TResult = unknown> {
-	/** Unique id, scoped by the plugin, e.g. "scflow/create_actor". */
+	/** Unique id, `namespace/name`, both identifiers: "scflow/create_actor". */
 	readonly id: string;
 	/** i18n key (namespaced) or plain label. */
 	readonly title: string;
@@ -659,13 +659,16 @@ export interface ActionDefinition<TParams = Record<string, unknown>, TResult = u
 	 * `action` (default) is a mutation: one transaction, one undo step.
 	 */
 	readonly kind?: "read" | "action";
+	/** Whether the action may destroy data. */
+	readonly destructive?: boolean;
+	/** `hidden` keeps the action out of the AI tools. */
+	readonly exposure?: "visible" | "hidden";
 	run(params: TParams, context: ActionExecutionContext): Promise<TResult> | TResult;
 }
 /**
- * One macro step. `as` names its result so later steps can use it: a string
- * parameter that is exactly `$name` or `$name.path.to.value` is replaced by
- * that result (any type). Every step is also available as `$step1`, `$step2`…
- * Write `$$` to start a literal string with `$`.
+ * One macro step. `as` names its result so later steps can use it: `${name}`
+ * or `${name.path.to.value}` in a string parameter is replaced by that result.
+ * A placeholder that is the whole string keeps the type of the value.
  */
 export interface ActionStep {
 	action: string;
@@ -690,7 +693,7 @@ export interface ActionRegistry {
 	executeBatch(steps: readonly ActionStep[], contextOverrides?: Partial<ActionExecutionContext>): Promise<unknown[]>;
 	getAll(): readonly ActionDefinition[];
 	get(actionId: string): ActionDefinition | undefined;
-	/** Every action as a function-calling tool (`/ . -` become `_`). */
+	/** Every visible action as a function-calling tool (`/` becomes `-`). */
 	getAiTools(): ActionAiTool[];
 	/** Called whenever an action is added or removed. */
 	subscribe(listener: () => void): () => void;
@@ -1882,9 +1885,23 @@ export interface DocumentTypeDefinition {
 	defaultExtension?: (() => string) | undefined;
 	/** Put a new, empty document in memory. */
 	create(docId: string): MaybePromise<void>;
-	/** Put a document read from a file in memory. `data` is the envelope's. */
+	/** The `type` of the file, as `publisher:type`. Default: `id`. */
+	fileType?: string | undefined;
+	/**
+	 * Top-level file sections this type owns. Default: `["data"]`, which holds a
+	 * dataset; a type with other content declares its own key. With one section
+	 * `load` and `save` use its value, with several an object by key.
+	 */
+	sections?: string[] | undefined;
+	/** Sections of the `data` of an `app-document` file, when not the only section. */
+	convertData?: ((data: unknown) => Record<string, unknown>) | undefined;
+	/** Data version of an open document, `<major>.<minor>`, saved in the section `ui`. */
+	dataVersion?: ((docId: string) => string | undefined) | undefined;
+	/** Whether the references of a view still hold; asked when the data version changed. */
+	viewExists?: ((docId: string, view: DocumentView) => boolean) | undefined;
+	/** Put a document read from a file in memory, from its sections. */
 	load(docId: string, data: unknown): MaybePromise<void>;
-	/** What goes into the envelope's `data` when saving. */
+	/** What goes into its sections when saving. */
 	save(docId: string): MaybePromise<unknown>;
 	/**
 	 * Read a file written before the envelope existed. Return `null` when the
@@ -1936,7 +1953,7 @@ export interface ViewTypeProvider {
 }
 /** Extra data another plugin stores in the same file. */
 export interface DocumentExtension {
-	/** Stored under `extensions[<id>]`. */
+	/** The key of its section in the file. */
 	id: string;
 	save(document: DocumentMeta): MaybePromise<unknown>;
 	load(document: DocumentMeta, value: unknown): MaybePromise<void>;

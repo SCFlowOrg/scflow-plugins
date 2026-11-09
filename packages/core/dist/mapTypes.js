@@ -12,7 +12,8 @@ export const LOCALIZED_MAP_TYPES = new Map([
     ["localized_string", "{language_code: string}"],
     ["localized_markdown", "{language_code: markdown}"],
 ]);
-const TYPE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** The name of a scalar type: short, or qualified by the namespace of its module (see the Names part of the meta-model). */
+const TYPE_NAME = /^([A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*$/;
 /**
  * Reads a property `type` as a map type: the `{K: V}` notation, or the name of
  * a built-in map type (`localized_string`, `localized_markdown`). Returns

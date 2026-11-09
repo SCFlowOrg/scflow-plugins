@@ -1,14 +1,79 @@
 import type { MclAccess } from "@scfloworg/core";
-import { ACTIONS } from "@scfloworg/scflow-core";
 
-/** Execute domain logic inside the transaction owned by the UI gesture. */
+type Row = Record<string, unknown>;
+
+/** The access of a document runtime, which also runs the actions of its modules. */
+interface ActionRunner extends MclAccess {
+  runAction(locator: string, id: string, params: unknown): Promise<unknown>;
+}
+
+/** The context of an action body: its writes are the action's, and it calls other actions by id. */
+interface ActionBodyContext extends MclAccess {
+  action: string;
+  call(id: string, params?: unknown): Promise<unknown>;
+}
+
+const inActionBody = (mcl: MclAccess): mcl is ActionBodyContext => typeof (mcl as Partial<ActionBodyContext>).call === "function" && "action" in mcl;
+
+/** Runs a business action by id, inside the transaction owned by the UI gesture or the calling action. */
 export async function executeModelAction<T = Record<string, unknown>>(
   mcl: MclAccess,
   locator: string,
   id: string,
   params: Record<string, unknown>,
 ): Promise<T> {
-  const action = ACTIONS.find((candidate) => candidate.id === id);
-  if (!action) throw new Error(`SCFLOW model action "${id}" is unavailable`);
-  return await action.execute(mcl, locator, params) as T;
+  if (inActionBody(mcl)) return await mcl.call(id, params) as T;
+  return await (mcl as ActionRunner).runAction(locator, id, params) as T;
+}
+
+/** The facet of `scflow:graph` on each schema it styles. */
+const FACET_OF: Record<string, string> = {
+  "scflow.actor_type": "graph_node_style",
+  "scflow.item_type": "graph_item_style",
+  "scflow.transformation_type": "graph_transformation_style",
+  "scflow.scope": "graph_lane_style",
+};
+
+interface WriteCommand {
+  kind: "create" | "update" | "delete";
+  schema: string;
+  input?: Row | Row[];
+  filters?: Row;
+}
+
+async function idsOf(mcl: MclAccess, locator: string, schema: string, filters: Row | undefined): Promise<string[]> {
+  const { after } = await mcl.runCommand(locator, { kind: "query", schema, ...(filters ? { filters } : {}) } as never);
+  return (after as Row[]).map((row) => String(row.id));
+}
+
+/** A write of a gesture, through the generated actions of the schema: one action per instance. */
+async function writeThroughActions(mcl: MclAccess, locator: string, command: WriteCommand): Promise<Row[]> {
+  const dot = command.schema.indexOf(".");
+  const [namespace, name] = [command.schema.slice(0, dot), command.schema.slice(dot + 1)];
+  const run = (id: string, params: Row) => executeModelAction<Row>(mcl, locator, id, params);
+  if (command.kind === "create") {
+    const inputs = Array.isArray(command.input) ? command.input : [command.input ?? {}];
+    const out: Row[] = [];
+    for (const input of inputs) out.push(await run(`${namespace}/create_${name}`, input));
+    return out;
+  }
+  const ids = await idsOf(mcl, locator, command.schema, command.filters);
+  const out: Row[] = [];
+  for (const id of ids) {
+    if (command.kind === "delete") {
+      out.push(await run(`${namespace}/delete_${name}`, { id }));
+      continue;
+    }
+    const input = (command.input ?? {}) as Row;
+    const facet = FACET_OF[command.schema];
+    out.push(facet && input.graph ? await run(`graph/update_${facet}`, { id, ...(input.graph as Row) }) : await run(`${namespace}/update_${name}`, { id, ...input }));
+  }
+  return out;
+}
+
+/** Runs a command: a read directly, and a write through actions, unless an action body is writing. */
+export async function runRecords(mcl: MclAccess, locator: string, command: unknown): Promise<Row[]> {
+  if ((command as { kind?: string }).kind !== "query" && !inActionBody(mcl)) return writeThroughActions(mcl, locator, command as WriteCommand);
+  const { after } = await mcl.runCommand(locator, command as never);
+  return [...(after as Row[])];
 }

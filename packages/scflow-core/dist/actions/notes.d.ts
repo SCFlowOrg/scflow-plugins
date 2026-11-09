@@ -1,17 +1,18 @@
-import type { ModelActionDefinition } from "@scfloworg/core";
+import { type ScflowActionDefinition } from "./params.js";
 /** Parameters of `scflow/add_note`. */
 export interface AddNoteParams {
-    entity: string;
+    annotated: string;
     content: string | Record<string, string>;
 }
 /** Parameters of `scflow/update_note`. */
 export interface UpdateNoteParams {
-    note: string;
+    id: string;
     content: string | Record<string, string>;
 }
 /** Parameters of `scflow/remove_note`. */
 export interface RemoveNoteParams {
-    note: string;
+    id: string;
+    cascade?: boolean;
 }
 /** Parameters of `scflow/find_notes`. */
 export interface FindNotesParams {
@@ -24,16 +25,17 @@ export interface NoteSummary {
     content: Record<string, string>;
 }
 /** Adds a note to an entity; see `scflow/add_note` in `docs/actions.md`. */
-export declare const addNoteAction: ModelActionDefinition<AddNoteParams, NoteSummary>;
+export declare const addNoteAction: ScflowActionDefinition<AddNoteParams, NoteSummary>;
 /** Changes the content of a note; see `scflow/update_note` in `docs/actions.md`. */
-export declare const updateNoteAction: ModelActionDefinition<UpdateNoteParams, NoteSummary>;
+export declare const updateNoteAction: ScflowActionDefinition<UpdateNoteParams, NoteSummary>;
 /** Deletes a note; see `scflow/remove_note` in `docs/actions.md`. */
-export declare const removeNoteAction: ModelActionDefinition<RemoveNoteParams, {
+export declare const removeNoteAction: ScflowActionDefinition<RemoveNoteParams, {
     id: string;
 }>;
 /** Lists the notes of an entity; see `scflow/find_notes` in `docs/actions.md`. */
-export declare const findNotesAction: ModelActionDefinition<FindNotesParams, NoteSummary[]>;
+export declare const findNotesAction: ScflowActionDefinition<FindNotesParams, NoteSummary[]>;
 /** The actions of the lot notes, in catalog order. */
-export declare const NOTE_ACTIONS: readonly [ModelActionDefinition<AddNoteParams, NoteSummary>, ModelActionDefinition<UpdateNoteParams, NoteSummary>, ModelActionDefinition<RemoveNoteParams, {
+export declare const NOTE_ACTIONS: readonly [ScflowActionDefinition<AddNoteParams, NoteSummary>, ScflowActionDefinition<UpdateNoteParams, NoteSummary>, ScflowActionDefinition<RemoveNoteParams, {
     id: string;
-}>, ModelActionDefinition<FindNotesParams, NoteSummary[]>];
+}>, ScflowActionDefinition<FindNotesParams, NoteSummary[]>];
+//# sourceMappingURL=notes.d.ts.map
