@@ -1607,7 +1607,7 @@ export async function moveAnnotation(mcl: MclAccess, locator: string, annotation
   await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id: annotationId }, input: { x: offset.x, y: offset.y } });
 }
 
-export { GRAPH_ACTIONS, GRAPH_CODE, GRAPH_MODULE, type GraphAction } from "./actions";
+export { GRAPH_CODE, GRAPH_MODULE } from "./actions";
 
 export interface GraphLegendItemView {
   id: string;

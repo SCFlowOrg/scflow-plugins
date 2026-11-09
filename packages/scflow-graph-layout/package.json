@@ -1,0 +1,8 @@
+{
+  "name": "scflow-graph-layout",
+  "version": "1.0.0",
+  "description": "A tool outside the module scflow:graph: computes a layout and writes it through actions.",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}
