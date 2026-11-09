@@ -7,7 +7,7 @@ import type { ModuleManifest } from "./mclCore.js";
 import type { AuthoredCommand, AuthoredScript, CommandResult, Key, ObservableChange, ObservableDelta, ObservableListener, PersistenceInterface, TransientValue } from "./types.js";
 export type { ObservableChange, ObservableDelta, ObservableListener };
 import type { ScriptSession } from "./script.js";
-/** Registers `impl` under `impl.name` for the free functions, the prefix of the locators it serves; a later registration under the same name replaces the earlier one. An engine made by `createEngine` does not see it. */
+/** Registers `impl` under `impl.name` for the entry for tests, the prefix of the locators it serves; a later registration under the same name replaces the earlier one. An engine made by `createEngine` does not see it. */
 export declare function registerPersistentFormat(impl: PersistenceInterface): void;
 /** What a new dataset is created with. */
 export interface InitDatasetOptions {
@@ -166,8 +166,7 @@ export interface EngineOptions {
  * the engine was created with and to its own observable listeners. Each
  * function behaves as the free function of the same name (see each one), and
  * a locator whose format the engine does not hold fails with
- * `unknown_persistent_format`. Two engines share nothing, and none sees the
- * formats of `registerPersistentFormat`. See `docs/formats.md`.
+ * `unknown_persistent_format`. Two engines share nothing. See `docs/formats.md`.
  */
 export interface Engine {
     /** The formats of the engine, in the order given. */
@@ -195,6 +194,8 @@ export interface Engine {
     runScript(locator: string, script: AuthoredScript): Promise<CommandResult>;
     createScriptSession(locator: string): Promise<ScriptSession>;
     createApiSession(): ApiSession;
+    /** An `ApiSession` that may write: for the one host that builds the context of an action, never handed to a caller. See Writes and actions in `docs/spec/typescript-reference-implementation.md`. */
+    createActionSession(): ApiSession;
     subscribeObservable(locator: string, listener: ObservableListener): () => void;
 }
 /**
@@ -203,14 +204,8 @@ export interface Engine {
  * `docs/formats.md`.
  */
 export declare function createEngine(options?: EngineOptions): Engine;
-/**
- * The free functions: the engine of the global scope, whose formats
- * `registerPersistentFormat` registers. Each is documented on its
- * implementation above (`initDatasetIn` for `initDataset`, and so on).
- */
-export declare const initDataset: (locator: string, name: string, options?: InitDatasetOptions) => Promise<TransientValue>, queryDataset: (locator: string) => Promise<TransientValue>, bumpMajorVersions: (locator: string, bumpModel: boolean, bumpData: boolean) => Promise<TransientValue>, deleteDataset: (locator: string) => Promise<TransientValue>, dumpDataset: (locator: string, format: DumpFormat) => Promise<string>, restoreDataset: (locator: string, dump: string, format: DumpFormat) => Promise<RestoreResult>, setLocalModule: (locator: string, manifest: ModuleManifest) => Promise<TransientValue>, checkImport: (locator: string, importedLocator: string) => Promise<CheckImportResult>, createImport: (locator: string, importedLocator: string) => Promise<TransientValue>, removeImport: (locator: string, importKey: Key) => Promise<TransientValue>, refreshImport: (locator: string, importKey: Key) => Promise<RefreshResult>, createUpgradeLocator: (locator: string) => Promise<string>, queryUpgradeLocator: (upgradeLocator: string) => Promise<{
-    source_locator: string;
-    namespace: string;
-    commandResult: CommandResult;
-}>, checkUpgrade: (locator: string, upgradeLocator: string) => Promise<CheckUpgradeResult>, upgradeDataset: (locator: string, upgradeLocator: string) => Promise<CommandResult>, runCommand: (locator: string, command: AuthoredCommand) => Promise<CommandResult>, runScript: (locator: string, script: AuthoredScript) => Promise<CommandResult>, createScriptSession: (locator: string) => Promise<ScriptSession>, createApiSession: () => ApiSession, subscribeObservable: (locator: string, listener: ObservableListener) => () => void;
+/** The free functions with the right to write, for the entry `@scfloworg/core/testing` only. */
+export declare const TESTING_ENGINE: Engine;
+/** An engine with its own formats whose functions and sessions may write, for the entry `@scfloworg/core/testing` only. */
+export declare function createTestingEngine(options?: EngineOptions): Engine;
 //# sourceMappingURL=api.d.ts.map

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { readModuleManifest } from "@scfloworg/core";
 import { GRAPH_MODULE, createActorsFromTypes, createTypeFromPalette, ensureGraph, findGraph, projectLanes, projectNodes } from "scflow-graph-core";
 import { createScflowTestRuntime } from "./helpers/runtime";
+import { writeRecords } from "./helpers/records";
 
 const manifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
 const isWrite = (command: unknown) => (command as { kind?: string }).kind !== "query";
@@ -42,7 +43,7 @@ test("the style of a type is written by the action of its facet", async () => {
 test("drawing lanes writes nothing, and a lane whose scope is gone is not drawn", async () => {
   const { core, locator } = await document();
   const graph = await ensureGraph(core.mcl, locator);
-  const [lane] = (await core.mcl.runCommand(locator, { kind: "create", schema: "graph.graph_lane", input: { graph, x: 0, y: 0 } } as never)).after as { id: string }[];
+  const [lane] = (await writeRecords(core.mcl, locator, { kind: "create", schema: "graph.graph_lane", input: { graph, x: 0, y: 0 } } as never)).after as { id: string }[];
   const spy = spyOn(core.mcl, "runCommand");
   const spyAction = spyOn(core.mcl, "runAction");
   expect(await projectLanes(core.mcl, locator, graph, "en")).toEqual([]);

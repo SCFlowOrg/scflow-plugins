@@ -1,3 +1,4 @@
+import { writeRecords } from "./helpers/records";
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
@@ -13,7 +14,7 @@ const ALL = {
 const at = { x: 0, y: 0 };
 
 async function run(mcl: any, locator: string, cmd: unknown) {
-  return (await mcl.runCommand(locator, cmd as never)).after as any[];
+  return (await writeRecords(mcl, locator, cmd)).after as any[];
 }
 
 async function setup() {

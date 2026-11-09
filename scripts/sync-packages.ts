@@ -3,7 +3,7 @@
  * workspace. Lovable reads this repository only, so the copies are committed.
  *
  *  - packages: the published files (as listed by `bun pm pack`) of the `scflow-core` repository (`core`,
- *    `format-js`, `core-plugin-core` and `scflow-core`, copied into packages/<name>/ without the devDependencies and
+ *    `format-js`, and `scflow-core`, copied into packages/<name>/ without the devDependencies and
  *    scripts of their package.json.
  *  - harness: shell/, plugin-api, the React bridge, tools/ and
  *    docs/, copied from templates/plugin-studio of scflow-framework.
@@ -36,12 +36,6 @@ interface PackageSource {
 const PACKAGES: PackageSource[] = [
   { repo: "scflow-core", dir: "packages/core", dest: "packages/core", required: ["docs/mcl.md"] },
   { repo: "scflow-core", dir: "packages/format-js", dest: "packages/format-js", required: [] },
-  {
-    repo: "scflow-core",
-    dir: "packages/core-plugin-core",
-    dest: "packages/core-plugin-core",
-    required: ["docs/business-model.md"],
-  },
   { repo: "scflow-core", dir: "packages/scflow-core", dest: "packages/scflow-core", required: [] },
   { repo: "scflow-core", dir: "packages/actions", dest: "packages/actions", required: [] },
   { repo: "scflow-core", dir: "packages/environment", dest: "packages/environment", required: [] },

@@ -27,11 +27,12 @@ Guiding principles:
 
 ## 1. The business package — `packages/<name>-core/`
 
-Documented with the runtime it builds on:
-[`packages/core-plugin-core/docs/business-model.md`](packages/core-plugin-core/docs/business-model.md)
-(schemas in YAML, business functions with injected `MclAccess`, tests with
-`createTestDocument`). That document lives in the `core` repository and is
-copied here by `bun run sync:packages`.
+A package holds one module, declared in its `module.yaml`:
+[`packages/core/docs/modules.md`](packages/core/docs/modules.md). That document is
+copied here from the `scflow-core` repository by `bun run sync:packages`. Business
+functions take an injected `MclAccess`, and tests use `createTestDocument` of
+[`tests/helpers/runtime.ts`](tests/helpers/runtime.ts); a test writes through actions,
+with `writeRecords` of [`tests/helpers/records.ts`](tests/helpers/records.ts).
 
 ## 2. The UI plugin — `plugins/<name>/`
 

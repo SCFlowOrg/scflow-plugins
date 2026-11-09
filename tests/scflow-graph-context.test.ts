@@ -2,13 +2,14 @@ import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, setGraphContext, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph, createChildActorsFromTypes } from "scflow-graph-core";
+import { writeRecords } from "./helpers/records";
 
 async function fixture(area: string) {
   const core = createScflowTestRuntime({ area });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
-  const run = async (command: unknown) => (await core.mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
+  const run = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, unknown>[];
   const create = async (schema: string, input: Record<string, unknown>) => {
     const [row] = await run({ kind: "create", schema, input });
     if (!row) throw new Error(`Missing ${schema}`);

@@ -22,7 +22,6 @@
     "dist"
   ],
   "dependencies": {
-    "@scfloworg/core": "^0.1.0",
-    "js-yaml": "^4.1.0"
+    "@scfloworg/core": "^0.1.0"
   }
 }

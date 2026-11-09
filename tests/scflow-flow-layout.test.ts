@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, graphDirection, toggleGraphDirection, placeActors, createEdge, projectEdges, projectNodes, addScopeLanes } from "scflow-graph-core";
+import { writeRecords } from "./helpers/records";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -11,7 +12,7 @@ const ALL = {
 test("graph direction toggles left-to-right/right-to-left independently for each graph", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const graph = await ensureGraph(mcl, locator);
-  const result = await mcl.runCommand(locator, { kind: "create", schema: "graph.flow_graph", input: { display_name: { en: "Other" }, orientation: "horizontal" } } as never);
+  const result = await writeRecords(mcl, locator, { kind: "create", schema: "graph.flow_graph", input: { display_name: { en: "Other" }, orientation: "horizontal" } } as never);
   const other = (result.after as Record<string, unknown>[])[0];
   if (!other) throw new Error("Missing second graph");
   expect(await graphDirection(mcl, locator, graph)).toBe("left-to-right");
@@ -23,7 +24,7 @@ test("graph direction toggles left-to-right/right-to-left independently for each
 
 test("flow depth defaults to 1 and projects zero, long and reversed depths in every graph", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const run = async (command: unknown) => (await mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
+  const run = async (command: unknown) => (await writeRecords(mcl, locator, command)).after as Record<string, unknown>[];
   const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
   if (!type) throw new Error("Missing type");
   const actors = await run({ kind: "create", schema: "scflow.actor", input: [
@@ -56,7 +57,7 @@ test("flow depth defaults to 1 and projects zero, long and reversed depths in ev
 
 test("projected actor nodes expose lane membership to the integrated layout", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const run = async (command: unknown) => (await mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
+  const run = async (command: unknown) => (await writeRecords(mcl, locator, command)).after as Record<string, unknown>[];
   const [scope] = await run({ kind: "create", schema: "scflow.scope", input: { display_name: { en: "Region" } } });
   const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
   if (!scope || !type) throw new Error("Missing scope/type");

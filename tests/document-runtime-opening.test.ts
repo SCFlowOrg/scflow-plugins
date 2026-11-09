@@ -5,6 +5,7 @@ import { defineModule } from "@scfloworg/module";
 import { GRAPH_CODE } from "../packages/scflow-graph-core/actions";
 import { createDocumentRuntime } from "document-runtime-core";
 import { SCFLOW_MODULE, convertLegacyDump } from "scflow-graph-core";
+import { writeRecords } from "./helpers/records";
 
 const graphManifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
 const GRAPH = defineModule(graphManifest as never, GRAPH_CODE as never);
@@ -65,7 +66,7 @@ test("a read-only document refuses every write, and a framework transaction on i
   await runtime.loadDocument("a", saved, ENVELOPE);
   expect(runtime.isReadOnly("a")).toBe(true);
   const locator = runtime.locatorOf("a");
-  await expect(runtime.mcl.runCommand(locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "S" } } } as never)).rejects.toMatchObject({ code: "read_only_document" });
+  await expect(writeRecords(runtime.mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "S" } } } as never)).rejects.toMatchObject({ code: "read_only_dataset" });
   runtime.registerHostActions([{ id: "host/write", title: "Write", execute: () => "written" }]);
   await expect(runtime.runModelAction("a", "host/write", {})).rejects.toMatchObject({ code: "read_only_document" });
   await runtime.history.begin("a", "gesture");

@@ -2,12 +2,13 @@ import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, createEdge, projectEdges, setEdgeTaxiTurn, setEdgeCurveDistance } from "scflow-graph-core";
+import { writeRecords } from "./helpers/records";
 
 const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] };
 
 test("dragging the taxi bend saves the turn on the graph edge, clamped to 0..1", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const run = async (c: unknown) => (await mcl.runCommand(locator, c as never)).after as any[];
+  const run = async (c: unknown) => (await writeRecords(mcl, locator, c)).after as any[];
   const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
   const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ display_name: { en: "A" }, type: type.id }, { display_name: { en: "B" }, type: type.id }] });
   const graph = await ensureGraph(mcl, locator);
@@ -22,7 +23,7 @@ test("dragging the taxi bend saves the turn on the graph edge, clamped to 0..1",
 
 test("a curved edge keeps its routing and the bend dragged on the canvas", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const run = async (c: unknown) => (await mcl.runCommand(locator, c as never)).after as any[];
+  const run = async (c: unknown) => (await writeRecords(mcl, locator, c)).after as any[];
   const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
   const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ display_name: { en: "A" }, type: type.id }, { display_name: { en: "B" }, type: type.id }] });
   const graph = await ensureGraph(mcl, locator);

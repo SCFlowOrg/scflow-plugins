@@ -1,3 +1,4 @@
+import { writeRecords } from "./helpers/records";
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
@@ -8,7 +9,7 @@ import {
 
 const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] };
 const at = { x: 0, y: 0 };
-const run = async (mcl: any, locator: string, cmd: unknown) => (await mcl.runCommand(locator, cmd as never)).after as any[];
+const run = async (mcl: any, locator: string, cmd: unknown) => (await writeRecords(mcl, locator, cmd)).after as any[];
 
 async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);

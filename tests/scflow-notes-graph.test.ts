@@ -3,6 +3,7 @@ import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, createActorsFromTypes, createTypeFromPalette, ensureGraph, hideNote, moveAnnotation, projectAnnotations, projectNodes, showNote } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
+import { writeRecords } from "./helpers/records";
 
 async function setup(area: string) {
   const core = createScflowTestRuntime({ area });
@@ -67,7 +68,7 @@ test("a note on a conversion targets the conversion edge", async () => {
   const { core, locator, act, graph, actor, query } = await setup("notes-conversion");
   try {
     const { addItemsToActor, createEdge, projectAnnotations, projectEdges, projectNodes, resolveContainer } = await import("scflow-graph-core");
-    const [part] = ((await core.mcl.runCommand(locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
+    const [part] = ((await writeRecords(core.mcl, locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
     const partId = String(part!.id);
     const nodes = await projectNodes(core.mcl, locator, graph, "en");
     const actorNode = nodes.find((n) => n.actorId === actor)!;
@@ -99,7 +100,7 @@ test("edge look properties are projected with defaults and saved values", async 
     expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false });
     expect(edge!.color).toBeUndefined();
     expect(edge!.taxiTurn ?? 0.5).toBe(0.5);
-    await core.mcl.runCommand(locator, { kind: "update", schema: "graph.graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", taxi_turn: 0.25 } } as never);
+    await writeRecords(core.mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", taxi_turn: 0.25 } } as never);
     // The two-way arrow comes from the flow itself, edited through scflow/update_flow.
     await act("scflow/update_flow", { id: edge!.flowId, bidirectional: true });
     expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ color: "#ff0000", lineStyle: "dashed", bidirectional: true, taxiTurn: 0.25 });

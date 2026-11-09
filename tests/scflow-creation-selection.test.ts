@@ -4,13 +4,14 @@ import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, projectNodes, projectEdges } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
+import { writeRecords } from "./helpers/records";
 
 async function setup(area: string) {
   const core = createScflowTestRuntime({ area });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
-  const query = async (command: unknown) => (await core.mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
+  const query = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, unknown>[];
   const handlers = new Map<string, (event: any) => any>();
   let selections: any[] = [];
   let bindings: any;

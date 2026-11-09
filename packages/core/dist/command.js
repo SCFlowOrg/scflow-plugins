@@ -1,6 +1,4 @@
 import { modelError } from "./errors.js";
-import { deleteExtensionInstances, mergeExtensionValues, writeExtensionInstances } from "./extensionData.js";
-import { extensionRelationOf } from "./extensions.js";
 import { deleteFacetInstances, facetOfProperty, flattenQualified, generatedInverseName, isFacet, mergeFacetValues, nestQualified, qualifiedNamespacesOf, writeFacetValues, } from "./facets.js";
 import { resolveCreateId } from "./ids.js";
 import { checkFilter, checkFilterOnCandidates, matchFilter, valueOnPath } from "./filter.js";
@@ -696,9 +694,7 @@ async function liveInverseKeys(impl, rest, resolvers, declaringSchema, prop, tar
  */
 async function resolveVirtualProperties(impl, rest, resolvers, schema, instance, cache) {
     const key = keyOf(schema, instance);
-    // the values the extensions of the schema hold for this instance are read in, so every reader sees them as its own
-    await mergeExtensionValues(impl, rest, resolvers.ctx, schema, key, instance);
-    // and so are the values of its facets, under their qualified names
+    // the values of its facets are read in, under their qualified names, so every reader sees them
     await mergeFacetValues(impl, rest, resolvers.ctx, schema, key, instance);
     return resolveInverseRelations(impl, rest, resolvers, schema, instance, cache);
 }
@@ -725,7 +721,7 @@ async function resolveInverseRelations(impl, rest, resolvers, schema, instance, 
 function withoutVirtualRelations(schema, instance) {
     const stripped = { ...instance };
     for (const prop of schema.properties) {
-        if (prop.constraints.__generated === true || prop.constraints.__extension !== undefined || facetOfProperty(prop) !== undefined) {
+        if (prop.constraints.__generated === true || facetOfProperty(prop) !== undefined) {
             delete stripped[prop.name];
         }
     }
@@ -829,7 +825,7 @@ function removesWith(mode, cascade) {
 }
 /**
  * The instances holding a relation to the instance `key` of `schema`. A
- * relation that is `owner`, `owns`, `extension` or generated is not listed:
+ * relation that is `owner`, `owns` or generated is not listed:
  * ownership removes the owned instance with its owner (see `performDelete`).
  */
 async function findReferrers(impl, rest, resolvers, schema, key) {
@@ -841,19 +837,15 @@ async function findReferrers(impl, rest, resolvers, schema, key) {
         const refProps = refSchema.properties.filter((p) => p.constraints.__generated !== true &&
             p.constraints.owner !== true &&
             p.constraints.owns !== true &&
-            p.constraints.extension !== true &&
             resolvers.schemas.has(p.type) &&
             isSchemaOrDescendant(schema, p.type, resolvers));
         if (refProps.length === 0)
             continue;
-        const readsExtension = refProps.some((p) => p.constraints.__extension !== undefined);
         const readsFacet = refProps.some((p) => facetOfProperty(p) !== undefined);
         const candidates = await impl.listInstances(rest, refSchema.name, derivePropertyRoles(refSchema));
         for (const candidate of candidates) {
             const candKey = keyOf(refSchema, candidate);
-            let values = readsExtension
-                ? await mergeExtensionValues(impl, rest, resolvers.ctx, refSchema, candKey, { ...candidate })
-                : candidate;
+            let values = candidate;
             if (readsFacet)
                 values = await mergeFacetValues(impl, rest, resolvers.ctx, refSchema, candKey, { ...values });
             for (const prop of refProps) {
@@ -896,7 +888,7 @@ async function planRemoval(impl, rest, resolvers, roots, cascade) {
         }
         for (const [, targetSchema] of resolvers.schemas) {
             for (const ownerProp of ownerProperties(targetSchema)) {
-                if (!isSchemaOrDescendant(schema, ownerProp.type, resolvers) || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
+                if (!isSchemaOrDescendant(schema, ownerProp.type, resolvers) || ownerProp.constraints.__generated === true)
                     continue;
                 const candidates = await impl.listInstances(rest, targetSchema.name, derivePropertyRoles(targetSchema));
                 for (const candidate of candidates) {
@@ -981,7 +973,7 @@ async function clearReference(impl, rest, resolvers, referrer, acc, cache) {
     const stored = await impl.getInstance(rest, referrer.schema.name, referrer.key, roles);
     if (!stored)
         return;
-    const current = await mergeFacetValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, await mergeExtensionValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, { ...stored }));
+    const current = await mergeFacetValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, { ...stored });
     if (current[referrer.prop.name] === null || current[referrer.prop.name] === undefined)
         return;
     const updated = { ...current, [referrer.prop.name]: null };
@@ -991,7 +983,6 @@ async function clearReference(impl, rest, resolvers, referrer, acc, cache) {
         delete updated[referrer.prop.name];
     acc.updatedBefore.push(clone(await resolveVirtualProperties(impl, rest, resolvers, referrer.schema, clone(current), cache)));
     await impl.putInstance(rest, referrer.schema.name, referrer.key, withoutVirtualRelations(referrer.schema, updated), roles);
-    await writeExtensionInstances(impl, rest, resolvers.ctx, referrer.schema, referrer.key, updated);
     if (isFacetValue)
         await writeFacetValues(impl, rest, resolvers.ctx, referrer.schema, referrer.key, { [referrer.prop.name]: null });
     acc.updatedAfter.push(clone(await resolveVirtualProperties(impl, rest, resolvers, referrer.schema, clone(updated), cache)));
@@ -1043,7 +1034,6 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
     // `owns` relation declared on `schema` itself, already handled above.
     for (const [, targetSchema] of resolvers.schemas) {
         for (const ownerProp of ownerProperties(targetSchema)) {
-            // an extension relation is not scanned: the extension instance is deleted with its key below, and is no cascade-deleted instance to report
             if (!isSchemaOrDescendant(schema, ownerProp.type, resolvers) || ownerProp.constraints.__generated === true || ownerProp.constraints.extension === true)
                 continue;
             const candidates = await impl.listInstances(rest, targetSchema.name, derivePropertyRoles(targetSchema));
@@ -1069,7 +1059,6 @@ async function performDelete(impl, rest, resolvers, schema, key, acc, isCascade,
             await clearReference(impl, rest, resolvers, referrer, acc, cache);
         }
     }
-    await deleteExtensionInstances(impl, rest, resolvers.ctx, schema, key);
     // the facet instances go with their target, whatever their module
     await deleteFacetInstances(impl, rest, resolvers.ctx, schema, key);
     await impl.deleteInstance(rest, schema.name, key);
@@ -1280,9 +1269,6 @@ export async function runCommand(impl, rest, command, resolvers) {
     const schema = resolvers.schemas.get(command.schema);
     if (!schema)
         throw modelError("unknown_schema", `unknown schema "${command.schema}"`);
-    if (extensionRelationOf(schema)) {
-        throw modelError("extension_not_addressable", `"${command.schema}" is an extension schema — its instances are reached through "${extensionRelationOf(schema)?.type}"`);
-    }
     if (isFacet(schema)) {
         throw modelError("facet_not_addressable", `"${command.schema}" is a facet — its values are reached through "${String(schema.constraints.facet_of)}"`);
     }
@@ -1416,23 +1402,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
         checkFilterOnCandidates(command.filters, candidateSchemas, resolvers.ctx);
         for (const candidateSchema of candidateSchemas) {
             const candidateRoles = derivePropertyRoles(candidateSchema);
-            // A query against `schema`/`scalar_type` transparently includes the
-            // area's built-in instances too, merged live with `rest`'s own — own
-            // wins on a name collision — per packages/core/docs/spec/meta-model.md#import's
-            // "Built-in — virtual, not imported". Every other command kind against
-            // these two schemas is already rejected above (the `isModelSchema`
-            // gating at the top of `executeCommand`), so this only ever runs for a
-            // read; every other schema is unaffected (no built-in dataset lookup,
-            // same instances and order as before).
             const byKey = new Map();
-            if (command.kind === "query" && isModelSchema(candidateSchema.name)) {
-                const builtinRest = impl.builtinRestFor(rest);
-                if ((await impl.datasetExists(builtinRest))) {
-                    for (const raw of await impl.listInstances(builtinRest, candidateSchema.name, candidateRoles)) {
-                        byKey.set(keyOf(candidateSchema, raw), raw);
-                    }
-                }
-            }
             for (const raw of await impl.listInstances(rest, candidateSchema.name, candidateRoles)) {
                 byKey.set(keyOf(candidateSchema, raw), raw);
             }
@@ -1530,7 +1500,6 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 // never stored — stripped before this instance ever reaches
                 // putInstance's `instance` argument.
                 await impl.putInstance(rest, schema.name, key, withoutVirtualRelations(schema, instance), roles);
-                await writeExtensionInstances(impl, rest, resolvers.ctx, schema, key, instance);
                 // the first value set creates the instance of a facet
                 const facetValues = {};
                 for (const prop of schema.properties) {
@@ -1678,7 +1647,6 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
                 // never stored — stripped before this instance ever reaches
                 // putInstance's `instance` argument.
                 await impl.putInstance(rest, instSchema.name, key, withoutVirtualRelations(instSchema, updated), instRoles);
-                await writeExtensionInstances(impl, rest, resolvers.ctx, instSchema, key, updated);
                 await writeFacetValues(impl, rest, resolvers.ctx, instSchema, key, facetChanges);
                 for (const { prop, oldValue } of relationChanges) {
                     await propagateInverseChange(impl, rest, resolvers, instSchema, key, prop, oldValue, updated[prop.name], acc, cache);
@@ -1727,7 +1695,7 @@ async function executeCommand(impl, rest, command, resolvers, schema) {
 }
 /**
  * Builds the dataset's transient form: scalar fields from getDataset plus
- * schemas/scalar_types as arrays of names, including the built-in overlay.
+ * schemas/scalar_types as arrays of names.
  * Same logic as api.ts's datasetTransientForm, kept here to avoid circular
  * imports between command.ts and api.ts.
  */
@@ -1738,24 +1706,10 @@ async function buildDatasetTransientForm(impl, rest) {
         impl.listInstances(rest, "scalar_type", NO_ROLES),
     ]);
     const names = (instances) => instances.map((i) => i.name);
-    const ownSchemaNames = new Set(names(schemas));
-    const ownScalarTypeNames = new Set(names(scalarTypes));
-    // Include built-in overlay
-    const builtinRest = impl.builtinRestFor(rest);
-    let overlaySchemaNames = [];
-    let overlayScalarTypeNames = [];
-    if ((await impl.datasetExists(builtinRest))) {
-        const [builtinSchemas, builtinScalarTypes] = await Promise.all([
-            impl.listInstances(builtinRest, "schema", SCHEMA_ROLES),
-            impl.listInstances(builtinRest, "scalar_type", NO_ROLES),
-        ]);
-        overlaySchemaNames = builtinSchemas.map((s) => s.name).filter((n) => !ownSchemaNames.has(n));
-        overlayScalarTypeNames = builtinScalarTypes.map((s) => s.name).filter((n) => !ownScalarTypeNames.has(n));
-    }
     return {
         ...info,
-        schemas: [...names(schemas), ...overlaySchemaNames],
-        scalar_types: [...names(scalarTypes), ...overlayScalarTypeNames],
+        schemas: names(schemas),
+        scalar_types: names(scalarTypes),
         modules: Array.isArray(info.modules) ? info.modules : [],
         imports: (await impl.listInstances(rest, "import", NO_ROLES)).map((i) => i.name),
     };

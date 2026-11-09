@@ -2,13 +2,14 @@ import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, addItemsToActor, addTransformationsFromTypes, createActorsFromTypes, createChildActorsFromTypes, ensureGraph } from "scflow-graph-core";
+import { writeRecords } from "./helpers/records";
 
 test("entities dropped from a type are named after it, numbered when the name is taken", async () => {
   const core = createScflowTestRuntime({ area: "drop-entity-name" });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
-  const query = async (command: unknown) => (await core.mcl.runCommand(locator, command as never)).after as Record<string, any>[];
+  const query = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, any>[];
   const names = async (schema: string) => (await query({ kind: "query", schema })).map((r) => r.display_name).sort((a, b) => a.en.localeCompare(b.en));
   const [actorType] = await query({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant", fr: "Usine" }, domains: ["physical"] } });
   const [itemType] = await query({ kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Product" }, domain: "physical" } });
