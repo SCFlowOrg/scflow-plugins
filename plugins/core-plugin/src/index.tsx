@@ -246,6 +246,7 @@ const plugin: PluginDefinition = {
       runOutsideHistory: runtime.runOutsideHistory,
       getModelActions: () => runtime.getHostActions(),
       isReadOnly: runtime.isReadOnly,
+      modulesOf: runtime.modulesOf,
       ensureModule: runtime.ensureModule,
       installedManifests: runtime.installedManifests,
       convertibleManifests: runtime.convertibleManifests,

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import fs from "node:fs";
-import { addFacetColumns, facetPatch, flattenFacets, type FacetManifest } from "document-runtime-core/facets";
-import { createTestDocument } from "./helpers/runtime";
+import { addFacetColumns, columnsByDocument, facetPatch, flattenFacets, type FacetManifest } from "document-runtime-core/facets";
+import { createModulesRuntime, createTestDocument } from "./helpers/runtime";
 import { writeRecords } from "./helpers/records";
 
 const ui = JSON.parse(fs.readFileSync("plugins/scflow/ui.json", "utf8"));
@@ -69,4 +69,54 @@ test("the runtime knows the namespaces of the facets and a column edit reaches t
   await writeRecords(doc.mcl, doc.locator, { kind: "update", schema: "scflow.actor_type", filters: { id: type!.id }, input: facetPatch("graph.color", "#123456") } as never);
   const [row] = (await doc.mcl.runCommand(doc.locator, { kind: "query", schema: "scflow.actor_type" } as never)).after as Record<string, unknown>[];
   expect(doc.runtime.flattenFacets(row!)["graph.color"]).toBe("#123456");
+});
+
+async function twoDocuments() {
+  const runtime = createModulesRuntime();
+  const envelope = { type: "scflow-model", title: "T" };
+  await runtime.createDocument("core", ["scflow:core"], envelope);
+  await runtime.createDocument("graph", ["scflow:graph"], envelope);
+  const manifests = (await runtime.installedManifests()).map((entry) => entry.manifest as unknown as FacetManifest);
+  const out = columnsByDocument(addFacetColumns(ui, manifests), manifests, {
+    modulesOf: runtime.modulesOf,
+    subscribe: (listener) => runtime.onChange(null, () => listener()),
+  });
+  const columns = out.values[view(out.ui, "actor_type").config.columns.ref]!;
+  const fields = out.values[form(out.ui, "actor_type").fields.ref]!;
+  return { runtime, columns, fields };
+}
+const inTable = (docId: string) => ({ params: { docId } });
+const selected = (docId: string) => ({ selection: { context: { docId } } });
+
+test("a table shows the columns of a facet only for a document using its module", async () => {
+  const { columns } = await twoDocuments();
+  expect(keys(columns.get(inTable("graph")) as never)).toContain("graph.color");
+  expect(keys(columns.get(inTable("core")) as never)).not.toContain("graph.color");
+  expect(keys(columns.get(inTable("core")) as never)).toContain("display_name");
+});
+
+test("a property form shows the fields of a facet only for a document using its module", async () => {
+  const { fields } = await twoDocuments();
+  expect(keys(fields.get(selected("graph")) as never)).toContain("graph.color");
+  expect(keys(fields.get(selected("core")) as never)).not.toContain("graph.color");
+});
+
+test("the columns of a document keep their identity between two reads", async () => {
+  const { columns } = await twoDocuments();
+  expect(columns.get(inTable("core"))).toBe(columns.get(inTable("core")));
+  expect(columns.get(inTable("graph"))).toBe(columns.get(inTable("graph")));
+});
+
+test("the columns of a module appear when it is added to the document", async () => {
+  const { runtime, columns } = await twoDocuments();
+  let notified = 0;
+  columns.subscribe(() => { notified += 1; });
+  await runtime.ensureModule("core", "scflow:graph");
+  expect(notified).toBeGreaterThan(0);
+  expect(keys(columns.get(inTable("core")) as never)).toContain("graph.color");
+});
+
+test("a view with no open document keeps every column", async () => {
+  const { columns } = await twoDocuments();
+  expect(keys(columns.get(inTable("closed")) as never)).toContain("graph.color");
 });

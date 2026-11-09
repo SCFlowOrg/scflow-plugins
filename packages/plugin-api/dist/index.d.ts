@@ -1128,7 +1128,8 @@ export interface PropertyFormDefinition {
 	title?: string | undefined;
 	/** Section title (i18n key) when several items are selected. */
 	titleMany?: string | undefined;
-	fields: FormField[];
+	/** Fixed, or a value source evaluated with the selection, like `values`. */
+	fields: FormField[] | ValueSource<FormField[]>;
 	values: ValueSource<ReadonlyArray<Record<string, unknown> | null | undefined> | Record<string, unknown> | null | undefined>;
 	event?: string | undefined;
 	commitOn?: "enter" | "change" | undefined;
@@ -1435,7 +1436,8 @@ export interface TableProps {
  * `params`), and every gesture emits the declared event.
  */
 export interface TableDefinition {
-	columns: TableColumn[];
+	/** Fixed, or a value source when the columns depend on the view's document. */
+	columns: TableColumn[] | ValueSource<TableColumn[]>;
 	/** Rows in memory, or a paged {@link TableDataProvider} (sync or async). */
 	rows: ValueSource<TableRow[] | TableDataProvider> | ValueSource<TableRow[]>;
 	idKey?: string | undefined;

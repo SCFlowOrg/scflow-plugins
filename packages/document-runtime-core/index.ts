@@ -97,6 +97,8 @@ export interface CorePluginApi {
   locatorOf(docId: string): string;
   isOpen(docId: string): boolean;
   isReadOnly(docId: string): boolean;
+  /** The modules of an open document; `undefined` when it is not open. */
+  modulesOf(docId: string): readonly string[] | undefined;
   onChange(docId: string | null, listener: (docId: string) => void): () => void;
   /** Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal. */
   installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[] }): Promise<void>;
@@ -234,6 +236,8 @@ export function createDocumentRuntime() {
     locatorOf: (docId: string) => documentOf(docId).locator,
     isOpen: (docId: string) => documents.has(docId),
     isReadOnly: (docId: string) => documentOf(docId).readOnly,
+    modulesOf: (docId: string): readonly string[] | undefined =>
+      documents.get(docId)?.dataset.modules.map((entry) => entry.module),
     /** The name of an installed schema, for the short names of views; an unknown name stays as it is. */
     qualify: (name: string) => qualified.get(name) ?? name,
     /** A row with the values of its facets also under `namespace.property`, for the cells of a table. */
@@ -347,7 +351,9 @@ export function createDocumentRuntime() {
     async ensureModule(docId: string, key: string): Promise<string[]> {
       const doc = documentOf(docId);
       if (doc.readOnly || doc.dataset.modules.some((entry) => entry.module === key)) return [];
-      return doc.addModule(key);
+      const added = await doc.addModule(key);
+      notify(docId);
+      return added;
     },
     async disposeDocument(docId: string): Promise<void> {
       const doc = documents.get(docId);
