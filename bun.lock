@@ -36,14 +36,6 @@
         "js-yaml": "^4.1.0",
       },
     },
-    "packages/core-plugin-core": {
-      "name": "@scfloworg/core-plugin-core",
-      "version": "0.1.0",
-      "dependencies": {
-        "@scfloworg/core": "^0.1.0",
-        "@scfloworg/format-js": "^0.1.0",
-      },
-    },
     "packages/document-runtime-core": {
       "name": "document-runtime-core",
     },
@@ -70,7 +62,6 @@
       "version": "0.1.0",
       "dependencies": {
         "@scfloworg/core": "^0.1.0",
-        "js-yaml": "^4.1.0",
       },
     },
     "packages/module": {
@@ -104,6 +95,10 @@
     },
     "packages/scflow-graph-core": {
       "name": "scflow-graph-core",
+      "version": "1.0.0",
+    },
+    "packages/scflow-graph-layout": {
+      "name": "scflow-graph-layout",
       "version": "1.0.0",
     },
     "packages/workspace": {
@@ -167,8 +162,6 @@
     "@scfloworg/actions": ["@scfloworg/actions@workspace:packages/actions"],
 
     "@scfloworg/core": ["@scfloworg/core@workspace:packages/core"],
-
-    "@scfloworg/core-plugin-core": ["@scfloworg/core-plugin-core@workspace:packages/core-plugin-core"],
 
     "@scfloworg/environment": ["@scfloworg/environment@workspace:packages/environment"],
 
@@ -236,6 +229,8 @@
 
     "scflow-graph-core": ["scflow-graph-core@workspace:packages/scflow-graph-core"],
 
+    "scflow-graph-layout": ["scflow-graph-layout@workspace:packages/scflow-graph-layout"],
+
     "tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 
     "typescript": ["typescript@5.9.3", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/typescript/-/typescript-5.9.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
@@ -243,8 +238,6 @@
     "undici-types": ["undici-types@8.9.0", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/undici-types/-/undici-types-8.9.0.tgz", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
     "@scfloworg/core/js-yaml": ["js-yaml@4.3.2", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/js-yaml/-/js-yaml-4.3.2.tgz", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="],
-
-    "@scfloworg/format-js/js-yaml": ["js-yaml@4.3.2", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/js-yaml/-/js-yaml-4.3.2.tgz", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="],
 
     "@scfloworg/module/js-yaml": ["js-yaml@4.3.2", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/js-yaml/-/js-yaml-4.3.2.tgz", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="],
   }

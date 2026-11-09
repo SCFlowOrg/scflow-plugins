@@ -2,12 +2,13 @@ import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, addCreatedToGraph, ensureGraph, placeActors, projectNodes, refId, snapshotModel } from "scflow-graph-core";
+import { writeRecords } from "./helpers/records";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
   schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
 };
-const run = async (mcl: any, locator: string, cmd: unknown) => (await mcl.runCommand(locator, cmd as never)).after as any[];
+const run = async (mcl: any, locator: string, cmd: unknown) => (await writeRecords(mcl, locator, cmd)).after as any[];
 
 async function heldItemFixture() {
   const { mcl, locator } = await createTestDocument(ALL as never);
@@ -84,7 +85,7 @@ test("actors and flows created by a script are added to the graph, once", async 
   await placeActors(mcl, locator, g, [String(old.id)], { x: 100, y: 50 });
   const before = await snapshotModel(mcl, locator);
   const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "A" }, type: t.id } });
-  await run(mcl, locator, { kind: "create", schema: "scflow.flow", input: { domain: "physical", source: old.id, destination: a.id } });
+  await run(mcl, locator, { kind: "create", schema: "scflow.flow", input: { source: old.id, destination: a.id } });
   const added = await addCreatedToGraph(mcl, locator, g, before);
   expect(added.nodes.length).toBe(1);
   expect(added.edges.length).toBe(1);

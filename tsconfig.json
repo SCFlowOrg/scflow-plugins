@@ -16,14 +16,11 @@
       // The ONLY shell contract a plugin may import. There is deliberately no
       // mapping for other @app/* modules: shell internals are out of reach.
       "@app/kernel/plugin-api": ["./packages/plugin-api/dist/index.d.ts", "./types/plugin-api-fallback"],
-      // Synced copies of core / format-js / core-plugin-core: resolved here because the workspace
+      // Synced copies of core / format-js: resolved here because the workspace
       // links are not always materialised in node_modules.
       "@scfloworg/core": ["./packages/core/dist/index"],
       "@scfloworg/format-js": ["./packages/format-js/dist/index"],
       "@scfloworg/format-js/browser": ["./packages/format-js/dist/browser"],
-      "@scfloworg/core-plugin-core": ["./packages/core-plugin-core/dist/index"],
-      "@scfloworg/core-plugin-core/testing": ["./packages/core-plugin-core/dist/testing"],
-      "@scfloworg/core-plugin-core/types": ["./packages/core-plugin-core/dist/types"],
       "@scfloworg/scflow-core": ["./packages/scflow-core/dist/index"],
       "@scfloworg/actions": ["./packages/actions/dist/index"],
       "@scfloworg/environment": ["./packages/environment/dist/index"],

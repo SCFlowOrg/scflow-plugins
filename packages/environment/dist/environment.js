@@ -3,13 +3,13 @@
  * catalogue, the open datasets, the context of an action and the transaction
  * of one action (see `docs/environment.md`).
  */
-import { MCL_CORE_KEY, createEngine, isLocalModule, modelError, moduleDigest, canonicalParameters, checkActionWrite, createRefResolver, generatedActions, resolveClockPlaceholders, runProcedure, } from "@scfloworg/core";
+import { MCL_CORE_KEY, createEngine, isLocalModule, modelError, moduleDigest, canonicalParameters, checkActionWrite, createRefResolver, generatedActions, resolveClockPlaceholders, resolveCommandForm, runProcedure, } from "@scfloworg/core";
 import { createActionRegistry, } from "@scfloworg/actions";
 import { createCatalogue } from "./catalogue.js";
 /** Creates an environment whose `modules.load` is `load`. Each entry of the package gives its own. */
 export function createEnvironmentWith(options, load) {
     const engine = createEngine({ formats: options.formats });
-    const session = engine.createApiSession();
+    const session = engine.createActionSession();
     const modules = createCatalogue(load);
     const open = new Map();
     // The openings under way, so that two calls for one locator upgrade it once.
@@ -223,6 +223,12 @@ export function createEnvironmentWith(options, load) {
             const info = (await session.queryDataset(locator));
             return `${info.data_major_version}.${info.data_minor_version}`;
         }
+        /** `query` only reads: the session may write, and a caller reaches it through actions alone. */
+        function refuseWrite(command) {
+            const { kind, schema } = resolveCommandForm(command);
+            if (kind !== "query")
+                throw modelError("write_outside_action", `a ${kind} of "${schema}" runs outside an action`);
+        }
         const dataset = Object.freeze({
             locator,
             get modules() {
@@ -257,7 +263,10 @@ export function createEnvironmentWith(options, load) {
             }),
             actions: () => registry.list(),
             deleteImpact: (schema, filters) => inTurn(() => session.deleteImpact(locator, schema, filters)),
-            query: (command) => inTurn(() => session.runCommand(locator, command)),
+            query: (command) => inTurn(() => {
+                refuseWrite(command);
+                return session.runCommand(locator, command);
+            }),
             info: () => inTurn(() => session.queryDataset(locator)),
             dump: (format) => inTurn(() => session.dumpDataset(locator, format)),
             close: () => inTurn(async () => {

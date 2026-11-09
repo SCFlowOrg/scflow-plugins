@@ -4,13 +4,14 @@ import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, projectNodes } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
+import { writeRecords } from "./helpers/records";
 
 test("table-origin drop and subsequent node/edge clicks activate the target graph tab", async () => {
   const core = createScflowTestRuntime({ area: "selection-drop-regression" });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
-  const query = async (command: unknown) => (await core.mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
+  const query = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, unknown>[];
   const [type] = await query({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
   if (!type) throw new Error("Missing type");
   const [actor] = await query({ kind: "create", schema: "scflow.actor", input: { display_name: { en: "Existing" }, type: type.id } });
@@ -126,11 +127,11 @@ test("palette selects and creates all three types in its own scope without a gra
     selections.set(scope, null);
     await invoke("scflow/palette.select", { sectionId, id, context });
     expect(selections.get(scope)?.ids).toEqual([id]);
-    await core.mcl.runCommand(locator, { kind: "update", schema: core.qualify(schema), filters: { id }, input: { display_name: { fr: "Modifié" } } } as never);
+    await writeRecords(core.mcl, locator, { kind: "update", schema: core.qualify(schema), filters: { id }, input: { display_name: { fr: "Modifié" } } } as never);
     await invoke("scflow/palette.add", { sectionId, context });
     expect(bindings.values[binding].get(context).find((node: any) => node.id === id)?.label).toBe("Modifié");
     await invoke("scflow/palette.select", { sectionId, id, context });
-    await core.mcl.runCommand(locator, { kind: "delete", schema: core.qualify(schema), filters: { id } } as never);
+    await writeRecords(core.mcl, locator, { kind: "delete", schema: core.qualify(schema), filters: { id } } as never);
     await invoke("scflow/palette.add", { sectionId, context });
     expect(bindings.values.paletteSelectedIds.get(context)).not.toContain(id);
   }

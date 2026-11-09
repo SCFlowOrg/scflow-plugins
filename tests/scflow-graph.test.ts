@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, applyLaneGeometries, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, addScopeLanes, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup } from "scflow-graph-core";
+import { writeRecords } from "./helpers/records";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -9,7 +10,7 @@ const ALL = {
 };
 
 async function run(mcl: any, locator: string, cmd: unknown) {
-  return (await mcl.runCommand(locator, cmd as never)).after as any[];
+  return (await writeRecords(mcl, locator, cmd)).after as any[];
 }
 
 async function withActor() {
@@ -119,7 +120,7 @@ describe("scflow-graph-core", () => {
     expect(await projectNodes(mcl, locator, graph, "en")).toHaveLength(2);
     expect(await projectEdges(mcl, locator, graph, "en")).toHaveLength(1);
     await expect(
-      mcl.runCommand(locator, { kind: "delete", schema: "scflow.actor", filters: { id: actorId } }),
+      writeRecords(mcl, locator, { kind: "delete", schema: "scflow.actor", filters: { id: actorId } }),
     ).rejects.toMatchObject({ code: "constraint_violation" });
     const [flow] = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
     await run(mcl, locator, { kind: "delete", schema: "scflow.flow", filters: { id: flow.id } });
@@ -129,11 +130,11 @@ describe("scflow-graph-core", () => {
     expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
   });
 
-  test("style properties can be supplied when creating an actor type; extensions cannot be created independently", async () => {
+  test("a style is set on its actor type, and a facet has no action to create it alone", async () => {
     const { mcl, locator } = await createTestDocument(ALL as never);
     const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Warehouse" }, domains: ["physical"], graph: { shape: "hexagon", color: "#008800" } } });
     expect(type.graph).toMatchObject({ shape: "hexagon", color: "#008800" });
-    await expect(run(mcl, locator, { kind: "create", schema: "graph.graph_node_style", input: { actor_type: type.id } })).rejects.toMatchObject({ code: "facet_not_addressable" });
+    await expect(run(mcl, locator, { kind: "create", schema: "graph.graph_node_style", input: { actor_type: type.id } })).rejects.toThrow("graph/create_graph_node_style");
   });
 });
 

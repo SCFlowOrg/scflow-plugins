@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import fs from "node:fs";
 import { addFacetColumns, facetPatch, flattenFacets, type FacetManifest } from "document-runtime-core/facets";
 import { createTestDocument } from "./helpers/runtime";
+import { writeRecords } from "./helpers/records";
 
 const ui = JSON.parse(fs.readFileSync("plugins/scflow/ui.json", "utf8"));
 const view = (manifest: typeof ui, id: string) => manifest.views.find((entry: { id: string }) => entry.id === id);
@@ -64,8 +65,8 @@ test("the values of a facet read and write under one column key", () => {
 
 test("the runtime knows the namespaces of the facets and a column edit reaches the facet", async () => {
   const doc = await createTestDocument();
-  const [type] = (await doc.mcl.runCommand(doc.locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "P" }, domains: ["physical"] } } as never)).after as { id: string }[];
-  await doc.mcl.runCommand(doc.locator, { kind: "update", schema: "scflow.actor_type", filters: { id: type!.id }, input: facetPatch("graph.color", "#123456") } as never);
+  const [type] = (await writeRecords(doc.mcl, doc.locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "P" }, domains: ["physical"] } } as never)).after as { id: string }[];
+  await writeRecords(doc.mcl, doc.locator, { kind: "update", schema: "scflow.actor_type", filters: { id: type!.id }, input: facetPatch("graph.color", "#123456") } as never);
   const [row] = (await doc.mcl.runCommand(doc.locator, { kind: "query", schema: "scflow.actor_type" } as never)).after as Record<string, unknown>[];
   expect(doc.runtime.flattenFacets(row!)["graph.color"]).toBe("#123456");
 });

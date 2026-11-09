@@ -24,6 +24,10 @@ import { derivePropertyRoles, resolveType } from "./schemaProcessing.js";
  */
 /** The internal constraint naming, on a property of a target, the facet that adds it. */
 export const FACET_TAG = "__facet";
+/** Whether `prop` belongs to its schema itself rather than being added by a facet. */
+export function isOwnProperty(prop) {
+    return facetOfProperty(prop) === undefined;
+}
 /** The key of the facet that adds `prop` to its schema, or `undefined` for a property of the schema itself. */
 export function facetOfProperty(prop) {
     const tag = prop.constraints[FACET_TAG];

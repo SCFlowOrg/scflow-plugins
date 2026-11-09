@@ -26,11 +26,9 @@ function defaultOf(prop, resolved) {
         return raw === "true";
     return raw;
 }
-/** Whether `prop` is a property of `schema` itself, as authored: neither generated nor brought by a facet or an extension. */
+/** Whether `prop` is a property of `schema` itself, as authored: neither generated nor brought by a facet. */
 function isAuthoredProperty(prop) {
     return (prop.constraints.__generated !== true &&
-        prop.constraints.__extension === undefined &&
-        prop.constraints.extension !== true &&
         facetOfProperty(prop) === undefined &&
         !prop.name.includes("."));
 }
@@ -85,8 +83,6 @@ export function generatedActions(model, module) {
         const name = `${module.namespace}.${short}`;
         const schema = model.schemas.get(name);
         if (!schema || schema.constraints.abstract === true || isEmbedded(schema))
-            continue;
-        if (schema.properties.some((p) => p.constraints.extension === true))
             continue;
         const target = facetTargetOf(schema);
         if (target !== undefined)

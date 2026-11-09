@@ -3,6 +3,7 @@ import { createTestDocument } from "./helpers/runtime";
 import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, projectNodes, refId } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
+import { writeRecords } from "./helpers/records";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -17,8 +18,8 @@ test("hold_item action automatically displays the item inside its actor", async 
     if (!action) throw new Error(`Missing action ${id}`);
     return action.execute(mcl, locator, params);
   };
-  await mcl.runCommand(locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } } as never);
-  await mcl.runCommand(locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never);
+  await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } } as never);
+  await writeRecords(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never);
   await execute("scflow/create_actor", { display_name: "Plant A", type: "Plant" });
   await execute("scflow/create_item", { display_name: "Part A", type: "Part" });
   await execute("scflow/hold_item", { actor: "Plant A", item: "Part A" });
@@ -51,7 +52,7 @@ test("create_scope action creates a graph and stacks each new scope below the pr
 
 test("an actor created by the create_actor action appears in the graph", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  await mcl.runCommand(locator, { kind: "create", schema: "scflow.actor_type", input: { name: "plant", display_name: { en: "Plant" }, domains: ["physical"] } } as never);
+  await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } } as never);
   const g = await ensureGraph(mcl, locator);
   const create = withGraphFollowUp(ACTIONS).find((a) => a.id === "scflow/create_actor")!;
   await create.execute(mcl, locator, { display_name: "Lyon", type: "Plant" });
@@ -61,7 +62,7 @@ test("an actor created by the create_actor action appears in the graph", async (
 
 test("an action on a document without a graph creates the graph and places the actor", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  await mcl.runCommand(locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } } as never);
+  await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } } as never);
   const create = withGraphFollowUp(ACTIONS).find((a) => a.id === "scflow/create_actor")!;
   await create.execute(mcl, locator, { display_name: "Lyon", type: "Plant" });
   const graphs = (await mcl.runCommand(locator, { kind: "query", schema: "graph.flow_graph" } as never)).after;

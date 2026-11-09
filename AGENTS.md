@@ -63,7 +63,6 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - One dataset per document, using the modules its type names; a plugin installs its modules with `installModules` during setup and changes no document. A name in MCL is qualified (`scflow.actor`, `graph.graph_node`), a facet value nests under its namespace (`graph.color`); only the generic tables and forms of `core-plugin` keep the short name of their view.
 - Business packages (`packages/<name>-core/`) take an injected `MclAccess` + locator and never import core-plugin or the kernel — testable with `createTestDocument` from `tests/helpers/runtime.ts`.
 - `document-runtime-core` is the runtime of `core-plugin`, local and tested with `bun test`: the workspace creates, opens and saves documents, and the phases of the framework transaction run on the dataset of the document because undo needs its delta.
-- `packages/core-plugin-core/` is an unused copy until phase G removes it upstream — never edit it here.
 - `@scfloworg/*` resolve through `tsconfig.json` paths to `packages/*/dist`, because workspace links are not reliably present in node_modules.
 - ui.json work-area views use `{ id, type: "table", config }` (the shell refuses the old `table:` key).
 - Business schemas live in `packages/<name>-core/schemas.yaml`, imported as data (Bun yaml loader, `types/yaml.d.ts`) — business model kept out of ui.json.

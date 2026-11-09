@@ -21,6 +21,8 @@ import type { Key, NormalizedProperty, NormalizedSchema, PersistenceInterface, T
  */
 /** The internal constraint naming, on a property of a target, the facet that adds it. */
 export declare const FACET_TAG = "__facet";
+/** Whether `prop` belongs to its schema itself rather than being added by a facet. */
+export declare function isOwnProperty(prop: NormalizedProperty): boolean;
 /** The key of the facet that adds `prop` to its schema, or `undefined` for a property of the schema itself. */
 export declare function facetOfProperty(prop: NormalizedProperty): string | undefined;
 /** The target `schema` is a facet of, or `undefined` when it is not a facet. */

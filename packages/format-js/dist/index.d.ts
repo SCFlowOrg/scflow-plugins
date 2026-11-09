@@ -2,12 +2,8 @@ import type { PersistenceInterface } from "@scfloworg/core";
 /**
  * Creates a `js` persistence interface with its own empty dataset registry.
  *
- * Datasets live in memory for the lifetime of the returned interface. The
- * built-in dataset of an area is the exception: when `rest`'s area holds no
- * in-memory dataset, reads fall back to the YAML file the area names (see the
- * README, "Area and built-in dataset"). This is the Node entry point; a
- * browser bundle imports `@scfloworg/format-js/browser`, which has no such
- * fallback.
+ * Datasets live in memory for the lifetime of the returned interface. This is
+ * the Node entry point; a browser bundle imports `@scfloworg/format-js/browser`.
  *
  * @param name - the format prefix the interface answers to; defaults to `"js"`.
  * @returns a `PersistenceInterface` whose registry is shared with no other

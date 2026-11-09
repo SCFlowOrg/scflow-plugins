@@ -4,15 +4,6 @@ export function cloneValue(value) {
     return JSON.parse(JSON.stringify(value));
 }
 /**
- * The area of `rest`: the part before its last `/`, or `""` when `rest` has
- * no `/`. `rest` is `"<area>/<localRest>"`, and the area may itself contain
- * `/`. A pure string function with no I/O, identical on every entry point.
- */
-export function areaOf(rest) {
-    const i = rest.lastIndexOf("/");
-    return i === -1 ? "" : rest.slice(0, i);
-}
-/**
  * Builds a `js` `PersistenceInterface` over an in-memory dataset registry.
  *
  * Every read and write deep-copies through `cloneValue`, so callers may
@@ -22,24 +13,15 @@ export function areaOf(rest) {
  * `getInstance` returns `null` for a missing key, while `deleteInstance`
  * throws `key_not_found`.
  *
- * `diskFallback`, when given, supplies the dataset of a `rest` that has no
- * in-memory dataset. The read primitives and the existence check of
- * `createDataset` consult it; `updateDataset`, `putInstance`,
- * `deleteInstance` and `deleteDataset` do not, so a dataset
- * resolved only through the fallback is read-only and those calls throw
- * `dataset_not_found` for it.
- *
  * `supportsTransactions` is `true`: only this process mutates an in-memory
  * dataset, so a captured delta can always be reverted or redone.
  *
  * @param name - the format prefix the interface answers to.
- * @param diskFallback - resolves a `rest` to a read-only dataset, or `null`
- * when nothing is there.
  * @throws `dataset_already_exists` from `createDataset` when `rest` resolves
  * to a dataset; `dataset_not_found` from any other dataset-level call on a
  * `rest` that does not.
  */
-export function createJsPersistenceInterfaceCore(name, diskFallback) {
+export function createJsPersistenceInterfaceCore(name) {
     const datasets = new Map();
     // The tail of each rest's lock chain: a caller waits for the tail it found,
     // then becomes the new tail. Removed once the last holder releases.
@@ -51,10 +33,7 @@ export function createJsPersistenceInterfaceCore(name, diskFallback) {
         return state;
     }
     async function resolveState(rest) {
-        const inMemory = datasets.get(rest);
-        if (inMemory)
-            return inMemory;
-        return diskFallback ? diskFallback(rest) : null;
+        return datasets.get(rest) ?? null;
     }
     async function requireState(rest) {
         const state = await resolveState(rest);
@@ -70,19 +49,14 @@ export function createJsPersistenceInterfaceCore(name, diskFallback) {
         }
         return store;
     }
-    function builtinRestFor(rest) {
-        return areaOf(rest);
-    }
     return {
         name,
-        areaOf,
-        builtinRestFor,
         supportsTransactions: true,
         async datasetExists(rest) {
             return (await resolveState(rest)) !== null;
         },
         async createDataset(rest, dsName) {
-            if (datasets.has(rest) || (diskFallback && (await diskFallback(rest)) !== null)) {
+            if (datasets.has(rest)) {
                 throw modelError("dataset_already_exists", `a "${name}" dataset already exists at "${rest}"`);
             }
             const now = new Date().toISOString();

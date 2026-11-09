@@ -2,7 +2,6 @@ import { BUILTIN_SCALAR_TYPES, META_SCHEMAS, baseScalarDefault, baseScalarNull, 
 import { validateUiAccessConstraints } from "./uiAccess.js";
 import { parseMapType } from "./mapTypes.js";
 import { modelError } from "./errors.js";
-import { validateExtensionSchema } from "./extensions.js";
 import { validateFacetSchema } from "./facets.js";
 import { processRuleDeclarations } from "./ruleDeclarations.js";
 /**
@@ -122,11 +121,6 @@ export function processPropertyDescription(raw, inherited) {
     // a set and a unique array are arrays: the processed property carries both, so `min_length`, `max_length` and every reader of `is_array` apply unchanged
     if (constraints.is_set === true || constraints.is_unique === true)
         constraints.is_array = true;
-    // an extension relation is mandatory and owner: the extended instance owns its extension instance
-    if (constraints.extension === true) {
-        constraints.mandatory = true;
-        constraints.owner = true;
-    }
     return {
         name: obj.name,
         type,
@@ -171,9 +165,6 @@ export function processSchemaDescription(raw, ctx) {
             throw modelError("unknown_extends_target", `schema "${obj.name}" extends unknown schema "${extendsName}"`);
         }
         checkExtendsCycle(obj.name, parent, ctx.resolveSchema);
-        if (parent.properties.some((p) => p.constraints.extension === true)) {
-            throw modelError("constraint_violation", `schema "${obj.name}" extends "${parent.name}", an extension schema — an extension schema cannot be extended`);
-        }
     }
     const inherited = new Map((parent?.properties ?? []).map((p) => [p.name, p]));
     const ownPropertiesRaw = Array.isArray(obj.properties) ? obj.properties : [];
@@ -181,9 +172,6 @@ export function processSchemaDescription(raw, ctx) {
     const ownProperties = ownPropertiesRaw.map((p) => {
         const declaredName = p !== null && typeof p === "object" && !Array.isArray(p) ? p.name : undefined;
         const overridden = typeof declaredName === "string" ? inherited.get(declaredName) : undefined;
-        if (typeof overridden?.constraints.__extension === "string") {
-            throw modelError("constraint_violation", `schema "${obj.name}" declares "${overridden.name}", a property of the extension "${overridden.constraints.__extension}" of its parent "${parent?.name}"`);
-        }
         const normalized = processPropertyDescription(p, overridden);
         if (seen.has(normalized.name)) {
             throw modelError("duplicate_property_name", `schema "${obj.name}" declares "${normalized.name}" twice`);
@@ -223,7 +211,6 @@ export function processSchemaDescription(raw, ctx) {
     validateObservablePropertyConstraints(obj.name, properties, constraints, ctx);
     validateOnDeleteConstraints(obj.name, properties, ctx);
     validateUiAccessConstraints(obj.name, properties, constraints);
-    validateExtensionSchema(obj.name, properties, constraints, ctx);
     validateFacetSchema(obj.name, properties, constraints, parent, ctx);
     return {
         name: obj.name,
@@ -481,8 +468,8 @@ export const ON_DELETE_VALUES = ["restrict", "cascade", "set_null", "confirm"];
  * `on_delete` says what the deletion of the target of a relation does to the
  * instance declaring it: `restrict`, `cascade`, `set_null` or `confirm`. It is
  * valid on a relation only; on an `owner` relation `confirm` is the only value
- * allowed (the owner otherwise removes the instance with it silently), it is
- * never valid on an `extension` relation, and `set_null` is refused on a
+ * allowed (the owner otherwise removes the instance with it silently), and
+ * `set_null` is refused on a
  * `mandatory` relation, which cannot be null. Each breach is a
  * `constraint_violation`.
  */
@@ -497,8 +484,8 @@ function validateOnDeleteConstraints(schemaName, properties, ctx) {
         if (resolveType(prop.type, ctx).kind !== "relation") {
             throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "on_delete" but is not a relation`);
         }
-        if (prop.constraints.extension === true || (prop.constraints.owner === true && value !== "confirm")) {
-            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "on_delete: ${value}" but is an owner or extension relation — its owner already removes the instance with it, and only "confirm" asks for consent on an owner relation`);
+        if (prop.constraints.owner === true && value !== "confirm") {
+            throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" has "on_delete: ${value}" but is an owner relation — its owner already removes the instance with it, and only "confirm" asks for consent on an owner relation`);
         }
         if (value === "set_null" && prop.constraints.mandatory === true) {
             throw modelError("constraint_violation", `"${prop.name}" on schema "${schemaName}" is "mandatory" and cannot be "on_delete: set_null"`);

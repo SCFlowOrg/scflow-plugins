@@ -6,13 +6,14 @@ import { GRAPH_SCHEMAS, ensureGraph, findGraph, placeActors, projectNodes, graph
 import { registerGraph } from "../plugins/scflow/src/graph";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { activeGraphViewKey, registerGraphViews } from "../plugins/scflow/src/graphViews";
+import { writeRecords } from "./helpers/records";
 
 async function fixture(area: string) {
   const core = createScflowTestRuntime({ area });
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
-  const run = async (command: unknown) => (await core.mcl.runCommand(locator, command as never)).after as Record<string, unknown>[];
+  const run = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, unknown>[];
   const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
   if (!type) throw new Error("Missing actor type");
   const [actor] = await run({ kind: "create", schema: "scflow.actor", input: { display_name: { en: "Existing" }, type: type.id } });

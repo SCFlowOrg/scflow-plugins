@@ -1,3 +1,4 @@
+import { writeRecords } from "./helpers/records";
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/scflow-core";
@@ -34,9 +35,9 @@ test("a proposed script is checked, applied and summarised per instance", async 
     { kind: "create", schema: "scflow.actor", input: ["C1", "C2"].map((n) => ({ display_name: { en: n }, type: "${t.after.0.id}" })) },
   ];
   expect(checkScript(commands, model)).toEqual([]);
-  const { after } = await mcl.runCommand(locator, commands[0] as never);
+  const { after } = await writeRecords(mcl, locator, commands[0]);
   const type = String((after[0] as { id: string }).id);
-  await mcl.runCommand(locator, { ...commands[1], input: (commands[1]!.input as object[]).map((row) => ({ ...row, type })) } as never);
+  await writeRecords(mcl, locator, { ...commands[1], input: (commands[1]!.input as object[]).map((row) => ({ ...row, type })) });
   const data = await describeDataset(mcl, locator, model.schemas.map((s) => s.name));
   expect(data.instances["scflow.actor"]?.length).toBe(2);
   expect(summariseScript(commands)).toEqual(['create scflow.actor_type "Customer"', 'create scflow.actor "C1"', 'create scflow.actor "C2"']);
