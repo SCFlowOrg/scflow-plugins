@@ -24,15 +24,21 @@ function toBunPath(p: string): string {
   return p.replace(/\\/g, "/");
 }
 
-/** Redirect React imports to the host bridge (plugins/_runtime). */
+/**
+ * Redirect React imports to the host bridge (plugins/_runtime).
+ *
+ * The paths stay native: a relative import of the bridge resolves to a native
+ * path, and Bun keys its modules by the path string, so a forward-slash path
+ * on Windows would bundle the bridge twice.
+ */
 const hostReact: BunPlugin = {
   name: "host-react",
   setup(build) {
     build.onResolve({ filter: /^react$/ }, () => ({
-      path: toBunPath(path.join(RUNTIME_DIR, "react.ts")),
+      path: path.join(RUNTIME_DIR, "react.ts"),
     }));
     build.onResolve({ filter: /^react\/jsx-(dev-)?runtime$/ }, () => ({
-      path: toBunPath(path.join(RUNTIME_DIR, "jsx-runtime.ts")),
+      path: path.join(RUNTIME_DIR, "jsx-runtime.ts"),
     }));
   },
 };
