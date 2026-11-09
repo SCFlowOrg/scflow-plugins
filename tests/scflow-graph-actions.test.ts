@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
-import { GRAPH_ACTIONS, GRAPH_SCHEMAS, ensureGraph, placeActors, createEdge } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, ensureGraph, placeActors, createEdge } from "scflow-graph-core";
 
-const all = [...ACTIONS, ...GRAPH_ACTIONS];
 async function setup(area: string) {
   const core = createScflowTestRuntime({ area });
   await core.init();
@@ -50,6 +49,6 @@ test("a style action with no field to change is refused", async () => {
   const { core, exec } = await setup("graph-actions-empty");
   try {
     await exec("scflow/create_actor_type", { display_name: "Plant" });
-    await expect(exec("graph/style_actor_type", { type: "Plant" })).rejects.toThrow(/at least one/);
+    await expect(exec("graph/style_actor_type", { type: "Plant" })).rejects.toThrow(/parameters/);
   } finally { await core.disposeDocument("doc"); }
 });

@@ -93,6 +93,9 @@ schemas:
 
   - name: graph_lane
     description: A lane of a graph, usually showing one scope
+    unique:
+      - name: lane_scope_unique
+        properties: [graph, scope]
     properties:
       - name: graph
         type: flow_graph
@@ -120,6 +123,16 @@ schemas:
 
   - name: graph_node
     description: A node of a graph, showing an actor or an item held at an actor
+    # A held item may have several nodes in one graph, so it has no group here.
+    unique:
+      - name: actor_node_unique
+        properties: [graph, actor]
+      - name: transformation_node_unique
+        properties: [graph, transformation]
+    checks:
+      - name: node_lane_in_graph
+        when: { lane: { exists: true } }
+        require: { lane.graph: { eq: "${this.graph}" } }
     properties:
       - name: graph
         type: flow_graph
@@ -160,6 +173,12 @@ schemas:
 
   - name: graph_edge
     description: An edge of a graph, showing a flow or linking an item node to its actor node
+    checks:
+      - name: edge_ends_in_graph
+        require:
+          and:
+            - source.graph: { eq: "${this.graph}" }
+            - target.graph: { eq: "${this.graph}" }
     properties:
       - name: graph
         type: flow_graph
@@ -230,6 +249,9 @@ schemas:
   # the note's entity, never stored; a missing note hides the annotation.
   - name: graph_annotation
     description: A note of an entity displayed in a graph
+    unique:
+      - name: annotation_note_unique
+        properties: [graph, note]
     properties:
       - name: graph
         type: flow_graph
@@ -373,8 +395,6 @@ schemas:
         default_value: ""
 
 # The bodies are in actions.ts.
-
-# The bodies are in actions.ts.
 actions:
   - id: graph/style_actor_type
     title: Style actor type
@@ -389,6 +409,7 @@ actions:
       properties:
         type:
           type: string
+          ref: scflow.actor_type
           description: Id or name of the actor type.
         color:
           type: string
@@ -418,6 +439,12 @@ actions:
             - below
       required:
         - type
+      anyOf:
+        - required: [color]
+        - required: [icon]
+        - required: [icon_variant]
+        - required: [shape]
+        - required: [label_position]
       additionalProperties: false
   - id: graph/style_item_type
     title: Style item type
@@ -432,6 +459,7 @@ actions:
       properties:
         type:
           type: string
+          ref: scflow.item_type
           description: Id or name of the item type.
         color:
           type: string
@@ -461,6 +489,12 @@ actions:
             - below
       required:
         - type
+      anyOf:
+        - required: [color]
+        - required: [icon]
+        - required: [icon_variant]
+        - required: [shape]
+        - required: [label_position]
       additionalProperties: false
   - id: graph/style_transformation_type
     title: Style transformation type
@@ -475,6 +509,7 @@ actions:
       properties:
         type:
           type: string
+          ref: scflow.transformation_type
           description: Id or name of the transformation type.
         color:
           type: string
@@ -504,6 +539,12 @@ actions:
             - below
       required:
         - type
+      anyOf:
+        - required: [color]
+        - required: [icon]
+        - required: [icon_variant]
+        - required: [shape]
+        - required: [label_position]
       additionalProperties: false
   - id: graph/style_scope
     title: Style scope lane
@@ -516,6 +557,7 @@ actions:
       properties:
         scope:
           type: string
+          ref: scflow.scope
           description: Id or name of the scope.
         color:
           type: string
@@ -525,6 +567,9 @@ actions:
           description: Lane group name; empty = ungrouped.
       required:
         - scope
+      anyOf:
+        - required: [color]
+        - required: [group]
       additionalProperties: false
   - id: graph/format_edge
     title: Format flow edge
@@ -539,9 +584,11 @@ actions:
       properties:
         flow:
           type: string
+          ref: scflow.flow
           description: Id of the flow.
         graph:
           type: string
+          ref: flow_graph
           description: Id or name of the graph; the document's graph when omitted.
         color:
           type: string
@@ -568,6 +615,12 @@ actions:
           description: Signed bend of a curved edge in graph pixels (default 40).
       required:
         - flow
+      anyOf:
+        - required: [color]
+        - required: [line_style]
+        - required: [routing]
+        - required: [taxi_turn]
+        - required: [curve_distance]
       additionalProperties: false
   - id: graph/set_graph_orientation
     title: Set graph orientation
@@ -580,6 +633,7 @@ actions:
       properties:
         graph:
           type: string
+          ref: flow_graph
           description: Id or name of the graph; the document's graph when omitted.
         orientation:
           type: string
@@ -603,6 +657,7 @@ actions:
       properties:
         actor:
           type: string
+          ref: scflow.actor
           description: Id or name of the actor.
         x:
           type: number
@@ -613,6 +668,7 @@ actions:
           description: Id or name of the scope whose lane receives the node; "" = no lane.
         graph:
           type: string
+          ref: flow_graph
           description: Id or name of the graph; the document's graph when omitted.
       required:
         - actor
@@ -632,9 +688,11 @@ actions:
       properties:
         note:
           type: string
+          ref: scflow.note
           description: Id of the note.
         graph:
           type: string
+          ref: flow_graph
           description: Id or name of the graph; the document's graph when omitted.
         x:
           type: number
@@ -656,9 +714,11 @@ actions:
       properties:
         note:
           type: string
+          ref: scflow.note
           description: Id of the note.
         graph:
           type: string
+          ref: flow_graph
           description: Id or name of the graph; the document's graph when omitted.
       required:
         - note
