@@ -111,6 +111,7 @@ const SCHEMAS = [
         prop("schemas", "schema", { ...array, owns: true }),
         prop("scalar_types", "scalar_type", { ...array, owns: true }),
         prop("actions", "action", { ...array, owns: true }),
+        prop("skills", "skill", { ...array, owns: true }),
         prop("migrations", "migration", array),
     ], { shared_by_name: true }),
     schema("module_dependency", "a module another module depends on, with the versions it accepts", [prop("module", "module_key"), prop("version", "version_range")], { embedded: true }),
@@ -124,6 +125,14 @@ const SCHEMAS = [
         prop("parameters", "string"),
         prop("writes", "schema", array),
         prop("body", "action_body"),
+    ]),
+    schema("skill", "a method of a module, in Markdown, that an AI assistant loads on demand", [
+        prop("id", "string"),
+        prop("title", "string"),
+        prop("description", "string"),
+        prop("uses", "string", array),
+        prop("exposure", "string", { enum: ["visible", "hidden"] }, "visible"),
+        prop("file", "string"),
     ]),
 ];
 /**

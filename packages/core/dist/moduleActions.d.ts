@@ -33,6 +33,14 @@ export interface GeneratedAction {
  */
 export declare function generatedActions(model: DatasetModel, module: LoadedModule): GeneratedAction[];
 /**
+ * The ids of the actions generated for the schemas of `module`, without a
+ * dataset: the same ids as `generatedActions` gives, which a skill may name in
+ * its `uses` (see Skill in `docs/spec/meta-model.md`). The schemas of a module
+ * set are those of a dataset model less the properties of facets and the
+ * generated inverse relations, which no signature holds.
+ */
+export declare function generatedActionIds(module: LoadedModule): string[];
+/**
  * Refuses, with `write_not_declared`, a command of an action of module
  * `moduleKey` that writes outside `writes`, the canonical names of the schemas
  * it declares. A `create` and a `delete` write the schema of the command; an

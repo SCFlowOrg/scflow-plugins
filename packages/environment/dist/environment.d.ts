@@ -6,6 +6,7 @@
 import { type AuthoredCommand, type AuthoredScript, type CommandResult, type DeleteImpact, type Delta, type MclAccess, type PersistenceInterface, type TransientValue } from "@scfloworg/core";
 import { type Action, type RunEntry } from "@scfloworg/actions";
 import { type ModuleCatalogue, type ModuleLoader } from "./catalogue.js";
+import { type SkillCatalogue } from "./skills.js";
 /** What `createEnvironment` takes. */
 export interface EnvironmentOptions {
     /** The persistent formats of the environment, fixed for its life. */
@@ -17,6 +18,8 @@ export interface Environment {
     readonly formats: readonly PersistenceInterface[];
     /** The catalogue: one active version of each module, with its code. */
     readonly modules: ModuleCatalogue;
+    /** The skills of the installed modules, never those of a module that comes only with a dataset. */
+    readonly skills: SkillCatalogue;
     /** The datasets the environment creates, opens and restores. */
     readonly datasets: DatasetRegistry;
 }

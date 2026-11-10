@@ -3,6 +3,13 @@ import type { ModuleManifest } from "./mclCore.js";
 import type { TypeResolutionContext } from "./schemaProcessing.js";
 import type { NormalizedScalarType, NormalizedSchema, TransientValue } from "./types.js";
 /**
+ * Whether `file` is a path a skill may name: relative, inside the package of
+ * its module, with `/` between its parts and the extension `.md`. A URL, an
+ * absolute path, a drive, a part `.` or `..` and a `\` are refused (see Skill
+ * in `docs/spec/meta-model.md`).
+ */
+export declare function isSkillFile(file: string): boolean;
+/**
  * Validates a module manifest, already parsed, as an instance of the `module`
  * schema of `mcl:core`, and returns it with its defaults set.
  *
@@ -20,6 +27,13 @@ import type { NormalizedScalarType, NormalizedSchema, TransientValue } from "./t
  *   slash and an identifier, unique in the module (`duplicate_name`), and its
  *   `kind` and `exposure` take their enums. Its `parameters`, `writes` and
  *   `body` are kept as given.
+ * - Each skill is a `skill`: its `id` is the namespace of the module, a slash
+ *   and an identifier, unique in the module (`duplicate_name`); its `title` and
+ *   `description` are given; each name of `uses` is an action id; `exposure`
+ *   takes its enum; `file` is a relative `.md` path (`isSkillFile`). Whether the
+ *   actions of `uses` exist is checked in a module set (`createModuleSet`), and
+ *   whether the file exists where the package is read. A manifest with no skill
+ *   has no `skills` entry.
  * - `migrations` are kept as given.
  *
  * The schemas and scalar types themselves are processed when the module joins

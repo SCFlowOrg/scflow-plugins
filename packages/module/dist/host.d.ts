@@ -1,6 +1,6 @@
 import { type ModuleManifest } from "@scfloworg/core";
 import { checkModuleCode } from "./code.js";
-import type { ModuleBody } from "./index.js";
+import type { ModuleBody, SkillLoader } from "./index.js";
 export { checkModuleCode };
 /** The file of the manifest in the folder of a module package. */
 export declare const MANIFEST_FILE = "module.yaml";
@@ -18,12 +18,22 @@ export interface ModulePackage {
     readonly actions: ReadonlyMap<string, ModuleBody>;
     /** The body of each migration of the code, by the version it reaches. */
     readonly migrations: ReadonlyMap<string, ModuleBody>;
+    /** The loader of the Markdown body of each skill, by skill id. */
+    readonly skills: ReadonlyMap<string, SkillLoader>;
 }
+/**
+ * The loaders of the skill bodies of a module: those of the code when it has
+ * code, else the files of its folder, read when a body is asked for. A file
+ * that does not exist throws `constraint_violation`.
+ */
+export declare function skillLoaders(manifest: ModuleManifest, folder: string | null, fromCode: ReadonlyMap<string, string>): Map<string, SkillLoader>;
 /**
  * Loads the module of a folder: reads `module.yaml` and validates it as an
  * instance of `module` (`readModuleManifest` of `@scfloworg/core`); when
  * `dist/module.js` exists, checks it with `checkBundle` before it imports it;
- * then checks the code against the manifest (`checkModuleCode`). A bundle that
+ * then checks the code against the manifest (`checkModuleCode`). The body of a
+ * skill comes from the bundle, or, for a module with no code, from its file,
+ * which must exist and is read when it is asked for. A bundle that
  * breaks the bundle check throws `constraint_violation` and never runs. An
  * error of the file system, such as a missing `module.yaml`, is thrown as is.
  */

@@ -6,6 +6,7 @@
 import { MCL_CORE_KEY, createEngine, isLocalModule, modelError, moduleDigest, canonicalParameters, checkActionWrite, createRefResolver, generatedActions, resolveClockPlaceholders, resolveCommandForm, runProcedure, } from "@scfloworg/core";
 import { createActionRegistry, } from "@scfloworg/actions";
 import { createCatalogue } from "./catalogue.js";
+import { createSkillCatalogue } from "./skills.js";
 /** Creates an environment whose `modules.load` is `load`. Each entry of the package gives its own. */
 export function createEnvironmentWith(options, load) {
     const engine = createEngine({ formats: options.formats });
@@ -277,7 +278,7 @@ export function createEnvironmentWith(options, load) {
         });
         return dataset;
     }
-    return Object.freeze({ formats: engine.formats, modules, datasets });
+    return Object.freeze({ formats: engine.formats, modules, skills: createSkillCatalogue(modules), datasets });
 }
 /** The `body` of a declaration when it is a procedure: a mapping with a list of commands. */
 function procedureOf(body) {

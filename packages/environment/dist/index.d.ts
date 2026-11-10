@@ -8,5 +8,7 @@ import { type Environment, type EnvironmentOptions } from "./environment.js";
 export declare function createEnvironment(options: EnvironmentOptions): Environment;
 export type { ActionBody, ActionContext, ActionOutcome, CreateDatasetOptions, DatasetRegistry, DumpFormat, Environment, EnvironmentOptions, MigrationBody, MigrationContext, ModuleState, ModuleStateName, ModuleUpgrade, OpenDataset, OpenOptions, } from "./environment.js";
 export type { InstalledModule, ModuleCatalogue } from "./catalogue.js";
+export { SKILL_TOOL, checkSkillCitations, citedActionIds, createSkillTool } from "./skills.js";
+export type { SkillCatalogue, SkillCitationFinding, SkillContent, SkillEntry, SkillTool, SkillToolOptions, SkillToolSpec, } from "./skills.js";
 export type { Action, RunEntry } from "@scfloworg/actions";
 //# sourceMappingURL=index.d.ts.map

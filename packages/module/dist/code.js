@@ -7,6 +7,7 @@
 import { modelError } from "@scfloworg/core";
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const isBodies = (value) => isRecord(value) && Object.values(value).every((body) => typeof body === "function");
+const isTexts = (value) => isRecord(value) && Object.values(value).every((body) => typeof body === "string");
 /**
  * Checks the code of a module against its manifest and returns its bodies by
  * action id and by version. `bundle` holds the default export of the bundle,
@@ -15,18 +16,22 @@ const isBodies = (value) => isRecord(value) && Object.values(value).every((body)
  * inlines is not `manifest` by name and version, when an action of the code is
  * not declared, when a declared action with no `body` has no code, and when a
  * migration of the code reaches a version no migration of the manifest
- * declares.
+ * declares. With code, every declared skill has its body, a string, and the
+ * code has no body for a skill the manifest does not declare; a module with no
+ * code gives its skill bodies as files, which the host reads.
  */
 export function checkModuleCode(manifest, bundle) {
     const key = manifest.name;
     const actions = new Map();
     const migrations = new Map();
+    const skills = new Map();
     if (bundle !== null) {
         const code = bundle.default;
         if (!isRecord(code) ||
             !isRecord(code.manifest) ||
             !isBodies(code.actions) ||
-            !isBodies(code.migrations)) {
+            !isBodies(code.migrations) ||
+            (code.skills !== undefined && !isTexts(code.skills))) {
             throw modelError("constraint_violation", `the bundle of "${key}" must export by default the result of defineModule`);
         }
         const definition = code;
@@ -49,6 +54,17 @@ export function checkModuleCode(manifest, bundle) {
             }
             migrations.set(version, body);
         }
+        const declaredSkills = new Set((manifest.skills ?? []).map((skill) => skill.id));
+        for (const [name, body] of Object.entries(definition.skills ?? {})) {
+            const id = `${manifest.namespace}/${name}`;
+            if (!declaredSkills.has(id))
+                throw modelError("constraint_violation", `the bundle of "${key}" has a body for the skill "${id}", which it does not declare`);
+            skills.set(id, body);
+        }
+        for (const id of declaredSkills) {
+            if (!skills.has(id))
+                throw modelError("constraint_violation", `skill "${id}" of "${key}" has no body in the code: give its file under skills in defineModule`);
+        }
     }
     for (const action of manifest.actions) {
         const id = action.id;
@@ -56,6 +72,6 @@ export function checkModuleCode(manifest, bundle) {
         if (!hasBody && !actions.has(id))
             throw modelError("constraint_violation", `action "${id}" of "${key}" has no procedure and no code`);
     }
-    return { actions, migrations };
+    return { actions, migrations, skills };
 }
 //# sourceMappingURL=code.js.map
