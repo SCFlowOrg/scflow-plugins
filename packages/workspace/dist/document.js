@@ -131,6 +131,22 @@ export function makeDocument(host, path, dataset, handEdited, extras) {
         }
         return outcome;
     }
+    async function setLanguages(languages) {
+        if (open) {
+            try {
+                return await dataset.setLanguages(languages);
+            }
+            catch (error) {
+                // The environment rolled the whole transaction back.
+                open = null;
+                throw error;
+            }
+        }
+        const outcome = await dataset.setLanguages(languages);
+        if (outcome.changed && outcome.delta)
+            pushStep({ label: "Set languages", delta: outcome.delta });
+        return { changed: outcome.changed };
+    }
     async function begin(label) {
         refuseIfReadOnly("a transaction");
         refuseIfOpen("a second transaction");
@@ -187,6 +203,7 @@ export function makeDocument(host, path, dataset, handEdited, extras) {
             project().sections.set(key, value);
         },
         run,
+        setLanguages,
         async transaction(label, body) {
             await begin(label);
             try {
@@ -243,6 +260,7 @@ export async function createDocument(host, key, options, extras) {
         modules: options.modules,
         locator: locatorOf(file, key),
         name: options.name,
+        ...(options.languages === undefined ? {} : { languages: options.languages }),
     });
     const project = file.project(key);
     project.type = options.type;

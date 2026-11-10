@@ -1,6 +1,7 @@
 export * from "./types.js";
 export * from "./errors.js";
 export { createEngine } from "./api.js";
+export { languagesOf, resolveLocalizedText, validateLanguages } from "./languages.js";
 export { resolveClockPlaceholders, runProcedure } from "./procedure.js";
 export { LOCAL_PUBLISHER, isLocalModule, moduleDigest } from "./datasetModules.js";
 export { resolveCommandForm } from "./command.js";

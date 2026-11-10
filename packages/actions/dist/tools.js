@@ -28,10 +28,56 @@ function atLeastOneOf(anyOf) {
     }
     return names;
 }
+/** Whether a parameter schema is a localized text: a string, or a map of language to string, in an `anyOf`. */
+function isLocalizedText(node) {
+    const branches = node.anyOf;
+    if (!Array.isArray(branches))
+        return false;
+    const isMapOfStrings = (branch) => {
+        const values = branch.additionalProperties;
+        return branch.type === "object" && typeof values === "object" && values !== null && values.type === "string";
+    };
+    return (branches.some((branch) => branch?.type === "string") &&
+        branches.some((branch) => branch !== null && typeof branch === "object" && isMapOfStrings(branch)));
+}
+/** The sentence added to a localized parameter: the languages of the project and its source language. */
+export function languagesNote(languages) {
+    return `Write this text only in the languages of the project: ${languages.join(", ")}. The source language is ${languages[0]}. Give an object keyed by language code.`;
+}
+/** Appends `languagesNote` to every localized text found in `node`, in place. */
+function nameLanguages(node, note) {
+    if (Array.isArray(node)) {
+        for (const entry of node)
+            nameLanguages(entry, note);
+        return;
+    }
+    if (node === null || typeof node !== "object")
+        return;
+    const object = node;
+    if (isLocalizedText(object)) {
+        object.description = [object.description, note].filter((part) => typeof part === "string" && part !== "").join(" ");
+        return;
+    }
+    for (const value of Object.values(object))
+        nameLanguages(value, note);
+}
+/**
+ * The parameters of an action as `parametersSchema` gives them, with the
+ * languages of the project named in the description of each localized text.
+ * Gives the schema itself when `languages` is absent or empty.
+ */
+export function parametersWithLanguages(action, languages) {
+    const schema = parametersSchema(action);
+    if (!languages || languages.length === 0)
+        return schema;
+    const copy = copyJson(schema);
+    nameLanguages(copy, languagesNote(languages));
+    return copy;
+}
 /** The AI tool of one action, whatever its exposure. */
-export function toAiTool(action) {
+export function toAiTool(action, options = {}) {
     const { title } = action;
-    const inputSchema = copyJson(parametersSchema(action));
+    const inputSchema = copyJson(parametersWithLanguages(action, options.languages));
     const required = atLeastOneOf(inputSchema.anyOf);
     for (const keyword of TOP_LEVEL_REFUSED)
         delete inputSchema[keyword];
@@ -54,7 +100,7 @@ export function toAiTool(action) {
  * order, each by `toAiTool`. An action whose `exposure` is `hidden` is left
  * out, because the author of the model says what an AI should use.
  */
-export function toAiTools(actions) {
-    return [...actions].filter((action) => action.exposure !== "hidden").map(toAiTool);
+export function toAiTools(actions, options = {}) {
+    return [...actions].filter((action) => action.exposure !== "hidden").map((action) => toAiTool(action, options));
 }
 //# sourceMappingURL=tools.js.map

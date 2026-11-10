@@ -1,7 +1,7 @@
 import { localizedTextParam, nullableRefParam, cascadeParam, refParam, tagsParam, unique } from "./params.js";
 import { createActor } from "../actors.js";
 import { deleteById } from "./delete-impact.js";
-import { toLocalized } from "./text.js";
+import { localizedText } from "./text.js";
 /** Creates a scope; see `scflow/create_scope` in `docs/actions.md`. */
 export const createScopeAction = {
     id: "scflow/create_scope",
@@ -19,9 +19,9 @@ export const createScopeAction = {
         additionalProperties: false,
     },
     async run(params, context) {
-        const input = { display_name: toLocalized(params.display_name) };
+        const input = { display_name: await localizedText(context, params.display_name) };
         if (params.description !== undefined) {
-            input.description = toLocalized(params.description);
+            input.description = await localizedText(context, params.description);
         }
         const tags = unique(params.tags);
         if (tags !== undefined) {
@@ -57,14 +57,14 @@ export const createActorTypeAction = {
         additionalProperties: false,
     },
     async run(params, context) {
-        const display_name = toLocalized(params.display_name);
+        const display_name = await localizedText(context, params.display_name);
         const domains = unique(params.domains) ?? ["physical"];
         const input = { display_name, domains };
         if (params.default_scope !== undefined) {
             input.default_scope = params.default_scope;
         }
         if (params.description !== undefined) {
-            input.description = toLocalized(params.description);
+            input.description = await localizedText(context, params.description);
         }
         const tags = unique(params.tags);
         if (tags !== undefined) {
@@ -102,7 +102,7 @@ export const createActorAction = {
         additionalProperties: false,
     },
     async run(params, context) {
-        const display_name = toLocalized(params.display_name);
+        const display_name = await localizedText(context, params.display_name);
         const input = { display_name, type: params.type };
         if (params.scope !== undefined) {
             input.scope = params.scope;
@@ -114,7 +114,7 @@ export const createActorAction = {
             input.parent_actor = params.parent_actor;
         }
         if (params.description !== undefined) {
-            input.description = toLocalized(params.description);
+            input.description = await localizedText(context, params.description);
         }
         const tags = unique(params.tags);
         if (tags !== undefined) {
@@ -150,10 +150,10 @@ export const updateActorAction = {
     async run(params, context) {
         const patch = {};
         if (params.display_name !== undefined) {
-            patch.display_name = { set: toLocalized(params.display_name) };
+            patch.display_name = { set: await localizedText(context, params.display_name) };
         }
         if (params.description !== undefined) {
-            patch.description = { set: toLocalized(params.description) };
+            patch.description = { set: await localizedText(context, params.description) };
         }
         if (params.type !== undefined) {
             patch.type = params.type;

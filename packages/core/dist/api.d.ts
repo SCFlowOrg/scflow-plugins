@@ -17,6 +17,14 @@ export interface InitDatasetOptions {
      * always there and is never listed.
      */
     modules?: ModuleManifest[];
+    /**
+     * The ordered languages of the multilingual texts, the first being the
+     * source language (see `languages` in `docs/spec/meta-model.md#dataset`). A
+     * host passes the language of its user interface. Absent, `languages` stays
+     * absent and reads as `[]`. Throws `constraint_violation` for a value that is
+     * not a list of distinct language codes.
+     */
+    languages?: string[];
 }
 /** What `restoreDataset` returns: the restored dataset, and the imports restored without data (caching policy `none`) that still need realigning. */
 export interface RestoreResult {

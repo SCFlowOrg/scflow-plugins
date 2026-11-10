@@ -3,6 +3,7 @@ import * as YAML from "js-yaml";
 import { assertDistinct, computePropertyValue, requiresDistinct, resolveCommandForm, runCommand as runCommandEngine, validateMapValue, validateScalarValue, deleteImpact as deleteImpactEngine } from "./command.js";
 import { META_SCHEMAS } from "./builtins.js";
 import { modelError } from "./errors.js";
+import { validateLanguages } from "./languages.js";
 import { computeModelDiff, clone as cloneUpgrade, getUpgradeMarker, isModelSchema, setUpgradeMarker, setUpgradeSnapshot, } from "./modelUpgrade.js";
 import { importNamespaceOf, loadResolvers } from "./resolvers.js";
 import { evaluateRules, modelHasRules, ruleViolationError } from "./rules.js";
@@ -153,9 +154,12 @@ function reconcileInstanceAgainstSchema(schema, instance, ctx, datasetValue, whe
 async function initDatasetIn(scope, locator, name, options = {}) {
     const { impl, rest } = resolveImpl(scope, locator);
     const manifests = (options.modules ?? []).map((m) => validateModuleManifest(m));
+    const languages = options.languages === undefined ? undefined : validateLanguages(options.languages);
     if (manifests.length > 0)
         buildDatasetModel(manifests);
     await impl.createDataset(rest, name);
+    if (languages !== undefined)
+        await impl.updateDataset(rest, { languages });
     if (manifests.length > 0) {
         await writeModules(impl, rest, manifests);
         try {
@@ -1072,7 +1076,9 @@ function isNoopDatasetRename(command, result) {
         return false;
     if (result.before.length === 0 || result.after.length === 0)
         return false;
-    return result.before[0].name === result.after[0].name;
+    const before = result.before[0];
+    const after = result.after[0];
+    return before.name === after.name && JSON.stringify(before.languages ?? []) === JSON.stringify(after.languages ?? []);
 }
 /**
  * Runs one command against the dataset at `locator` and returns its result; a command that writes data bumps the data minor version.
@@ -1382,23 +1388,23 @@ function wrapForDeltaCapture(impl, locator, openTx, getResolversFor) {
             if (!state) {
                 return impl.updateDataset(rest, patch);
             }
-            // Only capture name changes in the delta - versions/timestamps are
+            // Only capture name and languages changes in the delta - versions/timestamps are
             // bumped by the engine and must move forward on revert, not restore
             // old values
             const patchObj = patch;
-            if (Object.prototype.hasOwnProperty.call(patchObj, "name")) {
+            if (Object.prototype.hasOwnProperty.call(patchObj, "name") || Object.prototype.hasOwnProperty.call(patchObj, "languages")) {
                 const current = (await impl.getDataset(rest));
-                const currentName = current.name;
+                const snapshot = (info) => ({ name: info.name, languages: Array.isArray(info.languages) ? [...info.languages] : [] });
+                const beforeValue = snapshot(current);
                 const result = await impl.updateDataset(rest, patch);
-                const resultObj = result;
-                const newName = resultObj.name;
-                // Only record a delta if the name actually changed
-                if (currentName !== newName) {
-                    touchDelta(state, "dataset", "dataset", { name: currentName }, { name: newName });
+                const afterValue = snapshot(result);
+                // Only record a delta if one of them actually changed
+                if (JSON.stringify(beforeValue) !== JSON.stringify(afterValue)) {
+                    touchDelta(state, "dataset", "dataset", beforeValue, afterValue);
                 }
                 return result;
             }
-            // Version-only patch (no name change) - no delta entry
+            // Version-only patch (no name or languages change) - no delta entry
             return impl.updateDataset(rest, patch);
         },
         async putInstance(rest, schema, key, instance, propertyRoles) {
@@ -1442,12 +1448,12 @@ function wrapForDeltaCapture(impl, locator, openTx, getResolversFor) {
 async function applyEntries(impl, rest, resolvers, entries, useBefore) {
     for (const entry of entries) {
         if (entry.schema === "dataset" && entry.key === "dataset") {
-            // Dataset singleton: replay via updateDataset with just the name field
+            // Dataset singleton: replay via updateDataset with the name and the languages
             // (versions/timestamps are bumped by the engine, not restored)
             const value = useBefore ? entry.before : entry.after;
             if (value !== undefined) {
                 const valueObj = value;
-                await impl.updateDataset(rest, { name: valueObj.name });
+                await impl.updateDataset(rest, { name: valueObj.name, languages: Array.isArray(valueObj.languages) ? valueObj.languages : [] });
             }
             continue;
         }

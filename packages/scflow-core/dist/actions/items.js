@@ -1,6 +1,6 @@
 import { localizedTextParam, cascadeParam, refParam, tagsParam, unique } from "./params.js";
 import { deleteById } from "./delete-impact.js";
-import { toLocalized } from "./text.js";
+import { localizedText } from "./text.js";
 /** Creates an item type; see `scflow/create_item_type` in `docs/actions.md`. */
 export const createItemTypeAction = {
     id: "scflow/create_item_type",
@@ -23,11 +23,11 @@ export const createItemTypeAction = {
         additionalProperties: false,
     },
     async run(params, context) {
-        const display_name = toLocalized(params.display_name);
+        const display_name = await localizedText(context, params.display_name);
         const domain = params.domain;
         const input = { display_name, domain };
         if (params.description !== undefined) {
-            input.description = toLocalized(params.description);
+            input.description = await localizedText(context, params.description);
         }
         const tags = unique(params.tags);
         if (tags !== undefined) {
@@ -56,10 +56,10 @@ export const createItemAction = {
         additionalProperties: false,
     },
     async run(params, context) {
-        const display_name = toLocalized(params.display_name);
+        const display_name = await localizedText(context, params.display_name);
         const input = { display_name, type: params.type };
         if (params.description !== undefined) {
-            input.description = toLocalized(params.description);
+            input.description = await localizedText(context, params.description);
         }
         const tags = unique(params.tags);
         if (tags !== undefined) {
@@ -93,10 +93,10 @@ export const updateItemAction = {
     async run(params, context) {
         const patch = {};
         if (params.display_name !== undefined) {
-            patch.display_name = { set: toLocalized(params.display_name) };
+            patch.display_name = { set: await localizedText(context, params.display_name) };
         }
         if (params.description !== undefined) {
-            patch.description = { set: toLocalized(params.description) };
+            patch.description = { set: await localizedText(context, params.description) };
         }
         if (params.type !== undefined) {
             patch.type = params.type;

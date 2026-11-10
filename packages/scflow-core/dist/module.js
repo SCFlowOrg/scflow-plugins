@@ -2247,15 +2247,32 @@ async function deleteById(context, schema, id, cascade) {
 /**
 * Turns the value of a text parameter into a localized map.
 *
-* A plain string `s` becomes `{ en: s }`, because an action receives no active
-* language. A map of language to string is returned as a copy. The registry has
-* checked the value against `localizedTextParam`.
+* A plain string `s` becomes `{ [language]: s }`, because an action receives no
+* active language: `language` is the source language of the dataset, `en` when
+* the dataset states none. A map of language to string is returned as a copy.
+* The registry has checked the value against `localizedTextParam`.
 *
 * @param value The value of the parameter, a string or a map of language to string.
+* @param language The language of a plain string, `en` by default.
 * @returns The localized map, never empty.
 */
-function toLocalized(value) {
-	return typeof value === "string" ? { en: value } : { ...value };
+function toLocalized(value, language = "en") {
+	return typeof value === "string" ? { [language]: value } : { ...value };
+}
+/**
+* `toLocalized` for an action body: a plain string is written in the source
+* language of the dataset, the first of its `languages` (see `languages` of
+* `dataset` in `packages/core/docs/spec/meta-model.md`), `en` when none is
+* stated. A map is not looked up, so it costs no read.
+*/
+async function localizedText(context, value) {
+	if (typeof value !== "string") return toLocalized(value);
+	const { after } = await context.runCommand(context.locator, {
+		kind: "query",
+		schema: "dataset"
+	});
+	const languages = after[0]?.languages;
+	return toLocalized(value, Array.isArray(languages) && typeof languages[0] === "string" ? languages[0] : void 0);
 }
 //#endregion
 //#region src/actions/actors.ts
@@ -2276,8 +2293,8 @@ const createScopeAction = {
 		additionalProperties: false
 	},
 	async run(params, context) {
-		const input = { display_name: toLocalized(params.display_name) };
-		if (params.description !== void 0) input.description = toLocalized(params.description);
+		const input = { display_name: await localizedText(context, params.display_name) };
+		if (params.description !== void 0) input.description = await localizedText(context, params.description);
 		const tags = unique(params.tags);
 		if (tags !== void 0) input.tags = tags;
 		const { after } = await context.runCommand(context.locator, {
@@ -2326,11 +2343,11 @@ const createActorTypeAction = {
 	},
 	async run(params, context) {
 		const input = {
-			display_name: toLocalized(params.display_name),
+			display_name: await localizedText(context, params.display_name),
 			domains: unique(params.domains) ?? ["physical"]
 		};
 		if (params.default_scope !== void 0) input.default_scope = params.default_scope;
-		if (params.description !== void 0) input.description = toLocalized(params.description);
+		if (params.description !== void 0) input.description = await localizedText(context, params.description);
 		const tags = unique(params.tags);
 		if (tags !== void 0) input.tags = tags;
 		const { after } = await context.runCommand(context.locator, {
@@ -2370,13 +2387,13 @@ const ACTOR_ACTIONS = [
 		},
 		async run(params, context) {
 			const input = {
-				display_name: toLocalized(params.display_name),
+				display_name: await localizedText(context, params.display_name),
 				type: params.type
 			};
 			if (params.scope !== void 0) input.scope = params.scope;
 			if (params.location !== void 0) input.location = params.location;
 			if (params.parent_actor !== void 0) input.parent_actor = params.parent_actor;
-			if (params.description !== void 0) input.description = toLocalized(params.description);
+			if (params.description !== void 0) input.description = await localizedText(context, params.description);
 			const tags = unique(params.tags);
 			if (tags !== void 0) input.tags = tags;
 			return summarizeActor(await createActor(context, context.locator, input));
@@ -2405,8 +2422,8 @@ const ACTOR_ACTIONS = [
 		},
 		async run(params, context) {
 			const patch = {};
-			if (params.display_name !== void 0) patch.display_name = { set: toLocalized(params.display_name) };
-			if (params.description !== void 0) patch.description = { set: toLocalized(params.description) };
+			if (params.display_name !== void 0) patch.display_name = { set: await localizedText(context, params.display_name) };
+			if (params.description !== void 0) patch.description = { set: await localizedText(context, params.description) };
 			if (params.type !== void 0) patch.type = params.type;
 			if (params.scope !== void 0) patch.scope = params.scope;
 			if (params.location !== void 0) patch.location = params.location;
@@ -2549,8 +2566,8 @@ const CONVERSION_ACTIONS = [
 				from_item: params.from_item,
 				to_item: params.to_item
 			};
-			if (params.display_name !== void 0) input.display_name = toLocalized(params.display_name);
-			if (params.description !== void 0) input.description = toLocalized(params.description);
+			if (params.display_name !== void 0) input.display_name = await localizedText(context, params.display_name);
+			if (params.description !== void 0) input.description = await localizedText(context, params.description);
 			const tags = unique(params.tags);
 			if (tags !== void 0) input.tags = tags;
 			const { after } = await context.runCommand(context.locator, {
@@ -2580,8 +2597,8 @@ const CONVERSION_ACTIONS = [
 		},
 		async run(params, context) {
 			const patch = {};
-			if (params.display_name !== void 0) patch.display_name = params.display_name === null ? null : { set: toLocalized(params.display_name) };
-			if (params.description !== void 0) patch.description = params.description === null ? null : { set: toLocalized(params.description) };
+			if (params.display_name !== void 0) patch.display_name = params.display_name === null ? null : { set: await localizedText(context, params.display_name) };
+			if (params.description !== void 0) patch.description = params.description === null ? null : { set: await localizedText(context, params.description) };
 			const tags = unique(params.tags);
 			if (tags !== void 0) patch.tags = tags;
 			const { after } = await context.runCommand(context.locator, {
@@ -2654,10 +2671,10 @@ const ITEM_ACTIONS = [
 		},
 		async run(params, context) {
 			const input = {
-				display_name: toLocalized(params.display_name),
+				display_name: await localizedText(context, params.display_name),
 				domain: params.domain
 			};
-			if (params.description !== void 0) input.description = toLocalized(params.description);
+			if (params.description !== void 0) input.description = await localizedText(context, params.description);
 			const tags = unique(params.tags);
 			if (tags !== void 0) input.tags = tags;
 			const { after } = await context.runCommand(context.locator, {
@@ -2691,10 +2708,10 @@ const ITEM_ACTIONS = [
 		},
 		async run(params, context) {
 			const input = {
-				display_name: toLocalized(params.display_name),
+				display_name: await localizedText(context, params.display_name),
 				type: params.type
 			};
-			if (params.description !== void 0) input.description = toLocalized(params.description);
+			if (params.description !== void 0) input.description = await localizedText(context, params.description);
 			const tags = unique(params.tags);
 			if (tags !== void 0) input.tags = tags;
 			const { after } = await context.runCommand(context.locator, {
@@ -2730,8 +2747,8 @@ const ITEM_ACTIONS = [
 		},
 		async run(params, context) {
 			const patch = {};
-			if (params.display_name !== void 0) patch.display_name = { set: toLocalized(params.display_name) };
-			if (params.description !== void 0) patch.description = { set: toLocalized(params.description) };
+			if (params.display_name !== void 0) patch.display_name = { set: await localizedText(context, params.display_name) };
+			if (params.description !== void 0) patch.description = { set: await localizedText(context, params.description) };
 			if (params.type !== void 0) patch.type = params.type;
 			const tags = unique(params.tags);
 			if (tags !== void 0) patch.tags = tags;
@@ -2981,8 +2998,8 @@ const createFlowAction = {
 	},
 	async run(params, context) {
 		const bidirectional = params.bidirectional;
-		const display_name = params.display_name === void 0 ? void 0 : toLocalized(params.display_name);
-		const description = params.description === void 0 ? void 0 : toLocalized(params.description);
+		const display_name = params.display_name === void 0 ? void 0 : await localizedText(context, params.display_name);
+		const description = params.description === void 0 ? void 0 : await localizedText(context, params.description);
 		const tags = unique(params.tags);
 		return summarizeFlow(await createFlow(context, context.locator, {
 			source: params.source,
@@ -3043,10 +3060,10 @@ const FLOW_ACTIONS = [
 		},
 		async run(params, context) {
 			const patch = {};
-			if (params.display_name !== void 0) patch.display_name = params.display_name === null ? null : { set: toLocalized(params.display_name) };
+			if (params.display_name !== void 0) patch.display_name = params.display_name === null ? null : { set: await localizedText(context, params.display_name) };
 			const bidirectional = params.bidirectional;
 			if (bidirectional !== void 0) patch.bidirectional = bidirectional;
-			if (params.description !== void 0) patch.description = { set: toLocalized(params.description) };
+			if (params.description !== void 0) patch.description = { set: await localizedText(context, params.description) };
 			const tags = unique(params.tags);
 			if (tags !== void 0) patch.tags = tags;
 			const { after } = await context.runCommand(context.locator, {
@@ -3384,7 +3401,7 @@ const NOTE_ACTIONS = [
 			additionalProperties: false
 		},
 		async run(params, context) {
-			const content = toLocalized(params.content);
+			const content = await localizedText(context, params.content);
 			const { after } = await context.runCommand(context.locator, {
 				kind: "create",
 				schema: "scflow.note",
@@ -3411,7 +3428,7 @@ const NOTE_ACTIONS = [
 			additionalProperties: false
 		},
 		async run(params, context) {
-			const content = toLocalized(params.content);
+			const content = await localizedText(context, params.content);
 			const { after } = await context.runCommand(context.locator, {
 				kind: "update",
 				schema: "scflow.note",
@@ -3551,8 +3568,8 @@ const TRANSFORMATION_ACTIONS = [
 			additionalProperties: false
 		},
 		async run(params, context) {
-			const input = { display_name: toLocalized(params.display_name) };
-			if (params.description !== void 0) input.description = toLocalized(params.description);
+			const input = { display_name: await localizedText(context, params.display_name) };
+			if (params.description !== void 0) input.description = await localizedText(context, params.description);
 			const tags = unique(params.tags);
 			if (tags !== void 0) input.tags = tags;
 			const { after } = await context.runCommand(context.locator, {
@@ -3586,8 +3603,8 @@ const TRANSFORMATION_ACTIONS = [
 		},
 		async run(params, context) {
 			return insertTransformation(context, params.actor, params.type, {
-				...params.display_name === void 0 ? {} : { display_name: toLocalized(params.display_name) },
-				...params.description === void 0 ? {} : { description: toLocalized(params.description) },
+				...params.display_name === void 0 ? {} : { display_name: await localizedText(context, params.display_name) },
+				...params.description === void 0 ? {} : { description: await localizedText(context, params.description) },
 				...params.tags === void 0 ? {} : { tags: unique(params.tags) }
 			});
 		}

@@ -1,5 +1,5 @@
 import { cascadeParam, localizedTextParam, refParam } from "./params.js";
-import { toLocalized } from "./text.js";
+import { localizedText } from "./text.js";
 /** The summary of a note instance. */
 function summarizeNote(note) {
     return { id: note.id, entity: note.annotated, content: note.content };
@@ -21,7 +21,7 @@ export const addNoteAction = {
         additionalProperties: false,
     },
     async run(params, context) {
-        const content = toLocalized(params.content);
+        const content = await localizedText(context, params.content);
         const { after } = await context.runCommand(context.locator, {
             kind: "create",
             schema: "scflow.note",
@@ -47,7 +47,7 @@ export const updateNoteAction = {
         additionalProperties: false,
     },
     async run(params, context) {
-        const content = toLocalized(params.content);
+        const content = await localizedText(context, params.content);
         const { after } = await context.runCommand(context.locator, {
             kind: "update",
             schema: "scflow.note",

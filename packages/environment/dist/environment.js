@@ -19,7 +19,7 @@ export function createEnvironmentWith(options, load) {
         async create(create) {
             const manifests = closure(modules, create.modules);
             const locator = create.locator ?? (await freeLocator(engine));
-            await engine.initDataset(locator, create.name ?? "dataset", { modules: manifests });
+            await engine.initDataset(locator, create.name ?? "dataset", { modules: manifests, ...(create.languages === undefined ? {} : { languages: [...create.languages] }) });
             return openAt(locator);
         },
         open: (locator, options) => openAt(locator, options),
@@ -220,6 +220,38 @@ export function createEnvironmentWith(options, load) {
                 throw error;
             }
         }
+        async function setLanguages(languages) {
+            if (readOnly)
+                throw modelError("read_only_dataset", `"${locator}" is open read only, so its languages cannot change`);
+            const command = { update: "dataset", input: [{ languages: [...languages] }] };
+            if (openTransaction !== null) {
+                try {
+                    await session.runCommand(locator, command);
+                    return { changed: false, delta: null };
+                }
+                catch (error) {
+                    await session.rollbackTransaction(locator, openTransaction);
+                    openTransaction = null;
+                    throw error;
+                }
+            }
+            if (!(await session.supportsTransactions(locator))) {
+                const before = await dataVersions();
+                await session.runCommand(locator, command);
+                return { changed: (await dataVersions()) !== before, delta: null };
+            }
+            const tx = await session.beginTransaction(locator, "Set languages");
+            try {
+                await session.runCommand(locator, command);
+                const { changed, delta } = await session.prepareTransaction(locator, tx);
+                await session.commitTransaction(locator, tx);
+                return { changed, delta };
+            }
+            catch (error) {
+                await session.rollbackTransaction(locator, tx);
+                throw error;
+            }
+        }
         async function dataVersions() {
             const info = (await session.queryDataset(locator));
             return `${info.data_major_version}.${info.data_minor_version}`;
@@ -239,6 +271,7 @@ export function createEnvironmentWith(options, load) {
             readOnly,
             addModule: (key) => inTurn(() => addModule(key)),
             run: (id, params) => inTurn(() => run(id, params)),
+            setLanguages: (languages) => inTurn(() => setLanguages(languages)),
             begin: (label) => inTurn(async () => {
                 if (readOnly)
                     throw modelError("read_only_dataset", `"${locator}" is read only: no transaction can open`);

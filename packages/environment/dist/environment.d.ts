@@ -31,6 +31,8 @@ export interface CreateDatasetOptions {
     locator?: string;
     /** The name of the dataset, `dataset` by default. */
     name?: string;
+    /** The ordered languages of the texts, the first being the source language; a host passes the language of its user interface. */
+    languages?: readonly string[];
 }
 /** `env.datasets`: the datasets of an environment. */
 export interface DatasetRegistry {
@@ -120,6 +122,17 @@ export interface OpenDataset {
      * back.
      */
     run(id: string, params?: unknown): Promise<ActionOutcome>;
+    /**
+     * Replaces the ordered `languages` of the dataset (see `languages` of
+     * `dataset` in `docs/spec/meta-model.md`), in one transaction unless one is
+     * open, which it joins: then `changed` is `false` and `delta` `null`, as for
+     * `run`. Fails with `constraint_violation` for a bad code or a duplicate,
+     * and with `read_only_dataset` on a read-only dataset.
+     */
+    setLanguages(languages: readonly string[]): Promise<{
+        changed: boolean;
+        delta: Delta | null;
+    }>;
     /**
      * Opens a transaction that the next runs join, so that they are one step. A
      * joined run gives `changed: false` and `delta: null`: `prepare` tells for
