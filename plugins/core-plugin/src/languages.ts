@@ -70,4 +70,5 @@ export function registerLanguageCommand(ctx: PluginContext, runtime: LanguageRun
     get: () => ({ enabled: usable() !== null }),
   };
   ctx.registerCommand({ id: "core-plugin.documentLanguages", title: "Document languages…", event: EVENT, state });
+  ctx.place({ commandId: "core-plugin.documentLanguages", menu: "file", group: "document", order: 80 });
 }
