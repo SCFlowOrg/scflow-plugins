@@ -110,7 +110,7 @@ test("a name is qualified from the installed modules", () => {
 
 test("document languages: set on creation, changed, undone", async () => {
   const runtime = runtimeWith();
-  await runtime.createDocument("l", ["scflow"], { ...ENVELOPE, languages: ["fr"] });
+  await runtime.createDocument("l", ["scflow:core"], { ...ENVELOPE, languages: ["fr"] });
   expect(runtime.languagesOf("l")).toEqual(["fr"]);
   await runtime.history.begin("l", "langs");
   await runtime.setLanguages("l", ["fr", "en"]);
