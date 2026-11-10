@@ -7,7 +7,8 @@
  * document) and one assistant panel. Every change goes through model actions
  * (business actions or core-plugin's synthesized CRUD actions): the assistant
  * never writes MCL. Business plugins add domain guidelines per document type
- * through `addGuidelines`.
+ * through `addGuidelines`. The methods of the modules (skills) come from
+ * core-plugin's catalogue, offered with `useSkills`.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { buildSystemPrompt, describeDataset, describeModel } from "ai-assistant-core";
@@ -87,6 +88,9 @@ const plugin: PluginDefinition = {
       },
     ]);
 
+    // core-plugin builds the catalogue and refreshes it when modules are installed; it does not depend on `ai`.
+    const disposeSkills = core.offerSkills(ai);
+
     const assistant = ai.createAssistant(ctx, {
       assistantId: "model",
       title: ctx.i18n.key("panel.title"),
@@ -97,13 +101,8 @@ const plugin: PluginDefinition = {
       toolNames: TOOLS,
       // Semantic model actions registered by business plugins (e.g. scflow/create_actor).
       useActions: true,
-      // Skills load through this assistant owner's resources, not another plugin's folder.
-      skills: [{
-        id: "scflow-image-to-model",
-        title: "SCFLOW: image to model",
-        description: "Use when creating or refining an active SCFLOW supply-chain model from an attached diagram, sketch or photograph. Not for other document types.",
-        file: "skills/scflow-image-to-model.md",
-      }],
+      // The skills of the installed modules (scflow/image_to_model…), each offered only when every action it uses is.
+      useSkills: true,
       instructions: true,
       scripts: true,
       // Conversations about a live document must not survive a reload.
@@ -113,6 +112,7 @@ const plugin: PluginDefinition = {
     ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
       if (event.payload?.id !== "ai-assistant") return;
       disposeTools();
+      disposeSkills();
       assistant.dispose();
     });
   },

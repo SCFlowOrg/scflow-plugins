@@ -5,7 +5,7 @@
  * filtered MclAccess) to the `documents` plugin. No UI of its own.
  */
 import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
-import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocumentRuntime } from "document-runtime-core";
+import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocumentRuntime, type SkillCatalogHost } from "document-runtime-core";
 import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
@@ -122,6 +122,26 @@ const plugin: PluginDefinition = {
         } as never);
       }
     };
+    /** The `ai` plugins that take the skills of the modules, with the removal of each catalogue. */
+    const skillHosts = new Map<SkillCatalogHost, () => void>();
+    /** Hands the skills of the installed modules to `host`; registering again replaces the catalogue. */
+    const offerSkillsTo = (host: SkillCatalogHost) => {
+      try {
+        skillHosts.set(host, host.registerSkillCatalog(ctx.pluginId, { skills: runtime.skills(), load: runtime.loadSkill }));
+      } catch (error) {
+        // A duplicate id or an id of another plugin: the actions stay offered without the skills.
+        console.error("[core-plugin] the skills of the modules were refused", error);
+      }
+    };
+    const removeSkills = (host: SkillCatalogHost) => {
+      skillHosts.get(host)?.();
+      skillHosts.delete(host);
+    };
+    ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
+      if (event.payload?.id !== ctx.pluginId) return;
+      for (const host of [...skillHosts.keys()]) removeSkills(host);
+    });
+
     /** Shows a refused edit to the user: event log plus a modal error box when interactive. */
     const reportRefusal = (error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -267,6 +287,12 @@ const plugin: PluginDefinition = {
         children.track(schemas as never);
         for (const name of options?.crudHidden ?? []) crudHidden.add(name);
         await exposeActions();
+        // After the actions: a skill is offered only when every action it uses is.
+        for (const host of skillHosts.keys()) offerSkillsTo(host);
+      },
+      offerSkills(host) {
+        offerSkillsTo(host);
+        return () => removeSkills(host);
       },
       registerDocumentType(type) {
         return docs.registerDocumentType({
