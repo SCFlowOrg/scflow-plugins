@@ -7,7 +7,7 @@
  * run on the dataset of the document, which gives it. The workspace creates,
  * opens and saves the documents.
  */
-import { moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
+import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
 import type { RoutingManifest } from "./routing";
 import { createEnvironment } from "@scfloworg/environment/browser";
@@ -30,6 +30,8 @@ export class DocumentRuntimeError extends Error {
 export interface DocumentEnvelope {
   type: string;
   title: string;
+  /** Ordered languages of a new document, the first being the source language. */
+  languages?: readonly string[];
 }
 
 /** A model action of the host, until the module that owns it declares it. */
@@ -113,6 +115,10 @@ export interface CorePluginApi {
   /** The modules of an open document; `undefined` when it is not open. */
   modulesOf(docId: string): readonly string[] | undefined;
   onChange(docId: string | null, listener: (docId: string) => void): () => void;
+  /** Ordered languages of an open document, the first being the source language; `[]` when not stated or not open. */
+  languagesOf(docId: string): readonly string[];
+  /** Replaces the languages of a document, as one undo step or inside the open transaction. */
+  setLanguages(docId: string, languages: readonly string[]): Promise<void>;
   /** Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal. */
   installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[] }): Promise<void>;
   installedManifests(): Promise<readonly InstalledManifest[]>;
@@ -148,6 +154,20 @@ export function createDocumentRuntime() {
   const manifests: InstalledManifest[] = [];
   const facetNamespaces = new Set<string>();
   const reports = new Map<string, OpeningReport>();
+  /** Languages of each open document, cached for synchronous reads by value editors. */
+  const languages = new Map<string, readonly string[]>();
+
+  /** Reads the languages of the dataset again (after a write, an undo or an opening). */
+  async function refreshLanguages(docId: string): Promise<void> {
+    const doc = documents.get(docId);
+    if (!doc) return;
+    try {
+      const info = (await doc.dataset.info()) as { languages?: unknown };
+      languages.set(docId, languagesOf(info));
+    } catch {
+      // A read refused during a transaction keeps the previous value.
+    }
+  }
 
   function notify(docId: string): void {
     for (const key of [docId, null]) {
@@ -217,6 +237,7 @@ export function createDocumentRuntime() {
       // A commit a rule refuses leaves the transaction open, for its rollback.
       await documentOf(docId).dataset.commit();
       transactions.delete(docId);
+      await refreshLanguages(docId);
       notify(docId);
     },
     async rollback(docId: string): Promise<void> {
@@ -225,6 +246,7 @@ export function createDocumentRuntime() {
       await documentOf(docId).dataset.rollback().catch((error: { code?: string }) => {
         if (error.code !== "no_transaction") throw error;
       });
+      await refreshLanguages(docId);
       notify(docId);
     },
     /** A revert moves the data version; the stack guarantees the state, so the delta takes the current versions. */
@@ -234,6 +256,7 @@ export function createDocumentRuntime() {
       const versions = { ...(delta as { versions: Record<string, unknown> }).versions };
       for (const field of VERSION_FIELDS) if (typeof info[field] === "number") versions[field] = info[field];
       await dataset.revert({ ...(delta as object), versions } as never);
+      await refreshLanguages(docId);
     },
   };
 
@@ -268,6 +291,15 @@ export function createDocumentRuntime() {
       listeners.set(docId, set);
       set.add(listener);
       return () => set.delete(listener);
+    },
+    languagesOf: (docId: string): readonly string[] => languages.get(docId) ?? [],
+    async setLanguages(docId: string, next: readonly string[]): Promise<void> {
+      refuseIfReadOnly(docId);
+      await runInTransaction(docId, "Set languages", async () => {
+        await documentOf(docId).dataset.setLanguages(next);
+      });
+      await refreshLanguages(docId);
+      notify(docId);
     },
     /** Installs modules at start-up and changes no document; another version of an installed module is refused. */
     installModules(modules: readonly ModuleDefinition[]): void {
@@ -352,7 +384,9 @@ export function createDocumentRuntime() {
       return actions;
     },
     async createDocument(docId: string, modules: readonly string[], envelope: DocumentEnvelope): Promise<string> {
-      return track(docId, await workspace.create({ id: docId, modules: [...modules], ...envelope }));
+      const locator = track(docId, await workspace.create({ id: docId, modules: [...modules], ...envelope }));
+      await refreshLanguages(docId);
+      return locator;
     },
     async loadDocument(docId: string, sections: unknown, envelope: DocumentEnvelope): Promise<string> {
       const content = { ...envelope, sections: new Map(Object.entries(sections as Record<string, unknown>)) };
@@ -371,7 +405,9 @@ export function createDocumentRuntime() {
         .filter(({ from, to }) => from !== BEFORE_MODULES && majorOf(from) !== majorOf(to))
         .map(({ module, from, to }) => ({ module, from, to }));
       reports.set(docId, report);
-      return track(docId, doc);
+      const locator = track(docId, doc);
+      await refreshLanguages(docId);
+      return locator;
     },
     openingReport: (docId: string): OpeningReport => reports.get(docId) ?? { violations: [], major: [] },
     async saveDocument(docId: string): Promise<Record<string, unknown>> {
@@ -391,6 +427,7 @@ export function createDocumentRuntime() {
       if (!doc) return;
       documents.delete(docId);
       reports.delete(docId);
+      languages.delete(docId);
       byLocator.delete(doc.locator);
       transactions.delete(docId);
       await doc.close();

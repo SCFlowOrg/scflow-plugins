@@ -36,3 +36,22 @@ export function setLocalized(value: unknown, language: string, text: string): Lo
   else map[language] = text;
   return map;
 }
+
+/**
+ * Fallback for `language` given the document languages: the source language
+ * (first document language) when stated, else `fallback` (default `en`).
+ */
+export function fallbackLanguage(documentLanguages: readonly string[], fallback = "en"): string {
+  return documentLanguages[0] ?? fallback;
+}
+
+/**
+ * Languages an unfolded editor shows: the current one first, then the
+ * document languages in their declared order, then any other language
+ * already present in the value. Without document languages, the fallback
+ * stands in for them.
+ */
+export function editorLanguages(current: string, documentLanguages: readonly string[], value: unknown, fallback = "en"): string[] {
+  const declared = documentLanguages.length > 0 ? documentLanguages : [fallback];
+  return Array.from(new Set([current, ...declared, ...Object.keys(asLocalized(value))]));
+}
