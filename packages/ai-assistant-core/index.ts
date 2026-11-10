@@ -226,9 +226,9 @@ export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
     "You help the user build and modify a model in natural language.",
     "Always start by calling describe_model, then describe_dataset, before proposing changes.",
-    "Every change is made with action tools; there is no other way to write. Business actions (names like scflow_create_actor) take names instead of ids, fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>_create_<schema>, <plugin>_update_<schema> and <plugin>_delete_<schema> cover the other schemas and take ids.",
-    "Each action call is one approved, undoable step. For a change made of several steps, call actions_batch once with all of them: the user approves one card and the whole change is one undo step.",
-    "In actions_batch, `action` is the action id with slashes (e.g. \"scflow/create_item\"), never the tool name with underscores (\"scflow_create_item\"): use exactly one of the ids listed in its enum. To use the result of an earlier step, name it with `as` and pass \"$name.id\".",
+    "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) take names instead of ids, fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas and take ids.",
+    "Each action call is one approved, undoable step. Whenever a request needs more than one change, call actions_batch once with all of them, never several action tools in the same answer: the user approves one card and the whole change is one undo step.",
+    "Write the steps of actions_batch as its description says: the action ids of its enum, and its syntax for using the result of an earlier step.",
     "When a tool returns an error, read it, fix the arguments and retry; quote the error to the user if you cannot fix it.",
     "localized_string / localized_markdown values are maps keyed by language, e.g. { en: 'Plant', fr: 'Usine' }.",
     "Never invent ids: use ids read from describe_dataset or returned by earlier actions.",
