@@ -91,6 +91,19 @@ export interface CoreDocumentType {
   onCreate?: (docId: string, mcl: MclAccess, locator: string) => Promise<void> | void;
 }
 
+/** A skill of the installed modules, as the `ai` plugin lists it: never its body. */
+export interface ModuleSkill {
+  id: string;
+  title: string;
+  description: string;
+  uses: string[];
+}
+
+/** What takes a skill catalogue: the `ai` plugin (`AiApi.registerSkillCatalog`), typed without the kernel. */
+export interface SkillCatalogHost {
+  registerSkillCatalog(pluginId: string, catalog: { skills: ModuleSkill[]; load(id: string): Promise<string> }): () => void;
+}
+
 /** The contract of `core-plugin`, as a business plugin sees it through `ctx.useApi("core-plugin")`. */
 export interface CorePluginApi {
   mcl: DocumentAccess;
@@ -110,6 +123,14 @@ export interface CorePluginApi {
   registerModelActions(actions: readonly (HostAction & Record<string, unknown>)[]): void;
   /** The actions the host adds to those of the modules, or wraps. */
   getModelActions(): readonly HostAction[];
+  /**
+   * Hands the skills of the installed modules and their loader to `host`, the
+   * `ai` plugin, under the id `core-plugin`, and again each time modules are
+   * installed. The framework depends on no environment, and `core-plugin` does
+   * not depend on `ai`: the plugin that holds both connects them. Returns the
+   * removal; the deactivation of `core-plugin` removes it too.
+   */
+  offerSkills(host: SkillCatalogHost): () => void;
   runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T>;
   runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined>;
 }
@@ -310,6 +331,16 @@ export function createDocumentRuntime() {
       const action = documentOf(docId).dataset.actions().find((entry) => entry.id === actionId);
       const properties = (action?.parameters as { properties?: Record<string, unknown> } | undefined)?.properties;
       return properties ? Object.keys(properties) : undefined;
+    },
+    /** The visible skills of the installed modules; those of a module that comes only with a dataset are never listed. */
+    skills(): ModuleSkill[] {
+      return environment.skills.list()
+        .filter((skill) => skill.exposure === "visible")
+        .map((skill) => ({ id: skill.id, title: skill.title, description: skill.description, uses: [...skill.uses] }));
+    },
+    /** The Markdown body of an installed skill. */
+    async loadSkill(id: string): Promise<string> {
+      return (await environment.skills.load(id)).instructions;
     },
     routingManifests: () => manifests.map((entry) => entry.manifest as unknown as RoutingManifest),
     /** The actions of the installed modules, generated ones included, read from a dataset that uses them all. */

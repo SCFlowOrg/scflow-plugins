@@ -1,33 +1,103 @@
 import { expect, test } from "bun:test";
 import type { AssistantOptions, PluginContext } from "@app/kernel/plugin-api";
-import plugin from "../plugins/ai-assistant/src/index";
+import type { CorePluginApi, ModuleSkill, SkillCatalogHost } from "document-runtime-core";
+import assistantPlugin from "../plugins/ai-assistant/src/index";
+import corePlugin from "../plugins/core-plugin/src/index";
+import { GRAPH_MODULE, SCFLOW_MODULE } from "../packages/scflow-graph-core";
 
-test("the existing model assistant exposes the SCFLOW image skill without changing action approval or session persistence", async () => {
+type Catalog = { skills: ModuleSkill[]; load(id: string): Promise<string> };
+
+/** A fake `ai` plugin that keeps the catalogue of each plugin, as `registerSkillCatalog` does. */
+function fakeAi() {
+  const catalogs = new Map<string, Catalog>();
   let options: AssistantOptions | undefined;
   const ai = {
+    catalogs,
+    get options() { return options; },
     registerTools: () => () => {},
+    registerSkillCatalog(pluginId: string, catalog: Catalog) {
+      catalogs.set(pluginId, catalog);
+      return () => { if (catalogs.get(pluginId) === catalog) catalogs.delete(pluginId); };
+    },
     createAssistant: (_ctx: unknown, supplied: AssistantOptions) => {
       options = supplied;
       return { dispose() {} };
     },
   };
-  const ctx = {
-    useApi: (id: string) => id === "ai" ? ai : {},
+  return ai;
+}
+
+/** A context whose every unknown member is a callable no-op, enough for a plugin's setup. */
+function looseContext(pluginId: string, overrides: Record<string, unknown>): PluginContext {
+  const handlers: Array<(event: { payload?: unknown }) => void> = [];
+  const loose: any = new Proxy(function () {}, {
+    get: (_target, key) => (key === "then" ? undefined : key === Symbol.toPrimitive ? () => "" : loose),
+    apply: () => loose,
+  });
+  const base: Record<string, unknown> = {
+    pluginId,
+    on: (event: string, handler: (event: { payload?: unknown }) => void) => { if (event === "plugins/deactivated") handlers.push(handler); },
+    deactivate: () => handlers.forEach((handler) => handler({ payload: { id: pluginId } })),
+    ...overrides,
+  };
+  return new Proxy(base, { get: (target, key) => (key in target ? target[key as string] : loose) }) as unknown as PluginContext;
+}
+
+test("the model assistant opts into the module skills instead of shipping its own", async () => {
+  const ai = fakeAi();
+  const offered: SkillCatalogHost[] = [];
+  const core = { offerSkills: (host: SkillCatalogHost) => { offered.push(host); return () => {}; }, isOpen: () => false };
+  const ctx = looseContext("ai-assistant", {
+    useApi: (id: string) => (id === "ai" ? ai : id === "core-plugin" ? core : {}),
     ui: { load: async () => {} },
     i18n: { key: (key: string) => key },
     provideApi() {},
     registerHandler() {},
-    on() {},
-  } as unknown as PluginContext;
+  });
 
-  await plugin.setup?.(ctx);
+  await assistantPlugin.setup?.(ctx);
+  const options = ai.options;
   if (!options) throw new Error("The model assistant was not created");
   expect(options.assistantId).toBe("model");
-  expect(options.skills?.map((skill) => skill.id)).toEqual(["scflow-image-to-model"]);
+  expect(options.useSkills).toBe(true);
+  expect(options.skills ?? []).toEqual([]);
   expect(options.toolNames).toEqual(["describe_model", "describe_dataset"]);
   expect(options.useActions).toBe(true);
   expect(options.persist).toBe(false);
-  const skill = options.skills?.[0];
-  if (!skill) throw new Error("The image-to-model skill was not offered");
-  expect(await Bun.file(`plugins/ai-assistant/${skill.file}`).exists()).toBe(true);
+  expect(offered).toEqual([ai as never]);
+  expect(await Bun.file("plugins/ai-assistant/skills/scflow-image-to-model.md").exists()).toBe(false);
+});
+
+test("core-plugin offers scflow/image_to_model from the installed module and loads its body", async () => {
+  let api: CorePluginApi | undefined;
+  const ctx = looseContext("core-plugin", {
+    provideApi: (supplied: CorePluginApi) => { api = supplied; },
+  });
+  await corePlugin.setup?.(ctx);
+  if (!api) throw new Error("core-plugin provided no API");
+
+  const ai = fakeAi();
+  const remove = api.offerSkills(ai);
+  // Nothing installed yet: an empty catalogue.
+  expect(ai.catalogs.get("core-plugin")?.skills).toEqual([]);
+
+  // Installing the modules refreshes the catalogue.
+  await api.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE] as never);
+  const catalog = ai.catalogs.get("core-plugin");
+  const skill = catalog?.skills.find((entry) => entry.id === "scflow/image_to_model");
+  if (!catalog || !skill) throw new Error("scflow/image_to_model was not offered");
+  expect(skill.title).toBe("Image to model");
+  expect(skill.uses).toContain("scflow/create_actor");
+  const body = await catalog.load(skill.id);
+  expect(body).toContain("# Create or refine a SCFLOW model from an image");
+  expect(body).toContain("`scflow/create_flow`");
+
+  remove();
+  expect(ai.catalogs.has("core-plugin")).toBe(false);
+
+  // The deactivation of core-plugin removes the catalogue too.
+  api.offerSkills(ai);
+  expect(ai.catalogs.has("core-plugin")).toBe(true);
+  (ctx as unknown as { deactivate(): void }).deactivate();
+  expect(ai.catalogs.has("core-plugin")).toBe(false);
 });
