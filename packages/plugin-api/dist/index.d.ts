@@ -398,6 +398,8 @@ export interface SettingDefinition {
 	options?: SettingOption[] | undefined;
 	/** Free-choice hints for `string` fields, shown as a dropdown while typing. */
 	suggestions?: string[] | undefined;
+	/** Mask a string setting in the dialog; storage and events remain unchanged. */
+	secret?: boolean | undefined;
 	/** Passed to the value type when `type` is a value type id. */
 	config?: unknown;
 	min?: number | undefined;
@@ -1595,6 +1597,27 @@ export interface AiSkill {
 	/** Plugin-relative Markdown resource path. */
 	file: string;
 }
+/**
+ * A skill offered by a host plugin (e.g. a module skill handed over by the
+ * application's environment). Its id is module-qualified, `namespace/name`,
+ * so it never clashes with plugin skills (`<pluginId>:<id>`).
+ */
+export interface AiHostSkill {
+	/** Qualified id, e.g. `scflow/image_to_model`. */
+	id: string;
+	/** Literal title shown when the skill is activated. */
+	title: string;
+	/** Literal description, including when to use the skill. */
+	description: string;
+	/** Action ids the skill relies on; it is offered only if all of them are. */
+	uses: string[];
+}
+/** A host plugin's skills and how to read one skill's Markdown body. */
+export interface AiSkillCatalog {
+	skills: AiHostSkill[];
+	/** Returns the Markdown body of a catalogue skill, on demand. */
+	load(id: string): Promise<string>;
+}
 /** Code-side bindings a manifest can reference by name. */
 export interface ManifestBindings {
 	/** The plugin slice the `from: "slice"` selectors read. */
@@ -2116,6 +2139,12 @@ export interface AssistantOptions {
 	useActions?: boolean | string[];
 	/** Owner-provided Markdown skills; no additional tools or permissions. */
 	skills?: AiSkill[];
+	/**
+	 * Offer host skills (see `registerSkillCatalog`): true = every host skill,
+	 * or a list of qualified ids. Off by default. A host skill is offered only
+	 * when every action it `uses` is offered through `useActions`.
+	 */
+	useSkills?: boolean | string[];
 }
 export interface Assistant {
 	/** Reusable conversation component, already bound to this assistant. */
@@ -2134,6 +2163,14 @@ export interface AiApi {
 	registerManifestTools(pluginId: string, manifest: unknown, handlers: Record<string, AiTool["execute"]>): () => void;
 	/** Everything currently registered, for inspection. */
 	listTools(): Array<Omit<AiTool, "execute">>;
+	/**
+	 * Register a host skill catalogue (e.g. the skills of installed modules) and
+	 * its loader. Assistants opt in with `useSkills`. Ids are module-qualified
+	 * (`namespace/name`) and unique across catalogues; registering again replaces
+	 * the plugin's catalogue. Removed by the returned function or when the
+	 * plugin is deactivated.
+	 */
+	registerSkillCatalog(pluginId: string, catalog: AiSkillCatalog): () => void;
 	/**
 	 * Create an assistant owned by the calling plugin: its panel, its toolbar
 	 * commands and its conversations. Pass the caller's own `ctx` so the panel
