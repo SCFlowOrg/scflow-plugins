@@ -5,7 +5,7 @@ export interface AiTool {
     readonly name: string;
     readonly title?: string;
     readonly description?: string;
-    /** The parameters of the action, a JSON Schema object, `ref` keywords included. */
+    /** The parameters of the action, a JSON Schema object, `ref` keywords included, in the shape providers accept. */
     readonly inputSchema: JsonSchema;
     readonly annotations: {
         readonly title?: string;
@@ -26,7 +26,7 @@ export declare function actionIdOfTool(name: string): string | undefined;
 /** The AI tool of one action, whatever its exposure. */
 export declare function toAiTool(action: ActionDefinition): AiTool;
 /**
- * Exports actions to AI tools, a plain mapping: the `visible` actions, in
+ * Exports actions to AI tools: the `visible` actions, in
  * order, each by `toAiTool`. An action whose `exposure` is `hidden` is left
  * out, because the author of the model says what an AI should use.
  */
