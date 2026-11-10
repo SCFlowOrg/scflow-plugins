@@ -26,6 +26,13 @@ test("an edit goes to the action the schema declares", () => {
   expect(routeEdit(manifests, "actor_type", "tags")).toEqual({ action: "scflow/update_actor_type", param: "tags" });
 });
 
+test("a qualified schema name, as published by graph selections, routes like the short one", () => {
+  expect(routeEdit(manifests, "scflow.actor_type", "display_name")).toEqual(routeEdit(manifests, "actor_type", "display_name"));
+  expect(routeEdit(manifests, "scflow.actor_type", "graph.color")).toEqual({ action: "graph/update_graph_node_style", param: "color" });
+  expect(routeEdit(manifests, "graph.actor_type", "display_name")).toBeNull();
+  expect(routeDelete(manifests, "scflow.flow")).toBe("scflow/delete_flow");
+});
+
 test("an edit of a facet goes to the action of the facet", () => {
   expect(routeEdit(manifests, "actor_type", "graph.color")).toEqual({ action: "graph/update_graph_node_style", param: "color" });
 });
@@ -46,6 +53,13 @@ async function setup() {
   const run = (id: string, params: Record<string, unknown>) => doc.runtime.runModelAction(doc.docId, id, params) as Promise<any>;
   return { ...doc, writer, read, run };
 }
+
+test("the real modules route the qualified schemas published by graph selections", async () => {
+  const { runtime } = await setup();
+  const m = runtime.routingManifests();
+  expect(routeEdit(m, "scflow.actor", "display_name")).toEqual({ action: "scflow/update_actor", param: "display_name" });
+  expect(routeEdit(m, "graph.graph_edge", "routing")).toEqual({ action: "graph/update_graph_edge", param: "routing" });
+});
 
 test("a table creates, edits and deletes through the actions", async () => {
   const { writer, docId, read } = await setup();
