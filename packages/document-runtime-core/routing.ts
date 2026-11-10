@@ -20,9 +20,14 @@ const shortName = (name: unknown) => {
   return text.slice(text.lastIndexOf(".") + 1);
 };
 
+/** A schema is named short (`actor`, table views) or qualified (`scflow.actor`, graph selections); both reach the same definition. */
 function find(manifests: readonly RoutingManifest[], schema: string): { namespace: string; definition: Json } | undefined {
+  const dot = schema.indexOf(".");
+  const qualifier = dot >= 0 ? schema.slice(0, dot) : undefined;
+  const name = dot >= 0 ? schema.slice(dot + 1) : schema;
   for (const manifest of manifests) {
-    const definition = (manifest.schemas ?? []).find((entry) => entry.name === schema);
+    if (qualifier !== undefined && String(manifest.namespace) !== qualifier) continue;
+    const definition = (manifest.schemas ?? []).find((entry) => entry.name === name);
     if (definition) return { namespace: String(manifest.namespace), definition };
   }
   return undefined;
@@ -43,7 +48,7 @@ function propertyOf(manifests: readonly RoutingManifest[], definition: Json, key
 
 function facetRoute(manifests: readonly RoutingManifest[], schema: string, namespace: string, property: string): EditRoute | null {
   const manifest = manifests.find((entry) => String(entry.namespace) === namespace);
-  const facet = (manifest?.schemas ?? []).find((entry) => entry.facet_of && shortName(entry.facet_of) === schema && (entry.properties ?? []).some((p: Json) => p.name === property));
+  const facet = (manifest?.schemas ?? []).find((entry) => entry.facet_of && shortName(entry.facet_of) === shortName(schema) && (entry.properties ?? []).some((p: Json) => p.name === property));
   if (!facet) return null;
   const action = operation(namespace, facet, "update");
   return action ? { action, param: property } : null;
