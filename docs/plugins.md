@@ -368,8 +368,8 @@ Rules:
   adding a new setting later needs no migration.
 - A `number` setting with `optional: true` may be left empty: it is stored and
   read as `""` (declare `default: ""` for "no value" by default), and a saved
-  number is still read as that number. AI Support uses it for `temperature`,
-  so an empty field sends nothing and the model keeps its own default.
+  number is still read as that number, so an empty field can mean "send
+  nothing".
 - The shell's own `General` section (language) uses the same mechanism.
 
 ## Menus, toolbars and command placements
@@ -1892,11 +1892,27 @@ mandatory for mutations. Read actions retain their immediate execution behavior.
 ## AI assistant (`ai`) and AI help (`ai-help`)
 
 The built-in `ai` plugin owns the connection settings (API address, key, model,
-temperature, instructions, history size — Settings › AI assistant), the
-conversation engine, the sessions and the tool registry. It talks to any
-OpenAI-compatible endpoint through the `ai` platform service
-(`src/services/ai-openai.ts`), so nothing is hard-coded and the key stays on the
-machine. It contributes **no panel of its own**: it is a factory of assistants.
+instructions, history size — Settings › AI assistant), the conversation engine,
+the sessions and the tool registry. It talks to any OpenAI-compatible endpoint
+through the `ai` platform service (`src/services/ai-openai.ts`), so nothing is
+hard-coded and the key stays on the machine. It contributes **no panel of its
+own**: it is a factory of assistants.
+
+The service delegates model access to `@scfloworg/ai`, the neutral package
+copied from `scflow-core` (ADR-0010): the streamed transport, the **model
+profiles** (which parameters a model takes: reasoning models such as `o3` or
+`gpt-5` get no temperature and take `max_completion_tokens`, so there is no
+temperature setting), one retry without a parameter the model refuses, errors
+normalized as `AiError` with a `kind` (`auth`, `rate-limit`, `context-length`,
+`unsupported-parameter`, `model-not-found`, `network`, `provider`) that the
+chat explains to the user, and a usage report per chat
+(`ctx.getServices().ai.onUsage?.(listener)`: model, tokens, duration,
+outcome). The conversation types of `ctx.getServices().ai` (`AiMessage`,
+`AiChatRequest`, `AiChunk`, `AiToolSpec`, `AiUsage`) are those of the package
+and come inlined in the plugin API: no plugin needs a copy of `@scfloworg/ai`.
+A tool you declare or register keeps `parameters`; the `ai` plugin hands it to
+the package as `inputSchema` (the MCP name). Only code that calls
+`ai.chat()` itself passes `tools` with `inputSchema`.
 
 Any plugin can give the model tools. Declare them in your `ui.json`:
 

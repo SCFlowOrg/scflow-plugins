@@ -10,13 +10,113 @@ declare class Observable<T> {
 	subscribe: (listener: () => void) => (() => void);
 }
 /**
- * Platform-agnostic service contracts.
- *
- * Every capability the app needs from its host (browser tab or desktop shell)
- * is declared here as an interface. Feature code depends ONLY on these types,
- * never on `window.__TAURI__`, the File System Access API, or any other
- * platform detail.
+ * The types of a conversation with a language model (see `docs/ai.md`). Their
+ * names are those of the `AiService` types of the framework, which re-exports
+ * them.
  */
+/** A call the model asks for. */
+export interface AiToolCall {
+	id: string;
+	name: string;
+	/** Raw JSON arguments as produced by the model. */
+	arguments: string;
+}
+export interface AiMessage {
+	role: "system" | "user" | "assistant" | "tool";
+	content: string;
+	/** Images attached to a user message, as data URLs (`data:image/...;base64,...`). */
+	images?: string[] | undefined;
+	/** Tool calls the assistant asked for (assistant messages). */
+	toolCalls?: AiToolCall[] | undefined;
+	/** Which call this message answers (tool messages). */
+	toolCallId?: string | undefined;
+}
+/**
+ * A tool the model may call, in the shape of an MCP tool definition, so the
+ * AI tools of `@scfloworg/actions` fit as they are.
+ */
+export interface AiToolSpec {
+	name: string;
+	title?: string | undefined;
+	description?: string | undefined;
+	/** The parameters, a JSON Schema object. */
+	inputSchema: Readonly<Record<string, unknown>>;
+	annotations?: {
+		readonly title?: string | undefined;
+		readonly readOnlyHint?: boolean | undefined;
+		readonly destructiveHint?: boolean | undefined;
+	} | undefined;
+}
+export interface AiChatRequest {
+	/** Overrides the model of the connection. */
+	model?: string | undefined;
+	messages: AiMessage[];
+	tools?: readonly AiToolSpec[] | undefined;
+	temperature?: number | undefined;
+	/** The length limit of the answer, sent under the name the model takes. */
+	maxTokens?: number | undefined;
+}
+/** The tokens of one answer, when the provider gives them. */
+export interface AiTokens {
+	inputTokens?: number | undefined;
+	outputTokens?: number | undefined;
+}
+/** A parameter the model refused, and the retry made without it. */
+export interface AiRetry {
+	parameter: string;
+	/** The name sent instead, for the length limit. */
+	replacedBy?: string | undefined;
+	/** The message of the provider. */
+	message: string;
+}
+export type AiChunk = {
+	type: "text";
+	text: string;
+} | {
+	type: "tool-call";
+	call: AiToolCall;
+} | {
+	type: "done";
+	finishReason?: string | undefined;
+	usage?: AiTokens | undefined;
+	retried?: AiRetry | undefined;
+};
+/**
+ * The connections a request goes through (see `docs/ai.md#connections`).
+ * `byok` is the only kind today; a service connection will be a second member
+ * of `AiConnection`, so hosts write their code against the union.
+ */
+/** How to talk to a connection. */
+export type AiTransportKind = "openai-compatible";
+/** The user's own key, sent straight to the provider. */
+export interface ByokConnection {
+	kind: "byok";
+	/** Base URL of the API, e.g. `https://api.openai.com/v1`. */
+	baseUrl: string;
+	apiKey: string;
+	/** The model used when a request names none. */
+	model: string;
+	/** `openai-compatible` by default. */
+	transport?: AiTransportKind | undefined;
+	/** Headers added to every request, e.g. those an aggregator asks for. */
+	headers?: Readonly<Record<string, string>> | undefined;
+}
+export type AiConnection = ByokConnection;
+export type AiConnectionKind = AiConnection["kind"];
+/** The kinds of failure of a call to a model (see `docs/ai.md#errors`). */
+export type AiErrorKind = "auth" | "rate-limit" | "context-length" | "unsupported-parameter" | "model-not-found" | "network" | "provider";
+/** The report of one chat, given to `onUsage` at its end. */
+export interface AiUsage extends AiTokens {
+	/** The model the request named. */
+	model: string;
+	connection: AiConnectionKind;
+	durationMs: number;
+	/** `aborted` when the signal fired or the caller stopped reading. */
+	outcome: "ok" | "aborted" | "error";
+	/** The kind of the error, with `outcome: "error"`. */
+	error?: AiErrorKind | undefined;
+	retried?: AiRetry | undefined;
+}
 export type Platform = "web" | "desktop";
 export interface FileFilter {
 	/** Human readable name, e.g. "Text documents". */
@@ -93,52 +193,21 @@ export interface AiConfig {
 	apiKey: string;
 	model: string;
 }
-export interface AiToolCall {
-	id: string;
-	name: string;
-	/** Raw JSON arguments as produced by the model. */
-	arguments: string;
-}
-export interface AiMessage {
-	role: "system" | "user" | "assistant" | "tool";
-	content: string;
-	/** Images attached to a user message, as data URLs (`data:image/...;base64,...`). */
-	images?: string[] | undefined;
-	/** Tool calls the assistant asked for (assistant messages). */
-	toolCalls?: AiToolCall[] | undefined;
-	/** Which call this message answers (tool messages). */
-	toolCallId?: string | undefined;
-}
-/** A tool the model may call: JSON-schema parameters, like MCP. */
-export interface AiToolSpec {
-	name: string;
-	description: string;
-	parameters: Record<string, unknown>;
-}
-export interface AiChatRequest {
-	/** Overrides the configured model. */
-	model?: string | undefined;
-	messages: AiMessage[];
-	tools?: AiToolSpec[] | undefined;
-	temperature?: number | undefined;
-}
-export type AiChunk = {
-	type: "text";
-	text: string;
-} | {
-	type: "tool-call";
-	call: AiToolCall;
-} | {
-	type: "done";
-	finishReason?: string | undefined;
-};
 export interface AiService {
 	/** Apply connection settings (called by the `ai` plugin). */
 	configure(config: Partial<AiConfig>): void;
 	getConfig(): AiConfig;
 	/** False while the key, URL or model is missing. */
 	isConfigured(): boolean;
-	/** Streamed completion; abort through `options.signal`. */
+	/**
+	 * Usage report of each chat (model, tokens, duration, outcome, refused
+	 * parameter), once at its end. Returns the unsubscribe function.
+	 */
+	onUsage?(listener: (usage: AiUsage) => void): () => void;
+	/**
+	 * Streamed completion; abort through `options.signal`. Failures throw an
+	 * `AiError` of `@scfloworg/ai` whose `kind` says what went wrong.
+	 */
 	chat(request: AiChatRequest, options?: {
 		signal?: AbortSignal | undefined;
 	}): AsyncIterable<AiChunk>;
