@@ -117,6 +117,8 @@ test("document languages: set on creation, changed, undone", async () => {
   const { delta } = await runtime.history.prepare("l");
   await runtime.history.commit("l");
   expect(runtime.languagesOf("l")).toEqual(["fr", "en"]);
+  await runtime.history.begin("l", "undo");
   await runtime.history.revert("l", delta);
+  await runtime.history.commit("l");
   expect(runtime.languagesOf("l")).toEqual(["fr"]);
 });
