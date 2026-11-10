@@ -7,7 +7,7 @@
  * run on the dataset of the document, which gives it. The workspace creates,
  * opens and saves the documents.
  */
-import { moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
+import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
 import type { RoutingManifest } from "./routing";
 import { createEnvironment } from "@scfloworg/environment/browser";

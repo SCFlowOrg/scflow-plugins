@@ -83,7 +83,7 @@ const plugin: PluginDefinition = {
     const runtime: DocumentRuntime = { ...documents, mcl: qualifyingAccess(documents.mcl, documents.qualify) };
 
     registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
-    registerLocalizedTypes(ctx);
+    registerLocalizedTypes(ctx, runtime, () => docs.model.get().activeDocId);
     registerEnumSetType(ctx);
     registerTagSetType(ctx, runtime, () => docs.model.get().activeDocId);
     const writerRef: { current: TableWriter | null } = { current: null };
@@ -302,7 +302,7 @@ const plugin: PluginDefinition = {
           defaultExtension: type.defaultExtension,
           defaultViews: type.defaultViews,
           async create(docId) {
-            const locator = await runtime.createDocument(docId, type.modules, { type: type.id, title: "" });
+            const locator = await runtime.createDocument(docId, type.modules, { type: type.id, title: "", languages: [ctx.i18n.locale] });
             await type.onCreate?.(docId, runtime.mcl, locator);
           },
           load: async (docId, data, text) => {
