@@ -2,3 +2,5 @@ node_modules/
 # Generated plugin bundles (rebuilt by `bun run dev` / `bun run build`)
 public/plugins/
 /dist
+# Module bundles that package tests build from their fixtures
+packages/*/tests/fixtures/**/dist/

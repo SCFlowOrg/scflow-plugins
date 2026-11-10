@@ -366,6 +366,10 @@ Rules:
   the kernel handlers write the store and emit `settings/changed`.
 - Reading a value always overlays the saved value on the declared default, so
   adding a new setting later needs no migration.
+- A `number` setting with `optional: true` may be left empty: it is stored and
+  read as `""` (declare `default: ""` for "no value" by default), and a saved
+  number is still read as that number. AI Support uses it for `temperature`,
+  so an empty field sends nothing and the model keeps its own default.
 - The shell's own `General` section (language) uses the same mechanism.
 
 ## Menus, toolbars and command placements

@@ -334,6 +334,11 @@ export interface SettingDefinition {
 	min?: number | undefined;
 	max?: number | undefined;
 	step?: number | undefined;
+	/**
+	 * For `number`: the field may be left empty, stored as `""` and read back
+	 * as `""`, so a plugin can tell "no value" from any number.
+	 */
+	optional?: boolean | undefined;
 	order?: number | undefined;
 	/** Stored and read like any setting, never shown in the settings dialog. */
 	hidden?: boolean | undefined;
