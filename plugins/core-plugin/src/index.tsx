@@ -267,6 +267,8 @@ const plugin: PluginDefinition = {
       getModelActions: () => runtime.getHostActions(),
       isReadOnly: runtime.isReadOnly,
       modulesOf: runtime.modulesOf,
+      languagesOf: runtime.languagesOf,
+      setLanguages: runtime.setLanguages,
       ensureModule: runtime.ensureModule,
       installedManifests: runtime.installedManifests,
       convertibleManifests: runtime.convertibleManifests,
