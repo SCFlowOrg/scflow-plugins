@@ -81,10 +81,11 @@ Typical business actions include:
 - `scflow/create_transformation_type`, `scflow/create_transformation`,
   `scflow/connect_transformation_line`, or `scflow/define_process`.
 
-Create prerequisites before dependent entities. Use one approved `actions_batch`
-for dependent changes and result aliases in the batch's documented format. Batch
-entries use slash-qualified action IDs, such as `scflow/create_actor`, not the
-underscore-qualified function-tool names. Do not bypass approval, run MCL,
+Create prerequisites before dependent entities. Make the whole change with one
+approved `actions_batch`, never with several action tools in the same answer,
+and write its steps as its description says: action ids such as
+`scflow/create_actor`, not tool names, and its syntax for earlier results. Do
+not bypass approval, run MCL,
 generate executable scripts, or fall back to direct writes. If an action is
 missing, report the unsupported operation rather than inventing a tool.
 
