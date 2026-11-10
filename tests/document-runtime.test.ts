@@ -107,3 +107,16 @@ test("a name is qualified from the installed modules", () => {
   expect(runtime.qualify("graph_node")).toBe("graph.graph_node");
   expect(runtime.qualify("unknown")).toBe("unknown");
 });
+
+test("document languages: set on creation, changed, undone", async () => {
+  const runtime = runtimeWith();
+  await runtime.createDocument("l", ["scflow"], { ...ENVELOPE, languages: ["fr"] });
+  expect(runtime.languagesOf("l")).toEqual(["fr"]);
+  await runtime.history.begin("l", "langs");
+  await runtime.setLanguages("l", ["fr", "en"]);
+  const { delta } = await runtime.history.prepare("l");
+  await runtime.history.commit("l");
+  expect(runtime.languagesOf("l")).toEqual(["fr", "en"]);
+  await runtime.history.revert("l", delta);
+  expect(runtime.languagesOf("l")).toEqual(["fr"]);
+});
