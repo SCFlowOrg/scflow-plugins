@@ -585,7 +585,7 @@ export interface NodeStyle {
 
 export const DEFAULT_NODE_STYLE: NodeStyle = {
   color: "#3b82f6",
-  icon: "factory",
+  icon: "",
   iconVariant: "outline",
   shape: "round-rectangle",
   labelPosition: "inside",
@@ -659,8 +659,8 @@ export interface GraphNodeView {
   laneId?: string;
 }
 
-export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "database", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
-export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "gear", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
+export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
+export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
 
 /**
  * Nodes of a graph with labels resolved in `language`. An actor is open when

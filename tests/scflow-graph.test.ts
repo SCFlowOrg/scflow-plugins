@@ -98,7 +98,7 @@ describe("scflow-graph-core", () => {
     const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
     const typeId = typeof actor.type === "string" ? actor.type : actor.type.id;
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
-    expect(type.graph).toMatchObject({ color: "#3b82f6", icon: "factory", icon_variant: "outline", shape: "round-rectangle", label_position: "inside" });
+    expect(type.graph).toMatchObject({ color: "#3b82f6", icon: "", icon_variant: "outline", shape: "round-rectangle", label_position: "inside" });
     const [otherGraph] = await run(mcl, locator, { kind: "create", schema: "graph.flow_graph", input: { display_name: { en: "Information" } } });
     await placeActors(mcl, locator, otherGraph.id, [actorId], { x: 10, y: 20 });
     await run(mcl, locator, { kind: "update", schema: "scflow.actor_type", filters: { id: typeId }, input: { graph: { color: "#ff0000", shape: "ellipse", icon: "truck", icon_variant: "silhouette", label_position: "above" } } });

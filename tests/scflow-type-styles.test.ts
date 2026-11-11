@@ -32,6 +32,16 @@ test("item and transformation nodes use the defaults when their type has no styl
   expect(nodes.find((n) => n.kind === "transformation")!.style).toEqual(TRANSFORMATION_NODE_STYLE);
 });
 
+test("a type created without style edits has no icon, in the graph and in the palette", async () => {
+  const s = await setup();
+  const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
+  expect(nodes.find((n) => n.kind === "actor")!.style.icon).toBe("");
+  expect(nodes.find((n) => n.kind === "item_at_actor")!.style.icon).toBe("");
+  expect(nodes.find((n) => n.kind === "transformation")!.style.icon).toBe("");
+  const palette = await projectMergedTypePalette(s.mcl, s.locator, "en", { actor: "Actor types", item: "Item types", transformation: "Transformation types" });
+  expect(palette.filter((n) => !n.id.startsWith("header/")).map((n) => n.style.icon)).toEqual(["", "", ""]);
+});
+
 test("item nodes take their item type's look, transformation nodes their transformation type's", async () => {
   const s = await setup();
   await run(s.mcl, s.locator, { kind: "update", schema: "scflow.item_type", filters: { id: s.part }, input: { graph: { color: "#ff0000", shape: "diamond" } } });
