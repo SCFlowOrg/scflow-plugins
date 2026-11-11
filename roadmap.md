@@ -1,3 +1,4 @@
+- [x] Restore graph and palette initialization for business-only documents without saved UI; 20 regression tests pass and uploaded jaidumatos document browser-verified with 4 actor types, 1 item type, 4 scopes, 7 actors and 1 item visible in palettes.
 - [x] Open actor detail graphs in a bottom split and remove the existing-graph context change command; browser verified both graphs visible vertically and no context command, with split creation/reuse regression tests.
 - [x] Add actor-context graphs, filtered entity/scope palettes, child creation on context drops and nearest visible ancestor scope lanes. Browser verified actor drop, detail view creation, persisted context and filtered child palette; external partners are optional palette entries, not automatically placed boundary nodes.
 - [ ] Enforce homogeneous scope membership — requires a business validation change in upstream scflow-core, which is synced read-only here.

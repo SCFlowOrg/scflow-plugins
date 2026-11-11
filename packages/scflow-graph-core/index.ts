@@ -22,6 +22,16 @@ type Row = Record<string, unknown>;
 
 const run = runRecords;
 
+/** Presentation reads may precede attachment of the graph module. Retry all other failures. */
+async function optionalGraphRows(mcl: MclAccess, locator: string, schema: string): Promise<Row[]> {
+  try {
+    return await run(mcl, locator, { kind: "query", schema });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "unknown_schema") return [];
+    throw error;
+  }
+}
+
 /** Relation values may come back as a key or as `{ id }`. */
 export function refId(value: unknown): string | undefined {
   if (typeof value === "string") return value;
@@ -61,7 +71,7 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
 }
 
 export async function findGraph(mcl: MclAccess, locator: string, viewKey?: string): Promise<string | null> {
-  const existing = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" });
+  const existing = await optionalGraphRows(mcl, locator, "graph.flow_graph");
   const graph = viewKey
     ? existing.find((record) => record.view_key === viewKey) ?? (viewKey.endsWith(":1") ? existing.find((record) => !record.view_key) : undefined)
     : existing[0];
@@ -460,7 +470,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
     projectNodes(mcl, locator, graphId, language),
-    run(mcl, locator, { kind: "query", schema: "graph.tag_edge_style" }),
+    optionalGraphRows(mcl, locator, "graph.tag_edge_style"),
     run(mcl, locator, { kind: "query", schema: "scflow.conversion" }),
   ]);
   const conversionById = new Map(conversions.map((c) => [String(c.id), c]));
@@ -669,7 +679,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation_type" }),
-    run(mcl, locator, { kind: "query", schema: "graph.tag_node_style" }),
+    optionalGraphRows(mcl, locator, "graph.tag_node_style"),
   ]);
   const tagStyles = tagStyleMap(tagStyleRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
@@ -1398,7 +1408,7 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
-    run(mcl, locator, { kind: "query", schema: "graph.tag_node_style" }),
+    optionalGraphRows(mcl, locator, "graph.tag_node_style"),
   ]);
   const tagStyles = tagStyleMap(tagRows);
   const group = (schema: "actor" | "item", typeSchema: string, rows: Row[], types: Row[], defaults: NodeStyle): EntityPaletteSectionView[] => {
@@ -1494,7 +1504,7 @@ export type TagStyleSchema = "tag_node_style" | "tag_edge_style";
  * plain tile in their colour. Never domain-filtered.
  */
 export async function projectTagStylePalette(mcl: MclAccess, locator: string, schema: TagStyleSchema, language: string): Promise<PaletteNodeView[]> {
-  const rows = await run(mcl, locator, { kind: "query", schema: `graph.${schema}` });
+  const rows = await optionalGraphRows(mcl, locator, `graph.${schema}`);
   const set = (v: unknown) => (typeof v === "string" && v ? v : undefined);
   return rows
     .map((r) => {
@@ -1686,8 +1696,8 @@ export async function projectLegend(
   const [actorTypes, itemTypes, nodeStyles, edgeStyles] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
-    run(mcl, locator, { kind: "query", schema: "graph.tag_node_style" }),
-    run(mcl, locator, { kind: "query", schema: "graph.tag_edge_style" }),
+    optionalGraphRows(mcl, locator, "graph.tag_node_style"),
+    optionalGraphRows(mcl, locator, "graph.tag_edge_style"),
   ]);
   const typeNames = new Map([...actorTypes, ...itemTypes].map((t) => [String(t.id), pick(t.display_name, language)]));
   const styles = new Map([...nodeStyles, ...edgeStyles].map((s) => [String(s.id), s]));
