@@ -33,7 +33,7 @@ export function registerOverrideType(ctx: PluginContext): () => void {
     };
     const inner = config?.type ?? "text";
     return (
-      <div className="scflow-override" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <div className="scflow-override" style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", minWidth: 0 }}>
         <style>{`
           .scflow-override .editor-form { padding: 0; overflow: visible; background: transparent; }
           .scflow-override .editor-form-row { display: block; }
