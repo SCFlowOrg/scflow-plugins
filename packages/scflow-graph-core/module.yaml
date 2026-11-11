@@ -348,6 +348,8 @@ schemas:
       - name: group
         type: string
         default_value: ""
+        # Set by shift-dragging lanes in the graph; not edited as text.
+        ui_access: hidden
 
   # Tag styles: a light semantic look layered over the type look. When an
   # actor or item carries a tag with a style, the style's set fields take
