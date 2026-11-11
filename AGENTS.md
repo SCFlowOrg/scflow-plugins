@@ -81,6 +81,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Skills of models belong to modules (ADR-0011): `scflow/image_to_model` ships in scflow-core, core-plugin hands the catalogue of the installed modules to `ai` (`offerSkills`), and `ai-assistant:model` opts in with `useSkills: true`; a skill is offered only when every action it uses is, so it never adds tools or bypasses approvals. Skills about the application's UI stay plugin skills.
 - Graph edge tag styles resolve from the referenced business entity and legend sections group by edge kind, so flows, conversions and transformation lines can share style definitions without merging their meanings.
 - Actor graph context is local presentation data on flow_graph; entity/scope palettes follow it, type palettes stay available, and context graph creation uses documents events with deferred initialization.
+- Attach the graph module before view initialization; optional graph reads tolerate only unknown-schema errors so business-only files show palettes without hiding transaction failures.
 
 ## Issues and pull requests
 
