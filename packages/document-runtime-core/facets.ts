@@ -58,7 +58,7 @@ export function addFacetColumns<T extends Json>(ui: T, manifests: readonly Facet
   for (const manifest of manifests) {
     for (const facet of (manifest.schemas ?? []).filter((schema) => schema.facet_of)) {
       const target = shortName(facet.facet_of);
-      const cells = ((facet.properties ?? []) as Json[]).map((property, index) => ({
+      const cells = ((facet.properties ?? []) as Json[]).filter((property) => property.ui_access !== "hidden").map((property, index) => ({
         key: `${String(manifest.namespace)}.${String(property.name)}`,
         ...cellType(property, manifest),
         title: `${target}.${String(property.name)}`,
