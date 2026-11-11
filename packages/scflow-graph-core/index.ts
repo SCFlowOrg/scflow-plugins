@@ -617,12 +617,12 @@ function styleFields(row: Row): Row {
 }
 
 /** Flat style fields of a type row (actor, item or transformation type), with per-kind defaults. */
-function toStyle(source: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE): NodeStyle {
+function toStyle(source: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE, sparseOverride = false): NodeStyle {
   if (!source) return d;
   const row = styleFields(source);
   return {
     color: (row.color as string) || d.color,
-    icon: typeof row.icon === "string" ? row.icon : d.icon,
+    icon: typeof row.icon === "string" && (!sparseOverride || row.icon !== "") ? row.icon : d.icon,
     iconVariant: (row.icon_variant as NodeStyle["iconVariant"]) || d.iconVariant,
     shape: (row.shape as NodeStyle["shape"]) || d.shape,
     labelPosition: (row.label_position as NodeStyle["labelPosition"]) || d.labelPosition,
@@ -744,7 +744,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       }
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
-      const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined));
+      const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
       views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope), collapsed: n.collapsed === true || undefined,
         collapsible: contentCount.has(actorId) || undefined,
         hiddenCount: n.collapsed === true && contentCount.has(actorId) ? descendants(actorId) : undefined });
@@ -760,7 +760,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const typeStyle = kind === "item_at_actor"
       ? toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE)
       : toStyle(transformationTypeById.get(refId(content.type) ?? ""), TRANSFORMATION_NODE_STYLE);
-    const style = toStyle(tagStyle, typeStyle);
+    const style = toStyle(tagStyle, typeStyle, true);
     views.push({
       ...base, ownerActorId: owner, parentId, label,
       itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
@@ -1425,7 +1425,7 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
         label: pick(r.display_name, language),
         names: namesOf(r.display_name),
         domains,
-        style: toStyle(tagStyleOf(r.tags, tagStyles), toStyle(type, defaults)),
+        style: toStyle(tagStyleOf(r.tags, tagStyles), toStyle(type, defaults), true),
         x: 0,
         y: 0,
       };

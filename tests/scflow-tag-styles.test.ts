@@ -31,6 +31,19 @@ test("the first styled tag overrides only its set fields of the type look", asyn
   expect(nodes.find((n) => n.actorId === s.b)!.tagStyleId).toBeUndefined();
 });
 
+test("a color-only tag preserves an actor type's icon and unframed shape", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Factory" }, domains: ["physical"], graph: { icon: "factory", icon_variant: "silhouette", shape: "none", label_position: "below" } } });
+  if (!type) throw new Error("Missing actor type");
+  const [actor] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Plant" }, type: type.id, tags: ["colored"] } });
+  if (!actor) throw new Error("Missing actor");
+  await run(mcl, locator, { kind: "create", schema: "graph.tag_node_style", input: { tag: "colored", color: "#ff0000" } });
+  const graph = await ensureGraph(mcl, locator);
+  await placeActors(mcl, locator, graph, [String(actor.id)], { x: 0, y: 0 });
+  const node = (await projectNodes(mcl, locator, graph, "en")).find((entry) => entry.actorId === String(actor.id));
+  expect(node?.style).toMatchObject({ color: "#ff0000", icon: "factory", iconVariant: "silhouette", shape: "none", labelPosition: "below" });
+});
+
 test("legend has one section per type with tag-styled nodes, and a flows section only for styled flows", async () => {
   const s = await setup();
   let nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");

@@ -33,7 +33,15 @@ export function registerOverrideType(ctx: PluginContext): () => void {
     };
     const inner = config?.type ?? "text";
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <div className="scflow-override" style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", minWidth: 0 }}>
+        <style>{`
+          .scflow-override .editor-form { padding: 0; overflow: visible; background: transparent; }
+          .scflow-override .editor-form-row { display: block; }
+          .scflow-override .editor-form-label { display: none; }
+          .scflow-override .editor-form-control { min-width: 0; }
+          .scflow-override .editor-form-control > span { max-width: 100%; }
+          .scflow-override select { min-width: 0; max-width: 100%; }
+        `}</style>
         <input
           type="checkbox"
           aria-label={label ? `${label} override` : "override"}
@@ -44,11 +52,14 @@ export function registerOverrideType(ctx: PluginContext): () => void {
         />
         <div style={{ flex: 1, minWidth: 0, opacity: on ? 1 : 0.5 }}>
           <ctx.ui.Form
-            fields={[{ key: "v", type: inner, label: "", config: config?.config }]}
+            fields={[{ key: "v", type: inner, label: label ?? "", config: config?.config }]}
             values={{ v: on ? value : config?.default ?? "" }}
             disabled={disabled || !on}
             commitOn="change"
-            onCommit={(_k, v) => commit(typeof v === "string" ? v : String(v ?? ""))}
+            onCommit={(_k, v) => {
+              if (!on || disabled) return;
+              commit(typeof v === "string" ? v : String(v ?? ""));
+            }}
           />
         </div>
       </div>
