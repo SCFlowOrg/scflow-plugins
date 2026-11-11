@@ -77,12 +77,12 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         requested.add(id);
         // The user did not ask for this change: it stays out of the undo history.
         const contextActor = view.params?.contextActor;
-        void core.runOutsideHistory(doc.id, "graph/ensure_graph", {
+        void core.ensureModule(doc.id, "scflow:graph").then(() => core.runOutsideHistory(doc.id, "graph/ensure_graph", {
           view_key: view.key,
           name: ctx.i18n.t("graph.default"),
           orientation: defaultOrientation(),
           ...(contextActor ? { context_actor: contextActor } : {}),
-        }).catch((error) => {
+        })).catch((error) => {
           console.error("[scflow] the graph of a view could not be prepared", error);
           requested.delete(id);
         });
