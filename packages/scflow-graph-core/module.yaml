@@ -283,7 +283,7 @@ schemas:
         default_value: "#3b82f6"
       - name: icon
         type: string
-        default_value: factory
+        default_value: ""
       - name: icon_variant
         type: graph_icon_variant
         default_value: outline
@@ -304,7 +304,7 @@ schemas:
         default_value: "#64748b"
       - name: icon
         type: string
-        default_value: database
+        default_value: ""
       - name: icon_variant
         type: graph_icon_variant
         default_value: outline
@@ -325,7 +325,7 @@ schemas:
         default_value: "#f59e0b"
       - name: icon
         type: string
-        default_value: gear
+        default_value: ""
       - name: icon_variant
         type: graph_icon_variant
         default_value: outline
