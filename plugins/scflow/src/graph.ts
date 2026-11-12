@@ -702,7 +702,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   };
   const laneGeometry = (docId: string, payload: Payload, id: string, at: { x: number; y: number }): LaneGeometry => {
     const lane = (laneCache.get(keyOf(payload)) ?? []).find((l) => l.id === id);
-    return { id, x: at.x, y: at.y, width: lane?.width ?? 800, height: lane?.height ?? 200 };
+    return { id, x: at.x, y: at.y, width: lane?.width ?? 480, height: lane?.height ?? 200 };
   };
 
   // The shell spreads the move details into the payload root

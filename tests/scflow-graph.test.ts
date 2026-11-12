@@ -227,8 +227,8 @@ describe("scflow-graph-core lanes", () => {
     await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     let lanes = await projectLanes(mcl, locator, graph, "fr");
     expect(lanes).toHaveLength(2);
-    expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: 800, height: 200 });
-    expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", y: 220 });
+    expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: 480, height: 200 });
+    expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", x: 530, y: 0 });
     // Idempotent: dropping again adds no duplicate lane.
     expect(await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 })).toEqual([]);
     expect(await projectLanes(mcl, locator, graph, "en")).toHaveLength(2);

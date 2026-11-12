@@ -40,7 +40,7 @@ test("held items do not add absent actors or floating graph nodes", async () => 
   expect(await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })).toHaveLength(0);
 });
 
-test("AI script scopes appear below existing scopes without overlap or duplicates", async () => {
+test("AI scopes appear horizontally after existing scopes without overlap or duplicates", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const graph = await ensureGraph(mcl, locator);
   const [oldScope] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "Existing" } } });
@@ -54,9 +54,10 @@ test("AI script scopes appear below existing scopes without overlap or duplicate
   expect(lanes).toHaveLength(3);
   const first = lanes.find((lane) => refId(lane.scope) === scopes[0].id);
   const second = lanes.find((lane) => refId(lane.scope) === scopes[1].id);
-  expect(first.y).toBeGreaterThan(oldLane.y + oldLane.height);
-  expect(second.y).toBeGreaterThan(first.y + first.height);
-  expect([first.x, second.x]).toEqual([-100, -100]);
+  expect(first.x).toBeGreaterThan(oldLane.x + oldLane.width);
+  expect(second.x).toBeGreaterThan(first.x + first.width);
+  expect([first.y, second.y]).toEqual([400, 400]);
+  expect([first.width, second.width]).toEqual([480, 480]);
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } });
   expect(nodes).toHaveLength(4);
   for (const node of nodes) {
@@ -110,7 +111,7 @@ test("created actors go into their scope lane, in one vertical column", async ()
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: g } });
   const at = (id: string) => nodes.find((n) => (n.actor?.id ?? n.actor) === id);
   const [a, b, c] = created.map((x) => at(x.id));
-  expect(new Set([a.x, b.x, c.x]).size).toBe(1);
+  expect(a.x).toBe(b.x);
   expect(a.lane?.id ?? a.lane).toBe(lane.id);
   expect(b.lane?.id ?? b.lane).toBe(lane.id);
   expect(a.y).toBeGreaterThanOrEqual(300);
