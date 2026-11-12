@@ -11,7 +11,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { buildPlugin, listPlugins } from "../plugins/build";
+import { buildPlugin, listPlugins, orphanBundles } from "../plugins/build";
 
 const ROOT = path.resolve(import.meta.dir, "..", "..");
 const SHELL_DIR = path.join(ROOT, "shell");
@@ -32,6 +32,19 @@ if (!fs.existsSync(path.join(SHELL_DIR, "index.html"))) {
 const names = await listPlugins();
 if (names.length === 0) console.warn("No plugin found under plugins/.");
 for (const name of names) await buildPlugin(name);
+
+// Remove output folders whose source is gone (renamed, deleted, older
+// template): public/plugins/ is gitignored, so leftovers are invisible.
+if (fs.existsSync(PLUGINS_OUT)) {
+  const outputs = fs
+    .readdirSync(PLUGINS_OUT, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  for (const orphan of orphanBundles(outputs, names)) {
+    console.warn(`Removing public/plugins/${orphan}/: no source in plugins/${orphan}/.`);
+    fs.rmSync(path.join(PLUGINS_OUT, orphan), { recursive: true, force: true });
+  }
+}
 
 /**
  * Watch every plugin folder by polling the newest source timestamp: simpler and
@@ -73,18 +86,19 @@ setInterval(async () => {
 
 // ---- http -----------------------------------------------------------------
 
-/** What the shell polls: one entry per built plugin, revision = bundle mtime. */
-function studioManifest() {
-  if (!fs.existsSync(PLUGINS_OUT)) return [];
-  return fs
-    .readdirSync(PLUGINS_OUT, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => {
-      const bundle = path.join(PLUGINS_OUT, entry.name, "index.js");
+/**
+ * What the shell polls: one entry per source plugin in plugins/ that has a
+ * bundle, revision = bundle mtime. Output folders without a source are never
+ * announced.
+ */
+async function studioManifest() {
+  return (await listPlugins())
+    .map((name) => {
+      const bundle = path.join(PLUGINS_OUT, name, "index.js");
       if (!fs.existsSync(bundle)) return null;
       return {
-        name: entry.name,
-        url: `/plugins/${entry.name}/index.js`,
+        name,
+        url: `/plugins/${name}/index.js`,
         revision: String(fs.statSync(bundle).mtimeMs),
       };
     })
@@ -101,11 +115,11 @@ function fileResponse(file: string): Response | undefined {
 Bun.serve({
   port: PORT,
   hostname: "0.0.0.0",
-  fetch(request) {
+  async fetch(request) {
     const { pathname } = new URL(request.url);
 
     if (pathname === "/plugins/studio.json") {
-      return Response.json(studioManifest(), { headers: NO_CACHE });
+      return Response.json(await studioManifest(), { headers: NO_CACHE });
     }
 
     if (pathname.startsWith("/plugins/")) {

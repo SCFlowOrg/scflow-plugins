@@ -221,3 +221,13 @@ export async function buildPlugin(name: string, options: BuildOptions = {}): Pro
   console.log(`Built public/plugins/${name}/index.js${options.minify ? " (minified)" : ""}`);
   return true;
 }
+
+/**
+ * Output folders of public/plugins/ that no longer have a source plugin.
+ * The build never deletes output, so a renamed or removed plugin would
+ * otherwise keep being served and announced to the shell.
+ */
+export function orphanBundles(outputNames: readonly string[], sourceNames: readonly string[]): string[] {
+  const sources = new Set(sourceNames);
+  return outputNames.filter((name) => !sources.has(name)).sort();
+}
