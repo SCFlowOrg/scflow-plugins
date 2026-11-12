@@ -860,10 +860,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "graph", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
       return choice === "graph" ? "graph" : null;
     }
-    if (graphOnlyPossible && dialogs.form) {
-      const values = await dialogs.form({ title: t("delete.title"), message, fields: [{ key: "graphOnly", label: t("delete.graphOnly"), type: "boolean" }], values: { graphOnly: false } });
-      if (!values) return null;
-      return values.graphOnly ? "graph" : "model";
+    if (graphOnlyPossible) {
+      // Explicit choice: removing from this graph keeps the model untouched.
+      const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [
+        { id: "graph", label: t("delete.graphOnly") },
+        { id: "model", label: t("delete.confirm"), variant: "destructive" },
+        { id: "cancel", label: t("delete.cancel") },
+      ] });
+      return choice === "graph" || choice === "model" ? choice : null;
     }
     const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "model", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
     return choice === "model" ? "model" : null;
@@ -901,8 +905,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!docId) return;
     const targets = targetsFromSelection(entries);
     if (!targets.length) return;
-    if (await confirmDelete(services.dialogs, docId, targets, false) !== "model") return;
-    await deleteTargets(core.mcl, core.locatorOf(docId), targets);
+    // Graph-origin selections carry their node ids: offer removal from this graph only.
+    const nodeIds = [...new Set(entries.flatMap((e) => Array.isArray(e.context?.graphNodeIds) ? e.context.graphNodeIds as string[] : []))];
+    const mode = await confirmDelete(services.dialogs, docId, targets, nodeIds.length > 0);
+    if (!mode) return;
+    const locator = core.locatorOf(docId);
+    if (mode === "model") await deleteTargets(core.mcl, locator, targets);
+    else await removeNodes(core.mcl, locator, nodeIds).catch(() => undefined);
     for (const e of entries) ctx.selection.prune(e.kind, e.ids);
   });
 
