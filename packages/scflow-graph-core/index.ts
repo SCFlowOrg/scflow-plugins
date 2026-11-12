@@ -1180,9 +1180,19 @@ export async function addCreatedToGraph(
       if (view.parentId) occupied.set(view.parentId, (occupied.get(view.parentId) ?? 0) + 1);
     }
     const shown = new Set(nodes.map((n) => refId(n.item_at_actor)));
+    // A holding created only because a new flow carries the item to or from a
+    // leaf actor stays hidden: the flow edge reaches the actor itself. Actors
+    // with child actors show it, as do explicit holdings.
+    const hasChildren = new Set(allActors.map((a) => refId(a.parent_actor)).filter(Boolean));
+    const flowInduced = new Set(flows.flatMap((f) => {
+      const item = refId(f.item);
+      return item ? [`${refId(f.source)}|${item}`, `${refId(f.destination)}|${item}`] : [];
+    }));
     for (const held of heldItems) {
       const id = String(held.id);
-      const container = containers.get(refId(held.actor));
+      const owner = refId(held.actor) ?? "";
+      if (!hasChildren.has(owner) && flowInduced.has(`${owner}|${refId(held.item)}`)) continue;
+      const container = containers.get(owner);
       if (!container || shown.has(id)) continue;
       const offset = occupied.get(container.id) ?? 0;
       contentNodes.push(...await placeContent(mcl, locator, graphId, "item_at_actor", [id], {
