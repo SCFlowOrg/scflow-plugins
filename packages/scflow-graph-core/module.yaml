@@ -116,7 +116,7 @@ schemas:
         default_value: 0
       - name: width
         type: number
-        default_value: 800
+        default_value: 480
       - name: height
         type: number
         default_value: 200
@@ -170,6 +170,11 @@ schemas:
       - name: collapsed
         type: boolean
         default_value: false
+      # Only creation follow-up manages these nodes; explicit moves opt out.
+      - name: auto_position
+        type: boolean
+        default_value: false
+        ui_access: hidden
 
   - name: graph_edge
     description: An edge of a graph, showing a flow or linking an item node to its actor node
