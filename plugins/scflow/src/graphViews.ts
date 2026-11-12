@@ -1,4 +1,4 @@
-import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
+import type { DocumentsApi, PluginContext, ViewStateApi } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
 import { ensureGraph, findGraph, setGraphContext } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
@@ -54,11 +54,30 @@ export function graphViewKey(source: unknown): string | undefined {
   return typeof key === "string" ? key : undefined;
 }
 
-export function activeGraphViewKey(docs: DocumentsApi | undefined, docId: string): string | undefined {
+/**
+ * The graph that receives creations: the active open graph tab first, then the
+ * document's active view if its tab is still open, then any open graph tab.
+ * Closing a tab keeps the view in the document, so closed graphs never win
+ * while another graph tab is open.
+ */
+export function activeGraphViewKey(docs: DocumentsApi | undefined, docId: string, views?: ViewStateApi): string | undefined {
   const model = docs?.model.get();
   const key = model?.activeViewKey?.[docId];
-  const views = model?.documents?.find((doc) => doc.id === docId)?.views ?? [];
-  const graphs = views.filter((view) => (view.typeId === "graph" || view.typeId === "scflow:graph"));
+  const docViews = model?.documents?.find((doc) => doc.id === docId)?.views ?? [];
+  const graphs = docViews.filter((view) => (view.typeId === "graph" || view.typeId === "scflow:graph"));
+  const graphKeys = new Set(graphs.map((view) => view.key));
+  let tabs: { viewKey: string; active: boolean }[] = [];
+  try {
+    tabs = (views?.capture(docId).tabs ?? []).flatMap((tab) => {
+      const viewKey = tab.params?.viewKey;
+      return typeof viewKey === "string" && graphKeys.has(viewKey) ? [{ viewKey, active: !!tab.active }] : [];
+    });
+  } catch { tabs = []; }
+  if (tabs.length) {
+    const open = new Set(tabs.map((tab) => tab.viewKey));
+    if (key && open.has(key)) return key;
+    return tabs.find((tab) => tab.active)?.viewKey ?? tabs[0]?.viewKey;
+  }
   return graphs.find((view) => view.key === key)?.key ?? graphs[0]?.key;
 }
 
@@ -100,7 +119,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
   return () => { disposed = true; if (timer !== undefined) clearTimeout(timer); off?.(); };
 }
 
-export async function activeGraph(core: CorePluginApi, docs: DocumentsApi | undefined, locator: string): Promise<string | null> {
+export async function activeGraph(core: CorePluginApi, docs: DocumentsApi | undefined, locator: string, views?: ViewStateApi): Promise<string | null> {
   const doc = docs?.model.get().documents?.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
-  return findGraph(core.mcl, locator, doc ? activeGraphViewKey(docs, doc.id) : undefined);
+  return findGraph(core.mcl, locator, doc ? activeGraphViewKey(docs, doc.id, views) : undefined);
 }

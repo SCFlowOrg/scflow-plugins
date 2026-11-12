@@ -1071,8 +1071,13 @@ export async function addCreatedToGraph(
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   let lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
-  const fresh = actors.filter((a) => !placed.has(String(a.id)));
-  const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter((s) => !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
+  // Existing actors at either end of a new flow join this graph too, so a
+  // second graph (e.g. information flows) shows the flow between them.
+  const endpointIds = new Set(flows.flatMap((f) => [refId(f.source), refId(f.destination)]).filter((id): id is string => !!id));
+  const endpoints = allActors.filter((a) => endpointIds.has(String(a.id)) && before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
+  const fresh = [...actors, ...endpoints].filter((a) => !placed.has(String(a.id)));
+  const endpointScopes = new Set(endpoints.filter((a) => !placed.has(String(a.id))).map((a) => refId(a.scope)).filter((id): id is string => !!id));
+  const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter((s) => (!before.scopes.has(String(s.id)) || endpointScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
   const laneY = lanes.length ? Math.min(...lanes.map((l) => Number(l.y))) : 0;
   let nextLaneX = Math.max(0, ...lanes.map((l) => Number(l.x) + Number(l.width) + LANE_GAP), ...nodes.map((n) => Number(n.x) + grid.cell + grid.padding));
   for (const scope of scopes) {

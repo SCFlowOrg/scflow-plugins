@@ -65,7 +65,7 @@ const plugin: PluginDefinition = {
     const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter((action) => action.id.startsWith("scflow/"));
     core.registerModelActions([...withGraphFollowUp(business, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
-      return doc ? activeGraphViewKey(docs, doc.id) : undefined;
+      return doc ? activeGraphViewKey(docs, doc.id, ctx.views) : undefined;
     }), ] as never);
     ctx.ui.apply(facets.ui);
     disposeNotes = registerNotes(ctx, core);
