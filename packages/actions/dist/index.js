@@ -4,4 +4,5 @@ export { compileParameters, parametersSchema, validateParameters } from "./param
 export { createActionRegistry, createRunLog, entryOfRefusal } from "./registry.js";
 export { runBatch } from "./batch.js";
 export { actionIdOfTool, languagesNote, parametersWithLanguages, toAiTool, toAiTools, toolName } from "./tools.js";
+export { describeCall } from "./describe.js";
 //# sourceMappingURL=index.js.map

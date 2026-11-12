@@ -91,6 +91,23 @@ const plugin: PluginDefinition = {
     // core-plugin builds the catalogue and refreshes it when modules are installed; it does not depend on `ai`.
     const disposeSkills = core.offerSkills(ai);
 
+    // The approval cards name an object by its display name, never by its uuid.
+    const disposeLabels = ai.registerLabeler("ai-assistant", async (schema, id) => {
+      const docId = docs.model.get().activeDocId;
+      if (typeof docId !== "string" || !core.isOpen(docId)) return undefined;
+      const result = await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema });
+      for (const instance of result.after as Record<string, unknown>[]) {
+        if (!Object.values(instance).includes(id)) continue;
+        const name = instance.display_name;
+        if (typeof name === "string") return name;
+        if (name && typeof name === "object") {
+          const first = Object.values(name as Record<string, unknown>)[0];
+          return typeof first === "string" ? first : undefined;
+        }
+      }
+      return undefined;
+    });
+
     const assistant = ai.createAssistant(ctx, {
       assistantId: "model",
       title: ctx.i18n.key("panel.title"),
@@ -113,6 +130,7 @@ const plugin: PluginDefinition = {
       if (event.payload?.id !== "ai-assistant") return;
       disposeTools();
       disposeSkills();
+      disposeLabels();
       assistant.dispose();
     });
   },

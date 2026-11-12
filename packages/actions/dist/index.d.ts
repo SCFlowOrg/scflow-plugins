@@ -16,4 +16,6 @@ export { runBatch } from "./batch.js";
 export type { Batch, BatchCall, BatchOutcome } from "./batch.js";
 export { actionIdOfTool, languagesNote, parametersWithLanguages, toAiTool, toAiTools, toolName } from "./tools.js";
 export type { AiTool, ToolOptions } from "./tools.js";
+export { describeCall } from "./describe.js";
+export type { DescribeOptions } from "./describe.js";
 //# sourceMappingURL=index.d.ts.map

@@ -2153,7 +2153,14 @@ export interface Assistant {
 	panelId: string;
 	dispose(): void;
 }
+/** The name of the instance of `schema` whose key is `id`, or `undefined`: how a card shows an object instead of its uuid. */
+export type AiLabeler = (schema: string, id: string) => string | undefined | Promise<string | undefined>;
 export interface AiApi {
+	/**
+	 * Register how the objects a parameter refers to (`ref` in its schema) are
+	 * named in the approval cards. Removed by the returned function.
+	 */
+	registerLabeler(pluginId: string, labeler: AiLabeler): () => void;
 	/** Register tools from code. */
 	registerTools(pluginId: string, tools: AiTool[]): () => void;
 	/**
