@@ -922,6 +922,12 @@ export interface GraphAnnotation {
 	width?: number | undefined;
 	payload?: Record<string, unknown> | undefined;
 }
+/**
+ * Direction of every lane of a graph: `vertical` lanes are columns with their
+ * header on top and group side by side; `horizontal` lanes are rows with their
+ * header on the left and group one above the other.
+ */
+export type GraphLaneOrientation = "vertical" | "horizontal";
 export interface GraphLane {
 	id: string;
 	title: string;
@@ -995,6 +1001,8 @@ export interface GraphProps {
 	className?: string | undefined;
 	/** Change this counter to frame every node and lane ("fit all"). */
 	fitRequest?: number | undefined;
+	/** Direction of every lane (default `vertical`). */
+	laneOrientation?: GraphLaneOrientation | undefined;
 	/**
 	 * A node was dropped. `laneId` is the lane it now belongs to, or `null` for
 	 * none: without Shift a node stays clamped in its own lane; with Shift it
@@ -1107,6 +1115,8 @@ export interface GraphDefinition {
 	selectedIds?: ValueSource<readonly string[] | null | undefined> | undefined;
 	/** Counter source: each change fits the whole graph. */
 	fitRequest?: ValueSource<number> | undefined;
+	/** Direction of every lane; the owner stores it and transposes its lanes when it changes. */
+	laneOrientation?: ValueSource<GraphLaneOrientation> | undefined;
 	readonly?: boolean | undefined;
 	emptyText?: string | undefined;
 	className?: string | undefined;
@@ -1749,6 +1759,8 @@ export interface GraphViewSnapshot {
 	nodes: GraphViewNode[];
 	edges: GraphEdge[];
 	lanes: GraphLane[];
+	/** Direction of the lanes (absent = vertical). */
+	laneOrientation?: GraphLaneOrientation | undefined;
 }
 /** Placement context of a view toolbar: `{ tabId, params }`. */
 export interface GraphViewTarget {
