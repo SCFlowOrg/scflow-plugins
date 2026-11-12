@@ -8,6 +8,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
+import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
 import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, placeActors, refId, setGraphContext, showNote, type FlowDirection } from "./index";
 import { runRecords as run } from "./modelActions";
 
@@ -113,6 +114,7 @@ type Context = MclAccess & { locator: string };
 
 /** The bodies of the actions of the module, by name. */
 export const GRAPH_CODE = {
+  skills: { style_from_image: styleFromImage },
   actions: Object.fromEntries(Object.entries(BODIES).map(([name, body]) => [name, (context: Context, params: unknown) => body(context, context.locator, params as Row)])),
 };
 

@@ -764,3 +764,18 @@ actions:
         - view_key
         - name
       additionalProperties: false
+
+# The skills of the module: methods in Markdown loaded on demand by an AI
+# assistant; bodies given to defineModule by actions.ts.
+skills:
+  - id: graph/style_from_image
+    title: Style graph from image
+    description: Use after modeling from a supply-chain diagram or photo, to reproduce its colors, icons, shapes, lanes and edge styles in the graph.
+    uses:
+      - graph/style_actor_type
+      - graph/style_item_type
+      - graph/style_transformation_type
+      - graph/style_scope
+      - graph/format_edge
+      - graph/set_graph_orientation
+    file: skills/style-from-image.md
