@@ -85,13 +85,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const keyOf = (source: unknown): string => {
     const docId = docOf(source as Payload);
     if (!docId) return "";
-    const viewKey = graphViewKey(source) ?? activeGraphViewKey(docs, docId);
+    const viewKey = graphViewKey(source) ?? activeGraphViewKey(docs, docId, ctx.views);
     const key = viewKey ? JSON.stringify([docId, viewKey]) : docId;
     graphContexts.set(key, { docId, viewKey });
     return key;
   };
   const graphOf = (docId: string, source: unknown, create = false) => {
-    const viewKey = graphViewKey(source) ?? activeGraphViewKey(docs, docId);
+    const viewKey = graphViewKey(source) ?? activeGraphViewKey(docs, docId, ctx.views);
     keyOf(source);
     return create && !core.isReadOnly(docId)
       ? core.ensureModule(docId, "scflow:graph").then(() => ensureGraph(core.mcl, core.locatorOf(docId), ctx.i18n.t("graph.default"), defaultOrientation(), viewKey))
