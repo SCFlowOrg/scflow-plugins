@@ -45,12 +45,12 @@ test("a type created without style edits has no icon, in the graph and in the pa
 test("item nodes take their item type's look, transformation nodes their transformation type's", async () => {
   const s = await setup();
   await run(s.mcl, s.locator, { kind: "update", schema: "scflow.item_type", filters: { id: s.part }, input: { graph: { color: "#ff0000", shape: "diamond" } } });
-  await run(s.mcl, s.locator, { kind: "update", schema: "scflow.transformation_type", filters: { id: s.asm }, input: { graph: { color: "#00ff00", shape: "hexagon", icon: "wrench" } } });
+  await run(s.mcl, s.locator, { kind: "update", schema: "scflow.transformation_type", filters: { id: s.asm }, input: { graph: { color: "#00ff00", shape: "hexagon", icon: "gear" } } });
   const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
   const item = nodes.find((n) => n.kind === "item_at_actor")!.style;
   expect([item.color, item.shape]).toEqual(["#ff0000", "diamond"]);
   const t = nodes.find((n) => n.kind === "transformation")!.style;
-  expect([t.color, t.shape, t.icon]).toEqual(["#00ff00", "hexagon", "wrench"]);
+  expect([t.color, t.shape, t.icon]).toEqual(["#00ff00", "hexagon", "gear"]);
   const palette = await projectTypePalette(s.mcl, s.locator, "item_type", "en");
   expect(palette[0]!.style.color).toBe("#ff0000");
 });

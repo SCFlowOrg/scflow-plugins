@@ -34,6 +34,12 @@ scalar_types:
     extends: string
     enum: [none, round-rectangle, rectangle, ellipse, diamond, hexagon]
 
+  # Curated node icons (shell icon names, silhouette-capable first). "" = no
+  # icon. The domain grouping used by the selector lives in icons.ts.
+  - name: graph_icon
+    extends: string
+    enum: &graph_icons ["", person, users, factory, warehouse, store, building, truck, ship, airplane, train, forklift, package, boxes, container, shoppingCart, shoppingBag, anchor, fuel, database, server, cloud, chip, cpu, document, fileText, globe, barcode, money, banknote, wallet, landmark, receipt, gear, handshake, shieldCheck, clipboard, flask, microscope, tag, layers, mapPin, recycle, leaf, zap, calendar]
+
   - name: graph_icon_variant
     extends: string
     enum: [outline, silhouette]
@@ -287,7 +293,7 @@ schemas:
         type: string
         default_value: "#3b82f6"
       - name: icon
-        type: string
+        type: graph_icon
         default_value: ""
       - name: icon_variant
         type: graph_icon_variant
@@ -308,7 +314,7 @@ schemas:
         type: string
         default_value: "#64748b"
       - name: icon
-        type: string
+        type: graph_icon
         default_value: ""
       - name: icon_variant
         type: graph_icon_variant
@@ -329,7 +335,7 @@ schemas:
         type: string
         default_value: "#f59e0b"
       - name: icon
-        type: string
+        type: graph_icon
         default_value: ""
       - name: icon_variant
         type: graph_icon_variant
@@ -373,7 +379,7 @@ schemas:
       - name: color
         type: string
       - name: icon
-        type: string
+        type: graph_icon
       - name: icon_variant
         type: tag_icon_variant
         default_value: ""
@@ -423,7 +429,8 @@ actions:
           description: CSS color, e.g. "#22c55e".
         icon:
           type: string
-          description: Lucide icon name, e.g. "truck".
+          enum: *graph_icons
+          description: Icon name from the graph_icon list; "" removes the icon.
         icon_variant:
           type: string
           enum:
@@ -473,7 +480,8 @@ actions:
           description: CSS color, e.g. "#22c55e".
         icon:
           type: string
-          description: Lucide icon name, e.g. "truck".
+          enum: *graph_icons
+          description: Icon name from the graph_icon list; "" removes the icon.
         icon_variant:
           type: string
           enum:
@@ -523,7 +531,8 @@ actions:
           description: CSS color, e.g. "#22c55e".
         icon:
           type: string
-          description: Lucide icon name, e.g. "truck".
+          enum: *graph_icons
+          description: Icon name from the graph_icon list; "" removes the icon.
         icon_variant:
           type: string
           enum:
@@ -755,3 +764,18 @@ actions:
         - view_key
         - name
       additionalProperties: false
+
+# The skills of the module: methods in Markdown loaded on demand by an AI
+# assistant; bodies given to defineModule by actions.ts.
+skills:
+  - id: graph/style_from_image
+    title: Style graph from image
+    description: Use after modeling from a supply-chain diagram or photo, to reproduce its colors, icons, shapes, lanes and edge styles in the graph.
+    uses:
+      - graph/style_actor_type
+      - graph/style_item_type
+      - graph/style_transformation_type
+      - graph/style_scope
+      - graph/format_edge
+      - graph/set_graph_orientation
+    file: skills/style-from-image.md
