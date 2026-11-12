@@ -71,7 +71,8 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Subdirectories have their own `AGENTS.md`; read them before editing. SCFLOW graph gestures reuse domain actions; every graph write is an action of `scflow:graph`, declared or generated.
 - `scflow-graph-core` is local, not synced; SCFLOW registers it with scflow-core. Graph bindings cache async MCL projections for synchronous shell reads. Node looks are facets (graph_node_style on actor_type, graph_item_style on item_type, graph_transformation_style on transformation_type, graph_lane_style on scope, same field names): read and write them under `graph` on the target, never address the facet directly.
 - Facet columns map `color` and `icon` to the shared shell pickers; `shape` stays enum.
-- SCFLOW uses integrated flow-layout; local creation placement infers cycle-safe flow levels in graph orientation, grows lanes and preserves explicit moves (presentation never enters synced schemas).
+- SCFLOW delegates layout to the integrated flow-layout provider contract; orientation belongs to flow_graph and depth to a native flow extension (presentation stays out of synced schemas).
+- Creation placement is graph-local.
 - `ai-assistant` builds on the framework `ai` plugin (LLM, chat, approval): it only adds read tools (describe_model/dataset) and never writes MCL: every change is an action (declared or generated), batched with actions_batch; pure helpers in `packages/ai-assistant-core`. Business plugins send domain guidelines with the `ai-assistant/guidelines.add` event, never a dependency.
 - Background MCL reads (caches, panels, editors) can be refused while a shell transaction is prepared: retry them shortly, never cache the failure as "missing".
 - Mandatory relations enforce delete order: deleting a referenced entity is refused (an actor with flows — flow source/destination mandatory); delete the flows first. Tests encode this.
