@@ -1150,7 +1150,13 @@ export async function addCreatedToGraph(
     if (!dx) continue;
     lane.x = x;
     await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x } });
-    for (const node of currentNodes.filter((n) => refId(n.lane) === String(lane.id))) {
+    const moving = new Set(currentNodes.filter((n) => refId(n.lane) === String(lane.id)).map((n) => String(n.id)));
+    const views = await projectNodes(mcl, locator, graphId, "en");
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const view of views) if (view.parentId && moving.has(view.parentId) && !moving.has(view.id)) { moving.add(view.id); changed = true; }
+    }
+    for (const node of currentNodes.filter((n) => moving.has(String(n.id)))) {
       node.x = Number(node.x) + dx;
       await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: node.id }, input: { x: node.x } });
     }
