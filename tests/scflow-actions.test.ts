@@ -33,7 +33,7 @@ test("hold_item action automatically displays the item inside its actor", async 
   expect((await projectNodes(mcl, locator, graph, "en")).filter((n) => n.kind === "item_at_actor")).toHaveLength(1);
 });
 
-test("create_scope action creates a graph and stacks each new scope below the previous lane", async () => {
+test("create_scope action creates a graph and places each new scope right of the previous lane", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const create = withGraphFollowUp(ACTIONS).find((action) => action.id === "scflow/create_scope");
   if (!create) throw new Error("Missing create_scope action");
@@ -42,12 +42,12 @@ test("create_scope action creates a graph and stacks each new scope below the pr
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
   const graphs = await query("graph.flow_graph");
   const scopes = await query("scflow.scope");
-  const lanes = (await query("graph.graph_lane")).sort((a, b) => Number(a.y) - Number(b.y));
+  const lanes = (await query("graph.graph_lane")).sort((a, b) => Number(a.x) - Number(b.x));
   expect(graphs).toHaveLength(1);
   expect(lanes).toHaveLength(2);
   expect(new Set(lanes.map((lane) => refId(lane.scope)))).toEqual(new Set(scopes.map((scope) => String(scope.id))));
   expect(lanes.every((lane) => refId(lane.graph) === graphs[0]?.id)).toBe(true);
-  expect(Number(lanes[1]?.y)).toBeGreaterThan(Number(lanes[0]?.y) + Number(lanes[0]?.height));
+  expect(lanes.map((lane) => [lane.x, lane.y, lane.width])).toEqual([[0, 0, 480], [530, 0, 480]]);
 });
 
 test("an actor created by the create_actor action appears in the graph", async () => {

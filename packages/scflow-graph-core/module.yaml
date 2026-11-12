@@ -116,7 +116,7 @@ schemas:
         default_value: 0
       - name: width
         type: number
-        default_value: 800
+        default_value: 480
       - name: height
         type: number
         default_value: 200
@@ -170,6 +170,11 @@ schemas:
       - name: collapsed
         type: boolean
         default_value: false
+      # Only creation follow-up manages these nodes; explicit moves opt out.
+      - name: auto_position
+        type: boolean
+        default_value: false
+        ui_access: hidden
 
   - name: graph_edge
     description: An edge of a graph, showing a flow or linking an item node to its actor node
@@ -283,7 +288,7 @@ schemas:
         default_value: "#3b82f6"
       - name: icon
         type: string
-        default_value: factory
+        default_value: ""
       - name: icon_variant
         type: graph_icon_variant
         default_value: outline
@@ -304,7 +309,7 @@ schemas:
         default_value: "#64748b"
       - name: icon
         type: string
-        default_value: database
+        default_value: ""
       - name: icon_variant
         type: graph_icon_variant
         default_value: outline
@@ -325,7 +330,7 @@ schemas:
         default_value: "#f59e0b"
       - name: icon
         type: string
-        default_value: gear
+        default_value: ""
       - name: icon_variant
         type: graph_icon_variant
         default_value: outline
@@ -348,6 +353,8 @@ schemas:
       - name: group
         type: string
         default_value: ""
+        # Set by shift-dragging lanes in the graph; not edited as text.
+        ui_access: hidden
 
   # Tag styles: a light semantic look layered over the type look. When an
   # actor or item carries a tag with a style, the style's set fields take

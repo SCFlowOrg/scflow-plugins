@@ -10,6 +10,7 @@ export { executeModelAction } from "./modelActions";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
 import { graphPaletteContext, nearestScopeLane } from "./context";
+import { actorLevels, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, LANE_GAP } from "./placement";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
 export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, setGraphContext } from "./context";
 
@@ -171,7 +172,7 @@ export async function placeActors(
  * that lane; moving it out of every lane detaches the actor from its scope.
  */
 export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }, laneId?: string | null) {
-  const input: Row = { x: position.x, y: position.y };
+  const input: Row = { x: position.x, y: position.y, auto_position: false };
   if (laneId !== undefined) input.lane = laneId;
   await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input });
   if (laneId !== undefined) {
@@ -585,7 +586,7 @@ export interface NodeStyle {
 
 export const DEFAULT_NODE_STYLE: NodeStyle = {
   color: "#3b82f6",
-  icon: "factory",
+  icon: "",
   iconVariant: "outline",
   shape: "round-rectangle",
   labelPosition: "inside",
@@ -617,12 +618,12 @@ function styleFields(row: Row): Row {
 }
 
 /** Flat style fields of a type row (actor, item or transformation type), with per-kind defaults. */
-function toStyle(source: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE): NodeStyle {
+function toStyle(source: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE, sparseOverride = false): NodeStyle {
   if (!source) return d;
   const row = styleFields(source);
   return {
     color: (row.color as string) || d.color,
-    icon: typeof row.icon === "string" ? row.icon : d.icon,
+    icon: typeof row.icon === "string" && (!sparseOverride || row.icon !== "") ? row.icon : d.icon,
     iconVariant: (row.icon_variant as NodeStyle["iconVariant"]) || d.iconVariant,
     shape: (row.shape as NodeStyle["shape"]) || d.shape,
     labelPosition: (row.label_position as NodeStyle["labelPosition"]) || d.labelPosition,
@@ -659,8 +660,8 @@ export interface GraphNodeView {
   laneId?: string;
 }
 
-export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "database", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
-export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "gear", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
+export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
+export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
 
 /**
  * Nodes of a graph with labels resolved in `language`. An actor is open when
@@ -744,7 +745,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       }
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
-      const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined));
+      const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
       views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.display_name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope), collapsed: n.collapsed === true || undefined,
         collapsible: contentCount.has(actorId) || undefined,
         hiddenCount: n.collapsed === true && contentCount.has(actorId) ? descendants(actorId) : undefined });
@@ -760,7 +761,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const typeStyle = kind === "item_at_actor"
       ? toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE)
       : toStyle(transformationTypeById.get(refId(content.type) ?? ""), TRANSFORMATION_NODE_STYLE);
-    const style = toStyle(tagStyle, typeStyle);
+    const style = toStyle(tagStyle, typeStyle, true);
     views.push({
       ...base, ownerActorId: owner, parentId, label,
       itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
@@ -826,7 +827,7 @@ export interface GraphLaneView {
 }
 
 /**
- * One lane per scope in the graph: creates the missing lanes (stacked under
+ * One lane per scope in the graph: creates the missing lanes (placed right of
  * the existing ones) and prunes the lanes whose scope is gone.
  */
 export async function ensureLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
@@ -843,11 +844,11 @@ export async function ensureLanes(mcl: MclAccess, locator: string, graphId: stri
   const laned = new Set(kept.map((l) => refId(l.scope)).filter(Boolean));
   const missing = scopes.filter((s) => !laned.has(String(s.id)));
   if (!missing.length) return kept;
-  const bottom = kept.length ? Math.max(...kept.map((l) => (Number(l.y) || 0) + (Number(l.height) || 200))) : 0;
+  const right = kept.length ? Math.max(...kept.map((l) => Number(l.x) + Number(l.width))) + LANE_GAP : 0;
   const created = await run(mcl, locator, {
     kind: "create",
     schema: "graph.graph_lane",
-    input: missing.map((s, i) => ({ graph: graphId, scope: String(s.id), x: 0, y: bottom + (bottom ? 20 : 0) + i * 220, width: 800, height: 200 })),
+    input: missing.map((s, i) => ({ graph: graphId, scope: String(s.id), x: right + i * (DEFAULT_LANE_WIDTH + LANE_GAP), y: 0, width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT })),
   });
   return [...kept, ...created];
 }
@@ -874,7 +875,7 @@ export async function pruneLanes(mcl: MclAccess, locator: string, graphId: strin
 }
 
 /**
- * Adds a lane for each dropped scope not yet in the graph (stacked from
+ * Adds a lane for each dropped scope not yet in the graph (arranged horizontally from
  * `position`), then puts the lane-less nodes of that scope's actors into it.
  * Returns the ids of the created lanes.
  */
@@ -893,7 +894,7 @@ export async function addScopeLanes(
   const created = await run(mcl, locator, {
     kind: "create",
     schema: "graph.graph_lane",
-    input: missing.map((scope, i) => ({ graph: graphId, scope, x: position.x, y: position.y + i * 220, width: 800, height: 200 })),
+    input: missing.map((scope, i) => ({ graph: graphId, scope, x: position.x + i * (DEFAULT_LANE_WIDTH + LANE_GAP), y: position.y, width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT })),
   });
   const [actors, nodes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
@@ -927,7 +928,7 @@ export async function projectLanes(mcl: MclAccess, locator: string, graphId: str
       group: style.group,
       x: Number(l.x ?? 0),
       y: Number(l.y ?? 0),
-      width: Number(l.width ?? 800),
+      width: Number(l.width ?? DEFAULT_LANE_WIDTH),
       height: Number(l.height ?? 200),
     };
   });
@@ -1050,13 +1051,10 @@ export async function applyDefaultScopes(mcl: MclAccess, locator: string, before
 }
 
 /**
- * Shows in a graph what was created since `before`: one lane per new scope,
- * below existing lanes without overlap, one node per new actor
- * and one edge per new flow whose two actors have a node in that graph.
- * New held items appear inside their displayed actor, never as floating nodes.
- * New nodes form one column right of the existing nodes: an actor whose scope
- * has a lane goes into that lane (stacked from its top, the lane grows to fit),
- * the others are stacked under the lanes.
+ * Shows newly created entities in the active graph. Actor bands follow the
+ * complete visible flow topology and graph direction, including incremental
+ * actions. Only automatically placed actors are rearranged; explicit moves opt
+ * out. Lanes grow and move right as necessary; items remain inside actors.
  */
 export async function addCreatedToGraph(
   mcl: MclAccess,
@@ -1068,61 +1066,100 @@ export async function addCreatedToGraph(
   const allActors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
   const context = await graphPaletteContext(mcl, locator, graphId);
   const actors = allActors.filter((a) => !before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
-  const flows = (await run(mcl, locator, { kind: "query", schema: "scflow.flow" })).filter((f) => !before.flows.has(String(f.id)));
+  const allFlows = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
+  const flows = allFlows.filter((f) => !before.flows.has(String(f.id)));
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   let lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const fresh = actors.filter((a) => !placed.has(String(a.id)));
   const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter((s) => !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
-  const laneHeight = (scopeId: string | undefined) => Math.max(200, grid.padding * 2 + (fresh.filter((a) => refId(a.scope) === scopeId).length - 1) * grid.cell);
-  const laneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
-  let nextLaneY = Math.max(
-    0,
-    ...lanes.map((l) => (Number(l.y) || 0) + Math.max(Number(l.height) || 0, laneHeight(refId(l.scope))) + grid.padding),
-    ...nodes.map((n) => (Number(n.y) || 0) + grid.cell + grid.padding),
-  );
+  const laneY = lanes.length ? Math.min(...lanes.map((l) => Number(l.y))) : 0;
+  let nextLaneX = Math.max(0, ...lanes.map((l) => Number(l.x) + Number(l.width) + LANE_GAP), ...nodes.map((n) => Number(n.x) + grid.cell + grid.padding));
   for (const scope of scopes) {
     const scopeId = String(scope.id);
     if (lanes.some((l) => refId(l.scope) === scopeId)) continue;
-    const [laneId] = await addScopeLanes(mcl, locator, graphId, [scopeId], { x: laneX, y: nextLaneY });
-    if (!laneId) continue;
-    const height = laneHeight(scopeId);
-    if (height > 200) await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: laneId }, input: { height } });
-    nextLaneY += height + grid.padding;
+    await addScopeLanes(mcl, locator, graphId, [scopeId], { x: nextLaneX, y: laneY });
+    nextLaneX += DEFAULT_LANE_WIDTH + LANE_GAP;
   }
   if (scopes.length) lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
-  const minLaneX = lanes.length ? Math.min(...lanes.map((l) => Number(l.x) || 0)) : 0;
-  const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x) || 0)) + grid.cell : minLaneX + grid.padding * 2;
   const actorById = new Map(allActors.map((a) => [String(a.id), a]));
   const laneIds = new Map(lanes.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
   }));
-  const bottom = lanes.length ? Math.max(...lanes.map((l) => (Number(l.y) || 0) + (Number(l.height) || 0))) : null;
-  let freeY = bottom !== null ? bottom + grid.padding : nodes.length ? Math.min(...nodes.map((n) => Number(n.y) || 0)) : 0;
-  const countIn = new Map<string, number>();
+  const bottom = lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) : null;
+  let freeY = bottom !== null ? bottom + grid.padding : 0;
+  const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x))) + grid.cell : grid.padding;
   const inputs = fresh.map((a) => {
-    const inherited = nearestScopeLane(String(a.id), actorById, laneIds);
-    const lane = lanes.find((entry) => String(entry.id) === inherited);
-    if (!lane) {
-      const y = freeY;
-      freeY += grid.cell;
-      return { graph: graphId, kind: "actor", actor: String(a.id), x: columnX, y };
-    }
-    const laneId = String(lane.id);
-    const i = countIn.get(laneId) ?? 0;
-    countIn.set(laneId, i + 1);
-    return { graph: graphId, kind: "actor", actor: String(a.id), x: columnX, y: (Number(lane.y) || 0) + grid.padding + i * grid.cell, lane: laneId };
+    const lane = nearestScopeLane(String(a.id), actorById, laneIds);
+    const y = freeY;
+    freeY += grid.cell;
+    return { graph: graphId, kind: "actor", actor: String(a.id), x: columnX, y, ...(lane ? { lane } : {}), auto_position: true };
   });
   const createdNodes = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs }) : [];
+  const currentNodes = [...nodes, ...createdNodes];
+  const direction = await graphDirection(mcl, locator, graphId);
+  // Translating an actor also translates its displayed content, preserving offsets.
+  const translateNode = async (node: Row, x: number, y: number) => {
+    const dx = x - Number(node.x), dy = y - Number(node.y);
+    if (!dx && !dy) return;
+    const actorId = refId(node.actor);
+    const views = actorId ? await projectNodes(mcl, locator, graphId, "en") : [];
+    const descendants = new Set<string>([String(node.id)]);
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const view of views) if (view.parentId && descendants.has(view.parentId) && !descendants.has(view.id)) { descendants.add(view.id); changed = true; }
+    }
+    for (const member of currentNodes.filter((n) => descendants.has(String(n.id)))) {
+      member.x = Number(member.x) + dx; member.y = Number(member.y) + dy;
+      await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: member.id }, input: { x: member.x, y: member.y } });
+    }
+  };
   for (const lane of lanes) {
-    const count = countIn.get(String(lane.id));
-    if (!count) continue;
-    const needH = grid.padding * 2 + (count - 1) * grid.cell;
-    const needW = columnX - (Number(lane.x) || 0) + grid.padding * 2;
-    const input: Row = {};
-    if ((Number(lane.height) || 0) < needH) input.height = needH;
-    if ((Number(lane.width) || 0) < needW) input.width = needW;
-    if (Object.keys(input).length) await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: String(lane.id) }, input });
+    const members = currentNodes.filter((n) => n.kind === "actor" && refId(n.lane) === String(lane.id));
+    const ids = members.flatMap((n) => { const id = refId(n.actor); return id ? [id] : []; });
+    const levels = actorLevels(ids, allFlows.map((f) => ({ source: refId(f.source) ?? "", target: refId(f.destination) ?? "" })));
+    const maxLevel = Math.max(0, ...levels.values());
+    const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, grid.padding * 2 + (maxLevel + 1) * grid.cell);
+    const occupied = members.filter((n) => !n.auto_position).map((n) => ({ x: Number(n.x), y: Number(n.y) }));
+    const counts = new Map<number, number>();
+    for (const node of members.filter((n) => n.auto_position)) {
+      const level = levels.get(refId(node.actor) ?? "") ?? 0;
+      const x = Number(lane.x) + (direction === "right-to-left" ? width - grid.padding - grid.cell - level * grid.cell : grid.padding + level * grid.cell);
+      let row = counts.get(level) ?? 0;
+      let y = Number(lane.y) + grid.padding + row * grid.cell;
+      while (occupied.some((p) => Math.abs(p.x - x) < grid.cell && Math.abs(p.y - y) < grid.cell)) { row++; y = Number(lane.y) + grid.padding + row * grid.cell; }
+      counts.set(level, row + 1);
+      occupied.push({ x, y });
+      await translateNode(node, x, y);
+    }
+    lane.width = Math.max(width, ...members.map((n) => Number(n.x) - Number(lane.x) + grid.cell + grid.padding));
+    lane.height = Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - Number(lane.y) + grid.cell + grid.padding));
+    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { width: lane.width, height: lane.height } });
+  }
+  // Keep existing gaps where possible; only shift lanes that would overlap.
+  const sorted = [...lanes].sort((a, b) => Number(a.x) - Number(b.x));
+  for (let i = 0; i < sorted.length; i++) {
+    const lane = sorted[i];
+    if (!lane) continue;
+    let x = Number(lane.x);
+    for (const previous of sorted.slice(0, i)) {
+      const overlapY = Number(lane.y) < Number(previous.y) + Number(previous.height) && Number(previous.y) < Number(lane.y) + Number(lane.height);
+      if (overlapY && x < Number(previous.x) + Number(previous.width) + LANE_GAP) x = Number(previous.x) + Number(previous.width) + LANE_GAP;
+    }
+    const dx = x - Number(lane.x);
+    if (!dx) continue;
+    lane.x = x;
+    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x } });
+    const moving = new Set(currentNodes.filter((n) => refId(n.lane) === String(lane.id)).map((n) => String(n.id)));
+    const views = await projectNodes(mcl, locator, graphId, "en");
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const view of views) if (view.parentId && moving.has(view.parentId) && !moving.has(view.id)) { moving.add(view.id); changed = true; }
+    }
+    for (const node of currentNodes.filter((n) => moving.has(String(n.id)))) {
+      node.x = Number(node.x) + dx;
+      await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: node.id }, input: { x: node.x } });
+    }
   }
   const nodeOf = new Map<string, string>();
   for (const n of [...nodes, ...createdNodes]) if (n.kind === "actor" && refId(n.actor)) nodeOf.set(refId(n.actor)!, String(n.id));
@@ -1425,7 +1462,7 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
         label: pick(r.display_name, language),
         names: namesOf(r.display_name),
         domains,
-        style: toStyle(tagStyleOf(r.tags, tagStyles), toStyle(type, defaults)),
+        style: toStyle(tagStyleOf(r.tags, tagStyles), toStyle(type, defaults), true),
         x: 0,
         y: 0,
       };

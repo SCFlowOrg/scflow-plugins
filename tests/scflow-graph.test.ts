@@ -98,7 +98,7 @@ describe("scflow-graph-core", () => {
     const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
     const typeId = typeof actor.type === "string" ? actor.type : actor.type.id;
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
-    expect(type.graph).toMatchObject({ color: "#3b82f6", icon: "factory", icon_variant: "outline", shape: "round-rectangle", label_position: "inside" });
+    expect(type.graph).toMatchObject({ color: "#3b82f6", icon: "", icon_variant: "outline", shape: "round-rectangle", label_position: "inside" });
     const [otherGraph] = await run(mcl, locator, { kind: "create", schema: "graph.flow_graph", input: { display_name: { en: "Information" } } });
     await placeActors(mcl, locator, otherGraph.id, [actorId], { x: 10, y: 20 });
     await run(mcl, locator, { kind: "update", schema: "scflow.actor_type", filters: { id: typeId }, input: { graph: { color: "#ff0000", shape: "ellipse", icon: "truck", icon_variant: "silhouette", label_position: "above" } } });
@@ -227,8 +227,8 @@ describe("scflow-graph-core lanes", () => {
     await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     let lanes = await projectLanes(mcl, locator, graph, "fr");
     expect(lanes).toHaveLength(2);
-    expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: 800, height: 200 });
-    expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", y: 220 });
+    expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: 480, height: 200 });
+    expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", x: 530, y: 0 });
     // Idempotent: dropping again adds no duplicate lane.
     expect(await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 })).toEqual([]);
     expect(await projectLanes(mcl, locator, graph, "en")).toHaveLength(2);
