@@ -76,3 +76,24 @@ test("parallel actors expand height and a manual move opts out of later topology
 test("cycles share one level and disconnected actors remain at level zero", () => {
   expect(Object.fromEntries(actorLevels(["A", "B", "C", "D"], [{ source: "A", target: "B" }, { source: "B", target: "A" }, { source: "B", target: "C" }]))).toEqual({ A: 0, B: 0, C: 1, D: 0 });
 });
+
+test("lane growth translates a neighbour's held item and persists automatic placement on reload", async () => {
+  const f = await fixture();
+  await f.exec("scflow/create_scope", { display_name: "Other" });
+  await f.actor("Neighbour", "Other");
+  await f.exec("scflow/create_item_type", { display_name: "Part", domain: "physical" });
+  await f.exec("scflow/create_item", { display_name: "Part A", type: "Part" });
+  await f.exec("scflow/hold_item", { actor: "Neighbour", item: "Part A" });
+  const before = (await f.query("graph.graph_node")).find((n) => n.kind === "item_at_actor");
+  for (let i = 0; i < 6; i++) {
+    await f.actor(`A${i}`);
+    if (i) await f.flow(`A${i - 1}`, `A${i}`);
+  }
+  const after = (await f.query("graph.graph_node")).find((n) => n.id === before?.id);
+  expect(Number(after?.x) - Number(before?.x)).toBe(340);
+  expect(after?.y).toBe(before?.y);
+  const saved = await f.runtime.saveDocument(f.docId);
+  await f.runtime.loadDocument(f.docId, saved);
+  expect((await f.query("graph.graph_node")).filter((n) => n.kind === "actor").every((n) => n.auto_position === true)).toBe(true);
+  expect((await f.query("graph.graph_lane")).map((l) => [l.x, l.width])).toEqual([[0, 820], [870, 480]]);
+});
