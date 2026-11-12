@@ -20,7 +20,7 @@ test("every domain icon belongs to the enum; person is physical and service", ()
 
 test("style actions restrict icons to the enum", () => {
   const action = m.actions.find((a: any) => a.id === "graph/style_actor_type");
-  expect(action.params.properties.icon.enum).toEqual(GRAPH_ICONS);
+  expect(action.parameters.properties.icon.enum).toEqual(GRAPH_ICONS);
 });
 
 test("graph/style_from_image cites only actions it uses, all declared in the module", () => {
