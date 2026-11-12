@@ -15,6 +15,7 @@ import { registerGraph } from "./graph";
 import { activeGraphViewKey } from "./graphViews";
 import { registerNotes } from "./notes";
 import { registerOverrideType } from "./override";
+import { registerDomainIconType, useDomainIconCells } from "./domainIcon";
 import { registerContextBadgeType } from "./contextBadge";
 import { setReact } from "../../_runtime/react";
 
@@ -46,6 +47,7 @@ const plugin: PluginDefinition = {
     setReact(ctx.react);
     defineScflowSettings(ctx);
     registerOverrideType(ctx);
+    registerDomainIconType(ctx);
     registerContextBadgeType(ctx);
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
@@ -53,7 +55,7 @@ const plugin: PluginDefinition = {
     await core.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE], { crudHidden: PRESENTATION_SCHEMAS });
     const convertible = (await core.convertibleManifests()) as readonly ConvertibleModule[];
     const manifests = (await core.installedManifests()).map((entry) => entry.manifest as never);
-    const facets = columnsByDocument(addFacetColumns(uiManifest, manifests), manifests, {
+    const facets = columnsByDocument(useDomainIconCells(addFacetColumns(uiManifest, manifests)), manifests, {
       modulesOf: core.modulesOf,
       subscribe: (listener) => core.onChange(null, () => listener()),
     });
