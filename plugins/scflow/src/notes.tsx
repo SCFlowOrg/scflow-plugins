@@ -49,7 +49,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   ctx.registerHandler<Payload>("scflow/notes.showInGraph", async ({ payload }) => {
     if (!payload?.docId || !payload.note) return;
     const locator = core.locatorOf(payload.docId);
-    const graphId = await activeGraph(core, docs, locator);
+    const graphId = await activeGraph(core, docs, locator, ctx.views);
     if (!graphId) return;
     if (payload.show) await showNote(core.mcl, locator, graphId, payload.note);
     else await hideNote(core.mcl, locator, graphId, payload.note);
@@ -116,7 +116,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
         try {
           const locator = core.locatorOf(entity.docId);
           const rows = await executeModelAction<NoteRow[]>(core.mcl, locator, "scflow/find_notes", { entity: entity.id });
-          const graphId = await activeGraph(core, docs, locator);
+          const graphId = await activeGraph(core, docs, locator, ctx.views);
           const visible = graphId ? await shownNotes(core.mcl, locator, graphId) : new Set<string>();
           const target = graphId ? await graphTargetOf(core.mcl, locator, graphId, entity.id) : null;
           if (!alive) return;
