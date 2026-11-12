@@ -58,7 +58,7 @@ export function registerDomainIconType(ctx: PluginContext): () => void {
     );
   };
 
-  return ctx.registerValueType<string>({ id: "domain_icon", name: "Icon", defaultValue: "", format: (v) => (v ? iconLabel(String(v)) : ""), Display, Editor });
+  return ctx.registerValueType<string, unknown>({ id: "domain_icon", name: "Icon", defaultValue: "", format: (v) => (v ? iconLabel(String(v)) : ""), Display, Editor });
 }
 
 /** A copy of a UI manifest where every icon cell of a graph style uses the domain picker. */

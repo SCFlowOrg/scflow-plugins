@@ -35,6 +35,6 @@ test("graph/style_from_image cites only actions it uses, all declared in the mod
 
 test("icon cells of the UI use the domain picker", () => {
   const ui = useDomainIconCells({ f: [{ key: "graph.icon", type: "icon", config: {} }, { key: "icon", type: "scflow:override", config: { type: "icon" } }] });
-  expect(ui.f[0].type).toBe("scflow:domain_icon");
-  expect((ui.f[1].config as any).type).toBe("scflow:domain_icon");
+  expect(ui.f[0]!.type).toBe("scflow:domain_icon");
+  expect((ui.f[1]!.config as any).type).toBe("scflow:domain_icon");
 });
