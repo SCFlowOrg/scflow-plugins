@@ -13,6 +13,7 @@ import { withGraphFollowUp, type DeclaredAction } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
 import { activeGraphViewKey } from "./graphViews";
+import { registerDocs } from "./docs";
 import { registerNotes } from "./notes";
 import { registerOverrideType } from "./override";
 import { registerDomainIconType, useDomainIconCells } from "./domainIcon";
@@ -46,6 +47,7 @@ const plugin: PluginDefinition = {
   async setup(ctx: PluginContext) {
     setReact(ctx.react);
     defineScflowSettings(ctx);
+    registerDocs(ctx);
     registerOverrideType(ctx);
     registerDomainIconType(ctx);
     registerContextBadgeType(ctx);

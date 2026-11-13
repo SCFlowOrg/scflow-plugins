@@ -1208,6 +1208,7 @@
     {
       "id": "graph",
       "type": "graph",
+      "help": "scflow.graph",
       "document": "scflow-model",
       "title": "graph.view",
       "default": true,
@@ -2261,6 +2262,7 @@
     {
       "id": "entity_palette",
       "surface": "leftSidebar",
+      "help": "scflow.entity_palette",
       "title": "entityPalette.title",
       "icon": "boxes",
       "order": 31,

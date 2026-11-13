@@ -1,0 +1,7 @@
+{
+  "name": "plugin-docs-core",
+  "description": "A documentation source over the topic files a plugin ships in its resources/docs folder.",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}

@@ -15,6 +15,7 @@ function fakeAi() {
     catalogs,
     get options() { return options; },
     registerTools: () => () => {},
+    registerLabeler: () => () => {},
     registerSkillCatalog(pluginId: string, catalog: Catalog) {
       catalogs.set(pluginId, catalog);
       return () => { if (catalogs.get(pluginId) === catalog) catalogs.delete(pluginId); };
@@ -46,7 +47,8 @@ function looseContext(pluginId: string, overrides: Record<string, unknown>): Plu
 test("the model assistant opts into the module skills instead of shipping its own", async () => {
   const ai = fakeAi();
   const offered: SkillCatalogHost[] = [];
-  const core = { offerSkills: (host: SkillCatalogHost) => { offered.push(host); return () => {}; }, isOpen: () => false };
+  const offeredDocs: unknown[] = [];
+  const core = { offerSkills: (host: SkillCatalogHost) => { offered.push(host); return () => {}; }, offerDocs: (host: unknown) => { offeredDocs.push(host); return () => {}; }, isOpen: () => false };
   const ctx = looseContext("ai-assistant", {
     useApi: (id: string) => (id === "ai" ? ai : id === "core-plugin" ? core : {}),
     ui: { load: async () => {} },
@@ -60,6 +62,8 @@ test("the model assistant opts into the module skills instead of shipping its ow
   if (!options) throw new Error("The model assistant was not created");
   expect(options.assistantId).toBe("model");
   expect(options.useSkills).toBe(true);
+  expect(options.useDocs).toBe(true);
+  expect(offeredDocs).toEqual([ai]);
   expect(options.skills ?? []).toEqual([]);
   expect(options.toolNames).toEqual(["describe_model", "describe_dataset"]);
   expect(options.useActions).toBe(true);

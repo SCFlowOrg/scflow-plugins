@@ -90,6 +90,8 @@ const plugin: PluginDefinition = {
 
     // core-plugin builds the catalogue and refreshes it when modules are installed; it does not depend on `ai`.
     const disposeSkills = core.offerSkills(ai);
+    // The user documentation of the installed modules, the framework and the plugins, read with `read_docs`.
+    const disposeDocs = core.offerDocs(ai);
 
     // The approval cards name an object by its display name, never by its uuid.
     const disposeLabels = ai.registerLabeler("ai-assistant", async (schema, id) => {
@@ -120,6 +122,8 @@ const plugin: PluginDefinition = {
       useActions: true,
       // The skills of the installed modules (scflow/image_to_model…), each offered only when every action it uses is.
       useSkills: true,
+      // Answers from the `user` topics only: the developer audiences are for the extension builder.
+      useDocs: true,
       instructions: true,
       scripts: true,
       // Conversations about a live document must not survive a reload.
@@ -130,6 +134,7 @@ const plugin: PluginDefinition = {
       if (event.payload?.id !== "ai-assistant") return;
       disposeTools();
       disposeSkills();
+      disposeDocs();
       disposeLabels();
       assistant.dispose();
     });
