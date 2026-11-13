@@ -34,6 +34,22 @@ A tool you declare or register keeps `parameters`; the `ai` plugin hands it to
 the package as `inputSchema` (the MCP name). Only code that calls
 `ai.chat()` itself passes `tools` with `inputSchema`.
 
+**Model tiers.** The settings name a fast model (`model`) and an optional
+strong one (`strongModel`). When the strong model is set and differs from the
+fast one, the service gives the connection `models: { fast, strong }`, so the
+`tier` of an `AiChatRequest` picks the model (`docs/ai.md#model-tiers` of
+`@scfloworg/ai`); without it every tier uses `model`, as before. The assistant
+keeps its own loop, because actions wait for the user's approval between
+turns, and follows the escalation rule of `runAgent`: a request starts
+`fast`, moves to `strong` for the rest of the request after a turn where a
+call failed (arguments that are not JSON, an unknown tool, an execution that
+threw; a call the user refused does not count), and asks the same turn again
+with `strong` when the fast request fails with `AiError` kind
+`unsupported-parameter`. Each switch adds a `note` line to the conversation,
+never sent to the model. The question box offers a switch to ask the strong
+model from the start (`ai/message.send` with `strong: true`). The pure rules
+live in `src/plugins/ai/tiers.ts`.
+
 Any plugin can give the model tools. Declare them in your `ui.json`:
 
 ```json

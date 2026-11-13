@@ -192,7 +192,14 @@ export interface AiConfig {
 	/** Base URL of an OpenAI-compatible API, e.g. "https://api.openai.com/v1". */
 	baseUrl: string;
 	apiKey: string;
+	/** The model of the `fast` tier, and of a request that names no tier. */
 	model: string;
+	/**
+	 * The model of the `strong` tier; empty or absent (or equal to `model`)
+	 * leaves one model for every tier (see `docs/ai.md#model-tiers` of
+	 * `@scfloworg/ai`).
+	 */
+	strongModel?: string | undefined;
 }
 export interface AiService {
 	/** Apply connection settings (called by the `ai` plugin). */
@@ -206,7 +213,8 @@ export interface AiService {
 	 */
 	onUsage?(listener: (usage: AiUsage) => void): () => void;
 	/**
-	 * Streamed completion; abort through `options.signal`. Failures throw an
+	 * Streamed completion; abort through `options.signal`. `request.tier`
+	 * picks the fast or strong model of the configuration. Failures throw an
 	 * `AiError` of `@scfloworg/ai` whose `kind` says what went wrong.
 	 */
 	chat(request: AiChatRequest, options?: {
@@ -2672,7 +2680,7 @@ export interface PluginContext {
 	}): SliceHandle<T>;
 	/**
 	 * Declare this plugin's settings. The shell builds the form in the settings
-	 * dialog from the definitions; pass `component` to render your own panel.
+	 * dialog from the definitions; pass `component` to render your own panel above the fields.
 	 * Values are stored outside the plugin slice, so they survive a disable.
 	 */
 	defineSettings<T extends SettingValues = SettingValues>(options: {

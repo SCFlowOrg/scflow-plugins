@@ -37,7 +37,8 @@ const settings = ctx.defineSettings<{ limit: number; theme: string }>({
       options: [{ value: "dark", label: ctx.i18n.key("settings.theme.dark") }],
     },
   ],
-  // component: MyPanel, // optional custom panel rendered under the generated form
+  // component: MyPanel, // optional custom panel rendered above the generated form
+  //                       (in ui.json: "settings": { "component": "name" } from ctx.ui.define({ components }))
 });
 
 settings.get().limit;   // outside React
