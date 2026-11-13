@@ -1,7 +1,7 @@
 import { cascadeParam, localizedTextParam, nullableLocalizedTextParam, refParam, tagsParam, unique } from "./params.js";
 import { createFlow, setFlowItem } from "../flows.js";
 import { localizedText } from "./text.js";
-/** Creates a flow between two actors; see `scflow/create_flow` in `docs/actions.md`. */
+/** Creates a flow between two actors; see `scflow/create_flow` in the topic `scflow/actions`. */
 export const createFlowAction = {
     id: "scflow/create_flow",
     writes: ["flow", "item_at_actor"],
@@ -46,7 +46,7 @@ export const createFlowAction = {
         return summarizeFlow(flow);
     },
 };
-/** Sets the item of a flow; see `scflow/set_flow_item` in `docs/actions.md`. */
+/** Sets the item of a flow; see `scflow/set_flow_item` in the topic `scflow/actions`. */
 export const setFlowItemAction = {
     id: "scflow/set_flow_item",
     writes: ["flow", "item_at_actor"],
@@ -68,7 +68,7 @@ export const setFlowItemAction = {
         return summarizeFlow((await setFlowItem(context, context.locator, { flow: params.id, item: params.item })));
     },
 };
-/** Updates a flow; see `scflow/update_flow` in `docs/actions.md`. */
+/** Updates a flow; see `scflow/update_flow` in the topic `scflow/actions`. */
 export const updateFlowAction = {
     id: "scflow/update_flow",
     writes: ["flow"],
@@ -117,7 +117,7 @@ export const updateFlowAction = {
         return summarizeFlow(after[0]);
     },
 };
-/** Deletes a flow; see `scflow/delete_flow` in `docs/actions.md`. */
+/** Deletes a flow; see `scflow/delete_flow` in the topic `scflow/actions`. */
 export const deleteFlowAction = {
     id: "scflow/delete_flow",
     writes: ["flow"],

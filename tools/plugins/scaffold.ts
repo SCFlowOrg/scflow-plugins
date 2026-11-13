@@ -159,7 +159,7 @@ export function emitUi(name: string, payload?: unknown): void {
     "paths": {
       // Same repo (framework clone): resolve types straight from the sources.
       // In a separate repository, replace both mappings with the published
-      // types package instead (see docs/plugins.md):
+      // types package instead (see the topic framework/external-plugin-repos):
       //   "@app/kernel/plugin-api": ["./node_modules/@scfloworg/plugin-api/dist/index.d.ts"],
       //   "@app/kernel/store": ["./node_modules/@scfloworg/plugin-api/dist/index.d.ts"]
       "@app/*": ["../../src/*"],

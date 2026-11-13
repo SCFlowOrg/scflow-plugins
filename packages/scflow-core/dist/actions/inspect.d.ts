@@ -66,7 +66,7 @@ export interface DeleteImpactResult {
     /** True when the deletion removes something besides the targets. */
     hasSideEffects: boolean;
 }
-/** Reports what a cascading delete would remove; see `scflow/inspect_delete_impact` in `docs/actions.md`. */
+/** Reports what a cascading delete would remove; see `scflow/inspect_delete_impact` in the topic `scflow/actions`. */
 export declare const inspectDeleteImpactAction: ScflowActionDefinition<InspectDeleteImpactParams, DeleteImpactResult>;
 /** The actions of the lot inspection, in catalog order. */
 export declare const INSPECT_ACTIONS: readonly [ScflowActionDefinition<InspectDeleteImpactParams, DeleteImpactResult>];

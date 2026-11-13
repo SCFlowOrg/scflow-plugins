@@ -1,7 +1,7 @@
 import { localizedTextParam, nullableLocalizedTextParam, cascadeParam, refParam, tagsParam, unique } from "./params.js";
 import { deleteById } from "./delete-impact.js";
 import { localizedText } from "./text.js";
-/** Creates a conversion; see `scflow/create_conversion` in `docs/actions.md`. */
+/** Creates a conversion; see `scflow/create_conversion` in the topic `scflow/actions`. */
 export const createConversionAction = {
     id: "scflow/create_conversion",
     writes: ["conversion"],
@@ -37,7 +37,7 @@ export const createConversionAction = {
         return summarizeConversion(after[0]);
     },
 };
-/** Updates the name, the description and the tags of a conversion; see `scflow/update_conversion` in `docs/actions.md`. */
+/** Updates the name, the description and the tags of a conversion; see `scflow/update_conversion` in the topic `scflow/actions`. */
 export const updateConversionAction = {
     id: "scflow/update_conversion",
     writes: ["conversion"],
@@ -78,7 +78,7 @@ export const updateConversionAction = {
         return summarizeConversion(after[0]);
     },
 };
-/** Deletes a conversion; see `scflow/delete_conversion` in `docs/actions.md`. */
+/** Deletes a conversion; see `scflow/delete_conversion` in the topic `scflow/actions`. */
 export const deleteConversionAction = {
     id: "scflow/delete_conversion",
     writes: ["conversion"],

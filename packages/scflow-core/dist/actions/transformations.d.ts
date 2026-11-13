@@ -63,19 +63,19 @@ export interface DefinedProcess {
     transformation: TransformationSummary;
     lines: TransformationLineSummary[];
 }
-/** Creates a transformation type; see `scflow/create_transformation_type` in `docs/actions.md`. */
+/** Creates a transformation type; see `scflow/create_transformation_type` in the topic `scflow/actions`. */
 export declare const createTransformationTypeAction: ScflowActionDefinition<CreateTransformationTypeParams, TransformationTypeSummary>;
-/** Creates a transformation; see `scflow/create_transformation` in `docs/actions.md`. */
+/** Creates a transformation; see `scflow/create_transformation` in the topic `scflow/actions`. */
 export declare const createTransformationAction: ScflowActionDefinition<CreateTransformationParams, TransformationSummary>;
-/** Connects a held item to a transformation; see `scflow/connect_transformation_line` in `docs/actions.md`. */
+/** Connects a held item to a transformation; see `scflow/connect_transformation_line` in the topic `scflow/actions`. */
 export declare const connectTransformationLineAction: ScflowActionDefinition<ConnectTransformationLineParams, TransformationLineSummary>;
-/** Defines a whole process in one step; see `scflow/define_process` in `docs/actions.md`. */
+/** Defines a whole process in one step; see `scflow/define_process` in the topic `scflow/actions`. */
 export declare const defineProcessAction: ScflowActionDefinition<DefineProcessParams, DefinedProcess>;
-/** Deletes a transformation; see `scflow/delete_transformation` in `docs/actions.md`. */
+/** Deletes a transformation; see `scflow/delete_transformation` in the topic `scflow/actions`. */
 export declare const deleteTransformationAction: ScflowActionDefinition<DeleteTransformationParams, {
     id: string;
 }>;
-/** Deletes a transformation type; see `scflow/delete_transformation_type` in `docs/actions.md`. */
+/** Deletes a transformation type; see `scflow/delete_transformation_type` in the topic `scflow/actions`. */
 export declare const deleteTransformationTypeAction: ScflowActionDefinition<DeleteTransformationTypeParams, {
     id: string;
 }>;

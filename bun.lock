@@ -36,6 +36,10 @@
         "js-yaml": "^4.1.0",
       },
     },
+    "packages/docs": {
+      "name": "@scfloworg/docs",
+      "version": "0.1.0",
+    },
     "packages/document-runtime-core": {
       "name": "document-runtime-core",
     },
@@ -45,6 +49,7 @@
       "dependencies": {
         "@scfloworg/actions": "^0.1.0",
         "@scfloworg/core": "^0.1.0",
+        "@scfloworg/docs": "^0.1.0",
         "@scfloworg/module": "^0.1.0",
       },
     },
@@ -162,6 +167,8 @@
     "@scfloworg/actions": ["@scfloworg/actions@workspace:packages/actions"],
 
     "@scfloworg/core": ["@scfloworg/core@workspace:packages/core"],
+
+    "@scfloworg/docs": ["@scfloworg/docs@workspace:packages/docs"],
 
     "@scfloworg/environment": ["@scfloworg/environment@workspace:packages/environment"],
 

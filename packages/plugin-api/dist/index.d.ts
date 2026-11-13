@@ -371,6 +371,118 @@ declare class EventBus {
 	emit<P>(name: string, payload?: P, source?: string, origin?: EventOrigin): AppEvent<P>;
 	clearHistory(): void;
 }
+declare const TOPIC_KINDS: readonly [
+	"tutorial",
+	"how-to",
+	"reference",
+	"explanation"
+];
+export type TopicKind = (typeof TOPIC_KINDS)[number];
+declare const AUDIENCES: readonly [
+	"user",
+	"plugin-dev",
+	"model-dev"
+];
+export type Audience = (typeof AUDIENCES)[number];
+/** The metadata of a topic: the front matter of its file, never its body. */
+export interface Topic {
+	/** The namespace of the owner, a slash and a name; stable, never reused. */
+	readonly id: string;
+	readonly title: string;
+	/** One or two sentences; also the search text. */
+	readonly summary: string;
+	readonly kind: TopicKind;
+	readonly audience: Audience;
+	/** One file per locale. */
+	readonly locale: string;
+	/** The help keys that open this topic from an interface. */
+	readonly context: readonly string[];
+	/** What the topic describes, as opaque values: the source that owns the topic checks them. */
+	readonly uses: readonly string[];
+	/** `true` for reference built from declarations. */
+	readonly generated: boolean;
+}
+/**
+ * Whatever owns documentation: an MCL module, a framework, a plugin. It lists
+ * its topics, one entry per topic and locale, and reads their bodies.
+ */
+export interface DocsSource {
+	/** Names the source in problems and results. */
+	readonly id: string;
+	list(): Promise<Topic[]>;
+	/** The Markdown body, without front matter, of the topic in `locale` (the default locale when omitted). Fails when the source has none. */
+	read(topicId: string, locale?: string): Promise<string>;
+}
+/** What narrows a lookup. The caller gives it; the package never decides an audience. */
+export interface TopicFilter {
+	/** One audience or several; omitted, every audience. */
+	readonly audience?: Audience | readonly Audience[];
+	/** The preferred locale; a topic without it comes in the default locale. */
+	readonly locale?: string;
+}
+/** One hit of `search`. */
+export interface SearchHit {
+	readonly topic: Topic;
+	readonly score: number;
+	/** A short extract of the body around the first match, or the summary. */
+	readonly snippet: string;
+}
+export interface SearchOptions extends TopicFilter {
+	/** At most this many hits, 10 by default. */
+	readonly limit?: number;
+}
+/** A defect `check` reports. */
+export type DocsProblem = {
+	readonly code: "duplicate_id";
+	readonly id: string;
+	readonly locale: string;
+	readonly sources: readonly string[];
+	readonly message: string;
+} | {
+	readonly code: "unresolved_link";
+	readonly id: string;
+	readonly locale: string;
+	readonly link: string;
+	readonly message: string;
+} | {
+	readonly code: "unresolved_help_key";
+	readonly key: string;
+	readonly message: string;
+} | {
+	readonly code: "ambiguous_help_key";
+	readonly key: string;
+	readonly topics: readonly string[];
+	readonly message: string;
+} | {
+	readonly code: "unreadable_topic";
+	readonly id: string;
+	readonly locale: string;
+	readonly source: string;
+	readonly message: string;
+};
+export interface CheckOptions {
+	/** The help keys the interface declares: each must resolve to one topic. Without it only keys that two topics claim are reported. */
+	readonly helpKeys?: Iterable<string>;
+}
+/** The merge of the topics of several sources. */
+export interface DocsCatalogue {
+	/** The topics, one per id, in the locale asked or the default one, ordered by id. */
+	topics(filter?: TopicFilter): Topic[];
+	/** The topic `id` in `locale`, falling back to the default locale, else to any locale; `undefined` when unknown. */
+	get(id: string, locale?: string): Topic | undefined;
+	/** The topic whose `context` lists `key`: the first by id when several do. */
+	resolveHelpKey(key: string, options?: TopicFilter): Topic | undefined;
+	/** The Markdown body of the topic `id`, as `get` resolves its locale. Fails with `not_found`. */
+	read(id: string, locale?: string): Promise<string>;
+	/** Keyword search over titles, summaries and bodies, best first. */
+	search(query: string, options?: SearchOptions): Promise<SearchHit[]>;
+	/** Reports every duplicate id, unresolved `[[id]]` link and failing help key. An empty list means the catalogue is sound. */
+	check(options?: CheckOptions): Promise<DocsProblem[]>;
+	/** Lists the sources again, for a source that gained or lost topics. */
+	refresh(): Promise<void>;
+	/** Every entry, one per id and locale, ordered by id then locale: what the manifest holds. */
+	all(): Topic[];
+}
 /**
  * Settings are declared, not hand-built: the shell renders a form from these
  * definitions. Values live in one persisted store slice ("settings"), indexed
@@ -1702,6 +1814,8 @@ export interface Contribution {
 	component: ComponentType;
 	/** The contribution renders its own toolbar: the panel header skips it. */
 	ownToolbar?: boolean | undefined;
+	/** Help key: F1 in this panel opens the documentation topic that lists it. */
+	help?: string | undefined;
 }
 /** A document view rendered inside a work-area tab. */
 export interface ViewDefinition {
@@ -1721,6 +1835,8 @@ export interface ViewDefinition {
 	default?: boolean | undefined;
 	/** Several instances per document; defaults to false for tables, true otherwise. */
 	multiple?: boolean | undefined;
+	/** Help key: F1 in this view opens the documentation topic that lists it. */
+	help?: string | undefined;
 }
 export interface Command {
 	id: string;
@@ -2084,6 +2200,16 @@ export interface DocumentsApi {
 	/** The document of a view context (`params.docId`), else the active one. */
 	docIdOf(context?: Record<string, unknown> | undefined): string | null;
 }
+/**
+ * What a host plugin hands `ai` to let assistants read documentation: the
+ * merged catalogue, or a function giving the current one (the catalogue of
+ * `ctx.docs.catalogue()` changes when a plugin adds a source).
+ */
+export type AiDocsCatalog = DocsCatalogue | (() => Promise<DocsCatalogue>);
+/** An assistant's opt-in: `true` reads `user` topics; or name the audiences it asks for. */
+export type AiDocsOption = boolean | {
+	audience?: Audience | Audience[];
+};
 /** Portable conversation scripts: recorded answers are never replayed. */
 export interface ScriptTurn {
 	question: string;
@@ -2157,6 +2283,13 @@ export interface AssistantOptions {
 	 * when every action it `uses` is offered through `useActions`.
 	 */
 	useSkills?: boolean | string[];
+	/**
+	 * Offer the documentation read tool `read_docs` over the catalogue a host
+	 * registered (see `registerDocsCatalog`): true = topics for `user`, or
+	 * `{ audience }` to ask for others. Off by default. A read tool: it runs
+	 * right away, widens no tool and bypasses no approval.
+	 */
+	useDocs?: AiDocsOption;
 }
 export interface Assistant {
 	/** Reusable conversation component, already bound to this assistant. */
@@ -2190,6 +2323,14 @@ export interface AiApi {
 	 * plugin is deactivated.
 	 */
 	registerSkillCatalog(pluginId: string, catalog: AiSkillCatalog): () => void;
+	/**
+	 * Hand `ai` a documentation catalogue (`@scfloworg/docs`), or a function
+	 * giving the current one. Assistants opt in with `useDocs` and read it with
+	 * the `read_docs` tool, filtered by the audience they ask for. One host at a
+	 * time; removed by the returned function or when the plugin is deactivated.
+	 * Documentation is not a skill: nothing is loaded into the prompt.
+	 */
+	registerDocsCatalog(pluginId: string, catalogue: AiDocsCatalog): () => void;
 	/**
 	 * Create an assistant owned by the calling plugin: its panel, its toolbar
 	 * commands and its conversations. Pass the caller's own `ctx` so the panel
@@ -2236,6 +2377,13 @@ export interface ColorSwatchGroup {
 /** Config of a `color` form field: overrides the swatch groups of the picker. */
 export interface ColorFieldConfig {
 	readonly groups?: readonly ColorSwatchGroup[] | undefined;
+}
+/** Documentation: plugins add a source; the help panel reads the merged catalogue. */
+export interface DocsApi {
+	/** Add the topics this plugin owns. Removed when the plugin is disabled. */
+	registerSource(source: DocsSource): () => void;
+	/** Merged catalogue of every registered source (built-in and plugins); a later call sees later sources. */
+	catalogue(): Promise<DocsCatalogue>;
 }
 /**
  * Typed registry of plugin APIs: `ctx.useApi(id)` returns `PluginApis[id]`.
@@ -2468,6 +2616,8 @@ export interface PluginContext {
 	 * code, macros, the AI or `"action:<id>"` event names in ui.json.
 	 */
 	readonly actions: ActionRegistry;
+	/** Documentation sources and the merged catalogue (help panel, F1). */
+	readonly docs: DocsApi;
 	/**
 	 * Render into a surface of the chrome. Returns a function that removes the
 	 * contribution again, so a plugin can show or hide a panel at runtime.
@@ -2484,6 +2634,8 @@ export interface PluginContext {
 			className?: string;
 		}>;
 		order?: number;
+		/** Help key: F1 in this panel opens the topic whose `context` lists it. */
+		help?: string;
 	}): () => void;
 	/** Register a document view that work-area tabs can open. */
 	registerView(options: {
@@ -2499,6 +2651,8 @@ export interface PluginContext {
 		default?: boolean | undefined;
 		/** Several instances per document; defaults to false for tables, true otherwise. */
 		multiple?: boolean | undefined;
+		/** Help key: F1 in this view opens the topic whose `context` lists it. */
+		help?: string | undefined;
 	}): void;
 	/** Replace a platform service, e.g. a different file load/save. */
 	provideService(overrides: ServiceOverrides): void;
@@ -2579,6 +2733,8 @@ export interface PluginDefinition {
 	description?: string | undefined;
 	/** Plugin ids this plugin requires to be active before it starts. */
 	dependsOn?: string[];
+	/** Help key of the plugin itself (its entry in the plugin manager, its settings). */
+	help?: string | undefined;
 	/** Translations for this plugin, registered while it is active. */
 	messages?: Catalog | undefined;
 	setup: (context: PluginContext) => void | Promise<void>;
@@ -2601,6 +2757,7 @@ export interface PluginRecord {
 	version?: string | undefined;
 	description?: string | undefined;
 	dependsOn?: string[] | undefined;
+	help?: string | undefined;
 	source: PluginSource;
 	enabled: boolean;
 	status: "active" | "disabled" | "error";

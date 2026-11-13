@@ -1,6 +1,6 @@
 import { type ModuleManifest } from "@scfloworg/core";
 import { checkModuleCode } from "./code.js";
-import type { ModuleBody, SkillLoader } from "./index.js";
+import type { DocLoader, ModuleBody, SkillLoader } from "./index.js";
 export { checkModuleCode };
 /** The file of the manifest in the folder of a module package. */
 export declare const MANIFEST_FILE = "module.yaml";
@@ -20,6 +20,8 @@ export interface ModulePackage {
     readonly migrations: ReadonlyMap<string, ModuleBody>;
     /** The loader of the Markdown body of each skill, by skill id. */
     readonly skills: ReadonlyMap<string, SkillLoader>;
+    /** The loader of the Markdown body of each documentation topic, by the `file` of its entry in `docs`. */
+    readonly docs: ReadonlyMap<string, DocLoader>;
 }
 /**
  * The loaders of the skill bodies of a module: those of the code when it has
@@ -27,6 +29,12 @@ export interface ModulePackage {
  * that does not exist throws `constraint_violation`.
  */
 export declare function skillLoaders(manifest: ModuleManifest, folder: string | null, fromCode: ReadonlyMap<string, string>): Map<string, SkillLoader>;
+/**
+ * The loaders of the topic bodies of a module, by the `file` each topic names:
+ * those of the code when it has code, else the files of its folder. A file that
+ * does not exist throws `constraint_violation`.
+ */
+export declare function docLoaders(manifest: ModuleManifest, folder: string | null, fromCode: ReadonlyMap<string, string>): Map<string, DocLoader>;
 /**
  * Loads the module of a folder: reads `module.yaml` and validates it as an
  * instance of `module` (`readModuleManifest` of `@scfloworg/core`); when

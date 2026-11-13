@@ -34,6 +34,11 @@ export declare function isSkillFile(file: string): boolean;
  *   actions of `uses` exist is checked in a module set (`createModuleSet`), and
  *   whether the file exists where the package is read. A manifest with no skill
  *   has no `skills` entry.
+ * - Each topic of `docs` is a `topic`: its `id` is the namespace of the module,
+ *   a slash and a name, and an id with its locale is unique in the module
+ *   (`duplicate_name`); `title` and `summary` are given; `kind`, `audience` and
+ *   `locale` are checked; each name of `uses` is an action id; `file` is a
+ *   relative `.md` path. A manifest with no topic has no `docs` entry.
  * - `migrations` are kept as given.
  *
  * The schemas and scalar types themselves are processed when the module joins

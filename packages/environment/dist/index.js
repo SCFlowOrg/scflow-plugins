@@ -12,5 +12,7 @@ export function createEnvironment(options) {
         return modules.load(path);
     });
 }
+export { MODULE_DOCS_SOURCE, createModuleDocsSource } from "./docs.js";
+export { AUDIENCES as DOCS_AUDIENCES, DOCS_MANIFEST_FILE, DOCS_TOOL, buildManifest as buildDocsManifest, createCatalogue as createDocsCatalogue, createDocsTool, serializeManifest as serializeDocsManifest, } from "@scfloworg/docs";
 export { SKILL_TOOL, checkSkillCitations, citedActionIds, createSkillTool } from "./skills.js";
 //# sourceMappingURL=index.js.map

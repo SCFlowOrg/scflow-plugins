@@ -2,7 +2,7 @@ import { cascadeParam, unique, tagsParam, localizedTextParam, refParam } from ".
 import { deleteById } from "./delete-impact.js";
 import { holdItem } from "./items.js";
 import { localizedText } from "./text.js";
-/** Creates a transformation type; see `scflow/create_transformation_type` in `docs/actions.md`. */
+/** Creates a transformation type; see `scflow/create_transformation_type` in the topic `scflow/actions`. */
 export const createTransformationTypeAction = {
     id: "scflow/create_transformation_type",
     writes: ["transformation_type"],
@@ -32,7 +32,7 @@ export const createTransformationTypeAction = {
         return { id: type.id, display_name: type.display_name };
     },
 };
-/** Creates a transformation; see `scflow/create_transformation` in `docs/actions.md`. */
+/** Creates a transformation; see `scflow/create_transformation` in the topic `scflow/actions`. */
 export const createTransformationAction = {
     id: "scflow/create_transformation",
     writes: ["transformation"],
@@ -59,7 +59,7 @@ export const createTransformationAction = {
         });
     },
 };
-/** Connects a held item to a transformation; see `scflow/connect_transformation_line` in `docs/actions.md`. */
+/** Connects a held item to a transformation; see `scflow/connect_transformation_line` in the topic `scflow/actions`. */
 export const connectTransformationLineAction = {
     id: "scflow/connect_transformation_line",
     writes: ["transformation_line"],
@@ -81,7 +81,7 @@ export const connectTransformationLineAction = {
         return summarizeLine(await insertLine(context, params.transformation, params.held_item, params.role, unique(params.tags)));
     },
 };
-/** Defines a whole process in one step; see `scflow/define_process` in `docs/actions.md`. */
+/** Defines a whole process in one step; see `scflow/define_process` in the topic `scflow/actions`. */
 export const defineProcessAction = {
     id: "scflow/define_process",
     writes: ["transformation", "item_at_actor", "transformation_line"],
@@ -125,7 +125,7 @@ export const defineProcessAction = {
         return { transformation, lines };
     },
 };
-/** Deletes a transformation; see `scflow/delete_transformation` in `docs/actions.md`. */
+/** Deletes a transformation; see `scflow/delete_transformation` in the topic `scflow/actions`. */
 export const deleteTransformationAction = {
     id: "scflow/delete_transformation",
     writes: ["transformation", "transformation_line"],
@@ -147,7 +147,7 @@ export const deleteTransformationAction = {
         return { id: params.id };
     },
 };
-/** Deletes a transformation type; see `scflow/delete_transformation_type` in `docs/actions.md`. */
+/** Deletes a transformation type; see `scflow/delete_transformation_type` in the topic `scflow/actions`. */
 export const deleteTransformationTypeAction = {
     id: "scflow/delete_transformation_type",
     writes: ["transformation", "transformation_line", "transformation_type"],

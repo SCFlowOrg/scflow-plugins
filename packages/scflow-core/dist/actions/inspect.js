@@ -13,7 +13,7 @@ export const DELETE_TARGET_SCHEMAS = [
     "conversion",
     "item_at_actor",
 ];
-/** Reports what a cascading delete would remove; see `scflow/inspect_delete_impact` in `docs/actions.md`. */
+/** Reports what a cascading delete would remove; see `scflow/inspect_delete_impact` in the topic `scflow/actions`. */
 export const inspectDeleteImpactAction = {
     id: "scflow/inspect_delete_impact",
     writes: [],

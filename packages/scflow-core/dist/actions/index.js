@@ -7,7 +7,7 @@ import { NOTE_ACTIONS } from "./notes.js";
 import { TAG_ACTIONS } from "./tags.js";
 import { TRANSFORMATION_ACTIONS } from "./transformations.js";
 /**
- * The model actions of `scflow-core`, in catalog order (`docs/actions.md`).
+ * The model actions of `scflow-core`, in catalog order (topic `scflow/actions`).
  *
  * The package exports them as data. Their bodies reach an environment through
  * the bundle of the module (`src/module.ts`), and their declarations through

@@ -72,23 +72,23 @@ export interface ActorTypeSummary {
     domains: string[];
     default_scope?: string;
 }
-/** Creates a scope; see `scflow/create_scope` in `docs/actions.md`. */
+/** Creates a scope; see `scflow/create_scope` in the topic `scflow/actions`. */
 export declare const createScopeAction: ScflowActionDefinition<CreateScopeParams, ScopeSummary>;
-/** Creates an actor type; see `scflow/create_actor_type` in `docs/actions.md`. */
+/** Creates an actor type; see `scflow/create_actor_type` in the topic `scflow/actions`. */
 export declare const createActorTypeAction: ScflowActionDefinition<CreateActorTypeParams, ActorTypeSummary>;
-/** Creates an actor; see `scflow/create_actor` in `docs/actions.md`. */
+/** Creates an actor; see `scflow/create_actor` in the topic `scflow/actions`. */
 export declare const createActorAction: ScflowActionDefinition<CreateActorParams, ActorSummary>;
-/** Updates an actor; see `scflow/update_actor` in `docs/actions.md`. */
+/** Updates an actor; see `scflow/update_actor` in the topic `scflow/actions`. */
 export declare const updateActorAction: ScflowActionDefinition<UpdateActorParams, ActorSummary>;
-/** Deletes an actor; see `scflow/delete_actor` in `docs/actions.md`. */
+/** Deletes an actor; see `scflow/delete_actor` in the topic `scflow/actions`. */
 export declare const deleteActorAction: ScflowActionDefinition<DeleteActorParams, {
     id: string;
 }>;
-/** Deletes an actor type; see `scflow/delete_actor_type` in `docs/actions.md`. */
+/** Deletes an actor type; see `scflow/delete_actor_type` in the topic `scflow/actions`. */
 export declare const deleteActorTypeAction: ScflowActionDefinition<DeleteActorTypeParams, {
     id: string;
 }>;
-/** Deletes a scope; see `scflow/delete_scope` in `docs/actions.md`. */
+/** Deletes a scope; see `scflow/delete_scope` in the topic `scflow/actions`. */
 export declare const deleteScopeAction: ScflowActionDefinition<DeleteScopeParams, {
     id: string;
 }>;
