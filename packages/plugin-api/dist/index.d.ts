@@ -47,9 +47,13 @@ export interface AiToolSpec {
 		readonly destructiveHint?: boolean | undefined;
 	} | undefined;
 }
+/** The kind of model a request asks for (see `docs/ai.md#model-tiers`). */
+export type AiModelTier = "fast" | "strong";
 export interface AiChatRequest {
-	/** Overrides the model of the connection. */
+	/** Overrides the model of the connection, and of the tier. */
 	model?: string | undefined;
+	/** The tier whose model the connection names; its `model` when it names none. */
+	tier?: AiModelTier | undefined;
 	messages: AiMessage[];
 	tools?: readonly AiToolSpec[] | undefined;
 	temperature?: number | undefined;
@@ -81,11 +85,6 @@ export type AiChunk = {
 	usage?: AiTokens | undefined;
 	retried?: AiRetry | undefined;
 };
-/**
- * The connections a request goes through (see `docs/ai.md#connections`).
- * `byok` is the only kind today; a service connection will be a second member
- * of `AiConnection`, so hosts write their code against the union.
- */
 /** How to talk to a connection. */
 export type AiTransportKind = "openai-compatible";
 /** The user's own key, sent straight to the provider. */
@@ -94,8 +93,10 @@ export interface ByokConnection {
 	/** Base URL of the API, e.g. `https://api.openai.com/v1`. */
 	baseUrl: string;
 	apiKey: string;
-	/** The model used when a request names none. */
+	/** The model used when a request names none, and for a tier `models` leaves out. */
 	model: string;
+	/** The model of each tier (see `docs/ai.md#model-tiers`). */
+	models?: Readonly<Partial<Record<AiModelTier, string>>> | undefined;
 	/** `openai-compatible` by default. */
 	transport?: AiTransportKind | undefined;
 	/** Headers added to every request, e.g. those an aggregator asks for. */
