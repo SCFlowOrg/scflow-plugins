@@ -10,6 +10,7 @@
 import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
 import type { RoutingManifest } from "./routing";
+import type { DocsCatalogue } from "@scfloworg/docs";
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createSectionsFormat } from "@scfloworg/format-file/browser";
 import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
@@ -106,6 +107,11 @@ export interface SkillCatalogHost {
   registerSkillCatalog(pluginId: string, catalog: { skills: ModuleSkill[]; load(id: string): Promise<string> }): () => void;
 }
 
+/** What takes a documentation catalogue: the `ai` plugin (`AiApi.registerDocsCatalog`), typed without the kernel. */
+export interface DocsCatalogHost {
+  registerDocsCatalog(pluginId: string, catalogue: () => Promise<DocsCatalogue>): () => void;
+}
+
 /** The contract of `core-plugin`, as a business plugin sees it through `ctx.useApi("core-plugin")`. */
 export interface CorePluginApi {
   mcl: DocumentAccess;
@@ -137,6 +143,15 @@ export interface CorePluginApi {
    * removal; the deactivation of `core-plugin` removes it too.
    */
   offerSkills(host: SkillCatalogHost): () => void;
+  /**
+   * Hands `host`, the `ai` plugin, the documentation catalogue of the
+   * application under the id `core-plugin`: the topics of the installed modules
+   * (never those that come only with a dataset) beside those the framework and
+   * the plugins declare. An assistant reads them when it opts in with
+   * `useDocs`; the audience it asks for filters them. Returns the removal; the
+   * deactivation of `core-plugin` removes it too.
+   */
+  offerDocs(host: DocsCatalogHost): () => void;
   runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T>;
   runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined>;
 }
@@ -370,6 +385,8 @@ export function createDocumentRuntime() {
         .filter((skill) => skill.exposure === "visible")
         .map((skill) => ({ id: skill.id, title: skill.title, description: skill.description, uses: [...skill.uses] }));
     },
+    /** The documentation of the installed modules, one source of the catalogue of the application. */
+    docsSource: environment.docs,
     /** The Markdown body of an installed skill. */
     async loadSkill(id: string): Promise<string> {
       return (await environment.skills.load(id)).instructions;

@@ -32,6 +32,7 @@ export function createCatalogue(load) {
             actions: module.actions,
             migrations: module.migrations,
             skills: module.skills,
+            docs: module.docs,
         });
         installed.set(key, entry);
         return entry;
@@ -39,9 +40,10 @@ export function createCatalogue(load) {
     return {
         install(module) {
             const manifest = validateModuleManifest(module.manifest);
-            const { actions, migrations, skills } = checkModuleCode(manifest, { default: module });
+            const { actions, migrations, skills, docs } = checkModuleCode(manifest, { default: module });
             const loaders = new Map([...skills].map(([id, body]) => [id, async () => body]));
-            return add({ manifest, actions, migrations, skills: loaders });
+            const docLoaders = new Map([...docs].map(([file, body]) => [file, async () => body]));
+            return add({ manifest, actions, migrations, skills: loaders, docs: docLoaders });
         },
         load: async (path) => add(await load(path)),
         get: (key) => installed.get(key),

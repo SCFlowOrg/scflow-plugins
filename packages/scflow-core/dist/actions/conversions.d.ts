@@ -31,11 +31,11 @@ export interface ConversionSummary {
     from_item: string;
     to_item: string;
 }
-/** Creates a conversion; see `scflow/create_conversion` in `docs/actions.md`. */
+/** Creates a conversion; see `scflow/create_conversion` in the topic `scflow/actions`. */
 export declare const createConversionAction: ScflowActionDefinition<CreateConversionParams, ConversionSummary>;
-/** Updates the name, the description and the tags of a conversion; see `scflow/update_conversion` in `docs/actions.md`. */
+/** Updates the name, the description and the tags of a conversion; see `scflow/update_conversion` in the topic `scflow/actions`. */
 export declare const updateConversionAction: ScflowActionDefinition<UpdateConversionParams, ConversionSummary>;
-/** Deletes a conversion; see `scflow/delete_conversion` in `docs/actions.md`. */
+/** Deletes a conversion; see `scflow/delete_conversion` in the topic `scflow/actions`. */
 export declare const deleteConversionAction: ScflowActionDefinition<DeleteConversionParams, {
     id: string;
 }>;

@@ -16,7 +16,7 @@ async function writeTags(context, entity, tags) {
     }
     return { id: entity.id, tags };
 }
-/** Appends tags to an entity; see `scflow/add_tags` in `docs/actions.md`. */
+/** Appends tags to an entity; see `scflow/add_tags` in the topic `scflow/actions`. */
 export const addTagsAction = {
     id: "scflow/add_tags",
     writes: ["annotable"],
@@ -39,7 +39,7 @@ export const addTagsAction = {
         return writeTags(context, entity, [...current, ...tags.filter((tag) => !current.includes(tag))]);
     },
 };
-/** Removes tags from an entity; see `scflow/remove_tags` in `docs/actions.md`. */
+/** Removes tags from an entity; see `scflow/remove_tags` in the topic `scflow/actions`. */
 export const removeTagsAction = {
     id: "scflow/remove_tags",
     writes: ["annotable"],

@@ -3,7 +3,7 @@
  * its code (see `docs/environment.md`, The catalogue).
  */
 import { type ModuleManifest } from "@scfloworg/core";
-import type { ModuleBody, ModuleDefinition, SkillLoader } from "@scfloworg/module";
+import type { DocLoader, ModuleBody, ModuleDefinition, SkillLoader } from "@scfloworg/module";
 /** A module of the catalogue: its validated manifest and its code. */
 export interface InstalledModule {
     /** The key of the module, `publisher:module`. */
@@ -17,6 +17,8 @@ export interface InstalledModule {
     readonly migrations: ReadonlyMap<string, ModuleBody>;
     /** The loader of the Markdown body of each skill, by skill id (see `docs/environment.md`, Skills). */
     readonly skills: ReadonlyMap<string, SkillLoader>;
+    /** The loader of the Markdown body of each documentation topic, by the `file` of its entry in `docs` (see `docs/environment.md`, Documentation). */
+    readonly docs: ReadonlyMap<string, DocLoader>;
 }
 /** `env.modules`: the catalogue of an environment. */
 export interface ModuleCatalogue {
@@ -49,6 +51,7 @@ export interface CheckedModule {
     readonly actions: ReadonlyMap<string, ModuleBody>;
     readonly migrations: ReadonlyMap<string, ModuleBody>;
     readonly skills: ReadonlyMap<string, SkillLoader>;
+    readonly docs: ReadonlyMap<string, DocLoader>;
 }
 /** What `modules.load` gets from a folder: the code of a module, checked. */
 export type ModuleLoader = (path: string) => Promise<CheckedModule>;

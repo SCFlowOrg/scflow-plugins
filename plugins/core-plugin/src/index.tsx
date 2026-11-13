@@ -5,7 +5,7 @@
  * filtered MclAccess) to the `documents` plugin. No UI of its own.
  */
 import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
-import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocumentRuntime, type SkillCatalogHost } from "document-runtime-core";
+import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocsCatalogHost, type DocumentRuntime, type SkillCatalogHost } from "document-runtime-core";
 import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
@@ -139,9 +139,19 @@ const plugin: PluginDefinition = {
       skillHosts.get(host)?.();
       skillHosts.delete(host);
     };
+    // The documentation of the installed modules joins the catalogue of the application (F1, assistants).
+    const removeDocsSource = ctx.docs.registerSource(runtime.docsSource);
+    /** The `ai` plugins that take the documentation catalogue, with the removal of each. */
+    const docsHosts = new Map<DocsCatalogHost, () => void>();
+    const removeDocs = (host: DocsCatalogHost) => {
+      docsHosts.get(host)?.();
+      docsHosts.delete(host);
+    };
     ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
       if (event.payload?.id !== ctx.pluginId) return;
       for (const host of [...skillHosts.keys()]) removeSkills(host);
+      for (const host of [...docsHosts.keys()]) removeDocs(host);
+      removeDocsSource();
     });
 
     /** Shows a refused edit to the user: event log plus a modal error box when interactive. */
@@ -293,6 +303,18 @@ const plugin: PluginDefinition = {
         await exposeActions();
         // After the actions: a skill is offered only when every action it uses is.
         for (const host of skillHosts.keys()) offerSkillsTo(host);
+        // The installed modules gave their topics: the merged catalogue lists the sources again.
+        await (await ctx.docs.catalogue()).refresh();
+      },
+      offerDocs(host) {
+        removeDocs(host);
+        try {
+          docsHosts.set(host, host.registerDocsCatalog(ctx.pluginId, () => ctx.docs.catalogue()));
+        } catch (error) {
+          // Another plugin already hands the catalogue: one host at a time.
+          console.error("[core-plugin] the documentation catalogue was refused", error);
+        }
+        return () => removeDocs(host);
       },
       offerSkills(host) {
         offerSkillsTo(host);

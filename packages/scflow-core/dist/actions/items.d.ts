@@ -63,23 +63,23 @@ export interface HeldItemSummary {
     actor: string;
     item: string;
 }
-/** Creates an item type; see `scflow/create_item_type` in `docs/actions.md`. */
+/** Creates an item type; see `scflow/create_item_type` in the topic `scflow/actions`. */
 export declare const createItemTypeAction: ScflowActionDefinition<CreateItemTypeParams, ItemTypeSummary>;
-/** Creates an item; see `scflow/create_item` in `docs/actions.md`. */
+/** Creates an item; see `scflow/create_item` in the topic `scflow/actions`. */
 export declare const createItemAction: ScflowActionDefinition<CreateItemParams, ItemSummary>;
-/** Updates an item; see `scflow/update_item` in `docs/actions.md`. */
+/** Updates an item; see `scflow/update_item` in the topic `scflow/actions`. */
 export declare const updateItemAction: ScflowActionDefinition<UpdateItemParams, ItemSummary>;
-/** Makes an actor hold an item; see `scflow/hold_item` in `docs/actions.md`. */
+/** Makes an actor hold an item; see `scflow/hold_item` in the topic `scflow/actions`. */
 export declare const holdItemAction: ScflowActionDefinition<HoldItemParams, HeldItemSummary>;
-/** Removes an item from an actor; see `scflow/release_held_item` in `docs/actions.md`. */
+/** Removes an item from an actor; see `scflow/release_held_item` in the topic `scflow/actions`. */
 export declare const releaseHeldItemAction: ScflowActionDefinition<ReleaseHeldItemParams, {
     id: string;
 }>;
-/** Deletes an item; see `scflow/delete_item` in `docs/actions.md`. */
+/** Deletes an item; see `scflow/delete_item` in the topic `scflow/actions`. */
 export declare const deleteItemAction: ScflowActionDefinition<DeleteItemParams, {
     id: string;
 }>;
-/** Deletes an item type; see `scflow/delete_item_type` in `docs/actions.md`. */
+/** Deletes an item type; see `scflow/delete_item_type` in the topic `scflow/actions`. */
 export declare const deleteItemTypeAction: ScflowActionDefinition<DeleteItemTypeParams, {
     id: string;
 }>;

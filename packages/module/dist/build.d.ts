@@ -13,7 +13,7 @@ export interface BuildResult {
  * other libraries of the package bundled in, and a default export.
  *
  * It validates `module.yaml` first, and checks that the file of each skill
- * exists in the package. A module with no `src/module.ts` has no
+ * and each documentation topic exists in the package. A module with no `src/module.ts` has no
  * bundle: it writes nothing, removes a `dist/module.js` left by an earlier
  * build and returns `bundle: null`. The bundle is checked with `checkBundle`
  * before it is written, then imported and checked against the manifest with

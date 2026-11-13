@@ -2,7 +2,7 @@ import { localizedTextParam, nullableRefParam, cascadeParam, refParam, tagsParam
 import { createActor } from "../actors.js";
 import { deleteById } from "./delete-impact.js";
 import { localizedText } from "./text.js";
-/** Creates a scope; see `scflow/create_scope` in `docs/actions.md`. */
+/** Creates a scope; see `scflow/create_scope` in the topic `scflow/actions`. */
 export const createScopeAction = {
     id: "scflow/create_scope",
     writes: ["scope"],
@@ -32,7 +32,7 @@ export const createScopeAction = {
         return { id: scope.id, display_name: scope.display_name };
     },
 };
-/** Creates an actor type; see `scflow/create_actor_type` in `docs/actions.md`. */
+/** Creates an actor type; see `scflow/create_actor_type` in the topic `scflow/actions`. */
 export const createActorTypeAction = {
     id: "scflow/create_actor_type",
     writes: ["actor_type"],
@@ -80,7 +80,7 @@ export const createActorTypeAction = {
         };
     },
 };
-/** Creates an actor; see `scflow/create_actor` in `docs/actions.md`. */
+/** Creates an actor; see `scflow/create_actor` in the topic `scflow/actions`. */
 export const createActorAction = {
     id: "scflow/create_actor",
     writes: ["actor"],
@@ -123,7 +123,7 @@ export const createActorAction = {
         return summarizeActor(await createActor(context, context.locator, input));
     },
 };
-/** Updates an actor; see `scflow/update_actor` in `docs/actions.md`. */
+/** Updates an actor; see `scflow/update_actor` in the topic `scflow/actions`. */
 export const updateActorAction = {
     id: "scflow/update_actor",
     writes: ["actor"],
@@ -180,7 +180,7 @@ export const updateActorAction = {
         return summarizeActor(after[0]);
     },
 };
-/** Deletes an actor; see `scflow/delete_actor` in `docs/actions.md`. */
+/** Deletes an actor; see `scflow/delete_actor` in the topic `scflow/actions`. */
 export const deleteActorAction = {
     id: "scflow/delete_actor",
     writes: ["actor", "flow", "item_at_actor", "transformation", "transformation_line", "conversion"],
@@ -203,7 +203,7 @@ export const deleteActorAction = {
         return { id: params.id };
     },
 };
-/** Deletes an actor type; see `scflow/delete_actor_type` in `docs/actions.md`. */
+/** Deletes an actor type; see `scflow/delete_actor_type` in the topic `scflow/actions`. */
 export const deleteActorTypeAction = {
     id: "scflow/delete_actor_type",
     writes: ["actor", "flow", "item_at_actor", "transformation", "transformation_line", "conversion", "actor_type"],
@@ -225,7 +225,7 @@ export const deleteActorTypeAction = {
         return { id: params.id };
     },
 };
-/** Deletes a scope; see `scflow/delete_scope` in `docs/actions.md`. */
+/** Deletes a scope; see `scflow/delete_scope` in the topic `scflow/actions`. */
 export const deleteScopeAction = {
     id: "scflow/delete_scope",
     writes: ["actor", "flow", "item_at_actor", "transformation", "transformation_line", "conversion", "scope", "actor_type"],

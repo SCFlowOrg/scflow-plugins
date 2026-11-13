@@ -4,7 +4,7 @@ import { localizedText } from "./text.js";
 function summarizeNote(note) {
     return { id: note.id, entity: note.annotated, content: note.content };
 }
-/** Adds a note to an entity; see `scflow/add_note` in `docs/actions.md`. */
+/** Adds a note to an entity; see `scflow/add_note` in the topic `scflow/actions`. */
 export const addNoteAction = {
     id: "scflow/add_note",
     writes: ["note"],
@@ -30,7 +30,7 @@ export const addNoteAction = {
         return summarizeNote(after[0]);
     },
 };
-/** Changes the content of a note; see `scflow/update_note` in `docs/actions.md`. */
+/** Changes the content of a note; see `scflow/update_note` in the topic `scflow/actions`. */
 export const updateNoteAction = {
     id: "scflow/update_note",
     writes: ["note"],
@@ -57,7 +57,7 @@ export const updateNoteAction = {
         return summarizeNote(after[0]);
     },
 };
-/** Deletes a note; see `scflow/remove_note` in `docs/actions.md`. */
+/** Deletes a note; see `scflow/remove_note` in the topic `scflow/actions`. */
 export const removeNoteAction = {
     id: "scflow/remove_note",
     writes: ["note"],
@@ -78,7 +78,7 @@ export const removeNoteAction = {
         return { id: params.id };
     },
 };
-/** Lists the notes of an entity; see `scflow/find_notes` in `docs/actions.md`. */
+/** Lists the notes of an entity; see `scflow/find_notes` in the topic `scflow/actions`. */
 export const findNotesAction = {
     id: "scflow/find_notes",
     writes: [],

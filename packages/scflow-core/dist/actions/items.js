@@ -1,7 +1,7 @@
 import { localizedTextParam, cascadeParam, refParam, tagsParam, unique } from "./params.js";
 import { deleteById } from "./delete-impact.js";
 import { localizedText } from "./text.js";
-/** Creates an item type; see `scflow/create_item_type` in `docs/actions.md`. */
+/** Creates an item type; see `scflow/create_item_type` in the topic `scflow/actions`. */
 export const createItemTypeAction = {
     id: "scflow/create_item_type",
     writes: ["item_type"],
@@ -38,7 +38,7 @@ export const createItemTypeAction = {
         return { id: type.id, display_name: type.display_name, domain: type.domain };
     },
 };
-/** Creates an item; see `scflow/create_item` in `docs/actions.md`. */
+/** Creates an item; see `scflow/create_item` in the topic `scflow/actions`. */
 export const createItemAction = {
     id: "scflow/create_item",
     writes: ["item"],
@@ -70,7 +70,7 @@ export const createItemAction = {
         return { id: item.id, display_name: item.display_name, type: item.type };
     },
 };
-/** Updates an item; see `scflow/update_item` in `docs/actions.md`. */
+/** Updates an item; see `scflow/update_item` in the topic `scflow/actions`. */
 export const updateItemAction = {
     id: "scflow/update_item",
     writes: ["item"],
@@ -119,7 +119,7 @@ export const updateItemAction = {
         };
     },
 };
-/** Makes an actor hold an item; see `scflow/hold_item` in `docs/actions.md`. */
+/** Makes an actor hold an item; see `scflow/hold_item` in the topic `scflow/actions`. */
 export const holdItemAction = {
     id: "scflow/hold_item",
     writes: ["item_at_actor"],
@@ -140,7 +140,7 @@ export const holdItemAction = {
         return summarizeHeld(await holdItem(context, params.actor, params.item, unique(params.tags)));
     },
 };
-/** Removes an item from an actor; see `scflow/release_held_item` in `docs/actions.md`. */
+/** Removes an item from an actor; see `scflow/release_held_item` in the topic `scflow/actions`. */
 export const releaseHeldItemAction = {
     id: "scflow/release_held_item",
     writes: ["item_at_actor", "transformation_line"],
@@ -162,7 +162,7 @@ export const releaseHeldItemAction = {
         return { id: params.id };
     },
 };
-/** Deletes an item; see `scflow/delete_item` in `docs/actions.md`. */
+/** Deletes an item; see `scflow/delete_item` in the topic `scflow/actions`. */
 export const deleteItemAction = {
     id: "scflow/delete_item",
     writes: ["item", "flow", "item_at_actor", "transformation_line", "conversion"],
@@ -185,7 +185,7 @@ export const deleteItemAction = {
         return { id: params.id };
     },
 };
-/** Deletes an item type; see `scflow/delete_item_type` in `docs/actions.md`. */
+/** Deletes an item type; see `scflow/delete_item_type` in the topic `scflow/actions`. */
 export const deleteItemTypeAction = {
     id: "scflow/delete_item_type",
     writes: ["item", "item_type", "flow", "item_at_actor", "transformation_line", "conversion"],

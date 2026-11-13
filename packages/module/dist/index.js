@@ -16,6 +16,7 @@ export function defineModule(manifest, code = {}) {
         actions: Object.freeze({ ...(code.actions ?? {}) }),
         migrations: Object.freeze({ ...(code.migrations ?? {}) }),
         skills: Object.freeze({ ...(code.skills ?? {}) }),
+        docs: Object.freeze({ ...(code.docs ?? {}) }),
     });
 }
 //# sourceMappingURL=index.js.map

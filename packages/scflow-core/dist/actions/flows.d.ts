@@ -36,13 +36,13 @@ export interface FlowSummary {
     item?: string;
     bidirectional: boolean;
 }
-/** Creates a flow between two actors; see `scflow/create_flow` in `docs/actions.md`. */
+/** Creates a flow between two actors; see `scflow/create_flow` in the topic `scflow/actions`. */
 export declare const createFlowAction: ScflowActionDefinition<CreateFlowParams, FlowSummary>;
-/** Sets the item of a flow; see `scflow/set_flow_item` in `docs/actions.md`. */
+/** Sets the item of a flow; see `scflow/set_flow_item` in the topic `scflow/actions`. */
 export declare const setFlowItemAction: ScflowActionDefinition<SetFlowItemParams, FlowSummary>;
-/** Updates a flow; see `scflow/update_flow` in `docs/actions.md`. */
+/** Updates a flow; see `scflow/update_flow` in the topic `scflow/actions`. */
 export declare const updateFlowAction: ScflowActionDefinition<UpdateFlowParams, FlowSummary>;
-/** Deletes a flow; see `scflow/delete_flow` in `docs/actions.md`. */
+/** Deletes a flow; see `scflow/delete_flow` in the topic `scflow/actions`. */
 export declare const deleteFlowAction: ScflowActionDefinition<DeleteFlowParams, {
     id: string;
 }>;

@@ -14,9 +14,9 @@ export interface TaggedSummary {
     id: string;
     tags: string[];
 }
-/** Appends tags to an entity; see `scflow/add_tags` in `docs/actions.md`. */
+/** Appends tags to an entity; see `scflow/add_tags` in the topic `scflow/actions`. */
 export declare const addTagsAction: ScflowActionDefinition<AddTagsParams, TaggedSummary>;
-/** Removes tags from an entity; see `scflow/remove_tags` in `docs/actions.md`. */
+/** Removes tags from an entity; see `scflow/remove_tags` in the topic `scflow/actions`. */
 export declare const removeTagsAction: ScflowActionDefinition<RemoveTagsParams, TaggedSummary>;
 /** The actions of the lot tags, in catalog order. */
 export declare const TAG_ACTIONS: readonly [ScflowActionDefinition<AddTagsParams, TaggedSummary>, ScflowActionDefinition<RemoveTagsParams, TaggedSummary>];

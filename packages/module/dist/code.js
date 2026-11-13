@@ -18,20 +18,23 @@ const isTexts = (value) => isRecord(value) && Object.values(value).every((body) 
  * migration of the code reaches a version no migration of the manifest
  * declares. With code, every declared skill has its body, a string, and the
  * code has no body for a skill the manifest does not declare; a module with no
- * code gives its skill bodies as files, which the host reads.
+ * code gives its skill bodies as files, which the host reads. Topics follow the
+ * same rule, each keyed by its file.
  */
 export function checkModuleCode(manifest, bundle) {
     const key = manifest.name;
     const actions = new Map();
     const migrations = new Map();
     const skills = new Map();
+    const docs = new Map();
     if (bundle !== null) {
         const code = bundle.default;
         if (!isRecord(code) ||
             !isRecord(code.manifest) ||
             !isBodies(code.actions) ||
             !isBodies(code.migrations) ||
-            (code.skills !== undefined && !isTexts(code.skills))) {
+            (code.skills !== undefined && !isTexts(code.skills)) ||
+            (code.docs !== undefined && !isTexts(code.docs))) {
             throw modelError("constraint_violation", `the bundle of "${key}" must export by default the result of defineModule`);
         }
         const definition = code;
@@ -65,6 +68,16 @@ export function checkModuleCode(manifest, bundle) {
             if (!skills.has(id))
                 throw modelError("constraint_violation", `skill "${id}" of "${key}" has no body in the code: give its file under skills in defineModule`);
         }
+        const declaredDocs = new Set((manifest.docs ?? []).map((topic) => topic.file));
+        for (const [file, body] of Object.entries(definition.docs ?? {})) {
+            if (!declaredDocs.has(file))
+                throw modelError("constraint_violation", `the bundle of "${key}" has a body for the file "${file}", which no topic of its docs names`);
+            docs.set(file, body);
+        }
+        for (const file of declaredDocs) {
+            if (!docs.has(file))
+                throw modelError("constraint_violation", `the topic file "${file}" of "${key}" has no body in the code: give it under docs in defineModule`);
+        }
     }
     for (const action of manifest.actions) {
         const id = action.id;
@@ -72,6 +85,6 @@ export function checkModuleCode(manifest, bundle) {
         if (!hasBody && !actions.has(id))
             throw modelError("constraint_violation", `action "${id}" of "${key}" has no procedure and no code`);
     }
-    return { actions, migrations, skills };
+    return { actions, migrations, skills, docs };
 }
 //# sourceMappingURL=code.js.map

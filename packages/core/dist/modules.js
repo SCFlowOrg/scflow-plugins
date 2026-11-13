@@ -154,6 +154,11 @@ function listOfMappings(value, what) {
  *   actions of `uses` exist is checked in a module set (`createModuleSet`), and
  *   whether the file exists where the package is read. A manifest with no skill
  *   has no `skills` entry.
+ * - Each topic of `docs` is a `topic`: its `id` is the namespace of the module,
+ *   a slash and a name, and an id with its locale is unique in the module
+ *   (`duplicate_name`); `title` and `summary` are given; `kind`, `audience` and
+ *   `locale` are checked; each name of `uses` is an action id; `file` is a
+ *   relative `.md` path. A manifest with no topic has no `docs` entry.
  * - `migrations` are kept as given.
  *
  * The schemas and scalar types themselves are processed when the module joins
@@ -161,7 +166,7 @@ function listOfMappings(value, what) {
  * Every other breach throws `constraint_violation`.
  */
 export function validateModuleManifest(raw) {
-    const owned = new Set(["schemas", "scalar_types", "actions", "skills", "migrations"]);
+    const owned = new Set(["schemas", "scalar_types", "actions", "skills", "docs", "migrations"]);
     const module = validateCoreInstance("module", raw, "the module", owned);
     const key = module.name;
     const namespace = module.namespace;
@@ -241,6 +246,48 @@ export function validateModuleManifest(raw) {
             file,
         };
     });
+    const topicKeys = new Set();
+    const topicName = /^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*$/;
+    const language = /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/;
+    const docs = listOfMappings(module.docs, `the docs of "${key}"`).map((entry, i) => {
+        const topic = validateCoreInstance("topic", entry, `the topic ${i} of "${key}"`);
+        const id = topic.id;
+        const fail = (message) => {
+            throw modelError("constraint_violation", `topic "${id}" of module "${key}" ${message}`);
+        };
+        if (!id.startsWith(`${namespace}/`) || !topicName.test(id.slice(namespace.length + 1)))
+            fail(`must be named "${namespace}/" and a name of letters, digits, "_", "-" and "."`);
+        const locale = topic.locale;
+        if (!language.test(locale))
+            fail(`has the locale ${JSON.stringify(locale)}, which is not a language tag such as "en"`);
+        const topicKey = `${id}|${locale}`;
+        if (topicKeys.has(topicKey))
+            throw modelError("duplicate_name", `module "${key}" declares topic "${id}" in "${locale}" twice`);
+        topicKeys.add(topicKey);
+        if (topic.title.trim() === "")
+            fail("has no title");
+        if (topic.summary.trim() === "")
+            fail("has no summary");
+        const uses = topic.uses;
+        for (const name of uses)
+            if (!anyActionId.test(name))
+                fail(`uses ${JSON.stringify(name)}, which is not an action id`);
+        const file = topic.file;
+        if (!isSkillFile(file))
+            fail(`names the file ${JSON.stringify(file)}, which is not a relative path to a .md file of the package`);
+        return {
+            id,
+            title: topic.title,
+            summary: topic.summary,
+            kind: topic.kind,
+            audience: topic.audience,
+            locale,
+            context: [...topic.context],
+            uses: [...uses],
+            generated: topic.generated === true || topic.generated === "true",
+            file,
+        };
+    });
     const migrations = module.migrations;
     if (!Array.isArray(migrations))
         throw modelError("constraint_violation", `the migrations of "${key}" must be a list`);
@@ -255,6 +302,7 @@ export function validateModuleManifest(raw) {
         scalar_types: scalarTypes,
         actions,
         ...(skills.length > 0 ? { skills } : {}),
+        ...(docs.length > 0 ? { docs } : {}),
         migrations,
     };
 }
@@ -507,13 +555,21 @@ export function createModuleSet(manifests) {
         checkActionDeclarations(entry);
     for (const entry of byKey.values())
         checkSkillUses(entry);
+    for (const entry of byKey.values())
+        checkTopicUses(entry);
     /**
      * The check of Schema Processing, *Skills*, that needs the module set: each
      * name of `uses` is an action, declared or generated, of the module or of a
      * dependency of it in the set. A breach is a `constraint_violation`.
      */
     function checkSkillUses(entry) {
-        const skills = entry.manifest.skills ?? [];
+        checkUses(entry, "skill", entry.manifest.skills ?? []);
+    }
+    /** The same check for the `uses` of the documentation topics of a module (Schema Processing, *Topics*). */
+    function checkTopicUses(entry) {
+        checkUses(entry, "topic", entry.manifest.docs ?? []);
+    }
+    function checkUses(entry, what, skills) {
         if (skills.length === 0)
             return;
         const reachable = new Map([[entry.namespace, entry]]);
@@ -535,7 +591,7 @@ export function createModuleSet(manifests) {
             for (const name of skill.uses) {
                 const owner = reachable.get(name.slice(0, name.indexOf("/")));
                 if (!owner || !actionsOf(owner).has(name)) {
-                    throw modelError("constraint_violation", `module "${entry.key}": skill "${skill.id}" uses "${name}", not an action of the module or of a dependency`);
+                    throw modelError("constraint_violation", `module "${entry.key}": ${what} "${skill.id}" uses "${name}", not an action of the module or of a dependency`);
                 }
             }
         }

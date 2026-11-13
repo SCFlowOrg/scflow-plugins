@@ -24,15 +24,15 @@ export interface NoteSummary {
     entity: string;
     content: Record<string, string>;
 }
-/** Adds a note to an entity; see `scflow/add_note` in `docs/actions.md`. */
+/** Adds a note to an entity; see `scflow/add_note` in the topic `scflow/actions`. */
 export declare const addNoteAction: ScflowActionDefinition<AddNoteParams, NoteSummary>;
-/** Changes the content of a note; see `scflow/update_note` in `docs/actions.md`. */
+/** Changes the content of a note; see `scflow/update_note` in the topic `scflow/actions`. */
 export declare const updateNoteAction: ScflowActionDefinition<UpdateNoteParams, NoteSummary>;
-/** Deletes a note; see `scflow/remove_note` in `docs/actions.md`. */
+/** Deletes a note; see `scflow/remove_note` in the topic `scflow/actions`. */
 export declare const removeNoteAction: ScflowActionDefinition<RemoveNoteParams, {
     id: string;
 }>;
-/** Lists the notes of an entity; see `scflow/find_notes` in `docs/actions.md`. */
+/** Lists the notes of an entity; see `scflow/find_notes` in the topic `scflow/actions`. */
 export declare const findNotesAction: ScflowActionDefinition<FindNotesParams, NoteSummary[]>;
 /** The actions of the lot notes, in catalog order. */
 export declare const NOTE_ACTIONS: readonly [ScflowActionDefinition<AddNoteParams, NoteSummary>, ScflowActionDefinition<UpdateNoteParams, NoteSummary>, ScflowActionDefinition<RemoveNoteParams, {

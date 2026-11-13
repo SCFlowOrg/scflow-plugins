@@ -1,3 +1,14 @@
+---
+id: framework/adding-a-language
+title: "Adding a language"
+summary: "Declare a locale, add the shell catalogue and the plugin catalogues."
+kind: how-to
+audience: plugin-dev
+locale: en
+context: []
+uses: []
+generated: false
+---
 # Adding a language
 
 The shell and every plugin carry their own translations. Adding a new language

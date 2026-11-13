@@ -12,6 +12,8 @@ export interface CheckedCode {
     migrations: Map<string, ModuleBody>;
     /** The Markdown body of each skill the code gives, by skill id; empty for a module with no code. */
     skills: Map<string, string>;
+    /** The Markdown body of each documentation topic the code gives, by the `file` of its entry in `docs`; empty for a module with no code. */
+    docs: Map<string, string>;
 }
 /**
  * Checks the code of a module against its manifest and returns its bodies by
@@ -23,7 +25,8 @@ export interface CheckedCode {
  * migration of the code reaches a version no migration of the manifest
  * declares. With code, every declared skill has its body, a string, and the
  * code has no body for a skill the manifest does not declare; a module with no
- * code gives its skill bodies as files, which the host reads.
+ * code gives its skill bodies as files, which the host reads. Topics follow the
+ * same rule, each keyed by its file.
  */
 export declare function checkModuleCode(manifest: ModuleManifest, bundle: {
     readonly default: unknown;
