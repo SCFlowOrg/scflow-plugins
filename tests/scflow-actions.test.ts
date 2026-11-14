@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
-import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
+import { ACTIONS, SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, projectNodes, refId } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { writeRecords } from "./helpers/records";

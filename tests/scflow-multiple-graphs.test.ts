@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
 import { createScflowTestRuntime } from "./helpers/runtime";
-import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
+import { ACTIONS, SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, findGraph, placeActors, projectNodes, graphDirection, toggleGraphDirection } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";

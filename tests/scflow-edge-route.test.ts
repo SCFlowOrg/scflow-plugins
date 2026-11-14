@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, createEdge, projectEdges, setEdgeTaxiTurn, setEdgeCurveDistance } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 

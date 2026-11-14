@@ -2,9 +2,6 @@
   "name": "plugin-workspace",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
     "dev": "bun run tools/studio/serve.ts",
     "build": "bun run gen:all && bun run tools/plugins/cli.ts build",
@@ -27,6 +24,16 @@
     "react": "^19.2.0"
   },
   "dependencies": {
+    "@scfloworg/actions": "^0.1.0",
+    "@scfloworg/core": "^0.1.0",
+    "@scfloworg/docs": "^0.1.0",
+    "@scfloworg/environment": "^0.1.0",
+    "@scfloworg/format-file": "^0.1.0",
+    "@scfloworg/format-js": "^0.1.0",
+    "@scfloworg/module": "^0.1.0",
+    "@scfloworg/module-scflow-core": "^1.2.0",
+    "@scfloworg/project-file": "^0.1.0",
+    "@scfloworg/workspace": "^0.1.0",
     "@dagrejs/dagre": "^3.1.1",
     "js-yaml": "^5.4.2",
     "leaflet": "1.9.4"

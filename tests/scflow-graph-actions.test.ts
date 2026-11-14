@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
-import { ACTIONS, SCHEMAS } from "@scfloworg/scflow-core";
+import { ACTIONS, SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, createEdge } from "scflow-graph-core";
 
 async function setup(area: string) {

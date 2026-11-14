@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, createTypeFromPalette } from "scflow-graph-core";
 
 test("palette types are named after their kind, numbered when the name is taken", async () => {

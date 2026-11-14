@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { writeRecords } from "./helpers/records";
 
 test("two edits can be undone twice then redone twice", async () => {

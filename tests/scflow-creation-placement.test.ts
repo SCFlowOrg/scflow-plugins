@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ACTIONS } from "@scfloworg/scflow-core";
+import { ACTIONS } from "@scfloworg/module-scflow-core";
 import { addScopeLanes, ensureGraph, moveNode, refId } from "scflow-graph-core";
 import { actorLevels } from "../packages/scflow-graph-core/placement";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";

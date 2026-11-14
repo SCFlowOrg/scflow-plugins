@@ -1,6 +1,6 @@
 /**
  * gen:tables — generate table views in plugins/<name>/ui.json from the MCL
- * manifest of packages/<name>-core/module.yaml (or schemas.yaml, .json). It runs
+ * manifest of packages/<name>-core/module.yaml or the published `@scfloworg/module-<name>-core` (or schemas.yaml, .json). It runs
  * with `bun run build`. The properties of a facet are not generated: a table
  * gets those columns when its plugin starts (document-runtime-core/facets.ts).
  *
@@ -38,7 +38,9 @@ const docFlag = rest.indexOf("--document");
 const docTypeArg = docFlag >= 0 ? rest[docFlag + 1] : undefined;
 
 const root = process.cwd();
-const pkgDir = join(root, "packages", `${plugin}-core`);
+// A local business package, or else the published `@scfloworg/module-<plugin>-core`.
+const localPkgDir = join(root, "packages", `${plugin}-core`);
+const pkgDir = existsSync(localPkgDir) ? localPkgDir : join(root, "node_modules", "@scfloworg", `module-${plugin}-core`);
 const uiPath = join(root, "plugins", plugin, "ui.json");
 
 function loadSchemas(): Json {
