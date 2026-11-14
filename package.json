@@ -32,6 +32,7 @@
     "@scfloworg/format-js": "^0.1.0",
     "@scfloworg/module": "^0.1.0",
     "@scfloworg/module-scflow-core": "^1.2.0",
+    "@scfloworg/plugin-api": "^0.2.17",
     "@scfloworg/project-file": "^0.1.0",
     "@scfloworg/workspace": "^0.1.0",
     "@dagrejs/dagre": "^3.1.1",
