@@ -162,7 +162,7 @@ The model-side mechanisms (`installModules`, `mcl`, `locatorOf`,
 - Never bundle React: the builder rewrites every `react` import to the
   shell's bridge; a React component calls `setReact(ctx.react)` first
   thing in `setup()`.
-- Never edit `shell/`, `tools/`, `plugins/_runtime/`,
-  `packages/plugin-api/dist/`, nor `node_modules/`; the `@scfloworg/*` packages come from npm.
+- Never edit `shell/`, `tools/`, `plugins/_runtime/`
+  nor `node_modules/`; the `@scfloworg/*` packages come from npm.
 - State is changed only in handlers (event → handler → slice → UI)
   — for MCL plugins, only via `core.mcl` on an open document.

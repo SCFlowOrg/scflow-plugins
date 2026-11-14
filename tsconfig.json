@@ -1,6 +1,6 @@
 {
   "include": ["plugins/**/*.ts", "plugins/**/*.tsx", "packages/**/*.ts", "tests/**/*.ts", "types/yaml.d.ts", "types/markdown.d.ts"],
-  "exclude": ["packages/plugin-api/dist", "packages/*/dist", "public"],
+  "exclude": ["packages/*/dist", "public"],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",
@@ -15,7 +15,7 @@
     "paths": {
       // The ONLY shell contract a plugin may import. There is deliberately no
       // mapping for other @app/* modules: shell internals are out of reach.
-      "@app/kernel/plugin-api": ["./packages/plugin-api/dist/index.d.ts", "./types/plugin-api-fallback"],
+      "@app/kernel/plugin-api": ["./node_modules/@scfloworg/plugin-api/dist/index.d.ts"],
       "plugin-docs-core": ["./packages/plugin-docs-core/index.ts"],
       "document-runtime-core/facets": ["./packages/document-runtime-core/facets.ts"],
       "document-runtime-core/routing": ["./packages/document-runtime-core/routing.ts"],

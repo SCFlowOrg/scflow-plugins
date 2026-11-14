@@ -5,7 +5,6 @@ application included as a pre-built shell.
 
 ```
 shell/                 the application, pre-built (do not edit)
-packages/plugin-api/   the public type declarations (do not edit)
 plugins/_runtime/      React bridge used by plugin bundles (do not edit)
 tools/                 plugin builder + studio dev server (do not edit)
 docs/plugins.md        the plugin reference
@@ -44,10 +43,11 @@ Read `docs/plugins.md`, then copy an existing plugin such as `plugins/map-sample
 ## Updating the shell
 
 When the framework evolves, run `bun run studio:export` in the framework
-repository and copy the refreshed `shell/`, `packages/plugin-api/`,
+repository and copy the refreshed `shell/`,
 `plugins/_runtime/`, `tools/` and `docs/` folders over this workspace. Your
-`plugins/` and `packages/` stay untouched. The `@scfloworg/*` packages are
-not copied: upgrade them in `package.json`.
+`plugins/` and `packages/` stay untouched. The `@scfloworg/*` packages, including
+`@scfloworg/plugin-api` (the types of `@app/kernel/plugin-api`), are not copied:
+upgrade them in `package.json`.
 
 ## Publishing a plugin
 
