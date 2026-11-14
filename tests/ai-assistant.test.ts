@@ -1,7 +1,7 @@
 import { writeRecords } from "./helpers/records";
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { checkScript, describeDataset, describeModel, summariseScript } from "ai-assistant-core";
 
 async function setup() {

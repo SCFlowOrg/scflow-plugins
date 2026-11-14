@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, setGraphContext, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph, createChildActorsFromTypes } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 

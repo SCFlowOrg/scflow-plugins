@@ -5,7 +5,7 @@
  * kernel, no React.
  */
 import type { MclAccess } from "@scfloworg/core";
-import type { DeleteImpactResult } from "@scfloworg/scflow-core";
+import type { DeleteImpactResult } from "@scfloworg/module-scflow-core";
 import { executeModelAction } from "./modelActions";
 import type { GraphEdgeView, GraphNodeView } from "./index";
 

@@ -9,7 +9,7 @@ packages/plugin-api/   the public type declarations (do not edit)
 plugins/_runtime/      React bridge used by plugin bundles (do not edit)
 tools/                 plugin builder + studio dev server (do not edit)
 docs/plugins.md        the plugin reference
-packages/              your own pure domain packages
+packages/              your own pure domain packages (the `@scfloworg/*` packages come from npm)
 ```
 
 ## Getting started
@@ -46,7 +46,8 @@ Read `docs/plugins.md`, then copy an existing plugin such as `plugins/map-sample
 When the framework evolves, run `bun run studio:export` in the framework
 repository and copy the refreshed `shell/`, `packages/plugin-api/`,
 `plugins/_runtime/`, `tools/` and `docs/` folders over this workspace. Your
-`plugins/` and `packages/` stay untouched.
+`plugins/` and `packages/` stay untouched. The `@scfloworg/*` packages are
+not copied: upgrade them in `package.json`.
 
 ## Publishing a plugin
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { PluginContext } from "@app/kernel/plugin-api";
 import { createScflowTestRuntime } from "./helpers/runtime";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, projectNodes, projectEdges } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
 import { writeRecords } from "./helpers/records";

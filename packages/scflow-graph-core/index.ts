@@ -1,10 +1,10 @@
 /**
  * Graph views of an SCFLOW model. Pure functions over an injected MclAccess +
  * locator (no kernel, no React). Register the schemas after
- * `@scfloworg/scflow-core`, whose schemas these reference.
+ * `@scfloworg/module-scflow-core`, whose schemas these reference.
  */
 import type { MclAccess } from "@scfloworg/core";
-import { getCommonFlowDomains } from "@scfloworg/scflow-core";
+import { getCommonFlowDomains } from "@scfloworg/module-scflow-core";
 import { executeModelAction, runRecords } from "./modelActions";
 export { executeModelAction } from "./modelActions";
 import schemasYaml from "./module.yaml";

@@ -11,7 +11,7 @@ const dir = "packages/scflow-graph-core";
 const text = fs.readFileSync(`${dir}/module.yaml`, "utf8");
 const manifest: ModuleManifest = readModuleManifest(text);
 const packageJson = JSON.parse(fs.readFileSync(`${dir}/package.json`, "utf8")) as { version: string };
-const scflow = readModuleManifest(fs.readFileSync("packages/scflow-core/module.yaml", "utf8"));
+const scflow = readModuleManifest(fs.readFileSync("node_modules/@scfloworg/module-scflow-core/module.yaml", "utf8"));
 
 const FACETS: Record<string, string> = {
   graph_node_style: "scflow.actor_type",

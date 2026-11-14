@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ACTIONS } from "@scfloworg/scflow-core";
+import { ACTIONS } from "@scfloworg/module-scflow-core";
 import { ensureGraph, refId } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { createTestDocument } from "./helpers/runtime";

@@ -28,8 +28,7 @@ Guiding principles:
 ## 1. The business package — `packages/<name>-core/`
 
 A package holds one module, declared in its `module.yaml`:
-[`packages/core/docs/modules.md`](packages/core/docs/modules.md). That document is
-copied here from the `scflow-core` repository by the `sync:packages` script of `scflow-hub`. Business
+`node_modules/@scfloworg/core/docs/modules.md` (published with `@scfloworg/core`). Business
 functions take an injected `MclAccess`, and tests use `createTestDocument` of
 [`tests/helpers/runtime.ts`](tests/helpers/runtime.ts); a test writes through actions,
 with `writeRecords` of [`tests/helpers/records.ts`](tests/helpers/records.ts).
@@ -121,8 +120,8 @@ order, i18n titles, hidden columns. Generation is non-destructive.
 ## 3. Table generation — `bun run gen:tables <name>`
 
 The script `scripts/gen-tables.ts` (outside `tools/`, so never
-overwritten by `sync:packages`), run by `bun run build`, reads
-`packages/<name>-core/module.yaml` and produces or updates the view in
+overwritten by a shell update), run by `bun run build`, reads
+`packages/<name>-core/module.yaml` (or, when there is no such local package, the published `@scfloworg/module-<name>-core`) and produces or updates the view in
 `plugins/<name>/ui.json`:
 
 - MCL type → column type (`string`→text, `boolean`→boolean,
@@ -164,7 +163,6 @@ The model-side mechanisms (`installModules`, `mcl`, `locatorOf`,
   shell's bridge; a React component calls `setReact(ctx.react)` first
   thing in `setup()`.
 - Never edit `shell/`, `tools/`, `plugins/_runtime/`,
-  `packages/plugin-api/dist/`, nor the copies made by `sync:packages`
-  (`packages/core/`, `packages/format-js/`…).
+  `packages/plugin-api/dist/`, nor `node_modules/`; the `@scfloworg/*` packages come from npm.
 - State is changed only in handlers (event → handler → slice → UI)
   — for MCL plugins, only via `core.mcl` on an open document.

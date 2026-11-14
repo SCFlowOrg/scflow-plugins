@@ -1,7 +1,7 @@
 import { writeRecords } from "./helpers/records";
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
-import { SCHEMAS } from "@scfloworg/scflow-core";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
   GRAPH_SCHEMAS, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, createEdge,
   ensureGraph, placeActors, projectEdges, projectNodes, reparentNode, resolveContainer,

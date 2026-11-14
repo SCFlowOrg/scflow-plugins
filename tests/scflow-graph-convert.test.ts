@@ -10,7 +10,7 @@ import { SCFLOW_MODULE as scflowCore } from "../packages/scflow-graph-core/scflo
 import { convertLegacyDump } from "scflow-graph-core";
 
 const read = (file: string): ModuleManifest => readModuleManifest(fs.readFileSync(file, "utf8"));
-const core = read("packages/scflow-core/module.yaml");
+const core = read("node_modules/@scfloworg/module-scflow-core/module.yaml");
 const graph = read("packages/scflow-graph-core/module.yaml");
 const modules = [
   { manifest: core, digest: await moduleDigest(core) },

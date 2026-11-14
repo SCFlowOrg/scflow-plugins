@@ -6,6 +6,16 @@
       "name": "plugin-workspace",
       "dependencies": {
         "@dagrejs/dagre": "^3.1.1",
+        "@scfloworg/actions": "^0.1.0",
+        "@scfloworg/core": "^0.1.0",
+        "@scfloworg/docs": "^0.1.0",
+        "@scfloworg/environment": "^0.1.0",
+        "@scfloworg/format-file": "^0.1.0",
+        "@scfloworg/format-js": "^0.1.0",
+        "@scfloworg/module": "^0.1.0",
+        "@scfloworg/module-scflow-core": "^1.2.0",
+        "@scfloworg/project-file": "^0.1.0",
+        "@scfloworg/workspace": "^0.1.0",
         "js-yaml": "^5.4.2",
         "leaflet": "1.9.4",
       },
@@ -17,106 +27,6 @@
       },
       "peerDependencies": {
         "react": "^19.2.0",
-      },
-    },
-    "packages/actions": {
-      "name": "@scfloworg/actions",
-      "version": "0.1.0",
-      "dependencies": {
-        "ajv": "^8.17.1",
-      },
-    },
-    "packages/ai-assistant-core": {
-      "name": "ai-assistant-core",
-    },
-    "packages/core": {
-      "name": "@scfloworg/core",
-      "version": "0.1.0",
-      "dependencies": {
-        "js-yaml": "^4.1.0",
-      },
-    },
-    "packages/docs": {
-      "name": "@scfloworg/docs",
-      "version": "0.1.0",
-    },
-    "packages/document-runtime-core": {
-      "name": "document-runtime-core",
-    },
-    "packages/environment": {
-      "name": "@scfloworg/environment",
-      "version": "0.1.0",
-      "dependencies": {
-        "@scfloworg/actions": "^0.1.0",
-        "@scfloworg/core": "^0.1.0",
-        "@scfloworg/docs": "^0.1.0",
-        "@scfloworg/module": "^0.1.0",
-      },
-    },
-    "packages/format-file": {
-      "name": "@scfloworg/format-file",
-      "version": "0.1.0",
-      "dependencies": {
-        "@scfloworg/core": "^0.1.0",
-        "@scfloworg/format-js": "^0.1.0",
-        "@scfloworg/project-file": "^0.1.0",
-      },
-    },
-    "packages/format-js": {
-      "name": "@scfloworg/format-js",
-      "version": "0.1.0",
-      "dependencies": {
-        "@scfloworg/core": "^0.1.0",
-      },
-    },
-    "packages/module": {
-      "name": "@scfloworg/module",
-      "version": "0.1.0",
-      "dependencies": {
-        "@scfloworg/core": "^0.1.0",
-        "acorn": "^8.18.0",
-        "eslint-scope": "^8.4.0",
-        "js-yaml": "^4.1.0",
-        "rolldown": "1.2.1",
-      },
-    },
-    "packages/plugin-api": {
-      "name": "@scfloworg/plugin-api",
-      "version": "0.2.17",
-      "peerDependencies": {
-        "react": ">=18",
-      },
-    },
-    "packages/plugin-docs-core": {
-      "name": "plugin-docs-core",
-    },
-    "packages/project-file": {
-      "name": "@scfloworg/project-file",
-      "version": "0.1.0",
-    },
-    "packages/scflow-core": {
-      "name": "@scfloworg/scflow-core",
-      "version": "1.2.0",
-      "dependencies": {
-        "@scfloworg/core": "^0.1.0",
-      },
-    },
-    "packages/scflow-graph-core": {
-      "name": "scflow-graph-core",
-      "version": "1.0.0",
-    },
-    "packages/scflow-graph-layout": {
-      "name": "scflow-graph-layout",
-      "version": "1.0.0",
-    },
-    "packages/workspace": {
-      "name": "@scfloworg/workspace",
-      "version": "0.1.0",
-      "dependencies": {
-        "@scfloworg/core": "^0.1.0",
-        "@scfloworg/environment": "^0.1.0",
-        "@scfloworg/format-file": "^0.1.0",
-        "@scfloworg/project-file": "^0.1.0",
       },
     },
   },
@@ -167,27 +77,25 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
-    "@scfloworg/actions": ["@scfloworg/actions@workspace:packages/actions"],
+    "@scfloworg/actions": ["@scfloworg/actions@0.1.0", "", { "dependencies": { "ajv": "^8.17.1" } }, "sha512-UUv8HzyUwU7800XnzIPFEx7kldb42ix2XsVt8isFssU2N9F2nkf84LnEh1G/8sE+GfqSON1WuhE/Dvx6epS2Cw=="],
 
-    "@scfloworg/core": ["@scfloworg/core@workspace:packages/core"],
+    "@scfloworg/core": ["@scfloworg/core@0.1.0", "", { "dependencies": { "js-yaml": "^4.1.0" } }, "sha512-xe2u/BAKai6xIumaglps05uKaIA1R7L8qcZEV8KxORnezkFu5nfahh459UJR4qPh/0LY+2hrFxiMmSgAgxB1qg=="],
 
-    "@scfloworg/docs": ["@scfloworg/docs@workspace:packages/docs"],
+    "@scfloworg/docs": ["@scfloworg/docs@0.1.0", "", {}, "sha512-DkKaXFk3hhhfUzuwVoMfaTj2XNCoiqGPLGgzf0Kq8ZmYgDVS9CaMXaHTlNwvdureqFV33Xe9gp098zunI2g3Yg=="],
 
-    "@scfloworg/environment": ["@scfloworg/environment@workspace:packages/environment"],
+    "@scfloworg/environment": ["@scfloworg/environment@0.1.0", "", { "dependencies": { "@scfloworg/actions": "^0.1.0", "@scfloworg/core": "^0.1.0", "@scfloworg/docs": "^0.1.0", "@scfloworg/module": "^0.1.0" } }, "sha512-tM08fVITiV4XxicGjFKH13H+jY77lODX66RD8exv+jDz9buEarRLGGziSRqmibGCwy9JZVe4myRUOwna0RyrOQ=="],
 
-    "@scfloworg/format-file": ["@scfloworg/format-file@workspace:packages/format-file"],
+    "@scfloworg/format-file": ["@scfloworg/format-file@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0", "@scfloworg/format-js": "^0.1.0", "@scfloworg/project-file": "^0.1.0" } }, "sha512-Az83XfPQOYOMkimcST0JJj9OQg7YLMeYso4F+Q0vMy2aI/crX3Gvdv0p7e8hCHMf5ctHMBC/fx9ZxiHzBW/B2A=="],
 
-    "@scfloworg/format-js": ["@scfloworg/format-js@workspace:packages/format-js"],
+    "@scfloworg/format-js": ["@scfloworg/format-js@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0" } }, "sha512-gvmN1MLlnX1gZU90wPAgKDVFUi4iH0ryCBE7itx50K0LSLkb00bh4Gr6MtXk8RReZPLZOddmZjMLTJiOGZ3DQw=="],
 
-    "@scfloworg/module": ["@scfloworg/module@workspace:packages/module"],
+    "@scfloworg/module": ["@scfloworg/module@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0", "acorn": "^8.18.0", "eslint-scope": "^8.4.0", "js-yaml": "^4.1.0", "rolldown": "1.2.1" } }, "sha512-GG9rMn2tQcip51My10+9OGMXLN0vBcbj+ntNLDQJ6/THmhOYWFZFNIqKMoDwxzlMW46DRR1lEahRFdxTTFBwyQ=="],
 
-    "@scfloworg/plugin-api": ["@scfloworg/plugin-api@workspace:packages/plugin-api"],
+    "@scfloworg/module-scflow-core": ["@scfloworg/module-scflow-core@1.2.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0" } }, "sha512-zKVbzrdYaeVPwK8EWvyBCRZ7ov3LfkROIKNjlOLjjLz+rjegIFPgPyUhfCWD4wPILHkmDDTTlkUBnZDS0iomFA=="],
 
-    "@scfloworg/project-file": ["@scfloworg/project-file@workspace:packages/project-file"],
+    "@scfloworg/project-file": ["@scfloworg/project-file@0.1.0", "", {}, "sha512-fmsIiBx30XtDpJb4boPYvFxGtN7TCvFeb3nRN2VyyFZje4J8kwn2lmxg1qNCl/vazbJiEtfz+e/deFNmfiwkdA=="],
 
-    "@scfloworg/scflow-core": ["@scfloworg/scflow-core@workspace:packages/scflow-core"],
-
-    "@scfloworg/workspace": ["@scfloworg/workspace@workspace:packages/workspace"],
+    "@scfloworg/workspace": ["@scfloworg/workspace@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0", "@scfloworg/environment": "^0.1.0", "@scfloworg/format-file": "^0.1.0", "@scfloworg/project-file": "^0.1.0" } }, "sha512-bWvXGUaR8w9PtD3jlu4BzgQpUt2ATlYkae53xEQE5qHesFrwKI7LiLbYYnQAfKqIVSI/aSmRJjl2HmQXFma7Zw=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.4", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A=="],
 
@@ -203,8 +111,6 @@
 
     "acorn": ["acorn@8.19.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw=="],
 
-    "ai-assistant-core": ["ai-assistant-core@workspace:packages/ai-assistant-core"],
-
     "ajv": ["ajv@8.20.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="],
 
     "argparse": ["argparse@2.0.1", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/argparse/-/argparse-2.0.1.tgz", {}, "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="],
@@ -212,8 +118,6 @@
     "bun-types": ["bun-types@1.4.2", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/bun-types/-/bun-types-1.4.2.tgz", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 
     "csstype": ["csstype@3.2.3", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/csstype/-/csstype-3.2.3.tgz", {}, "sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ=="],
-
-    "document-runtime-core": ["document-runtime-core@workspace:packages/document-runtime-core"],
 
     "eslint-scope": ["eslint-scope@8.4.0", "", { "dependencies": { "esrecurse": "^4.3.0", "estraverse": "^5.2.0" } }, "sha512-sNXOfKCn74rt8RICKMvJS7XKV/Xk9kA7DyJr8mJik3S7Cwgy3qlkkmyS2uQB3jiJg6VNdZd/pDBJu0nvG2NlTg=="],
 
@@ -231,17 +135,11 @@
 
     "leaflet": ["leaflet@1.9.4", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/leaflet/-/leaflet-1.9.4.tgz", {}, "sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA=="],
 
-    "plugin-docs-core": ["plugin-docs-core@workspace:packages/plugin-docs-core"],
-
     "react": ["react@19.3.0", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/react/-/react-19.3.0.tgz", {}, "sha512-E8LUcbtBWt20bbl2YoHfx4ZDBdxVTfOKtCZn9cDSJ4l6/nuoApcpIBcj47t2wZoVX8g2ZHuMHbiShgCR1T5Sog=="],
 
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 
     "rolldown": ["rolldown@1.2.1", "", { "dependencies": { "@oxc-project/types": "=0.142.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm64": "1.2.1", "@rolldown/binding-darwin-arm64": "1.2.1", "@rolldown/binding-darwin-x64": "1.2.1", "@rolldown/binding-freebsd-x64": "1.2.1", "@rolldown/binding-linux-arm-gnueabihf": "1.2.1", "@rolldown/binding-linux-arm64-gnu": "1.2.1", "@rolldown/binding-linux-arm64-musl": "1.2.1", "@rolldown/binding-linux-ppc64-gnu": "1.2.1", "@rolldown/binding-linux-s390x-gnu": "1.2.1", "@rolldown/binding-linux-x64-gnu": "1.2.1", "@rolldown/binding-linux-x64-musl": "1.2.1", "@rolldown/binding-openharmony-arm64": "1.2.1", "@rolldown/binding-wasm32-wasi": "1.2.1", "@rolldown/binding-win32-arm64-msvc": "1.2.1", "@rolldown/binding-win32-x64-msvc": "1.2.1" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-4FKJhg8d3OiyQOA6Q1Q0hoFFpW9/OoX+VsHzpECsdsIZoOArrAK90gl59YK/Z+gnDel45bgJZK03ozH/9bCqEw=="],
-
-    "scflow-graph-core": ["scflow-graph-core@workspace:packages/scflow-graph-core"],
-
-    "scflow-graph-layout": ["scflow-graph-layout@workspace:packages/scflow-graph-layout"],
 
     "tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 

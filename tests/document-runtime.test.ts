@@ -7,7 +7,7 @@ import { SCFLOW_MODULE as scflowCore } from "../packages/scflow-graph-core/scflo
 import { createDocumentRuntime } from "document-runtime-core";
 import { convertLegacyDump } from "scflow-graph-core";
 
-const coreManifest = readModuleManifest(fs.readFileSync("packages/scflow-core/module.yaml", "utf8"));
+const coreManifest = readModuleManifest(fs.readFileSync("node_modules/@scfloworg/module-scflow-core/module.yaml", "utf8"));
 const graphManifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8"));
 const graphModule = defineModule(graphManifest as never, GRAPH_CODE as never);
 const ENVELOPE = { type: "t", title: "A" };
