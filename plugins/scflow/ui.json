@@ -272,7 +272,8 @@
       "location.propertiesEmpty": "Select a row in the location table.",
       "location.propertiesMany": "Location (multiple)",
       "location.view": "Location",
-      "location.empty": "No row."
+      "location.empty": "No row.",
+      "graph.laneOrientation": "Toggle lane orientation (vertical / horizontal)"
     },
     "fr": {
       "name": "SCFLOW",
@@ -545,7 +546,8 @@
       "location.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "location.propertiesMany": "Location (plusieurs)",
       "location.view": "Location",
-      "location.empty": "Aucune ligne."
+      "location.empty": "Aucune ligne.",
+      "graph.laneOrientation": "Basculer les couloirs verticaux / horizontaux"
     }
   },
   "views": [
@@ -1263,7 +1265,10 @@
         "annotations": {
           "ref": "graphAnnotations"
         },
-        "annotationMoveEvent": "scflow/graph.annotation.move"
+        "annotationMoveEvent": "scflow/graph.annotation.move",
+        "laneOrientation": {
+          "ref": "graphLaneOrientation"
+        }
       }
     },
     {
@@ -2089,6 +2094,18 @@
         "ref": "graphTarget"
       },
       "icon": "boxes"
+    },
+    {
+      "id": "graphLaneOrientation",
+      "title": "graph.laneOrientation",
+      "event": "scflow/graph.laneOrientation",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "lanesVertical",
+      "state": {
+        "ref": "laneOrientationState"
+      }
     }
   ],
   "placements": [
@@ -2133,6 +2150,12 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 36
+    },
+    {
+      "commandId": "graphLaneOrientation",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 35
     }
   ],
   "panels": [

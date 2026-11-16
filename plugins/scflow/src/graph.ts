@@ -57,6 +57,28 @@ type Payload = Record<string, unknown> & {
 
 export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValues: Record<string, unknown> = {}) {
   const docs = ctx.useApi("documents") as DocumentsApi | undefined;
+  type LaneOrientation = "vertical" | "horizontal";
+  // Keyed like the other per-view caches: JSON [docId, viewKey].
+  const laneOrientations = new Map<string, LaneOrientation>();
+  docs?.registerExtension({
+    id: "scflow-ui",
+    save: (doc) => {
+      const lanes: Record<string, LaneOrientation> = {};
+      for (const [key, value] of laneOrientations) {
+        const parsed = JSON.parse(key) as unknown;
+        if (Array.isArray(parsed) && parsed[0] === doc.id) lanes[String(parsed[1])] = value;
+      }
+      return Object.keys(lanes).length ? { laneOrientation: lanes } : undefined;
+    },
+    load: (doc, value) => {
+      const lanes = (value as { laneOrientation?: Record<string, unknown> } | undefined)?.laneOrientation ?? {};
+      for (const [viewKey, o] of Object.entries(lanes)) if (o === "horizontal") laneOrientations.set(JSON.stringify([doc.id, viewKey]), "horizontal");
+      listeners.forEach((l) => l());
+    },
+    dispose: (docId) => {
+      for (const key of [...laneOrientations.keys()]) if (key.startsWith(JSON.stringify([docId]).slice(0, -1) + ",")) laneOrientations.delete(key);
+    },
+  });
   const offViews = registerGraphViews(ctx, core, docs);
   const detailGraphs = registerDetailGraphs(ctx);
   const paletteDocuments = new Map<string, string>();
@@ -243,6 +265,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const icons = {
     arrowRight: arrowIcon("M5 12h14", "m13 6 6 6-6 6"),
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
+    lanesVertical: arrowIcon("M3 3h18v18H3z", "M9 3v18M15 3v18"),
+    lanesHorizontal: arrowIcon("M3 3h18v18H3z", "M3 9h18M3 15h18"),
   };
 
   const toItem = (n: PaletteNodeView) => ({
@@ -273,6 +297,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.ui.define({
     icons,
     states: {
+      laneOrientationState: {
+        subscribe,
+        get: (context: unknown) => ({ icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
+      },
       orientationState: {
         subscribe,
         get: (context: unknown) => {
@@ -356,6 +384,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
           nodesOf(context);
           return (legendCache.get(keyOf(context)) ?? []).map((section) => ({ ...section, translate: false }));
         },
+      },
+      graphLaneOrientation: {
+        subscribe,
+        get: (context: unknown) => (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) ?? "vertical" : "vertical"),
       },
       graphFit: {
         subscribe,
@@ -557,6 +589,34 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const graphId = await graphOf(docId, payload, true);
     if (!graphId) return;
     await toggleGraphDirection(core.mcl, locator, graphId);
+    await refresh(docId);
+  });
+
+  // Lane orientation per view: UI state saved in the document's "scflow-ui"
+  // section (not in the model, not in undo). Default: vertical lanes.
+  ctx.registerHandler<Payload>("scflow/graph.laneOrientation", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId) return;
+    const key = keyOf(payload);
+    const next: LaneOrientation = (laneOrientations.get(key) ?? "vertical") === "vertical" ? "horizontal" : "vertical";
+    const graphId = await graphOf(docId, payload);
+    if (graphId && !core.isReadOnly(docId)) {
+      // The shell expects the owner to transpose lanes and nodes.
+      const locator = core.locatorOf(docId);
+      const swap = async (schema: string, withSize: boolean) => {
+        const rows = (await core.mcl.runCommand(locator, { kind: "query", schema, filters: { graph: graphId } })).after as Record<string, unknown>[];
+        for (const r of rows) {
+          const input: Record<string, unknown> = { x: Number(r.y ?? 0), y: Number(r.x ?? 0) };
+          if (withSize) { input.width = Number(r.height ?? 0); input.height = Number(r.width ?? 0); }
+          await core.mcl.runCommand(locator, { kind: "update", schema, filters: { id: r.id }, input });
+        }
+      };
+      await swap("graph.graph_lane", true);
+      await swap("graph.graph_node", false);
+    }
+    if (next === "vertical") laneOrientations.delete(key); else laneOrientations.set(key, next);
+    docs?.markDirty(docId);
+    fitRequests.set(key, (fitRequests.get(key) ?? 0) + 1);
     await refresh(docId);
   });
 
