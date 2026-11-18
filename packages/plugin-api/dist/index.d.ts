@@ -895,6 +895,39 @@ export interface ActionRegistry {
 	/** Called whenever an action is added or removed. */
 	subscribe(listener: () => void): () => void;
 }
+declare const GRAPH_DUMP_FORMAT = "scflow.graph";
+/** A legend with every value source resolved and every text translated. */
+export interface GraphDumpLegend {
+	title?: string | undefined;
+	position?: GraphLegendPosition | undefined;
+	defaultVisible?: boolean | undefined;
+	sections: Array<{
+		id: string;
+		title: string;
+		items: GraphLegendItem[];
+		defaultCollapsed?: boolean | undefined;
+	}>;
+}
+export interface GraphDump {
+	format: typeof GRAPH_DUMP_FORMAT;
+	version: number;
+	nodes: GraphNode[];
+	edges: Array<GraphEdge & {
+		id: string;
+	}>;
+	lanes: GraphLane[];
+	laneOrientation?: GraphLaneOrientation | undefined;
+	annotations: GraphAnnotation[];
+	legend?: GraphDumpLegend | undefined;
+}
+export type GraphDumpParseResult = {
+	ok: true;
+	dump: GraphDump;
+	warnings: string[];
+} | {
+	ok: false;
+	errors: string[];
+};
 export type GraphLegendPosition = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 /** Plugin-owned symbols; the shell never infers a legend from graph data. */
 export interface GraphLegendItem {
@@ -1895,6 +1928,17 @@ export interface GraphViewTarget {
 export interface GraphViewsApi {
 	/** What an open graph shows, or null when no graph is mounted for this tab. */
 	snapshot(target: GraphViewTarget): GraphViewSnapshot | null;
+	/**
+	 * A JSON-able picture of what a graph shows (nodes with rendered positions,
+	 * edges with stable ids, lanes, annotations, resolved legend), independent
+	 * of the plugin that owns the data. Without `tabId` it reads the active tab.
+	 * Null when no graph is mounted there.
+	 */
+	dump(target?: GraphViewTarget): GraphDump | null;
+	/** Validate dump text or an already parsed value; never throws. */
+	parseDump(input: unknown): GraphDumpParseResult;
+	/** The canonical text of a dump (indented JSON, trailing newline). */
+	formatDump(dump: GraphDump): string;
 	/**
 	 * Send absolute node positions to the view's `positionsEvent`, applied by
 	 * its owner in one transaction. Returns false when the view declares none.

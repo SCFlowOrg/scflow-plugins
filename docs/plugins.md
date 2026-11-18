@@ -24,6 +24,7 @@ below (a test fails when it is stale).
 - [Help and documentation topics](topics/en/framework-documentation.md) (`framework/documentation`, en): Write documentation topics, register a source and attach help keys to the interface.
 - [The documents plugin](topics/en/framework-documents-plugin.md) (`framework/documents-plugin`, en): Open, create, save and close documents through the built-in documents plugin, and extend it with document types.
 - [Developing a plugin in a separate repository](topics/en/framework-external-plugin-repos.md) (`framework/external-plugin-repos`, en): Install the public plugin types and wire a plugin's tsconfig outside the framework repository.
+- [Graph dump](topics/en/framework-graph-dump.md) (`framework/graph-dump`, en): Export what any graph shows as JSON (scflow.graph), validate a dump and replay it, for debugging and fixtures.
 - [Graph views and automatic layouts](topics/en/framework-graph-views.md) (`framework/graph-views`, en): Work on any open graph through ctx.graphs: fit all, automatic layouts and cross-plugin references.
 - [Graphs](topics/en/framework-graphs.md) (`framework/graphs`, en): Declare graphs: positioned nodes, directed edges, swimlanes, annotations, legend, guides and orientation.
 - [Installing plugins at runtime](topics/en/framework-installing-plugins.md) (`framework/installing-plugins`, en): Load a plugin from a URL or a local file while the application runs.

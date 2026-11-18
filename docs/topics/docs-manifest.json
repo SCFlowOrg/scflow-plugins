@@ -168,6 +168,18 @@
     "file": "en/framework-external-plugin-repos.md"
   },
   {
+    "id": "framework/graph-dump",
+    "title": "Graph dump",
+    "summary": "Export what any graph shows as JSON (scflow.graph), validate a dump and replay it, for debugging and fixtures.",
+    "kind": "reference",
+    "audience": "plugin-dev",
+    "locale": "en",
+    "context": [],
+    "uses": [],
+    "generated": false,
+    "file": "en/framework-graph-dump.md"
+  },
+  {
     "id": "framework/graph-views",
     "title": "Graph views and automatic layouts",
     "summary": "Work on any open graph through ctx.graphs: fit all, automatic layouts and cross-plugin references.",
