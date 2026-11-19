@@ -1070,6 +1070,8 @@ export interface GraphAnnotation {
 	offset: GraphPosition;
 	/** `callout` (default): tinted card; `plain`: text only. */
 	style?: "plain" | "callout" | undefined;
+	/** Text justification inside the note (default `left`). */
+	align?: "left" | "center" | "right" | undefined;
 	/** Optional CSS colour of the card (callout) or of the text (plain). */
 	color?: string | undefined;
 	/** Maximum width in graph units (default 220). */
@@ -1174,6 +1176,16 @@ export interface GraphProps {
 		nodePositions: GraphNodePlacement[];
 	}) => void) | undefined;
 	/**
+	 * A node was resized with its handles. `box` is the new body: centre
+	 * (`x`, `y`, same convention as positions) and size, to store as is.
+	 */
+	onNodeResize?: ((nodeId: string, box: {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+	}) => void) | undefined;
+	/**
 	 * A lane was moved. Its nodes follow visually; `move.nodePositions` gives
 	 * their absolute positions as displayed at release (apply them as is),
 	 * `move.delta` / `move.nodeIds` remain for relative bookkeeping.
@@ -1276,6 +1288,11 @@ export interface GraphDefinition {
 	className?: string | undefined;
 	/** Emitted with `{ nodeId, position, laneId, parentId, nodePositions }`. */
 	moveEvent?: string | undefined;
+	/**
+	 * Emitted with `{ nodeId, x, y, width, height }` after a node is resized with
+	 * the handles shown on the selected node. Without it no handle is drawn.
+	 */
+	nodeResizeEvent?: string | undefined;
 	laneMoveEvent?: string | undefined;
 	/** Emitted with `{ laneId, context }` on a lane-header click (not a drag). */
 	laneSelectEvent?: string | undefined;

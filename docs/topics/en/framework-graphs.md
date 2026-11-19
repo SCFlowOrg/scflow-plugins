@@ -186,6 +186,15 @@ The existing `propertyForms` for that selection kind then edit the lane's
 entity. Notes demonstrates this with `notes-tsx/status.selectLane` and its
 status form, shared with the palette.
 
+Selecting one node shows eight resize handles, as in draw.io: edges and
+corners, the opposite side stays fixed, and an outline previews the new body.
+The shell reports the release only, through `onNodeResize(nodeId, { x, y,
+width, height })` (`nodeResizeEvent` declaratively, payload `{ nodeId, x, y,
+width, height }`); `x`/`y` is the centre, like positions, and the plugin stores
+`width`/`height` on the node and moves it. Without the event no handle is
+drawn. Containers (their box follows their children) and icon-only nodes
+(fixed size) have no handles.
+
 Swimlanes accept an optional `color` for their header and a lighter tint of
 the same colour is applied to their body. `onLaneMove` and
 `onLaneResize` make the header draggable and expose a resize handle. Declarative
