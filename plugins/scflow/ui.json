@@ -65,6 +65,9 @@
       "notes.cancel": "Cancel",
       "notes.delete": "Delete",
       "notes.showInGraph": "Show in graph",
+      "notes.align.left": "Align text left",
+      "notes.align.center": "Center text",
+      "notes.align.right": "Align text right",
       "notes.notInGraph": "This element is not in the graph.",
       "graph.fitAll": "Fit all",
       "graph.layout": "Automatic layout",
@@ -339,6 +342,9 @@
       "notes.cancel": "Annuler",
       "notes.delete": "Supprimer",
       "notes.showInGraph": "Afficher dans le graphe",
+      "notes.align.left": "Aligner le texte à gauche",
+      "notes.align.center": "Centrer le texte",
+      "notes.align.right": "Aligner le texte à droite",
       "notes.notInGraph": "Cet élément n'est pas dans le graphe.",
       "graph.fitAll": "Tout afficher",
       "graph.layout": "Disposition automatique",
@@ -1247,6 +1253,7 @@
         "edgeSelectEvent": "scflow/graph.edge.select",
         "edgeRouteEvent": "scflow/graph.edge.route",
         "nodeToggleEvent": "scflow/graph.node.toggle",
+        "nodeResizeEvent": "scflow/graph.node.resize",
         "selectedIds": {
           "ref": "graphSelectedIds"
         },

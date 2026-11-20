@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, moveAnnotation, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, edgeRecordId, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, edgeRecordId, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { graphContext, graphPaletteContext, refId } from "scflow-graph-core";
@@ -403,7 +403,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
           if (!docId) return [];
           nodesOf(context);
           return (annotationCache.get(keyOf(context)) ?? []).map((a) => ({
-            id: a.id, text: a.text, target: a.target, offset: a.offset, width: a.width, style: "callout",
+            id: a.id, text: a.text, target: a.target, offset: a.offset, width: a.width, align: a.align, style: "callout",
             payload: { noteId: a.noteId },
           }));
         },
@@ -455,6 +455,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
             icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
             labelPosition: n.style.labelPosition,
             position: { x: n.x, y: n.y },
+            width: n.width,
+            height: n.height,
             laneId: n.laneId,
             parentId: n.parentId ?? null,
             collapsible: n.collapsible,
@@ -612,7 +614,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         }
       };
       await swap("graph.graph_lane", true);
-      await swap("graph.graph_node", false);
+      await swap("graph.graph_node", true);
     }
     if (next === "vertical") laneOrientations.delete(key); else laneOrientations.set(key, next);
     docs?.markDirty(docId);
@@ -884,6 +886,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!docId || !payload?.nodeId || typeof payload.collapsed !== "boolean") return;
     await setNodeCollapsed(core.mcl, core.locatorOf(docId), payload.nodeId, payload.collapsed);
   });
+  // Resize handles: the shell reports the release only; centre and size are stored as is.
+  ctx.registerHandler<Payload & { x?: number; y?: number; width?: number; height?: number }>("scflow/graph.node.resize", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.nodeId) return;
+    const { x, y, width, height } = payload;
+    if (![x, y, width, height].every((v) => typeof v === "number" && Number.isFinite(v)) || width! <= 0 || height! <= 0) return;
+    await resizeNode(core.mcl, core.locatorOf(docId), payload.nodeId, { x, y, width, height });
+  });
   ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => selectEdges(payload));
 
   ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload }) => {
@@ -896,6 +906,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!edgeIds.length) return;
     await refresh(docId);
     selectEdges({ ...payload, edgeIds });
+  });
+
+  // Notes panel writes (show, hide, align) change what the graph projects without a graph write of its own.
+  ctx.registerHandler<Payload>("scflow/graph.refresh", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (docId) await refresh(docId);
   });
 
   ctx.registerHandler<Payload & { annotationId?: string; offset?: { x: number; y: number } }>("scflow/graph.annotation.move", async ({ payload }) => {

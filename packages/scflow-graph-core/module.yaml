@@ -44,6 +44,10 @@ scalar_types:
     extends: string
     enum: [outline, silhouette]
 
+  - name: graph_text_align
+    extends: string
+    enum: [left, center, right]
+
   - name: graph_label_position
     extends: string
     enum: [inside, above, below]
@@ -172,6 +176,16 @@ schemas:
       - name: y
         type: number
         default_value: 0
+      # Size of the body in graph units set by resizing; 0 = automatic (standard
+      # width, height grows with the label).
+      - name: width
+        type: number
+        default_value: 0
+        minimum: 0
+      - name: height
+        type: number
+        default_value: 0
+        minimum: 0
       # Actor nodes only: hide the actor's content in this graph (leaf look).
       - name: collapsed
         type: boolean
@@ -282,6 +296,9 @@ schemas:
       - name: width
         type: number
         default_value: 220
+      - name: align
+        type: graph_text_align
+        default_value: left
 
   # Shared look of the nodes of every actor of one actor type. One style per
   # type, stored apart once a value is set.
@@ -691,11 +708,44 @@ actions:
         - x
         - 'y'
       additionalProperties: false
+  - id: graph/resize_node
+    title: Resize node
+    description: >-
+      Sets the size of a node body in a graph (width and height in graph units; 0 = automatic size).
+      x/y move the node centre at the same time, as a resize from a corner does.
+    kind: action
+    writes:
+      - graph_node
+    parameters:
+      type: object
+      properties:
+        node:
+          type: string
+          ref: graph.graph_node
+          description: Id of the graph node.
+        width:
+          type: number
+          minimum: 0
+        height:
+          type: number
+          minimum: 0
+        x:
+          type: number
+        'y':
+          type: number
+      required:
+        - node
+      anyOf:
+        - required: [width]
+        - required: [height]
+        - required: [x]
+        - required: ['y']
+      additionalProperties: false
   - id: graph/show_note_annotation
     title: Show note in graph
     description: >-
       Draws a note as a callout next to its entity in a graph; x/y are the offset from the entity,
-      width the callout width.
+      width the callout width, align the text justification.
     kind: action
     writes:
       - graph_annotation
@@ -716,6 +766,12 @@ actions:
           type: number
         width:
           type: number
+        align:
+          type: string
+          enum:
+            - left
+            - center
+            - right
       required:
         - note
       additionalProperties: false
