@@ -1,6 +1,6 @@
 {
   "name": "scflow-graph-core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Graph views of the SCFLOW model: the module scflow:graph (maintained in this repo, not synced).",
   "private": true,
   "type": "module",

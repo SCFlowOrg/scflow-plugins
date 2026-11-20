@@ -304,7 +304,35 @@
       "mode_stop.lead_time": "Lead time",
       "mode_stop.reverse_lead_time": "Reverse lead time",
       "mode.stops": "Stops",
-      "mode_stop.empty": "No row."
+      "mode_stop.empty": "No row.",
+      "typePalette.modes": "Mode types",
+      "edgeGroup.properties": "Flows between two actors",
+      "edgeGroup.propertiesMany": "Flows between actors (multiple)",
+      "edgeGroup.ends": "Between",
+      "edgeGroup.domain": "Domain",
+      "edgeGroup.noDomain": "No item",
+      "edgeGroup.count": "Flows",
+      "edgeGroup.expanded": "Show flows separately",
+      "edgeGroup.createMode": "Turn into a mode",
+      "edgeGroup.createModeHelp": "Creates a mode of this type for all these flows, with the two actors as stops.",
+      "edgeGroup.setMode": "Put on a mode",
+      "edgeGroup.setModeHelp": "Makes all these flows travel on an existing mode that serves both actors.",
+      "edgeGroup.flows": "Flows",
+      "edgeGroup.direction": "Direction",
+      "edgeGroup.item": "Item",
+      "edgeGroup.name": "Name",
+      "edgeGroup.empty": "No flow.",
+      "edgeGroup.refused": "Not possible",
+      "edgeGroup.ok": "OK",
+      "modeView.properties": "Mode in this graph",
+      "modeView.propertiesMany": "Modes in this graph (multiple)",
+      "modeView.legs": "Legs shown",
+      "modeView.flows": "Flows on this mode",
+      "modeView.flowsHelp": "Click a row to open the flow; deleting a row takes the flow off the mode and keeps it.",
+      "modeView.empty": "No flow travels on this mode yet.",
+      "delete.impact.modes": "mode(s)",
+      "delete.impact.modeStops": "stop(s) of modes",
+      "delete.impact.flowsOffMode": "flow(s) kept, on no mode"
     },
     "fr": {
       "name": "SCFLOW",
@@ -609,7 +637,35 @@
       "mode_stop.lead_time": "Lead time",
       "mode_stop.reverse_lead_time": "Reverse lead time",
       "mode.stops": "Stops",
-      "mode_stop.empty": "Aucune ligne."
+      "mode_stop.empty": "Aucune ligne.",
+      "typePalette.modes": "Types de modes",
+      "edgeGroup.properties": "Flux entre deux acteurs",
+      "edgeGroup.propertiesMany": "Flux entre acteurs (plusieurs)",
+      "edgeGroup.ends": "Entre",
+      "edgeGroup.domain": "Domaine",
+      "edgeGroup.noDomain": "Sans item",
+      "edgeGroup.count": "Flux",
+      "edgeGroup.expanded": "Afficher les flux séparément",
+      "edgeGroup.createMode": "Transformer en mode",
+      "edgeGroup.createModeHelp": "Crée un mode de ce type pour tous ces flux, avec les deux acteurs comme arrêts.",
+      "edgeGroup.setMode": "Mettre sur un mode",
+      "edgeGroup.setModeHelp": "Fait passer tous ces flux par un mode existant qui dessert les deux acteurs.",
+      "edgeGroup.flows": "Flux",
+      "edgeGroup.direction": "Sens",
+      "edgeGroup.item": "Item",
+      "edgeGroup.name": "Nom",
+      "edgeGroup.empty": "Aucun flux.",
+      "edgeGroup.refused": "Impossible",
+      "edgeGroup.ok": "OK",
+      "modeView.properties": "Mode dans ce graphe",
+      "modeView.propertiesMany": "Modes dans ce graphe (plusieurs)",
+      "modeView.legs": "Tronçons affichés",
+      "modeView.flows": "Flux sur ce mode",
+      "modeView.flowsHelp": "Cliquer une ligne ouvre le flux ; supprimer une ligne retire le flux du mode et le conserve.",
+      "modeView.empty": "Aucun flux ne passe encore par ce mode.",
+      "delete.impact.modes": "mode(s)",
+      "delete.impact.modeStops": "arrêt(s) de modes",
+      "delete.impact.flowsOffMode": "flux conservé(s), sans mode"
     }
   },
   "views": [
@@ -1391,7 +1447,9 @@
             "scflow/scope",
             "scflow/item",
             "scflow/item_type",
-            "scflow/transformation_type"
+            "scflow/transformation_type",
+            "scflow/mode_type",
+            "scflow/mode"
           ],
           "dropEvent": "scflow/graph.drop"
         },
@@ -2647,6 +2705,22 @@
             "transfer": {
               "export": {
                 "kind": "scflow/transformation_type"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
+          },
+          {
+            "id": "mode_types",
+            "title": "typePalette.modes",
+            "items": {
+              "ref": "modeTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/mode_type"
               }
             },
             "selectEvent": "scflow/palette.select",
@@ -4965,6 +5039,38 @@
           }
         }
       ]
+    },
+    {
+      "id": "flow_group",
+      "generated": false,
+      "selection": "scflow:flow_group",
+      "title": "edgeGroup.properties",
+      "titleMany": "edgeGroup.propertiesMany",
+      "order": 15,
+      "values": {
+        "ref": "flowGroupValues"
+      },
+      "fields": {
+        "ref": "flowGroupFields"
+      },
+      "event": "scflow/flowGroup.set",
+      "commitOn": "change"
+    },
+    {
+      "id": "mode_view",
+      "generated": false,
+      "selection": "scflow:mode_view",
+      "title": "modeView.properties",
+      "titleMany": "modeView.propertiesMany",
+      "order": 21,
+      "values": {
+        "ref": "modeViewValues"
+      },
+      "fields": {
+        "ref": "modeViewFields"
+      },
+      "event": "scflow/modeView.set",
+      "commitOn": "change"
     }
   ]
 }

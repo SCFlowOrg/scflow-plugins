@@ -6,12 +6,12 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 1.0.0
+version: 1.1.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
   - module: scflow:core
-    version: ^1.1
+    version: ^1.3
 
 scalar_types:
   - name: graph_orientation
@@ -28,7 +28,10 @@ scalar_types:
     # transformation_line: item <-> transformation node (explicit operation);
     # transformation: legacy implicit item -> item transformation;
     # conversion: item -> item in one actor (scflow-core conversion).
-    enum: [flow, containment, transformation_line, transformation, conversion]
+    # flow_group: the flows without a mode between two nodes, drawn as one edge;
+    # mode_leg: one leg of a mode, between two consecutive stops. Both records
+    # are created only when the route or the expand state is edited.
+    enum: [flow, containment, transformation_line, transformation, conversion, flow_group, mode_leg]
 
   - name: graph_node_shape
     extends: string
@@ -245,6 +248,24 @@ schemas:
         type: scflow.conversion
         inverse_name: graph_edges
         inverse_is_array: true
+      # flow_group: the domain of its flows ("" when they carry no item); its
+      # two ends are source and target, in either order.
+      - name: domain
+        type: string
+      # mode_leg: the mode, and the stop that ends the leg.
+      - name: mode
+        type: scflow.mode
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: mode_stop
+        type: scflow.mode_stop
+        inverse_name: graph_edges
+        inverse_is_array: true
+      # flow_group and mode_leg: the flows are drawn as separate edges in this
+      # graph. A mode is expanded when one of its legs is.
+      - name: expanded
+        type: boolean
+        default_value: false
       # Per graph: the same flow can sit at different depths in different graphs.
       - name: layout_depth
         type: integer

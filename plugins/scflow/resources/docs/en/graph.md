@@ -31,4 +31,22 @@ the same model, each with its own layout, and a new graph starts empty.
   folded actor; nothing is deleted.
 - Select a node or an edge to edit its properties in the right panel.
 
+## Flows between two actors, and modes
+
+- The flows without a mode between the same two nodes, in the same domain, are
+  drawn as **one edge**. It has one arrow when they all go one way, two when
+  some go the other way. Select it to see all its flows in the right panel:
+  click a row to open one flow, tick **Show flows separately** to draw them one
+  by one in this graph.
+- A **mode** says how flows travel (a shuttle, a weekly round trip). It is drawn
+  as its legs, one edge per pair of consecutive stops; selecting a leg selects
+  the mode. Its stops, schedule and lead times are edited in the right panel.
+- Create a mode by dropping a **mode type** from the type palette on an actor:
+  the mode starts with a stop there. Select several actors first (Ctrl-click,
+  in order) and drop on one of them to create a round trip through them. Drop
+  a mode from the entity palette on an actor to add a stop.
+- On a grouped edge, **Turn into a mode** puts all its flows on a new mode, and
+  **Put on a mode** moves them onto an existing one. Deleting a row of the flow
+  table of a mode takes the flow off the mode and keeps it.
+
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.
