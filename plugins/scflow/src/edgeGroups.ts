@@ -6,7 +6,7 @@
  */
 import type { DialogService, PluginContext, TableRow } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { createModeFromGroup, edgeFlowRows, inspectMode, refId, setEdgeExpanded, setFlowsMode, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
+import { createModeFromGroup, edgeFlowRows, inspectMode, setEdgeExpanded, setFlowsMode, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
 
 export const FLOW_GROUP_SELECTION = "scflow:flow_group";
 export const MODE_VIEW_SELECTION = "scflow:mode_view";
