@@ -315,6 +315,25 @@ export async function setEdgeExpanded(mcl: MclAccess, locator: string, graphId: 
   if (ids.length) await run(mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { or: ids.map((id) => ({ id })) }, input: { expanded } });
 }
 
+/**
+ * A flow carrying an item, created by dropping the item on an edge: between the
+ * actors of a grouped edge or of a flow, in their direction, or between the two
+ * stops of a leg and on its mode. The flow joins the graph between the nodes of
+ * the edge. Returns the id of its graph edge, or null when the edge cannot take it.
+ */
+export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId: string, view: GraphEdgeView, itemId: string, nodes: GraphNodeView[]): Promise<string | null> {
+  const actorOf = (nodeId: string) => {
+    const node = nodes.find((n) => n.id === nodeId);
+    return node?.kind === "actor" ? node.actorId : node?.ownerActorId;
+  };
+  const [source, destination] = view.kind === "mode_leg" && view.stopActors ? view.stopActors : [actorOf(view.source), actorOf(view.target)];
+  if (!source || !destination || (view.kind !== "flow_group" && view.kind !== "mode_leg" && view.kind !== "flow")) return null;
+  const modeId = view.kind === "mode_leg" ? view.modeId : view.kind === "flow" ? view.modeId : undefined;
+  const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", { source, destination, item: itemId, ...(modeId ? { mode: modeId } : {}) });
+  const [edge] = await run(mcl, locator, { kind: "create", schema: "graph.graph_edge", input: { graph: graphId, kind: "flow", source: view.source, target: view.target, flow: String(flow.id) } });
+  return String(edge!.id);
+}
+
 /** The group or leg a view stands for, or that an expanded flow belongs to. */
 export function visualEdgeOf(views: GraphEdgeView[], id: string): GraphEdgeView | undefined {
   const view = views.find((v) => v.id === id);
@@ -377,6 +396,8 @@ export interface GraphEdgeView {
   modeId?: string;
   /** Leg: the stop that ends it. */
   modeStopId?: string;
+  /** Leg: the actors of its two stops, in the order of the stops. */
+  stopActors?: [string, string];
   /** A flow drawn because its group is expanded: the group's view id. */
   groupId?: string;
   /** Group: domain of its flows ("" without item). */
@@ -689,7 +710,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     ...grouped.legs.map((l): GraphEdgeView => ({
       ...looks(l.look, modeById.get(l.modeId)?.tags),
       id: l.id, source: l.source, target: l.target, kind: "mode_leg",
-      modeId: l.modeId, modeStopId: l.modeStopId, memberIds: l.memberIds, memberFlowIds: l.memberFlowIds, flowIds: flowsOfMode(l.modeId), expanded: l.expanded, hidden: l.expanded, recordId: l.recordId,
+      modeId: l.modeId, modeStopId: l.modeStopId, stopActors: l.stopActors, memberIds: l.memberIds, memberFlowIds: l.memberFlowIds, flowIds: flowsOfMode(l.modeId), expanded: l.expanded, hidden: l.expanded, recordId: l.recordId,
       label: l.label, depth: l.depth, bidirectional: l.bidirectional,
     })),
   ];

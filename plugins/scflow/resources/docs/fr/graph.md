@@ -36,10 +36,10 @@ disposition, et un nouveau graphe commence vide.
 
 - Les flux sans mode entre les deux mêmes nœuds, dans le même domaine, sont
   tracés comme **un seul lien**. Il a une flèche quand ils vont tous dans un
-  sens, deux quand certains vont dans l'autre. Sélectionnez-le pour voir tous
-  ses flux dans le panneau de droite : cliquez une ligne pour ouvrir un flux,
-  cochez **Afficher les flux séparément** pour les tracer un par un dans ce
-  graphe.
+  sens, deux quand certains vont dans l'autre. Son bouton **+n** trace les flux
+  un par un dans ce graphe, et le bouton **−** sur le premier d'entre eux les
+  regroupe. Sélectionnez-le pour voir tous ses flux dans le panneau de droite,
+  où une ligne ouvre un flux.
 - Un **mode** dit comment les flux circulent (une navette, une tournée
   hebdomadaire). Il est tracé par ses tronçons, un lien par paire d'arrêts
   consécutifs ; sélectionner un tronçon sélectionne le mode. Ses arrêts, son
@@ -49,9 +49,13 @@ disposition, et un nouveau graphe commence vide.
   acteurs (Ctrl-clic, dans l'ordre) et déposez sur l'un d'eux pour créer une
   tournée qui les dessert. Déposez un mode de la palette d'entités sur un
   acteur pour lui ajouter un arrêt.
-- Sur un lien groupé, **Transformer en mode** met tous ses flux sur un nouveau
-  mode, et **Mettre sur un mode** les fait passer par un mode existant.
-  Supprimer une ligne du tableau des flux d'un mode retire le flux du mode et
-  le conserve.
+- Déposez un article sur un lien pour créer un flux qui le porte entre les
+  mêmes acteurs, sur le mode pour un tronçon. Déposez un type de mode sur un
+  lien groupé pour mettre tous ses flux sur un nouveau mode.
+- Sur un lien groupé, **Transformer en mode** (panneau ou clic droit) met tous
+  ses flux sur un nouveau mode, et **Mettre sur un mode** les fait passer par
+  un mode existant du même domaine. Supprimer une ligne du tableau des flux
+  d'un mode, ou **Retirer ce flux de son mode** sur un flux déplié, retire le
+  flux du mode et le conserve.
 
 Voir [[scflow/concepts]] pour le sens des acteurs, flux, articles et périmètres.

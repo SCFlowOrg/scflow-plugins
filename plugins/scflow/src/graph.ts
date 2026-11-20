@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, materializeVisualEdge, visualEdgeOf, edgeRecordId, addModeStops, createModeThroughActors, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, materializeVisualEdge, visualEdgeOf, edgeRecordId, addModeStops, createModeThroughActors, createModeFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, MODE_VIEW_SELECTION, MODE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
@@ -48,6 +48,8 @@ type Payload = Record<string, unknown> & {
   laneId?: string | null;
   parentId?: string | null;
   targetNodeId?: string;
+  /** Edge under the drop point, when it is not over a node. */
+  targetEdgeId?: string;
   layout?: {
     lanes?: Array<LaneGeometry & { groupId?: string | null }>;
     nodePositions?: Array<{ id: string; position: { x: number; y: number } }>;
@@ -308,12 +310,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     graphOf: (docId, source) => graphOf(docId, source),
     refresh: (docId) => refresh(docId),
     subscribe,
+    notify: () => listeners.forEach((l) => l()),
   });
 
   ctx.ui.define({
     icons,
     tables: groups.tables,
     states: {
+      ...(groups.states as unknown as Record<string, never>),
       laneOrientationState: {
         subscribe,
         get: (context: unknown) => ({ icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
@@ -525,7 +529,26 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
           const docId = docOf(context as Record<string, unknown>);
           if (!docId) return [];
           nodesOf(context);
-          return (edgeCache.get(keyOf(context)) ?? []).filter((e) => !e.hidden).map((e) => ({
+          const all = edgeCache.get(keyOf(context)) ?? [];
+          // The expand button: on each group, on the first leg of a mode, and on the
+          // first drawn flow of an expanded group or mode (to collapse it again).
+          const buttons = new Map<string, { count: number; expanded: boolean }>();
+          const seen = new Set<string>();
+          for (const e of all) {
+            const owner = e.kind === "flow_group" && !e.hidden ? e.id
+              : e.kind === "mode_leg" && !e.hidden && e.memberIds?.length ? `mode:${e.modeId}`
+              : e.kind === "flow" && e.groupId ? e.groupId
+              : e.kind === "flow" && e.modeId && all.some((l) => l.kind === "mode_leg" && l.modeId === e.modeId && l.expanded) ? `mode:${e.modeId}`
+              : undefined;
+            if (!owner || seen.has(owner)) continue;
+            seen.add(owner);
+            const expanded = e.kind === "flow";
+            buttons.set(e.id, { count: expanded ? 0 : (e.kind === "flow_group" ? e.flowIds?.length : e.memberIds?.length) ?? 0, expanded });
+          }
+          return all.filter((e) => !e.hidden).map((e) => ({
+            ...(buttons.has(e.id) ? { expandable: true, expanded: buttons.get(e.id)!.expanded, badge: buttons.get(e.id)!.expanded ? undefined : buttons.get(e.id)!.count } : {}),
+            ...(e.kind === "mode_leg" ? { chainId: `mode:${e.modeId}` } : {}),
+            arrows: e.bidirectional ? "both" : "forward",
             id: e.id,
             source: e.source,
             target: e.target,
@@ -697,6 +720,42 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ]);
   };
 
+  /**
+   * Drops on an edge: each item makes a flow carrying it between the ends of
+   * the edge (on the mode of a leg); a mode type turns a grouped edge into a mode.
+   */
+  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], modeTypeIds: string[]) => {
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
+    const locator = core.locatorOf(docId);
+    const key = keyOf(payload);
+    const edgeOf = () => (edgeCache.get(key) ?? []).find((e) => e.id === payload.targetEdgeId);
+    if (!edgeOf()) await refresh(docId).catch(() => undefined);
+    const edge = edgeOf();
+    const graphId = await graphOf(docId, payload);
+    if (!edge || !graphId) return;
+    const target = edge.kind === "flow" && (edge.groupId || edge.modeId) ? visualEdgeOf(edgeCache.get(key) ?? [], edge.id) ?? edge : edge;
+    if (modeTypeIds[0] && target.kind === "flow_group") {
+      const modeId = await createModeFromGroup(core.mcl, locator, target.flowIds ?? [], modeTypeIds[0], ctx.i18n.locale);
+      await refresh(docId);
+      const viewKey = graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views);
+      ctx.selection.set(payload as never, [
+        { kind: MODE_SELECTION, ids: [modeId], context: { docId, schema: "scflow.mode" } },
+        { kind: MODE_VIEW_SELECTION, ids: [modeId], context: { docId, params: { docId, viewKey }, tabId } },
+      ]);
+      return;
+    }
+    const created: string[] = [];
+    const nodes = cache.get(key) ?? [];
+    for (const itemId of itemIds) {
+      const edgeId = await createFlowOnEdge(core.mcl, locator, graphId, edge.kind === "flow" ? edge : target, itemId, nodes);
+      if (edgeId) created.push(edgeId);
+    }
+    if (!created.length) return;
+    await refresh(docId);
+    selectEdges({ ...payload, edgeIds: created });
+  };
+
   ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.items?.length) return;
@@ -722,6 +781,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       else if (schema === "transformation_type") transformationTypeIds.push(id);
       else if (schema === "mode_type") modeTypeIds.push(id);
     }
+    // Over an edge and no node: an item makes a flow there, a mode type turns a group into a mode.
+    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || modeTypeIds.length)) return dropOnEdge(payload, docId, itemIds, modeTypeIds);
     if (modeTypeIds.length || modeIds.length) return dropModes(payload, docId, modeTypeIds, modeIds);
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
