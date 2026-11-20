@@ -35,7 +35,8 @@ Declarative tables and graphs accept a `transfer` block in their `config`:
   node and dropping there reparents into it, dropping outside the original box
   takes it out (`parentId: null`), otherwise the parent is kept. Children
   inherit their ancestor's lane (`laneId` is `null` for a node in a container).
-  A `dropEvent` over a node also receives `targetNodeId`.
+  A `dropEvent` over a node also receives `targetNodeId`; over an edge (and no
+  node) it receives `targetEdgeId`.
 
 ## Frozen columns, export and import
 

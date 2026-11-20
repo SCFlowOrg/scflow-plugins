@@ -239,6 +239,27 @@ The selected edge shows a round handle on the curve's middle; dragging it
 reports `(edgeId, { curveDistance })` through the same `edgeRouteEvent`, and a
 double-click flips the bend to the other side.
 
-Edges with an `id` are selectable: a tap emits `edgeSelectEvent` with `{ edgeId }`, and `selectedId` may hold a node or an edge id. Enum `config.options[].label` values in tables, forms and widgets are plugin i18n keys, like field labels.
+### Grouped edges, chains and parallel edges
+
+The graph knows nothing about what an edge stands for; these fields let an
+owner draw several flows as one edge, or one route as a chain of legs.
+
+- `arrows`: `forward` (default), `backward`, `both` or `none`. It wins over
+  `bidirectional`, which stays valid.
+- `badge` draws a short text or a count on the middle of the edge. With
+  `expandable: true` it becomes a button (`+3` when closed, `−` when
+  `expanded`); a click emits `edgeToggleEvent` with `{ edgeId, expanded }`,
+  the requested state, and the owner decides what it means.
+- `chainId`: a tap or hover on one edge of a chain lights every edge of the
+  chain, while the bend or curve handle stays on the tapped edge.
+- Straight and taxi edges between the same two nodes, in either direction,
+  are spread side by side automatically (curved and Bézier edges already
+  were). `parallelIndex` (0-based) sets the slot instead of the order of the
+  edges.
+- `edgeContextMenu` names a menu opened by a right-click on an edge; its
+  commands receive `{ edgeId, edgeIds }`, the selected edges when the clicked
+  edge is selected.
+
+Edges with an `id` are selectable: a tap emits `edgeSelectEvent` with `{ edgeId, edgeIds, chainId? }`, and `selectedId` may hold a node or an edge id. Enum `config.options[].label` values in tables, forms and widgets are plugin i18n keys, like field labels.
   (`serializeNoteFile` / `parseNoteFile`). Opening a plain `.txt`/`.md` file
   still works: anything that is not a valid note document is read as text.

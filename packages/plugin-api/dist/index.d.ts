@@ -648,6 +648,11 @@ export interface ValueOption {
 /** Config of the `enum` built-in type. */
 export interface EnumConfig {
 	options: ValueOption[];
+	/**
+	 * Read option labels as i18n keys (default `true`). Set `false` to show them
+	 * as given, for options that are data such as entity names.
+	 */
+	translate?: boolean;
 }
 /**
  * Declarative command placement.
@@ -819,6 +824,8 @@ export interface TransferDropPayload {
 	laneId?: string | null | undefined;
 	/** Innermost node under the drop point (graphs only): the would-be parent. */
 	targetNodeId?: string | undefined;
+	/** Edge under the drop point (graphs only), when the point is not over a node. */
+	targetEdgeId?: string | undefined;
 }
 /** JSON Schema (draft-07 subset) of an action's parameters. */
 export interface ActionParametersSchema {
@@ -985,6 +992,8 @@ export type GraphEdgeRouting = "straight" | "taxi" | "curved";
  * the axis from the relative position of the two nodes.
  */
 export type GraphEdgeTaxiDirection = "auto" | "horizontal" | "vertical";
+/** Which ends of an edge carry an arrow. */
+export type GraphEdgeArrows = "forward" | "backward" | "both" | "none";
 /** Stroke pattern of an edge line. */
 export type GraphEdgeLineStyle = "solid" | "dashed" | "dotted";
 export interface GraphNode {
@@ -1038,7 +1047,29 @@ export interface GraphEdge {
 	routing?: GraphEdgeRouting | undefined;
 	/** Stroke pattern (default solid). */
 	lineStyle?: GraphEdgeLineStyle | undefined;
+	/** Same as `arrows: "both"`; `arrows` wins when both are given. */
 	bidirectional?: boolean | undefined;
+	/** Arrow at the target (`forward`, default), the source, both or none. */
+	arrows?: GraphEdgeArrows | undefined;
+	/** Short text or count drawn on the middle of the edge (for example its number of members). */
+	badge?: string | number | undefined;
+	/**
+	 * Shows an expand/collapse button on the edge (grouped edges). The owner
+	 * decides what expanding means: usually it sends the members instead.
+	 */
+	expandable?: boolean | undefined;
+	/** Current state of the button (true = expanded). */
+	expanded?: boolean | undefined;
+	/**
+	 * Edges sharing a chain id are highlighted together on tap and hover; the
+	 * route handle stays on the tapped edge.
+	 */
+	chainId?: string | undefined;
+	/**
+	 * Slot (0-based) among the straight / taxi edges between the same two nodes,
+	 * instead of the automatic order of the edges.
+	 */
+	parallelIndex?: number | undefined;
 	/** Relative position of a taxi edge's middle segment, from 0 to 1. */
 	taxiTurn?: number | undefined;
 	/** Axis/direction of a taxi edge (ignored for other routings). */
@@ -1247,6 +1278,14 @@ export interface GraphProps {
 	onSelect?: ((id: string | null, ids?: string[]) => void) | undefined;
 	/** Tap on an edge that has an id; without it edges are not selectable. */
 	onEdgeSelect?: ((edgeId: string, edgeIds?: string[]) => void) | undefined;
+	/** The button of an `expandable` edge was clicked: requested state. */
+	onEdgeToggle?: ((edgeId: string, expanded: boolean) => void) | undefined;
+	/** The pointer is over an edge (`null` when it leaves it). */
+	onEdgeHover?: ((edgeId: string | null) => void) | undefined;
+	/** Shell internal: receives a finder of the edge under a graph point. */
+	edgeAtRef?: {
+		current: ((position: GraphPosition) => string | undefined) | null;
+	} | undefined;
 	/** Click on a lane header, without dragging it. */
 	onLaneSelect?: ((laneId: string) => void) | undefined;
 	/** Shell internal: receives a reader of the rendered nodes (positions and sizes). */
@@ -1309,8 +1348,15 @@ export interface GraphDefinition {
 	createEdgeEvent?: string | undefined;
 	edgeRouteEvent?: string | undefined;
 	selectEvent?: string | undefined;
-	/** Emitted with `{ edgeId }` when an edge is tapped. */
+	/** Emitted with `{ edgeId, edgeIds, chainId? }` when an edge is tapped. */
 	edgeSelectEvent?: string | undefined;
+	/** Emitted with `{ edgeId, expanded }` when the button of an `expandable` edge is clicked. */
+	edgeToggleEvent?: string | undefined;
+	/**
+	 * Menu id opened by a right-click on an edge; its commands receive
+	 * `{ edgeId, edgeIds }` (the selected edges when the clicked one is selected).
+	 */
+	edgeContextMenu?: string | undefined;
 	/** Emitted with `{ nodeIds, edgeIds, annotationIds }` on Delete over the focused graph. */
 	removeEvent?: string | undefined;
 	/** Drag & drop / copy-paste of nodes (Alt+drag a node to take it out). */
