@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import type { AppSelection, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { graphTargetOf, hideNote, shownNotes, showNote } from "scflow-graph-core";
+import { alignNote, graphTargetOf, hideNote, shownNoteAligns, showNote } from "scflow-graph-core";
 import { activeGraph } from "./graphViews";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
 
@@ -18,7 +18,7 @@ const PALETTE_SCOPE = "panel:scflow.type_palette";
 interface Entity { docId: string; id: string }
 interface NoteRow { id: string; content: Record<string, string> }
 
-type Payload = { docId?: string; entity?: string; note?: string; content?: Record<string, string>; show?: boolean };
+type Payload = { docId?: string; entity?: string; note?: string; content?: Record<string, string>; show?: boolean; align?: "left" | "center" | "right" };
 
 function entityOf(entries: readonly AppSelection[]): Entity | null {
   for (const schema of ANNOTABLE) {
@@ -35,8 +35,14 @@ const pick = (map: Record<string, string>, language: string) =>
 export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => void {
   const docs = ctx.useApi("documents");
   // ---- writes: handlers, one transaction each ------------------------------
-  const act = (docId: string, id: string, params: Record<string, unknown>) =>
-    executeModelAction(core.mcl, core.locatorOf(docId), id, params);
+  // The open panels reload after each write: the document change notification
+  // does not reach them for note records, so the list would stay stale.
+  const reloaders = new Set<() => void>();
+  const reloadSoon = () => { setTimeout(() => reloaders.forEach((reload) => reload()), 0); };
+  const act = async (docId: string, id: string, params: Record<string, unknown>) => {
+    await executeModelAction(core.mcl, core.locatorOf(docId), id, params);
+    reloadSoon();
+  };
   ctx.registerHandler<Payload>("scflow/notes.add", async ({ payload }) => {
     if (payload?.docId && payload.entity && payload.content) await act(payload.docId, "scflow/add_note", { annotated: payload.entity, content: payload.content });
   });
@@ -53,6 +59,17 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     if (!graphId) return;
     if (payload.show) await showNote(core.mcl, locator, graphId, payload.note);
     else await hideNote(core.mcl, locator, graphId, payload.note);
+    ctx.emit("scflow/graph.refresh", { docId: payload.docId });
+    reloadSoon();
+  });
+
+  ctx.registerHandler<Payload>("scflow/notes.align", async ({ payload }) => {
+    if (!payload?.docId || !payload.note || !payload.align) return;
+    const locator = core.locatorOf(payload.docId);
+    const graphId = await activeGraph(core, docs, locator, ctx.views);
+    if (graphId) await alignNote(core.mcl, locator, graphId, payload.note, payload.align);
+    ctx.emit("scflow/graph.refresh", { docId: payload.docId });
+    reloadSoon();
   });
 
   // ---- selection: the most recently changed source (tab or palette) wins ----
@@ -103,7 +120,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     const language = ctx.i18n.locale;
     const entity = useEntity();
     const [notes, setNotes] = useState<NoteRow[]>([]);
-    const [shown, setShown] = useState<Set<string>>(new Set());
+    const [shown, setShown] = useState<Map<string, "left" | "center" | "right">>(new Map());
     const [inGraph, setInGraph] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
     const [draft, setDraft] = useState("");
@@ -117,7 +134,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
           const locator = core.locatorOf(entity.docId);
           const rows = await executeModelAction<NoteRow[]>(core.mcl, locator, "scflow/find_notes", { entity: entity.id });
           const graphId = await activeGraph(core, docs, locator, ctx.views);
-          const visible = graphId ? await shownNotes(core.mcl, locator, graphId) : new Set<string>();
+          const visible = graphId ? await shownNoteAligns(core.mcl, locator, graphId) : new Map<string, "left" | "center" | "right">();
           const target = graphId ? await graphTargetOf(core.mcl, locator, graphId, entity.id) : null;
           if (!alive) return;
           setNotes(rows);
@@ -132,7 +149,9 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
       void load();
       const off = core.onChange(entity.docId, () => void load());
       const offViews = docs?.model.subscribe(() => void load());
-      return () => { alive = false; off(); offViews?.(); };
+      const reload = () => void load();
+      reloaders.add(reload);
+      return () => { alive = false; off(); offViews?.(); reloaders.delete(reload); };
     }, [entity?.docId, entity?.id]);
 
     if (!entity) return <div style={{ ...box, ...muted }}>{t("notes.empty")}</div>;
@@ -172,6 +191,13 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
                   onChange={(e) => ctx.emit("scflow/notes.showInGraph", { docId: entity.docId, note: note.id, show: e.target.checked })} />
                 {t("notes.showInGraph")}
               </label>
+              {shown.has(note.id) ? (["left", "center", "right"] as const).map((align) => (
+                <button key={align} type="button" title={t(`notes.align.${align}`)} aria-pressed={shown.get(note.id) === align}
+                  style={{ padding: "0 6px", borderRadius: 4, border: "1px solid currentColor", ...(shown.get(note.id) === align ? { background: "#2563eb", borderColor: "#2563eb", color: "#fff", fontWeight: 700 } : { opacity: 0.6 }) }}
+                  onClick={() => ctx.emit("scflow/notes.align", { docId: entity.docId, note: note.id, align })}>
+                  {align === "left" ? "⇤" : align === "center" ? "↔" : "⇥"}
+                </button>
+              )) : null}
               <button type="button" style={{ marginLeft: "auto" }} onClick={() => ctx.emit("scflow/notes.remove", { docId: entity.docId, note: note.id })}>
                 {t("notes.delete")}
               </button>

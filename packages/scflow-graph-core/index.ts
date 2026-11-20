@@ -182,6 +182,18 @@ export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, 
   }
 }
 
+/**
+ * Sets the body of a node: width/height (0 = automatic) and, as a resize from a
+ * corner moves the centre, optionally its position. Presentation only; the
+ * node leaves automatic placement like any explicit move.
+ */
+export async function resizeNode(mcl: MclAccess, locator: string, nodeId: string, box: { x?: number; y?: number; width?: number; height?: number }) {
+  const input: Row = {};
+  for (const key of ["x", "y", "width", "height"] as const) if (box[key] !== undefined) input[key] = box[key];
+  if (box.x !== undefined || box.y !== undefined) input.auto_position = false;
+  await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input });
+}
+
 /** Folds or unfolds an actor node in its graph (presentation only). */
 export async function setNodeCollapsed(mcl: MclAccess, locator: string, nodeId: string, collapsed: boolean) {
   await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input: { collapsed } });
@@ -657,6 +669,9 @@ export interface GraphNodeView {
   tagStyleId?: string;
   x: number;
   y: number;
+  /** Declared body size in graph units; absent = automatic. */
+  width?: number;
+  height?: number;
   laneId?: string;
 }
 
@@ -733,7 +748,10 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   const views: GraphNodeView[] = [];
   for (const n of live) {
     const kind = (n.kind as GraphNodeView["kind"]) ?? "actor";
-    const base = { id: String(n.id), kind, x: Number(n.x ?? 0), y: Number(n.y ?? 0) };
+    const base = {
+      id: String(n.id), kind, x: Number(n.x ?? 0), y: Number(n.y ?? 0),
+      width: Number(n.width) > 0 ? Number(n.width) : undefined, height: Number(n.height) > 0 ? Number(n.height) : undefined,
+    };
     if (kind === "actor") {
       const actorId = refId(n.actor)!;
       const actor = byId.get(actorId)!;
@@ -1600,6 +1618,7 @@ export interface GraphAnnotationView {
   target: AnnotationTarget;
   offset: { x: number; y: number };
   width: number;
+  align: "left" | "center" | "right";
 }
 
 /**
@@ -1638,6 +1657,7 @@ export async function projectAnnotations(mcl: MclAccess, locator: string, graphI
     views.push({
       id: String(a.id), noteId, text: pick(note.content, language), target,
       offset: { x: Number(a.x ?? 40), y: Number(a.y ?? -60) }, width: Number(a.width ?? 220),
+      align: a.align === "center" || a.align === "right" ? a.align : "left",
     });
   }
   return views;
@@ -1647,6 +1667,22 @@ export async function projectAnnotations(mcl: MclAccess, locator: string, graphI
 export async function shownNotes(mcl: MclAccess, locator: string, graphId: string): Promise<Set<string>> {
   const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { graph: graphId } });
   return new Set(rows.map((r) => refId(r.note)).filter((id): id is string => !!id));
+}
+
+/** Notes displayed in a graph with their text alignment. */
+export async function shownNoteAligns(mcl: MclAccess, locator: string, graphId: string): Promise<Map<string, "left" | "center" | "right">> {
+  const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { graph: graphId } });
+  return new Map(rows.flatMap((r) => {
+    const note = refId(r.note);
+    return note ? [[note, r.align === "center" || r.align === "right" ? r.align : "left"] as [string, "left" | "center" | "right"]] : [];
+  }));
+}
+
+/** Sets the text alignment of the callout of a note in a graph. */
+export async function alignNote(mcl: MclAccess, locator: string, graphId: string, noteId: string, align: "left" | "center" | "right"): Promise<void> {
+  const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { graph: graphId } });
+  const row = rows.find((r) => refId(r.note) === noteId);
+  if (row) await setAnnotationAlign(mcl, locator, String(row.id), align);
 }
 
 /** Displays a note in a graph (once); returns the annotation id. */
@@ -1663,6 +1699,10 @@ export async function hideNote(mcl: MclAccess, locator: string, graphId: string,
   const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { graph: graphId } });
   const ids = rows.filter((r) => refId(r.note) === noteId).map((r) => String(r.id));
   if (ids.length) await run(mcl, locator, { kind: "delete", schema: "graph.graph_annotation", filters: { or: ids.map((id) => ({ id })) } });
+}
+
+export async function setAnnotationAlign(mcl: MclAccess, locator: string, annotationId: string, align: "left" | "center" | "right"): Promise<void> {
+  await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id: annotationId }, input: { align } });
 }
 
 export async function moveAnnotation(mcl: MclAccess, locator: string, annotationId: string, offset: { x: number; y: number }): Promise<void> {

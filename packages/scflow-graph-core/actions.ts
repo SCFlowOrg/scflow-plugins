@@ -9,7 +9,7 @@ import type { MclAccess } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
-import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, placeActors, refId, setGraphContext, showNote, type FlowDirection } from "./index";
+import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, resizeNode, placeActors, refId, setGraphContext, showNote, type FlowDirection } from "./index";
 import { runRecords as run } from "./modelActions";
 
 type Row = Record<string, unknown>;
@@ -84,6 +84,11 @@ const BODIES: Record<string, Body> = {
     await moveNode(mcl, locator, nodeId!, position, laneId);
     return { node: nodeId, graph: graphId, ...position, lane: laneId ?? null };
   },
+  async resize_node(mcl, locator, params) {
+    const box = changes(params, ["width", "height", "x", "y"]);
+    await resizeNode(mcl, locator, String(params.node), box);
+    return { node: params.node, ...box };
+  },
   async show_note_annotation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
     const id = await showNote(mcl, locator, graphId, String(params.note));
@@ -91,9 +96,8 @@ const BODIES: Record<string, Body> = {
       const [current] = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { id } });
       await moveAnnotation(mcl, locator, id, { x: Number(params.x ?? current?.x ?? 40), y: Number(params.y ?? current?.y ?? -60) });
     }
-    if (params.width !== undefined) {
-      await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id }, input: { width: params.width } });
-    }
+    const look = changes(params, ["width", "align"]);
+    if (Object.keys(look).length) await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id }, input: look });
     return { annotation: id, graph: graphId };
   },
   async hide_note_annotation(mcl, locator, params) {

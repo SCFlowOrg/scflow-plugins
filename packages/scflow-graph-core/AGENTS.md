@@ -20,3 +20,4 @@
 - Item drag gestures across actors require one item (different items are refused: flows never change items); each creates a new flow carrying the item through `scflow/create_flow` (which enforces domains and the parent/child item rule).
 - Conversion arrows and conversion selections resolve to conversion delete targets and use `scflow/delete_conversion`; delete conversions before actors/items so cascading deletion remains safe, while graph-only removal preserves the model entity.
 - Node icons are the curated `graph_icon` enum (shell icon names); icons.ts groups them by flow domain for the `scflow:domain_icon` picker. Skill `graph/style_from_image` styles graphs and never lists icon values (they come from action schemas).
+- Node size is presentation on `graph_node` (`width`/`height`, 0 = automatic) written by `graph/resize_node` from the shell resize handles; a note callout keeps its text justification in `graph_annotation.align` (`left` default).
