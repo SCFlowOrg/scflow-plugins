@@ -37,29 +37,6 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
   const t = (key: string) => ctx.i18n.t(key);
   const locale = () => ctx.i18n.locale;
 
-  // Mode types and modes of each document, read in the background: form fields are read synchronously.
-  const catalog = new Map<string, { types: Row[]; modes: Row[] }>();
-  const loadCatalog = async (docId: string, attempt = 0): Promise<void> => {
-    if (!core.isOpen(docId)) { catalog.delete(docId); return; }
-    const locator = core.locatorOf(docId);
-    try {
-      const [types, modes] = await Promise.all([
-        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.mode_type" } as never),
-        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.mode" } as never),
-      ]);
-      catalog.set(docId, { types: [...types.after] as Row[], modes: [...modes.after] as Row[] });
-    } catch {
-      // Refused while a shell transaction is prepared: retry shortly, never cache the failure.
-      if (attempt < 10) setTimeout(() => void loadCatalog(docId, attempt + 1), 50 * (attempt + 1));
-    }
-  };
-  const offCatalog = core.onChange(null, (docId) => void loadCatalog(docId));
-  const pick = (map: unknown) => {
-    if (!map || typeof map !== "object") return "";
-    const m = map as Record<string, string>;
-    return m[locale()] || m.en || Object.values(m).find((v) => typeof v === "string" && v) || "";
-  };
-
   /** The group views of a selection, from the graph view the selection came from. */
   const viewsOf = (selection: Selection | undefined, kind: "flow_group" | "mode_leg") => {
     if (!selection?.context) return { docId: null, key: "", views: [] as GraphEdgeView[] };
@@ -110,29 +87,6 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
         })));
       },
     },
-    flowGroupFields: {
-      subscribe: deps.subscribe,
-      get: (context: unknown) => {
-        const { docId, views } = viewsOf(selectionOf(context), "flow_group");
-        const domain = views[0]?.domain ?? "";
-        const { types = [], modes = [] } = (docId && catalog.get(docId)) || (docId ? (void loadCatalog(docId), {}) : {});
-        const ofDomain = types.filter((type) => !domain || type.domain === domain);
-        const typeIds = new Set(ofDomain.map((type) => String(type.id)));
-        const none = { value: "", label: "—" };
-        return stable(`flowGroupFields:${docId}`, [
-          { key: "ends", type: "text", label: "edgeGroup.ends", readonly: true, order: 10 },
-          { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
-          { key: "count", type: "text", label: "edgeGroup.count", readonly: true, order: 25 },
-          { key: "expanded", type: "boolean", label: "edgeGroup.expanded", order: 30 },
-          { key: "create_mode", type: "enum", label: "edgeGroup.createMode", description: "edgeGroup.createModeHelp", multi: false, order: 40,
-            config: { options: [none, ...ofDomain.map((type) => ({ value: String(type.id), label: pick(type.display_name) }))] } },
-          { key: "mode", type: "enum", label: "edgeGroup.setMode", description: "edgeGroup.setModeHelp", multi: false, order: 50,
-            config: { options: [none, ...modes.filter((m) => typeIds.has(refId(m.type) ?? "")).map((m) => ({ value: String(m.id), label: pick(m.display_name) }))] } },
-          { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 60,
-            config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
-        ]);
-      },
-    },
     modeViewValues: {
       subscribe: deps.subscribe,
       get: (context: unknown) => {
@@ -147,7 +101,20 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     },
   };
 
+  // Mode types and modes are picked with the shell's relation picker: it shows their names.
   const fields = {
+    flowGroupFields: [
+      { key: "ends", type: "text", label: "edgeGroup.ends", readonly: true, order: 10 },
+      { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
+      { key: "count", type: "text", label: "edgeGroup.count", readonly: true, order: 25 },
+      { key: "expanded", type: "boolean", label: "edgeGroup.expanded", order: 30 },
+      { key: "create_mode", type: "core-plugin:relation", label: "edgeGroup.createMode", description: "edgeGroup.createModeHelp", multi: false, order: 40,
+        config: { targetSchema: "mode_type", keyField: "id", optional: true } },
+      { key: "mode", type: "core-plugin:relation", label: "edgeGroup.setMode", description: "edgeGroup.setModeHelp", multi: false, order: 50,
+        config: { targetSchema: "mode", keyField: "id", optional: true } },
+      { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 60,
+        config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
+    ],
     modeViewFields: [
       { key: "legs", type: "text", label: "modeView.legs", readonly: true, order: 10 },
       { key: "expanded", type: "boolean", label: "edgeGroup.expanded", order: 20 },
@@ -269,5 +236,13 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     await deps.refresh(docId);
   });
 
-  return { values: { ...values, modeViewFields: { subscribe: deps.subscribe, get: () => fields.modeViewFields } }, tables, dispose: () => { offCatalog?.(); } };
+  return {
+    values: {
+      ...values,
+      flowGroupFields: { subscribe: deps.subscribe, get: () => fields.flowGroupFields },
+      modeViewFields: { subscribe: deps.subscribe, get: () => fields.modeViewFields },
+    },
+    tables,
+    dispose: () => undefined,
+  };
 }
