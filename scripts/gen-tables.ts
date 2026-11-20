@@ -39,12 +39,16 @@ const docTypeArg = docFlag >= 0 ? rest[docFlag + 1] : undefined;
 
 const root = process.cwd();
 // A local business package, or else the published `@scfloworg/module-<plugin>-core`.
+// A local directory counts only when it holds a manifest: a leftover folder (for example only
+// node_modules after the package moved to npm) must not hide the published one.
+const MANIFESTS = ["module.yaml", "schemas.yaml", "schemas.yml", "schemas.json", "src/schemas.yaml", "src/schemas.yml", "src/schemas.json"];
 const localPkgDir = join(root, "packages", `${plugin}-core`);
-const pkgDir = existsSync(localPkgDir) ? localPkgDir : join(root, "node_modules", "@scfloworg", `module-${plugin}-core`);
+const hasManifest = (dir: string) => MANIFESTS.some((name) => existsSync(join(dir, name)));
+const pkgDir = hasManifest(localPkgDir) ? localPkgDir : join(root, "node_modules", "@scfloworg", `module-${plugin}-core`);
 const uiPath = join(root, "plugins", plugin, "ui.json");
 
 function loadSchemas(): Json {
-  for (const name of ["module.yaml", "schemas.yaml", "schemas.yml", "schemas.json", "src/schemas.yaml", "src/schemas.yml", "src/schemas.json"]) {
+  for (const name of MANIFESTS) {
     const p = join(pkgDir, name);
     if (existsSync(p)) {
       const text = readFileSync(p, "utf8");
