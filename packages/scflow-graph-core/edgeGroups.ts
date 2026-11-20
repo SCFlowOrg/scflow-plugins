@@ -82,6 +82,8 @@ export interface LegView {
   target: string;
   modeId: string;
   modeStopId: string;
+  /** Actors of the two stops of the leg, in the order of the stops. */
+  stopActors: [string, string];
   /** Flow lines of the mode hidden behind its legs, and their flows. */
   memberIds: string[];
   memberFlowIds: string[];
@@ -132,7 +134,7 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
   const drawnModes = new Set<string>();
   const expandedModes = new Set(legRecords.filter((r) => r.expanded === true).map((r) => ref(r.mode) ?? ""));
   for (const mode of input.modes) {
-    let previous: { node: string } | undefined;
+    let previous: { node: string; actorId: string } | undefined;
     for (const stop of mode.stops) {
       const node = input.actorNode(stop.actorId);
       if (!node) continue;
@@ -146,6 +148,7 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
           target: node,
           modeId: mode.id,
           modeStopId: stop.id,
+          stopActors: [previous.actorId, stop.actorId],
           memberIds: [],
           memberFlowIds: [],
           bidirectional: mode.bidirectional,
@@ -156,7 +159,7 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
         });
         drawnModes.add(mode.id);
       }
-      previous = { node };
+      previous = { node, actorId: stop.actorId };
     }
   }
 

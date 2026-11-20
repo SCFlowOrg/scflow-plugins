@@ -332,7 +332,11 @@
       "modeView.empty": "No flow travels on this mode yet.",
       "delete.impact.modes": "mode(s)",
       "delete.impact.modeStops": "stop(s) of modes",
-      "delete.impact.flowsOffMode": "flow(s) kept, on no mode"
+      "delete.impact.flowsOffMode": "flow(s) kept, on no mode",
+      "edgeMenu.title": "Edge",
+      "edgeMenu.createMode": "Turn into a mode…",
+      "edgeMenu.leaveMode": "Take this flow off its mode",
+      "edgeMenu.noModeType": "No mode type of this domain yet: create one in the type palette."
     },
     "fr": {
       "name": "SCFLOW",
@@ -665,7 +669,11 @@
       "modeView.empty": "Aucun flux ne passe encore par ce mode.",
       "delete.impact.modes": "mode(s)",
       "delete.impact.modeStops": "arrêt(s) de modes",
-      "delete.impact.flowsOffMode": "flux conservé(s), sans mode"
+      "delete.impact.flowsOffMode": "flux conservé(s), sans mode",
+      "edgeMenu.title": "Lien",
+      "edgeMenu.createMode": "Transformer en mode…",
+      "edgeMenu.leaveMode": "Retirer ce flux de son mode",
+      "edgeMenu.noModeType": "Aucun type de mode de ce domaine : créez-en un dans la palette des types."
     }
   },
   "views": [
@@ -1460,7 +1468,9 @@
         "annotationMoveEvent": "scflow/graph.annotation.move",
         "laneOrientation": {
           "ref": "graphLaneOrientation"
-        }
+        },
+        "edgeToggleEvent": "scflow/graph.edge.toggle",
+        "edgeContextMenu": "scflow.edge"
       }
     },
     {
@@ -2601,6 +2611,42 @@
       "state": {
         "ref": "laneOrientationState"
       }
+    },
+    {
+      "id": "edgeExpand",
+      "title": "edgeGroup.expanded",
+      "event": "scflow/edgeMenu.expand",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "state": {
+        "ref": "edgeExpandState"
+      },
+      "hidden": true
+    },
+    {
+      "id": "edgeCreateMode",
+      "title": "edgeMenu.createMode",
+      "event": "scflow/edgeMenu.createMode",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "state": {
+        "ref": "edgeCreateModeState"
+      },
+      "hidden": true
+    },
+    {
+      "id": "edgeLeaveMode",
+      "title": "edgeMenu.leaveMode",
+      "event": "scflow/edgeMenu.leaveMode",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "state": {
+        "ref": "edgeLeaveModeState"
+      },
+      "hidden": true
     }
   ],
   "placements": [
@@ -2651,6 +2697,24 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 35
+    },
+    {
+      "commandId": "edgeExpand",
+      "menu": "edge",
+      "group": "view",
+      "order": 10
+    },
+    {
+      "commandId": "edgeCreateMode",
+      "menu": "edge",
+      "group": "mode",
+      "order": 20
+    },
+    {
+      "commandId": "edgeLeaveMode",
+      "menu": "edge",
+      "group": "mode",
+      "order": 30
     }
   ],
   "panels": [
@@ -5071,6 +5135,14 @@
       },
       "event": "scflow/modeView.set",
       "commitOn": "change"
+    }
+  ],
+  "menus": [
+    {
+      "id": "edge",
+      "title": "edgeMenu.title",
+      "order": 90,
+      "standalone": true
     }
   ]
 }

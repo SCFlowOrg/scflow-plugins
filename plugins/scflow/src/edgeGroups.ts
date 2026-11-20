@@ -1,12 +1,14 @@
 /**
- * Property panel sections of grouped edges and modes in a SCFLOW graph, and
- * their handlers: expand or collapse, turn a group into a mode, put flows on a
- * mode or take them off, open one flow from the flow table. The projection and
- * the writes live in scflow-graph-core; this file only binds them.
+ * Grouped edges and modes in a SCFLOW graph: their property panel sections,
+ * the expand button and the context menu of their edges, and the handlers:
+ * expand or collapse, turn a group into a mode, put flows on a mode or take
+ * them off, open one flow from the flow table. The projection and the writes
+ * live in scflow-graph-core; this file only binds them.
  */
 import type { DialogService, PluginContext, TableRow } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { createModeFromGroup, edgeFlowRows, inspectMode, setEdgeExpanded, setFlowsMode, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
+import { createModeFromGroup, edgeFlowRows, inspectMode, refId, setEdgeExpanded, setFlowsMode, visualEdgeOf, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
+import { graphViewKey } from "./graphViews";
 
 export const FLOW_GROUP_SELECTION = "scflow:flow_group";
 export const MODE_VIEW_SELECTION = "scflow:mode_view";
@@ -25,6 +27,8 @@ export interface EdgeGroupDeps {
   graphOf(docId: string, source: unknown): Promise<string | null>;
   refresh(docId: string): Promise<void>;
   subscribe(listener: () => void): () => void;
+  /** Tells the bindings to read again. */
+  notify(): void;
 }
 
 const selectionOf = (context: unknown): Selection | undefined => {
@@ -36,6 +40,38 @@ const selectionOf = (context: unknown): Selection | undefined => {
 export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps: EdgeGroupDeps) {
   const t = (key: string) => ctx.i18n.t(key);
   const locale = () => ctx.i18n.locale;
+  const pick = (map: unknown) => {
+    if (!map || typeof map !== "object") return "";
+    const m = map as Record<string, string>;
+    return m[locale()] || m.en || Object.values(m).find((v) => typeof v === "string" && v) || "";
+  };
+
+  // Mode types and modes of each document, read in the background: form fields are read synchronously.
+  const catalog = new Map<string, { types: Row[]; modes: Row[] }>();
+  const loadCatalog = async (docId: string, attempt = 0): Promise<void> => {
+    if (!core.isOpen(docId)) { catalog.delete(docId); return; }
+    const locator = core.locatorOf(docId);
+    try {
+      const [types, modes] = await Promise.all([
+        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.mode_type" } as never),
+        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.mode" } as never),
+      ]);
+      catalog.set(docId, { types: [...types.after] as Row[], modes: [...modes.after] as Row[] });
+      deps.notify();
+    } catch {
+      // Refused while a shell transaction is prepared: retry shortly, never cache the failure.
+      if (attempt < 10) setTimeout(() => void loadCatalog(docId, attempt + 1), 50 * (attempt + 1));
+    }
+  };
+  const offCatalog = core.onChange(null, (docId) => void loadCatalog(docId));
+  /** Mode types of a domain ("" = every domain), and the modes of those types. */
+  const modesOfDomain = (docId: string, domain: string) => {
+    const entry = catalog.get(docId);
+    if (!entry) void loadCatalog(docId);
+    const types = (entry?.types ?? []).filter((type) => !domain || type.domain === domain);
+    const typeIds = new Set(types.map((type) => String(type.id)));
+    return { types, modes: (entry?.modes ?? []).filter((m) => typeIds.has(refId(m.type) ?? "")) };
+  };
 
   /** The group views of a selection, from the graph view the selection came from. */
   const viewsOf = (selection: Selection | undefined, kind: "flow_group" | "mode_leg") => {
@@ -101,20 +137,26 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     },
   };
 
-  // Mode types and modes are picked with the shell's relation picker: it shows their names.
-  const fields = {
-    flowGroupFields: [
+  // Mode types and modes of the group's domain, shown by name (`translate: false`).
+  const flowGroupFields = (context: unknown) => {
+    const { docId, views } = viewsOf(selectionOf(context), "flow_group");
+    const domain = views[0]?.domain ?? "";
+    const { types, modes } = docId ? modesOfDomain(docId, domain) : { types: [], modes: [] };
+    const none = { value: "", label: "—" };
+    return stable(`flowGroupFields:${docId}:${domain}`, [
       { key: "ends", type: "text", label: "edgeGroup.ends", readonly: true, order: 10 },
       { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
       { key: "count", type: "text", label: "edgeGroup.count", readonly: true, order: 25 },
       { key: "expanded", type: "boolean", label: "edgeGroup.expanded", order: 30 },
-      { key: "create_mode", type: "core-plugin:relation", label: "edgeGroup.createMode", description: "edgeGroup.createModeHelp", multi: false, order: 40,
-        config: { targetSchema: "mode_type", keyField: "id", optional: true } },
-      { key: "mode", type: "core-plugin:relation", label: "edgeGroup.setMode", description: "edgeGroup.setModeHelp", multi: false, order: 50,
-        config: { targetSchema: "mode", keyField: "id", optional: true } },
+      { key: "create_mode", type: "enum", label: "edgeGroup.createMode", description: "edgeGroup.createModeHelp", multi: false, order: 40,
+        config: { translate: false, options: [none, ...types.map((type) => ({ value: String(type.id), label: pick(type.display_name) }))] } },
+      { key: "mode", type: "enum", label: "edgeGroup.setMode", description: "edgeGroup.setModeHelp", multi: false, order: 50,
+        config: { translate: false, options: [none, ...modes.map((m) => ({ value: String(m.id), label: pick(m.display_name) }))] } },
       { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 60,
         config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
-    ],
+    ]);
+  };
+  const fields = {
     modeViewFields: [
       { key: "legs", type: "text", label: "modeView.legs", readonly: true, order: 10 },
       { key: "expanded", type: "boolean", label: "edgeGroup.expanded", order: 20 },
@@ -236,13 +278,95 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     await deps.refresh(docId);
   });
 
+  // ---- expand button and context menu of an edge ---------------------------
+  type EdgePayload = Row & { edgeId?: string; edgeIds?: string[]; expanded?: boolean; tabId?: string; context?: Row };
+  /** The edge under a canvas gesture, its group or mode, and their graph view. */
+  const edgeAt = (payload: EdgePayload | undefined) => {
+    const docId = payload ? deps.docOf(payload) : null;
+    if (!docId || !payload?.edgeId) return null;
+    const key = deps.keyOf(payload);
+    const all = deps.edgesOf(key);
+    const edge = all.find((e) => e.id === payload.edgeId);
+    return edge ? { docId, key, all, edge, visual: visualEdgeOf(all, edge.id) } : null;
+  };
+  const toggle = async (payload: EdgePayload, expanded?: boolean) => {
+    const at = edgeAt(payload);
+    if (!at?.visual || core.isReadOnly(at.docId)) return;
+    const graphId = await deps.graphOf(at.docId, payload);
+    if (!graphId) return;
+    await setEdgeExpanded(core.mcl, core.locatorOf(at.docId), graphId, at.visual, expanded ?? !at.visual.expanded, at.all);
+    await deps.refresh(at.docId);
+  };
+  // The +n / − button drawn on a group, the first leg of a mode, or the first flow of an expanded one.
+  ctx.registerHandler<EdgePayload>("scflow/graph.edge.toggle", ({ payload }) => toggle(payload, typeof payload.expanded === "boolean" ? payload.expanded : undefined));
+  ctx.registerHandler<EdgePayload>("scflow/edgeMenu.expand", ({ payload }) => toggle(payload));
+  ctx.registerHandler<EdgePayload>("scflow/edgeMenu.createMode", async ({ payload, services }) => {
+    const at = edgeAt(payload);
+    const group = at?.visual?.kind === "flow_group" ? at.visual : undefined;
+    if (!at || !group || core.isReadOnly(at.docId)) return;
+    await loadCatalog(at.docId);
+    const { types } = modesOfDomain(at.docId, group.domain ?? "");
+    const choice = types.length === 1 && !services.dialogs ? String(types[0]!.id) : await services.dialogs?.choose({
+      title: t("edgeGroup.createMode"),
+      message: types.length ? t("edgeGroup.createModeHelp") : t("edgeMenu.noModeType"),
+      choices: [...types.map((type) => ({ id: String(type.id), label: pick(type.display_name) })), { id: "", label: t("delete.cancel"), variant: "outline" as const }],
+    });
+    if (!choice) return;
+    try {
+      const modeId = await createModeFromGroup(core.mcl, core.locatorOf(at.docId), group.flowIds ?? [], choice, locale());
+      await deps.refresh(at.docId);
+      const tabId = payload.tabId ?? (payload.context?.tabId as string | undefined);
+      const context = { docId: at.docId, params: { docId: at.docId, viewKey: graphViewKey(payload) }, tabId, graphEdgeIds: [] };
+      ctx.selection.set({ tabId, context: { tabId } } as never, [
+        { kind: MODE_SELECTION, ids: [modeId], context: { docId: at.docId, schema: "scflow.mode" } },
+        { kind: MODE_VIEW_SELECTION, ids: [modeId], context },
+      ]);
+    } catch (error) {
+      await deps.refresh(at.docId).catch(() => undefined);
+      await report(services.dialogs, error);
+    }
+  });
+  ctx.registerHandler<EdgePayload>("scflow/edgeMenu.leaveMode", async ({ payload, services }) => {
+    const at = edgeAt(payload);
+    if (!at || at.edge.kind !== "flow" || !at.edge.modeId || !at.edge.flowId || core.isReadOnly(at.docId)) return;
+    try {
+      await setFlowsMode(core.mcl, core.locatorOf(at.docId), [at.edge.flowId], null);
+    } catch (error) {
+      await report(services.dialogs, error);
+    }
+    await deps.refresh(at.docId);
+  });
+  const states = {
+    edgeExpandState: {
+      subscribe: deps.subscribe,
+      get: (context: unknown) => {
+        if (!(context as EdgePayload)?.edgeId) return { visible: true };
+        const visual = edgeAt(context as EdgePayload)?.visual;
+        return { visible: !!visual, checked: visual?.expanded === true };
+      },
+    },
+    edgeCreateModeState: {
+      subscribe: deps.subscribe,
+      get: (context: unknown) => ({ visible: !(context as EdgePayload)?.edgeId || edgeAt(context as EdgePayload)?.visual?.kind === "flow_group" }),
+    },
+    edgeLeaveModeState: {
+      subscribe: deps.subscribe,
+      get: (context: unknown) => {
+        if (!(context as EdgePayload)?.edgeId) return { visible: true };
+        const edge = edgeAt(context as EdgePayload)?.edge;
+        return { visible: edge?.kind === "flow" && !!edge.modeId };
+      },
+    },
+  };
+
   return {
     values: {
       ...values,
-      flowGroupFields: { subscribe: deps.subscribe, get: () => fields.flowGroupFields },
+      flowGroupFields: { subscribe: deps.subscribe, get: flowGroupFields },
       modeViewFields: { subscribe: deps.subscribe, get: () => fields.modeViewFields },
     },
     tables,
-    dispose: () => undefined,
+    states,
+    dispose: () => { offCatalog?.(); },
   };
 }
