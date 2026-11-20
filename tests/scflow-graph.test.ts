@@ -196,7 +196,11 @@ describe("graph edges", () => {
     expect(second).toHaveLength(1);
     expect(second[0]).not.toBe(first[0]);
     expect(await run(mcl, locator, { kind: "query", schema: "scflow.flow" })).toHaveLength(2);
-    expect(await projectEdges(mcl, locator, graph, "en")).toHaveLength(2);
+    // Two flows without a mode between the same actors are drawn as one grouped edge.
+    const [group, ...others] = await projectEdges(mcl, locator, graph, "en");
+    expect(others).toEqual([]);
+    expect(group).toMatchObject({ kind: "flow_group", source, target });
+    expect(group!.flowIds).toHaveLength(2);
     await removeNodes(mcl, locator, [source]);
     expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
     expect(await run(mcl, locator, { kind: "query", schema: "scflow.flow" })).toHaveLength(2);

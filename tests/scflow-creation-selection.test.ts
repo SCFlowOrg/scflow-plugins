@@ -16,7 +16,7 @@ async function setup(area: string) {
   let selections: any[] = [];
   let bindings: any;
   const ctx = {
-    useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} } }),
+    useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} }, registerExtension: () => () => {} }),
     ui: { define: (value: unknown) => { bindings = value; } },
     selection: { subscribe: () => () => {}, get: () => selections[0] ?? null, getAll: () => selections, prune: () => {}, set: (_scope: unknown, value: any) => { selections = value ? Array.isArray(value) ? value : [value] : []; } },
     graphs: { provide: () => () => {} },

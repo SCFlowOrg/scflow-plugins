@@ -53,7 +53,7 @@ test("graph bindings and drops use the target view; AI follows the active graph 
   const firstKey = "graph:1";
   const secondKey = "graph:2";
   let activeKey = secondKey;
-  const docs = { model: { get: () => ({ activeDocId: "doc", activeViewKey: { doc: activeKey }, documents: [{ id: "doc", views: [firstKey, secondKey].map((key) => ({ key, typeId: "graph" })) }] }), subscribe: () => () => {} } } as unknown as DocumentsApi;
+  const docs = { model: { get: () => ({ activeDocId: "doc", activeViewKey: { doc: activeKey }, documents: [{ id: "doc", views: [firstKey, secondKey].map((key) => ({ key, typeId: "graph" })) }] }), subscribe: () => () => {} }, registerExtension: () => () => {} } as unknown as DocumentsApi;
   const handlers = new Map<string, (event: any) => any>();
   const events = new Map<string, (event: any) => any>();
   const pending: Promise<unknown>[] = [];

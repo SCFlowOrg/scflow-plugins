@@ -25,7 +25,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   let selected: any = null;
   let bindings: any;
   const ctx = {
-    useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} } }),
+    useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} }, registerExtension: () => () => {} }),
     ui: { define: (value: unknown) => { bindings = value; } },
     selection: { subscribe: () => () => {}, get: () => selected, getAll: () => Array.isArray(selected) ? selected : selected ? [selected] : [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
     graphs: { provide: () => () => {} },
@@ -85,7 +85,7 @@ test("palette selects and creates all three types in its own scope without a gra
   let bindings: any;
   const scope = "panel:scflow.type_palette";
   const ctx = {
-    useApi: () => ({ model: { get: () => ({ activeDocId }), subscribe: (listener: () => void) => { onDocumentsChange = listener; return () => {}; } } }),
+    useApi: () => ({ model: { get: () => ({ activeDocId }), subscribe: (listener: () => void) => { onDocumentsChange = listener; return () => {}; } }, registerExtension: () => () => {} }),
     ui: { define: (value: unknown) => { bindings = value; } },
     selection: {
       subscribe: () => () => {},
