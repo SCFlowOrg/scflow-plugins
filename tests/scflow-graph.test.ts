@@ -138,7 +138,7 @@ describe("scflow-graph-core", () => {
   });
 });
 
-import { projectActorTypePalette } from "scflow-graph-core";
+import { executeModelAction, projectActorTypePalette } from "scflow-graph-core";
 test("palette lists actor types on a grid with their style, sorted by label", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Warehouse" }, domains: ["physical"], graph: { color: "#aa2244" } } });
@@ -237,7 +237,8 @@ describe("scflow-graph-core lanes", () => {
     expect(await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 })).toEqual([]);
     expect(await projectLanes(mcl, locator, graph, "en")).toHaveLength(2);
     // Style comes from the scope's flattened extension fields.
-    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeIds[0] }, input: { graph: { color: "#dc2626", group: "coast" } } });
+    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeIds[0] }, input: { graph: { color: "#dc2626" } } });
+    await executeModelAction(mcl, locator, "graph/set_lane_group", { id: scopeIds[0], group: "coast" });
     lanes = await projectLanes(mcl, locator, graph, "en");
     expect(lanes[0]).toMatchObject({ title: "North", color: "#dc2626", group: "coast" });
     // Deleting a scope prunes its lane.
