@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 1.1.0
+version: 1.2.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -18,6 +18,11 @@ scalar_types:
     extends: string
     # Retain legacy values for saved documents; new graphs use flow direction.
     enum: [left-to-right, right-to-left, horizontal, vertical]
+
+  - name: graph_lane_orientation
+    extends: string
+    # vertical: lanes are columns and the flows run left to right; horizontal: lanes are rows.
+    enum: [vertical, horizontal]
 
   - name: graph_node_kind
     extends: string
@@ -96,6 +101,9 @@ schemas:
       - name: orientation
         type: graph_orientation
         default_value: left-to-right
+      - name: lane_orientation
+        type: graph_lane_orientation
+        default_value: vertical
       - name: view_key
         type: string
       - name: context_actor
@@ -397,8 +405,12 @@ schemas:
       - name: group
         type: string
         default_value: ""
-        # Set by shift-dragging lanes in the graph; not edited as text.
-        ui_access: hidden
+        updated_by: graph/set_lane_group
+      # Position of the lane in its group, from the left, starting at 1; ties keep the order of the lanes.
+      - name: group_index
+        type: integer
+        default_value: 1
+        updated_by: graph/set_lane_group
 
   # Tag styles: a light semantic look layered over the type look. When an
   # actor or item carries a tag with a style, the style's set fields take
@@ -606,6 +618,8 @@ actions:
     kind: action
     writes:
       - graph_lane_style
+      - graph_lane
+      - graph_node
     parameters:
       type: object
       properties:
@@ -618,12 +632,74 @@ actions:
           description: CSS color, e.g. "#22c55e".
         group:
           type: string
-          description: Lane group name; empty = ungrouped.
+          description: Lane group name; empty = ungrouped. The lanes of a group are laid side by side.
+        group_index:
+          type: integer
+          minimum: 1
+          description: Position of the lane in its group, from the left (1 first).
       required:
         - scope
       anyOf:
         - required: [color]
         - required: [group]
+        - required: [group_index]
+      additionalProperties: false
+  - id: graph/set_lane_group
+    title: Set the group of a lane
+    description: >-
+      Changes the group of the lanes showing one scope, or its position in the group, and lays the
+      lanes of the groups side by side in every graph. Set `arrange` to false to keep the lane
+      geometry as it is.
+    kind: action
+    exposure: hidden
+    writes:
+      - graph_lane_style
+      - graph_lane
+      - graph_node
+    parameters:
+      type: object
+      properties:
+        id:
+          type: string
+          ref: scflow.scope
+          description: Id or name of the scope.
+        group:
+          type: string
+          description: Lane group name; empty = ungrouped.
+        group_index:
+          type: integer
+          minimum: 1
+          description: Position of the lane in its group, from the left (1 first).
+        arrange:
+          type: boolean
+          default: true
+          description: Lay the lanes of the groups side by side; false after a gesture that placed them.
+      required:
+        - id
+      anyOf:
+        - required: [group]
+        - required: [group_index]
+      additionalProperties: false
+  - id: graph/rename_lane_group
+    title: Rename a lane group
+    description: Gives a new name to a group of lanes, so every scope of the group changes its group name.
+    kind: action
+    writes:
+      - graph_lane_style
+    parameters:
+      type: object
+      properties:
+        group:
+          type: string
+          minLength: 1
+          description: Current name of the group.
+        name:
+          type: string
+          minLength: 1
+          description: New name of the group; a name already used merges the two groups.
+      required:
+        - group
+        - name
       additionalProperties: false
   - id: graph/format_edge
     title: Format flow edge
@@ -696,6 +772,75 @@ actions:
             - right-to-left
       required:
         - orientation
+      additionalProperties: false
+  - id: graph/set_lane_orientation
+    title: Set lane orientation
+    description: >-
+      Sets the lanes of a graph vertical (columns) or horizontal (rows). The lanes and the nodes of
+      the graph are transposed with it, so their x and y, and the width and height of the lanes, swap.
+    kind: action
+    writes:
+      - flow_graph
+      - graph_lane
+      - graph_node
+    parameters:
+      type: object
+      properties:
+        graph:
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
+        lane_orientation:
+          type: string
+          enum:
+            - vertical
+            - horizontal
+        transpose:
+          type: boolean
+          default: true
+          description: Swap the geometry of the lanes and nodes; false only to record a mode the geometry already follows.
+      required:
+        - lane_orientation
+      additionalProperties: false
+  - id: graph/place_lane
+    title: Place lane
+    description: >-
+      Moves or resizes the lane of a scope in a graph (graph units). A lane is a column when the graph
+      is vertical and a row when it is horizontal. Moving a lane moves its nodes with it. A lane of a
+      group keeps its place in the group: only its width and height change (the height is shared by
+      the group); use graph/set_lane_group to reorder it.
+    kind: action
+    writes:
+      - graph_lane
+      - graph_node
+    parameters:
+      type: object
+      properties:
+        scope:
+          type: string
+          ref: scflow.scope
+          description: Id or name of the scope of the lane.
+        graph:
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
+        x:
+          type: number
+        'y':
+          type: number
+        width:
+          type: number
+          minimum: 40
+        height:
+          type: number
+          minimum: 40
+      required:
+        - scope
+      anyOf:
+        - required: [x]
+        - required: ['y']
+        - required: [width]
+        - required: [height]
       additionalProperties: false
   - id: graph/move_node
     title: Move actor node

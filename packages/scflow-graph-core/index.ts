@@ -7,6 +7,7 @@ import type { MclAccess } from "@scfloworg/core";
 import { getCommonFlowDomains } from "@scfloworg/module-scflow-core";
 import { executeModelAction, runRecords } from "./modelActions";
 export { executeModelAction } from "./modelActions";
+export { arrangeLaneGroups, arrangeGroupedLanes, reindexGroupsByPosition } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
 import { graphPaletteContext, nearestScopeLane } from "./context";
@@ -87,6 +88,12 @@ export type FlowDirection = "left-to-right" | "right-to-left";
 export async function graphDirection(mcl: MclAccess, locator: string, graphId: string): Promise<FlowDirection> {
   const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
   return graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right";
+}
+
+/** Whether the lanes of a graph are columns (vertical, the default) or rows. */
+export async function laneOrientationOf(mcl: MclAccess, locator: string, graphId: string): Promise<"vertical" | "horizontal"> {
+  const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
+  return graph?.lane_orientation === "horizontal" ? "horizontal" : "vertical";
 }
 
 export async function toggleGraphDirection(mcl: MclAccess, locator: string, graphId: string): Promise<FlowDirection> {
@@ -1146,7 +1153,8 @@ export async function setLaneGroup(mcl: MclAccess, locator: string, laneId: stri
   const [lane] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: laneId } });
   const scopeId = refId(lane?.scope);
   if (!scopeId) return;
-  await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: { group: groupId ?? "" } } });
+  // The group has its own action; the lane geometry is the gesture's, so it is not arranged.
+  await executeModelAction(mcl, locator, "graph/set_lane_group", { id: scopeId, group: groupId ?? "", arrange: false });
 }
 
 export interface PaletteNodeView {

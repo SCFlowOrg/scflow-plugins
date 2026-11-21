@@ -11,6 +11,16 @@ import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
 import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, resizeNode, placeActors, refId, setGraphContext, showNote, type FlowDirection } from "./index";
 import { runRecords as run } from "./modelActions";
+import { arrangeGroupedLanes, indexInGroup, laneGroupOf } from "./laneGroups";
+
+/** A scope given by its id or its exact name. */
+async function scopeIdOf(mcl: MclAccess, locator: string, scope: unknown): Promise<string> {
+  const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+  const named = (row: Row) => Object.values((row.display_name ?? {}) as Row).includes(scope);
+  const found = scopes.find((row) => row.id === scope) ?? scopes.find(named);
+  if (!found) throw new Error(`there is no scope "${String(scope)}"`);
+  return String(found.id);
+}
 
 type Row = Record<string, unknown>;
 type Body = (mcl: MclAccess, locator: string, params: Row) => Promise<unknown>;
@@ -56,9 +66,28 @@ const BODIES: Record<string, Body> = {
   style_item_type: styleBody("scflow.item_type"),
   style_transformation_type: styleBody("scflow.transformation_type"),
   async style_scope(mcl, locator, params) {
-    const input = changes(params, ["color", "group"]);
-    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: params.scope }, input: { graph: input } });
+    const input = changes(params, ["color", "group", "group_index"]);
+    const scopeId = await scopeIdOf(mcl, locator, params.scope);
+    const grouped = typeof input.group === "string" ? await indexInGroup(mcl, locator, scopeId, input.group, input.group_index as number | undefined) : undefined;
+    if (grouped?.index !== undefined) input.group_index = grouped.index;
+    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: input } });
+    if (input.group !== undefined || input.group_index !== undefined) await arrangeGroupedLanes(mcl, locator, grouped?.joins ? [scopeId] : []);
     return { scope: params.scope, ...input };
+  },
+  async set_lane_group(mcl, locator, params) {
+    const input = changes(params, ["group", "group_index"]);
+    const scopeId = await scopeIdOf(mcl, locator, params.id);
+    const grouped = typeof input.group === "string" ? await indexInGroup(mcl, locator, scopeId, input.group, input.group_index as number | undefined) : undefined;
+    if (grouped?.index !== undefined) input.group_index = grouped.index;
+    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: input } });
+    if (params.arrange !== false) await arrangeGroupedLanes(mcl, locator, grouped?.joins ? [scopeId] : []);
+    return { scope: params.id, ...input };
+  },
+  async rename_lane_group(mcl, locator, params) {
+    const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter((scope) => laneGroupOf(scope).group === params.group);
+    if (!scopes.length) throw new Error(`there is no lane group "${String(params.group)}"`);
+    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { or: scopes.map((scope) => ({ id: String(scope.id) })) }, input: { graph: { group: params.name } } });
+    return { group: params.name, scopes: scopes.map((scope) => scope.id) };
   },
   async format_edge(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
@@ -73,6 +102,53 @@ const BODIES: Record<string, Body> = {
     const graphId = await graphOf(mcl, locator, params.graph);
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { orientation: params.orientation } });
     return { graph: graphId, orientation: params.orientation };
+  },
+  async set_lane_orientation(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
+    const changed = (graph?.lane_orientation ?? "vertical") !== params.lane_orientation;
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { lane_orientation: params.lane_orientation } });
+    if (changed && params.transpose !== false) {
+      for (const schema of ["graph.graph_lane", "graph.graph_node"]) {
+        for (const row of await run(mcl, locator, { kind: "query", schema, filters: { graph: graphId } })) {
+          await run(mcl, locator, { kind: "update", schema, filters: { id: String(row.id) }, input: { x: Number(row.y ?? 0), y: Number(row.x ?? 0), width: Number(row.height ?? 0), height: Number(row.width ?? 0) } });
+        }
+      }
+    }
+    return { graph: graphId, lane_orientation: params.lane_orientation };
+  },
+  async place_lane(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const laneId = await laneOf(mcl, locator, graphId, params.scope) as string;
+    const [lane] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: laneId } });
+    const [scope] = await run(mcl, locator, { kind: "query", schema: "scflow.scope", filters: { id: refId(lane?.scope) } });
+    const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
+    const box = changes(params, ["x", "y", "width", "height"]);
+    const { group } = laneGroupOf(scope);
+    if (group) {
+      if (box.x !== undefined || box.y !== undefined) throw new Error(`the lane is in the group "${group}": reorder it with graph/set_lane_group, or ungroup it first`);
+      // The group shares one size across its lanes: the height of vertical lanes, the width of horizontal ones.
+      const shared = graph?.lane_orientation === "horizontal" ? "width" : "height";
+      const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+      const peers = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }))
+        .filter((entry) => laneGroupOf(scopes.find((s) => s.id === refId(entry.scope))).group === group);
+      if (box[shared] !== undefined) {
+        await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { or: peers.map((entry) => ({ id: String(entry.id) })) }, input: { [shared]: box[shared] } });
+      }
+      const own = changes(box, shared === "width" ? ["height"] : ["width"]);
+      if (Object.keys(own).length) await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: laneId }, input: own });
+      await arrangeGroupedLanes(mcl, locator);
+    } else {
+      await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: laneId }, input: box });
+      const dx = box.x === undefined ? 0 : Number(box.x) - Number(lane?.x ?? 0);
+      const dy = box.y === undefined ? 0 : Number(box.y) - Number(lane?.y ?? 0);
+      if (dx || dy) {
+        for (const node of (await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } })).filter((entry) => refId(entry.lane) === laneId)) {
+          await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input: { x: Number(node.x ?? 0) + dx, y: Number(node.y ?? 0) + dy } });
+        }
+      }
+    }
+    return { lane: laneId, graph: graphId, ...box };
   },
   async move_node(mcl, locator, params) {
     const position = { x: params.x as number, y: params.y as number };

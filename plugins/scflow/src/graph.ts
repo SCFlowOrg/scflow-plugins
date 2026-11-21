@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, materializeVisualEdge, visualEdgeOf, edgeRecordId, addModeStops, createModeThroughActors, createModeFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, materializeVisualEdge, visualEdgeOf, edgeRecordId, addModeStops, createModeThroughActors, createModeFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, MODE_VIEW_SELECTION, MODE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
@@ -63,13 +63,17 @@ type Payload = Record<string, unknown> & {
 export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValues: Record<string, unknown> = {}) {
   const docs = ctx.useApi("documents") as DocumentsApi | undefined;
   type LaneOrientation = "vertical" | "horizontal";
-  // Keyed like the other per-view caches: JSON [docId, viewKey].
+  // The lane orientation of each view, mirrored from its graph (the model holds it), keyed like
+  // the other per-view caches: JSON [docId, viewKey].
   const laneOrientations = new Map<string, LaneOrientation>();
+  // Documents saved before the model held it kept a horizontal mode in their "scflow-ui" section;
+  // it moves to the graph when the view opens, and is saved again until then.
+  const legacyLanes = new Map<string, LaneOrientation>();
   docs?.registerExtension({
     id: "scflow-ui",
     save: (doc) => {
       const lanes: Record<string, LaneOrientation> = {};
-      for (const [key, value] of laneOrientations) {
+      for (const [key, value] of legacyLanes) {
         const parsed = JSON.parse(key) as unknown;
         if (Array.isArray(parsed) && parsed[0] === doc.id) lanes[String(parsed[1])] = value;
       }
@@ -77,11 +81,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     },
     load: (doc, value) => {
       const lanes = (value as { laneOrientation?: Record<string, unknown> } | undefined)?.laneOrientation ?? {};
-      for (const [viewKey, o] of Object.entries(lanes)) if (o === "horizontal") laneOrientations.set(JSON.stringify([doc.id, viewKey]), "horizontal");
+      for (const [viewKey, o] of Object.entries(lanes)) if (o === "horizontal") legacyLanes.set(JSON.stringify([doc.id, viewKey]), "horizontal");
       listeners.forEach((l) => l());
     },
     dispose: (docId) => {
-      for (const key of [...laneOrientations.keys()]) if (key.startsWith(JSON.stringify([docId]).slice(0, -1) + ",")) laneOrientations.delete(key);
+      for (const map of [laneOrientations, legacyLanes]) {
+        for (const key of [...map.keys()]) if (key.startsWith(JSON.stringify([docId]).slice(0, -1) + ",")) map.delete(key);
+      }
     },
   });
   const offViews = registerGraphViews(ctx, core, docs);
@@ -189,6 +195,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (view.docId !== docId) continue;
       const graphId = await findGraph(core.mcl, locator, view.viewKey);
       directions.set(key, graphId ? await graphDirection(core.mcl, locator, graphId) : defaultOrientation());
+      const laneMode = graphId ? await laneOrientationOf(core.mcl, locator, graphId) : "vertical";
+      laneOrientations.set(key, laneMode);
+      if (graphId && legacyLanes.has(key) && laneMode === "vertical" && !core.isReadOnly(docId)) {
+        // Deferred: refresh may run while a transaction is published. The geometry is already transposed.
+        legacyLanes.delete(key);
+        setTimeout(() => void core.runOutsideHistory(docId, "graph/set_lane_orientation", { graph: graphId, lane_orientation: "horizontal", transpose: false }).then(() => docs?.markDirty(docId)), 0);
+      } else if (legacyLanes.has(key)) legacyLanes.delete(key);
       cache.set(key, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
       edgeCache.set(key, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
       legendCache.set(key, await projectLegend(core.mcl, locator, cache.get(key) ?? [], (edgeCache.get(key) ?? []).filter((e) => !e.hidden), ctx.i18n.locale, ctx.i18n.t("legend.flows"), ctx.i18n.t("legend.conversions"), ctx.i18n.t("legend.transformationLines")));
@@ -656,22 +669,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const key = keyOf(payload);
     const next: LaneOrientation = (laneOrientations.get(key) ?? "vertical") === "vertical" ? "horizontal" : "vertical";
     const graphId = await graphOf(docId, payload);
-    if (graphId && !core.isReadOnly(docId)) {
-      // The shell expects the owner to transpose lanes and nodes.
-      const locator = core.locatorOf(docId);
-      const swap = async (schema: string, withSize: boolean) => {
-        const rows = (await core.mcl.runCommand(locator, { kind: "query", schema, filters: { graph: graphId } })).after as Record<string, unknown>[];
-        for (const r of rows) {
-          const input: Record<string, unknown> = { x: Number(r.y ?? 0), y: Number(r.x ?? 0) };
-          if (withSize) { input.width = Number(r.height ?? 0); input.height = Number(r.width ?? 0); }
-          await core.mcl.runCommand(locator, { kind: "update", schema, filters: { id: r.id }, input });
-        }
-      };
-      await swap("graph.graph_lane", true);
-      await swap("graph.graph_node", true);
-    }
-    if (next === "vertical") laneOrientations.delete(key); else laneOrientations.set(key, next);
-    docs?.markDirty(docId);
+    // The action transposes the lanes and the nodes, as the shell expects of the owner; one undo step.
+    if (graphId && !core.isReadOnly(docId)) await core.runModelAction(docId, "graph/set_lane_orientation", { graph: graphId, lane_orientation: next });
     fitRequests.set(key, (fitRequests.get(key) ?? 0) + 1);
     await refresh(docId);
   });
@@ -928,6 +927,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const locator = core.locatorOf(docId);
     await applyLaneGeometries(core.mcl, locator, payload.layout.lanes);
     for (const lane of payload.layout.lanes) await setLaneGroup(core.mcl, locator, lane.id, lane.groupId ?? null);
+    const graphId = await graphOf(docId, payload);
+    if (graphId) await reindexGroupsByPosition(core.mcl, locator, graphId);
     await applyNodePositions(docId, payload.layout.nodePositions);
   });
 
