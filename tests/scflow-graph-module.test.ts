@@ -46,7 +46,7 @@ describe("module scflow:graph", () => {
     environment.modules.install(defineModule(manifest as never, GRAPH_CODE as never));
     const dataset = await environment.datasets.create({ modules: ["scflow:graph"] });
     expect(dataset.modules.map((entry) => entry.module)).toContain("scflow:core");
-    await dataset.run("scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
+    await dataset.run("scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
     const types = (await dataset.query({ kind: "query", schema: "scflow.actor_type" })).after as Record<string, any>[];
     expect(types[0]!.graph.color).toBe("#3b82f6");
     expect(types[0]!.graph.shape).toBe("round-rectangle");

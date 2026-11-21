@@ -8,7 +8,7 @@ test("palette types are named after their kind, numbered when the name is taken"
   await core.init();
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
-  const names = async (schema: string) => ((await core.mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, any>[]).map((t) => t.display_name.en).sort();
+  const names = async (schema: string) => ((await core.mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, any>[]).map((t) => t.name.en).sort();
   await createTypeFromPalette(core.mcl, locator, "actor_type", "en");
   await createTypeFromPalette(core.mcl, locator, "actor_type", "en");
   await createTypeFromPalette(core.mcl, locator, "item_type", "en");

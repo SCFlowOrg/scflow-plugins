@@ -23,7 +23,7 @@ const count = async (runtime: ReturnType<typeof runtimeWith>, docId: string, sch
 
 async function createType(runtime: ReturnType<typeof runtimeWith>, name: string) {
   await runtime.history.begin("a", name);
-  await runtime.runModelAction("a", "scflow/create_actor_type", { display_name: name, domains: ["physical"] });
+  await runtime.runModelAction("a", "scflow/create_actor_type", { name: name, domains: ["physical"] });
   const { delta } = await runtime.history.prepare("a");
   await runtime.history.commit("a");
   return delta;
@@ -92,7 +92,7 @@ test("a document that needs a module not installed opens read only", async () =>
   const runtime = runtimeWith([scflowCore]);
   await runtime.loadDocument("a", saved, ENVELOPE);
   expect(runtime.isReadOnly("a")).toBe(true);
-  await expect(runtime.runModelAction("a", "scflow/create_actor_type", { display_name: "P", domains: ["physical"] })).rejects.toThrow();
+  await expect(runtime.runModelAction("a", "scflow/create_actor_type", { name: "P", domains: ["physical"] })).rejects.toThrow();
 });
 
 test("a second module at another version is refused", () => {

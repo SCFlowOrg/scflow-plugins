@@ -9,13 +9,13 @@ const run = async (mcl: any, locator: string, cmd: unknown) => (await writeRecor
 
 async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [customer] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Customer" }, domains: ["physical"], graph: { color: "#111111", shape: "ellipse" } } });
-  const [plant] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "A" }, type: customer.id, tags: ["domestic", "vip"] } });
-  const [b] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "B" }, type: plant.id } });
+  const [customer] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Customer" }, domains: ["physical"], graph: { color: "#111111", shape: "ellipse" } } });
+  const [plant] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "A", type: customer.id, tags: ["domestic", "vip"] } });
+  const [b] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "B", type: plant.id } });
   await run(mcl, locator, { kind: "create", schema: "graph.tag_node_style", input: [
-    { tag: "vip", display_name: { en: "VIP" }, color: "#00ff00" },
-    { tag: "domestic", display_name: { en: "Domestic customers" }, color: "#ff0000" },
+    { tag: "vip", name: { en: "VIP" }, color: "#00ff00" },
+    { tag: "domestic", name: { en: "Domestic customers" }, color: "#ff0000" },
   ] });
   const graph = await ensureGraph(mcl, locator);
   await placeActors(mcl, locator, graph, [String(a.id), String(b.id)], { x: 0, y: 0 });
@@ -33,9 +33,9 @@ test("the first styled tag overrides only its set fields of the type look", asyn
 
 test("a color-only tag preserves an actor type's icon and unframed shape", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Factory" }, domains: ["physical"], graph: { icon: "factory", icon_variant: "silhouette", shape: "none", label_position: "below" } } });
+  const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Factory" }, domains: ["physical"], graph: { icon: "factory", icon_variant: "silhouette", shape: "none", label_position: "below" } } });
   if (!type) throw new Error("Missing actor type");
-  const [actor] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Plant" }, type: type.id, tags: ["colored"] } });
+  const [actor] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Plant", type: type.id, tags: ["colored"] } });
   if (!actor) throw new Error("Missing actor");
   await run(mcl, locator, { kind: "create", schema: "graph.tag_node_style", input: { tag: "colored", color: "#ff0000" } });
   const graph = await ensureGraph(mcl, locator);
@@ -52,7 +52,7 @@ test("legend has one section per type with tag-styled nodes, and a flows section
   expect(legend.map((x) => x.title)).toEqual(["Customer"]);
   expect(legend[0]!.items.map((i) => [i.label, i.color, i.shape])).toEqual([["Domestic customers", "#ff0000", "ellipse"]]);
 
-  await run(s.mcl, s.locator, { kind: "create", schema: "graph.tag_edge_style", input: { tag: "express", display_name: { en: "Express" }, color: "#0000ff", line_style: "dashed" } });
+  await run(s.mcl, s.locator, { kind: "create", schema: "graph.tag_edge_style", input: { tag: "express", name: { en: "Express" }, color: "#0000ff", line_style: "dashed" } });
   const [na, nb] = [nodes.find((n) => n.actorId === s.a)!.id, nodes.find((n) => n.actorId === s.b)!.id];
   await createEdge(s.mcl, s.locator, s.graph, nb, na);
   await run(s.mcl, s.locator, { kind: "update", schema: "scflow.flow", filters: {}, input: { tags: ["express"] } });
@@ -76,8 +76,8 @@ test("palette + creates tag styles with unique placeholder tags, listed in the p
 
 async function setupStyledEdges() {
   const s = await setup();
-  const [part] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
-  const [assembly] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.transformation_type", input: { display_name: { en: "Assembly" } } });
+  const [part] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
+  const [assembly] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.transformation_type", input: { name: { en: "Assembly" } } });
   const actorNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((node) => node.actorId === s.a);
   if (!actorNode) throw new Error("Missing actor node");
   const container = { nodeId: actorNode.id, actorId: s.a };
@@ -93,7 +93,7 @@ async function setupStyledEdges() {
   await createEdge(s.mcl, s.locator, s.graph, source.id, transformation.id);
   await createEdge(s.mcl, s.locator, s.graph, transformation.id, target.id);
   await createEdge(s.mcl, s.locator, s.graph, actorNode.id, otherActor.id);
-  const [style] = await run(s.mcl, s.locator, { kind: "create", schema: "graph.tag_edge_style", input: { tag: "shared", display_name: { en: "Shared" }, color: "#0000ff", line_style: "dashed" } });
+  const [style] = await run(s.mcl, s.locator, { kind: "create", schema: "graph.tag_edge_style", input: { tag: "shared", name: { en: "Shared" }, color: "#0000ff", line_style: "dashed" } });
   for (const schema of ["scflow.flow", "scflow.conversion", "scflow.transformation_line"]) {
     await run(s.mcl, s.locator, { kind: "update", schema, filters: {}, input: { tags: ["shared"] } });
   }

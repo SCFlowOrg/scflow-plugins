@@ -28,11 +28,11 @@ async function document() {
 
 test("the index of a scope orders its lane in the group, and its actors follow it", async () => {
   const { core, locator } = await document();
-  await core.runModelAction("doc", "scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
+  await core.runModelAction("doc", "scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
   const names = ["Source", "Make", "Deliver"];
   const scopes: string[] = [];
-  for (const name of names) scopes.push(((await core.runModelAction("doc", "scflow/create_scope", { display_name: name })) as { id: string }).id);
-  const actor = (await core.runModelAction("doc", "scflow/create_actor", { display_name: "Lyon", type: "Plant", scope: "Source" })) as { id: string };
+  for (const name of names) scopes.push(((await core.runModelAction("doc", "scflow/create_scope", { name: name })) as { id: string }).id);
+  const actor = (await core.runModelAction("doc", "scflow/create_actor", { name: "Lyon", type: "Plant", scope: "Source" })) as { id: string };
   const graph = await ensureGraph(core.mcl, locator);
   const lanes = await addScopeLanes(core.mcl, locator, graph, scopes, { x: 0, y: 0 });
   const [node] = await placeActors(core.mcl, locator, graph, [actor.id], { x: 20, y: 30 }, lanes[0]);
@@ -50,7 +50,7 @@ test("the index of a scope orders its lane in the group, and its actors follow i
 
 test("renaming a group changes the group of every scope in it", async () => {
   const { core, locator } = await document();
-  for (const name of ["A", "B", "C"]) await core.runModelAction("doc", "scflow/create_scope", { display_name: name });
+  for (const name of ["A", "B", "C"]) await core.runModelAction("doc", "scflow/create_scope", { name: name });
   await core.runModelAction("doc", "graph/set_lane_group", { id: "A", group: "Old", arrange: false });
   await core.runModelAction("doc", "graph/set_lane_group", { id: "B", group: "Old", arrange: false });
   await core.runModelAction("doc", "graph/rename_lane_group", { group: "Old", name: "New" });
@@ -67,9 +67,9 @@ test("a horizontal group stacks its lanes as rows, by index", () => {
 
 async function lanesDocument() {
   const { core, locator } = await document();
-  await core.runModelAction("doc", "scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
-  for (const name of ["North", "South"]) await core.runModelAction("doc", "scflow/create_scope", { display_name: name });
-  await core.runModelAction("doc", "scflow/create_actor", { display_name: "Lyon", type: "Plant", scope: "North" });
+  await core.runModelAction("doc", "scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
+  for (const name of ["North", "South"]) await core.runModelAction("doc", "scflow/create_scope", { name: name });
+  await core.runModelAction("doc", "scflow/create_actor", { name: "Lyon", type: "Plant", scope: "North" });
   const graph = await ensureGraph(core.mcl, locator);
   const lanes = await addScopeLanes(core.mcl, locator, graph, await scopeIds(core, locator), { x: 0, y: 0 });
   return { core, locator, graph, lanes };
@@ -115,7 +115,7 @@ test("a lane of a group changes its size only, and the group shares the height",
 
 test("a scope joining a group snaps beside it at the end, and the group stays where it was", async () => {
   const { core, locator } = await document();
-  for (const name of ["A", "B", "C"]) await core.runModelAction("doc", "scflow/create_scope", { display_name: name });
+  for (const name of ["A", "B", "C"]) await core.runModelAction("doc", "scflow/create_scope", { name: name });
   const graph = await ensureGraph(core.mcl, locator);
   const ids = ((await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as any[]).map((s) => String(s.id));
   const [laneA, laneB, laneC] = await addScopeLanes(core.mcl, locator, graph, ids, { x: 0, y: 0 });

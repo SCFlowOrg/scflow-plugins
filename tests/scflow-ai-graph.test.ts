@@ -13,10 +13,10 @@ const run = async (mcl: any, locator: string, cmd: unknown) => (await writeRecor
 async function heldItemFixture() {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const graph = await ensureGraph(mcl, locator);
-  const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const [actor] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Plant A" }, type: type.id } });
-  const [itemType] = await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
-  const [item] = await run(mcl, locator, { kind: "create", schema: "scflow.item", input: { display_name: { en: "Part A" }, type: itemType.id } });
+  const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const [actor] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Plant A", type: type.id } });
+  const [itemType] = await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
+  const [item] = await run(mcl, locator, { kind: "create", schema: "scflow.item", input: { name: "Part A", type: itemType.id } });
   return { mcl, locator, graph, actor, item };
 }
 
@@ -43,12 +43,12 @@ test("held items do not add absent actors or floating graph nodes", async () => 
 test("AI scopes appear horizontally after existing scopes without overlap or duplicates", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const graph = await ensureGraph(mcl, locator);
-  const [oldScope] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "Existing" } } });
+  const [oldScope] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "Existing" } } });
   const [oldLane] = await run(mcl, locator, { kind: "create", schema: "graph.graph_lane", input: { graph, scope: oldScope.id, x: -100, y: 400, width: 800, height: 350 } });
-  const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
   const before = await snapshotModel(mcl, locator);
-  const scopes = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: [{ display_name: { en: "New A" } }, { display_name: { en: "New B" } }] });
-  await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: Array.from({ length: 4 }, (_, i) => ({ display_name: { en: `Plant ${i}` }, type: type.id, scope: scopes[0].id })) });
+  const scopes = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: [{ name: { en: "New A" } }, { name: { en: "New B" } }] });
+  await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: Array.from({ length: 4 }, (_, i) => ({ name: `Plant ${i}`, type: type.id, scope: scopes[0].id })) });
   await addCreatedToGraph(mcl, locator, graph, before);
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph } });
   expect(lanes).toHaveLength(3);
@@ -72,7 +72,7 @@ test("AI scopes appear horizontally after existing scopes without overlap or dup
 test("AI follow-up does not place pre-existing scopes that were never in the graph", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const graph = await ensureGraph(mcl, locator);
-  await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "Palette only" } } });
+  await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "Palette only" } } });
   const before = await snapshotModel(mcl, locator);
   await addCreatedToGraph(mcl, locator, graph, before);
   expect(await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph } })).toHaveLength(0);
@@ -80,12 +80,12 @@ test("AI follow-up does not place pre-existing scopes that were never in the gra
 
 test("actors and flows created by a script are added to the graph, once", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const [old] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Old" }, type: t.id } });
+  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const [old] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Old", type: t.id } });
   const g = await ensureGraph(mcl, locator);
   await placeActors(mcl, locator, g, [String(old.id)], { x: 100, y: 50 });
   const before = await snapshotModel(mcl, locator);
-  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "A" }, type: t.id } });
+  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "A", type: t.id } });
   await run(mcl, locator, { kind: "create", schema: "scflow.flow", input: { source: old.id, destination: a.id } });
   const added = await addCreatedToGraph(mcl, locator, g, before);
   expect(added.nodes.length).toBe(1);
@@ -97,15 +97,15 @@ test("actors and flows created by a script are added to the graph, once", async 
 
 test("created actors go into their scope lane, in one vertical column", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [s] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "EU" } } });
-  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const [s] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "EU" } } });
+  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
   const g = await ensureGraph(mcl, locator);
   const [lane] = await run(mcl, locator, { kind: "create", schema: "graph.graph_lane", input: { graph: g, scope: s.id, x: 0, y: 300, width: 200, height: 100 } });
   const before = await snapshotModel(mcl, locator);
   const created = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: [
-    { display_name: { en: "A" }, type: t.id, scope: s.id },
-    { display_name: { en: "B" }, type: t.id, scope: s.id },
-    { display_name: { en: "C" }, type: t.id },
+    { name: "A", type: t.id, scope: s.id },
+    { name: "B", type: t.id, scope: s.id },
+    { name: "C", type: t.id },
   ] });
   await addCreatedToGraph(mcl, locator, g, before);
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: g } });
@@ -124,12 +124,12 @@ test("created actors go into their scope lane, in one vertical column", async ()
 test("script-created actors without scope get their type's default scope, then join its lane", async () => {
   const { applyDefaultScopes } = await import("scflow-graph-core");
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [s] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "EU" } } });
-  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"], default_scope: s.id } });
+  const [s] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "EU" } } });
+  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"], default_scope: s.id } });
   const g = await ensureGraph(mcl, locator);
   const [lane] = await run(mcl, locator, { kind: "create", schema: "graph.graph_lane", input: { graph: g, scope: s.id, x: 0, y: 0, width: 300, height: 200 } });
   const before = await snapshotModel(mcl, locator);
-  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "A" }, type: t.id } });
+  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "A", type: t.id } });
   // The default of actor.scope now comes from the type, when the instance is created.
   expect(await applyDefaultScopes(mcl, locator, before)).toEqual([]);
   await addCreatedToGraph(mcl, locator, g, before);

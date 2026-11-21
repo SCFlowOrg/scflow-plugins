@@ -19,10 +19,10 @@ async function run(mcl: any, locator: string, cmd: unknown) {
 
 async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [plant] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const [part] = await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
-  const [assembly] = await run(mcl, locator, { kind: "create", schema: "scflow.transformation_type", input: { display_name: { en: "Assembly" } } });
-  const [site] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Site" }, type: plant.id } });
+  const [plant] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const [part] = await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
+  const [assembly] = await run(mcl, locator, { kind: "create", schema: "scflow.transformation_type", input: { name: { en: "Assembly" } } });
+  const [site] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Site", type: plant.id } });
   const graph = await ensureGraph(mcl, locator);
   const [siteNode] = await placeActors(mcl, locator, graph, [String(site.id)], at);
   const container = (await resolveContainer(mcl, locator, graph, siteNode))!;
@@ -45,14 +45,14 @@ describe("graph containers", () => {
     const [child] = await createChildActorsFromTypes(s.mcl, s.locator, s.graph, [s.plant], s.container, at);
     const childNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === child)!;
     expect(await resolveContainer(s.mcl, s.locator, s.graph, childNode.id)).toEqual(s.container);
-    const [grand] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "G" }, type: s.plant, parent_actor: child } });
+    const [grand] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { name: "G", type: s.plant, parent_actor: child } });
     await placeActors(s.mcl, s.locator, s.graph, [String(grand.id)], at, null);
     expect((await projectNodes(s.mcl, s.locator, s.graph, "en")).some((n) => n.actorId === String(grand.id))).toBe(false);
   });
 
   test("adopting an actor sets its parent and refuses cycles", async () => {
     const s = await setup();
-    const [other] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "O" }, type: s.plant } });
+    const [other] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { name: "O", type: s.plant } });
     expect(await adoptActors(s.mcl, s.locator, s.graph, [String(other.id)], s.container, at)).toEqual([String(other.id)]);
     const otherNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === String(other.id))!;
     // Site cannot become a child of its own child.
@@ -103,7 +103,7 @@ describe("graph containers", () => {
 
   test("arrows between items of different actors create flows; transformation to another actor is refused", async () => {
     const s = await setup();
-    const [other] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Other" }, type: s.plant } });
+    const [other] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { name: "Other", type: s.plant } });
     const [otherNode] = await placeActors(s.mcl, s.locator, s.graph, [String(other.id)], at);
     const [held] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part] }, s.container, at);
     const [t] = await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [s.assembly], s.container, at);

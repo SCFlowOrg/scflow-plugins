@@ -14,3 +14,4 @@
 - `core-plugin.documentLanguages` (File menu, src/languages.ts) edits the active document languages through `setLanguages` (one undo step); the first code is the source language.
 
 - Documentation (ADR-0014): core-plugin registers the documentation source of the installed modules (`runtime.docsSource`, never a dataset-only module) with `ctx.docs.registerSource`, and `offerDocs(host)` hands the `ai` plugin the merged catalogue (`ctx.docs.catalogue`) under `registerDocsCatalog`; assistants opt in with `useDocs`. A plugin ships `resources/docs/<locale>/*.md` topics and registers them with `createPluginDocsSource` (`packages/plugin-docs-core`).
+- A relation is stored by id and shown by reference (`names-core`): the name of its target, qualified when two share it; never the id, not even while the options load. A refused edit is shown by `refusalMessage` (src/refusal.ts): a name already taken among siblings says so in words, and other texts lose their ids.

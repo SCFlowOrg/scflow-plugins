@@ -42,16 +42,16 @@ async function setup() {
     if (!handler) throw new Error(`Missing ${name}`);
     await handler({ payload: { docId: "doc", context, ...payload as object }, services });
   };
-  const plant = await act("scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
+  const plant = await act("scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
   const actors: Row[] = [];
-  for (const name of ["A", "B", "C"]) actors.push(await act("scflow/create_actor", { display_name: name, type: plant.id }));
+  for (const name of ["A", "B", "C"]) actors.push(await act("scflow/create_actor", { name: name, type: plant.id }));
   const graph = await ensureGraph(core.mcl, locator);
   const nodes = await placeActors(core.mcl, locator, graph, actors.map((a) => String(a.id)), { x: 0, y: 0 }) as [string, string, string];
-  const road = await act("scflow/create_mode_type", { display_name: "Road", domain: "physical" });
-  const part = await act("scflow/create_item_type", { display_name: "Part", domain: "physical" });
+  const road = await act("scflow/create_mode", { name: "Road", domain: "physical" });
+  const part = await act("scflow/create_item_type", { name: "Part", domain: "physical" });
   /** A flow carrying a new part from one actor to another, drawn between their nodes. */
   const flow = async (from: number, to: number, name: string) => {
-    const item = await act("scflow/create_item", { display_name: name, type: part.id });
+    const item = await act("scflow/create_item", { name: name, type: part.id });
     for (const a of actors) await act("scflow/hold_item", { actor: a.id, item: item.id });
     const created = await act("scflow/create_flow", { source: actors[from]!.id, destination: actors[to]!.id, item: item.id });
     await query({ kind: "create", schema: "graph.graph_edge", input: { graph, kind: "flow", source: nodes[from], target: nodes[to], flow: created.id } });
@@ -67,38 +67,38 @@ async function setup() {
   };
 }
 
-const modeTypeDrop = (s: Awaited<ReturnType<typeof setup>>, target: string) =>
-  s.invoke("scflow/graph.drop", { targetNodeId: target, items: [{ id: String(s.road.id), kind: "scflow/mode_type", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
+const modeDrop = (s: Awaited<ReturnType<typeof setup>>, target: string) =>
+  s.invoke("scflow/graph.drop", { targetNodeId: target, items: [{ id: String(s.road.id), kind: "scflow/mode", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
 
-test("a mode type dropped on an actor creates a mode with a stop there, selected; a mode dropped on another adds a stop", async () => {
+test("a mode dropped on an actor creates a route with a stop there, selected; a route dropped on another adds a stop", async () => {
   const s = await setup();
-  await modeTypeDrop(s, s.nodes[0]);
-  const [mode] = await s.query({ kind: "query", schema: "scflow.mode" });
-  expect(mode!.display_name).toEqual({ en: "Road: A" });
-  expect(s.selected().map((e) => [e.kind, e.ids])).toEqual([["core-plugin:mode", [mode!.id]], ["scflow:mode_view", [mode!.id]]]);
-  await s.invoke("scflow/graph.drop", { targetNodeId: s.nodes[1], items: [{ id: String(mode!.id), kind: "scflow/mode", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
-  const stops = (await s.query({ kind: "query", schema: "scflow.mode_stop" })).sort((a, b) => a.sequence - b.sequence);
+  await modeDrop(s, s.nodes[0]);
+  const [route] = await s.query({ kind: "query", schema: "scflow.route" });
+  expect(route!.name).toEqual("Road: A");
+  expect(s.selected().map((e) => [e.kind, e.ids])).toEqual([["core-plugin:route", [route!.id]], ["scflow:route_view", [route!.id]]]);
+  await s.invoke("scflow/graph.drop", { targetNodeId: s.nodes[1], items: [{ id: String(route!.id), kind: "scflow/route", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
+  const stops = (await s.query({ kind: "query", schema: "scflow.route_stop" })).sort((a, b) => a.sequence - b.sequence);
   expect(stops.map((x) => x.actor)).toEqual([s.actors[0]!.id, s.actors[1]!.id]);
-  // The two stops are drawn as one leg, and the mode is highlighted on it.
+  // The two stops are drawn as one leg, and the route is highlighted on it.
   await s.refresh();
-  const legs = s.drawn().filter((e) => e.kind === "mode_leg");
+  const legs = s.drawn().filter((e) => e.kind === "route_leg");
   expect(legs.map((e) => [e.source, e.target])).toEqual([[s.nodes[0], s.nodes[1]]]);
   await s.invoke("scflow/graph.edge.select", { edgeId: legs[0]!.id });
-  expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:mode", "scflow:mode_view"]);
+  expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:route", "scflow:route_view"]);
   expect(s.highlighted()).toEqual([legs[0]!.id]);
 });
 
-test("a mode type dropped on one of several selected actors creates a round trip in the order they were picked", async () => {
+test("a mode dropped on one of several selected actors creates a round trip in the order they were picked", async () => {
   const s = await setup();
   await s.invoke("scflow/graph.select", { nodeIds: [s.nodes[2], s.nodes[0], s.nodes[1]] });
-  await modeTypeDrop(s, s.nodes[0]);
-  const stops = (await s.query({ kind: "query", schema: "scflow.mode_stop" })).sort((a, b) => a.sequence - b.sequence);
+  await modeDrop(s, s.nodes[0]);
+  const stops = (await s.query({ kind: "query", schema: "scflow.route_stop" })).sort((a, b) => a.sequence - b.sequence);
   expect(stops.map((x) => x.actor)).toEqual([s.actors[2]!.id, s.actors[0]!.id, s.actors[1]!.id]);
-  const [mode] = await s.query({ kind: "query", schema: "scflow.mode" });
-  expect(mode!.display_name).toEqual({ en: "Road: C → A → B" });
+  const [route] = await s.query({ kind: "query", schema: "scflow.route" });
+  expect(route!.name).toEqual("Road: C → A → B");
 });
 
-test("a tap on a grouped edge selects all its flows; its panel turns the group into a mode", async () => {
+test("a tap on a grouped edge selects all its flows; its panel turns the group into a route", async () => {
   const s = await setup();
   const bolt = await s.flow(0, 1, "Bolt");
   const nut = await s.flow(1, 0, "Nut");
@@ -117,19 +117,19 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   // A row opens its flow.
   await s.invoke("scflow/edgeFlows.open", { rowId: nut });
   expect(s.selected()).toEqual([expect.objectContaining({ kind: "core-plugin:flow", ids: [nut] })]);
-  // Turn into a mode: both directions make a bidirectional mode.
+  // Turn into a route: both directions make a bidirectional route.
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
-  await s.invoke("scflow/flowGroup.set", { key: "create_mode", value: String(s.road.id) });
-  const [mode] = await s.query({ kind: "query", schema: "scflow.mode" });
-  expect(mode).toMatchObject({ bidirectional: true, display_name: { en: "Road: A ↔ B" } });
-  expect((await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.mode)).toEqual([mode!.id, mode!.id]);
-  expect(s.drawn().map((e) => e.kind)).toEqual(["mode_leg"]);
-  // The mode panel lists its flows with their lead times; removing a row takes the flow off the mode.
-  const modeView = s.selected().find((e) => e.kind === "scflow:mode_view");
-  const rows = (await s.bindings().tables.modeFlows.getRows({ offset: 0, limit: 50 }, { selection: modeView })).rows as Row[];
+  await s.invoke("scflow/flowGroup.set", { key: "create_route", value: String(s.road.id) });
+  const [route] = await s.query({ kind: "query", schema: "scflow.route" });
+  expect(route).toMatchObject({ bidirectional: true, name: "Road: A ↔ B" });
+  expect((await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.route)).toEqual([route!.id, route!.id]);
+  expect(s.drawn().map((e) => e.kind)).toEqual(["route_leg"]);
+  // The route panel lists its flows with their lead times; removing a row takes the flow off the route.
+  const routeView = s.selected().find((e) => e.kind === "scflow:route_view");
+  const rows = (await s.bindings().tables.routeFlows.getRows({ offset: 0, limit: 50 }, { selection: routeView })).rows as Row[];
   expect(rows.map((r) => r.id).sort()).toEqual([bolt, nut].sort());
-  await s.invoke("scflow/modeFlows.remove", { rowIds: [nut] });
-  expect((await s.query({ kind: "query", schema: "scflow.flow", filters: { id: nut } }))[0]!.mode ?? null).toBeNull();
+  await s.invoke("scflow/routeFlows.remove", { rowIds: [nut] });
+  expect((await s.query({ kind: "query", schema: "scflow.flow", filters: { id: nut } }))[0]!.route ?? null).toBeNull();
 });
 
 test("the panel expands a group into its flows; a tap on an expanded flow offers to collapse it", async () => {
@@ -163,7 +163,7 @@ test("a flow created between grouped actors selects that flow and highlights the
   expect(s.highlighted()).toEqual([group!.id]);
 });
 
-test("the route of a group is saved on its own record; deleting a leg shows the flows kept off the mode", async () => {
+test("the route of a group is saved on its own record; deleting a leg shows the flows kept off the route", async () => {
   const s = await setup();
   const bolt = await s.flow(0, 1, "Bolt");
   const nut = await s.flow(0, 1, "Nut");
@@ -173,32 +173,32 @@ test("the route of a group is saved on its own record; deleting a leg shows the 
   const [routed] = s.drawn();
   expect(routed).toMatchObject({ kind: "flow_group", taxiTurn: 0.3 });
   expect(routed!.id).not.toBe(group!.id);
-  await s.act("scflow/create_mode_from_flows", { flows: [bolt, nut], type: s.road.id, display_name: "Shuttle" });
+  await s.act("scflow/create_route_from_flows", { flows: [bolt, nut], mode: s.road.id, name: "Shuttle" });
   const edges = await projectEdges(s.core.mcl, s.locator, s.graph, "en");
-  const leg = edges.find((e) => e.kind === "mode_leg")!;
+  const leg = edges.find((e) => e.kind === "route_leg")!;
   const targets = targetsFromGraph(await projectNodes(s.core.mcl, s.locator, s.graph, "en"), edges, [], [leg.id]);
-  expect(targets).toEqual([{ schema: "mode", ref: leg.modeId! }]);
+  expect(targets).toEqual([{ schema: "route", ref: leg.routeId! }]);
   const impact = await inspectDelete(s.core.mcl, s.locator, targets);
   expect(impact.targets.map((t) => t.label)).toEqual(["Shuttle"]);
-  expect(impactLines(impact)).toEqual([{ key: "delete.impact.modeStops", count: 2 }, { key: "delete.impact.flowsOffMode", count: 2 }]);
-  // Deleting from the graph removes the mode only: the flows are back in a group.
+  expect(impactLines(impact)).toEqual([{ key: "delete.impact.routeStops", count: 2 }, { key: "delete.impact.flowsOffRoute", count: 2 }]);
+  // Deleting from the graph removes the route only: the flows are back in a group.
   await s.invoke("scflow/graph.remove", { edgeIds: [leg.id] });
-  expect(await s.query({ kind: "query", schema: "scflow.mode" })).toEqual([]);
+  expect(await s.query({ kind: "query", schema: "scflow.route" })).toEqual([]);
   expect((await projectEdges(s.core.mcl, s.locator, s.graph, "en")).map((e) => e.kind)).toEqual(["flow_group"]);
 });
 
-test("the type palette lists mode types by domain and creates one in the checked domain", async () => {
+test("the type palette lists modes by domain and creates one in the checked domain", async () => {
   const s = await setup();
-  await s.act("scflow/create_mode_type", { display_name: "EDI", domain: "information" });
+  await s.act("scflow/create_mode", { name: "EDI", domain: "information" });
   await s.refresh();
-  const tiles = () => (s.bindings().values.modeTypePaletteNodes.get(s.context) as Row[]).map((n) => n.label);
+  const tiles = () => (s.bindings().values.modePaletteNodes.get(s.context) as Row[]).map((n) => n.label);
   expect(tiles()).toEqual(["EDI", "Road"]);
   await s.invoke("scflow/palette.filter", { selectedIds: ["information"] });
   expect(tiles()).toEqual(["EDI"]);
-  await s.invoke("scflow/palette.add", { sectionId: "mode_types" });
-  const created = (await s.query({ kind: "query", schema: "scflow.mode_type" })).find((t) => t.display_name.en === "Mode type");
+  await s.invoke("scflow/palette.add", { sectionId: "modes" });
+  const created = (await s.query({ kind: "query", schema: "scflow.mode" })).find((t) => t.name.en === "Mode");
   expect(created).toMatchObject({ domain: "information" });
-  expect(s.selected()).toEqual([expect.objectContaining({ kind: "core-plugin:mode_type", ids: [created!.id] })]);
+  expect(s.selected()).toEqual([expect.objectContaining({ kind: "core-plugin:mode", ids: [created!.id] })]);
 });
 
 const itemDrop = (s: Awaited<ReturnType<typeof setup>>, edgeId: string, itemId: string) =>
@@ -210,7 +210,7 @@ test("an item dropped on a grouped edge makes a flow between its actors, selecte
   await s.flow(0, 1, "Nut");
   await s.refresh();
   const [group] = s.drawn();
-  const screw = await s.act("scflow/create_item", { display_name: "Screw", type: s.part.id });
+  const screw = await s.act("scflow/create_item", { name: "Screw", type: s.part.id });
   await itemDrop(s, group!.id, String(screw.id));
   const [flow] = await s.query({ kind: "query", schema: "scflow.flow", filters: { item: screw.id } });
   expect(flow).toMatchObject({ source: s.actors[0]!.id, destination: s.actors[1]!.id });
@@ -220,23 +220,23 @@ test("an item dropped on a grouped edge makes a flow between its actors, selecte
   expect(s.highlighted()).toEqual([after!.id]);
 });
 
-test("an item dropped on a leg makes a flow between its stops, on the mode; a mode type dropped on a group turns it into a mode", async () => {
+test("an item dropped on a leg makes a flow between its stops, on the route; a mode dropped on a group turns it into a route", async () => {
   const s = await setup();
   const bolt = await s.flow(1, 2, "Bolt");
   const nut = await s.flow(1, 2, "Nut");
   await s.refresh();
   const [group] = s.drawn();
-  await s.invoke("scflow/graph.drop", { targetEdgeId: group!.id, items: [{ id: String(s.road.id), kind: "scflow/mode_type", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
-  const [mode] = await s.query({ kind: "query", schema: "scflow.mode" });
-  expect((await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.mode)).toEqual([mode!.id, mode!.id]);
-  expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:mode", "scflow:mode_view"]);
+  await s.invoke("scflow/graph.drop", { targetEdgeId: group!.id, items: [{ id: String(s.road.id), kind: "scflow/mode", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
+  const [route] = await s.query({ kind: "query", schema: "scflow.route" });
+  expect((await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.route)).toEqual([route!.id, route!.id]);
+  expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:route", "scflow:route_view"]);
   const [leg] = s.drawn();
-  expect(leg).toMatchObject({ kind: "mode_leg", chainId: `mode:${mode!.id}`, badge: 2, expandable: true });
-  const gear = await s.act("scflow/create_item", { display_name: "Gear", type: s.part.id });
+  expect(leg).toMatchObject({ kind: "route_leg", chainId: `route:${route!.id}`, badge: 2, expandable: true });
+  const gear = await s.act("scflow/create_item", { name: "Gear", type: s.part.id });
   await itemDrop(s, leg!.id, String(gear.id));
   const [flow] = await s.query({ kind: "query", schema: "scflow.flow", filters: { item: gear.id } });
-  expect(flow).toMatchObject({ source: s.actors[1]!.id, destination: s.actors[2]!.id, mode: mode!.id });
-  expect(s.drawn()[0]).toMatchObject({ kind: "mode_leg", badge: 3 });
+  expect(flow).toMatchObject({ source: s.actors[1]!.id, destination: s.actors[2]!.id, route: route!.id });
+  expect(s.drawn()[0]).toMatchObject({ kind: "route_leg", badge: 3 });
   void bolt; void nut;
 });
 
@@ -255,46 +255,46 @@ test("the expand button of a group shows its flows, and the button on the first 
   expect(s.drawn().map((e) => e.kind)).toEqual(["flow_group"]);
 });
 
-test("the context menu of an edge expands it, turns a group into a mode, and takes a flow off its mode", async () => {
+test("the context menu of an edge expands it, turns a group into a route, and takes a flow off its route", async () => {
   const s = await setup();
   const bolt = await s.flow(0, 1, "Bolt");
   await s.flow(0, 1, "Nut");
-  await s.act("scflow/create_mode_type", { display_name: "EDI", domain: "information" });
+  await s.act("scflow/create_mode", { name: "EDI", domain: "information" });
   await s.refresh();
   const [group] = s.drawn();
   const states = s.bindings().states;
   const at = { ...s.context, edgeId: group!.id, edgeIds: [group!.id] };
   expect(states.edgeExpandState.get(at)).toEqual({ visible: true, checked: false });
-  expect(states.edgeCreateModeState.get(at)).toEqual({ visible: true });
-  expect(states.edgeLeaveModeState.get(at)).toEqual({ visible: false });
-  // Only the mode types of the group's domain are offered.
+  expect(states.edgeCreateRouteState.get(at)).toEqual({ visible: true });
+  expect(states.edgeLeaveRouteState.get(at)).toEqual({ visible: false });
+  // Only the modes of the group's domain are offered.
   s.answers.push(String(s.road.id));
-  await s.invoke("scflow/edgeMenu.createMode", at);
+  await s.invoke("scflow/edgeMenu.createRoute", at);
   expect(s.choices.at(-1)!.choices.map((c) => c.label)).toEqual(["Road", "delete.cancel"]);
-  const [mode] = await s.query({ kind: "query", schema: "scflow.mode" });
-  expect(mode).toMatchObject({ type: s.road.id });
+  const [route] = await s.query({ kind: "query", schema: "scflow.route" });
+  expect(route).toMatchObject({ mode: s.road.id });
   const [leg] = s.drawn();
   await s.invoke("scflow/edgeMenu.expand", { ...s.context, edgeId: leg!.id });
   const flow = s.drawn().find((e) => e.payload.flowId === bolt)!;
   const onFlow = { ...s.context, edgeId: flow.id };
-  expect(states.edgeLeaveModeState.get(onFlow)).toEqual({ visible: true });
-  expect(states.edgeCreateModeState.get(onFlow)).toEqual({ visible: false });
-  await s.invoke("scflow/edgeMenu.leaveMode", onFlow);
-  expect((await s.query({ kind: "query", schema: "scflow.flow", filters: { id: bolt } }))[0]!.mode ?? null).toBeNull();
+  expect(states.edgeLeaveRouteState.get(onFlow)).toEqual({ visible: true });
+  expect(states.edgeCreateRouteState.get(onFlow)).toEqual({ visible: false });
+  await s.invoke("scflow/edgeMenu.leaveRoute", onFlow);
+  expect((await s.query({ kind: "query", schema: "scflow.flow", filters: { id: bolt } }))[0]!.route ?? null).toBeNull();
 });
 
-test("the mode pickers of a grouped edge list the mode types and modes of its domain by name", async () => {
+test("the route pickers of a grouped edge list the modes and routes of its domain by name", async () => {
   const s = await setup();
   await s.flow(0, 1, "Bolt");
   await s.flow(0, 1, "Nut");
-  await s.act("scflow/create_mode_type", { display_name: "EDI", domain: "information" });
+  await s.act("scflow/create_mode", { name: "EDI", domain: "information" });
   await s.refresh();
   const [group] = s.drawn();
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
-  // The first read loads the mode types in the background and notifies; the shell reads again.
+  // The first read loads the modes in the background and notifies; the shell reads again.
   s.bindings().values.flowGroupFields.get({ selection: s.selected()[0] });
   await new Promise((resolve) => setTimeout(resolve, 50));
   const fields = s.bindings().values.flowGroupFields.get({ selection: s.selected()[0] }) as Row[];
-  const createMode = fields.find((f) => f.key === "create_mode")!;
-  expect(createMode.config).toEqual({ translate: false, options: [{ value: "", label: "—" }, { value: String(s.road.id), label: "Road" }] });
+  const createRoute = fields.find((f) => f.key === "create_route")!;
+  expect(createRoute.config).toEqual({ translate: false, options: [{ value: "", label: "—" }, { value: String(s.road.id), label: "Road" }] });
 });

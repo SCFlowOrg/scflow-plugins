@@ -12,9 +12,9 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
   const query = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, unknown>[];
-  const [type] = await query({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const [type] = await query({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
   if (!type) throw new Error("Missing type");
-  const [actor] = await query({ kind: "create", schema: "scflow.actor", input: { display_name: { en: "Existing" }, type: type.id } });
+  const [actor] = await query({ kind: "create", schema: "scflow.actor", input: { name: "Existing", type: type.id } });
   if (!actor) throw new Error("Missing actor");
   const graph = await ensureGraph(core.mcl, locator);
   await placeActors(core.mcl, locator, graph, [String(actor.id)], { x: 10, y: 20 });
@@ -122,12 +122,12 @@ test("palette selects and creates all three types in its own scope without a gra
     expect(selected).toMatchObject({ kind: `core-plugin:${schema}`, context: { docId: "doc", schema } });
     const id = selected.ids[0];
     const result = await core.mcl.runCommand(locator, { kind: "query", schema: core.qualify(schema), filters: { id } } as never);
-    expect((result.after as any[])[0].display_name).toEqual({ fr: name });
+    expect((result.after as any[])[0].name).toEqual({ fr: name });
     expect(bindings.values.paletteSelectedIds.get(context)).toEqual([id]);
     selections.set(scope, null);
     await invoke("scflow/palette.select", { sectionId, id, context });
     expect(selections.get(scope)?.ids).toEqual([id]);
-    await writeRecords(core.mcl, locator, { kind: "update", schema: core.qualify(schema), filters: { id }, input: { display_name: { fr: "Modifié" } } } as never);
+    await writeRecords(core.mcl, locator, { kind: "update", schema: core.qualify(schema), filters: { id }, input: { name: { fr: "Modifié" } } } as never);
     await invoke("scflow/palette.add", { sectionId, context });
     expect(bindings.values[binding].get(context).find((node: any) => node.id === id)?.label).toBe("Modifié");
     await invoke("scflow/palette.select", { sectionId, id, context });

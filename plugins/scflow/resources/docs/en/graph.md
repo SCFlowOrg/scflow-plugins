@@ -31,27 +31,27 @@ the same model, each with its own layout, and a new graph starts empty.
   folded actor; nothing is deleted.
 - Select a node or an edge to edit its properties in the right panel.
 
-## Flows between two actors, and modes
+## Flows between two actors, and routes
 
-- The flows without a mode between the same two nodes, in the same domain, are
+- The flows without a route between the same two nodes, in the same domain, are
   drawn as **one edge**. It has one arrow when they all go one way, two when
   some go the other way. Its **+n** button draws the flows one by one in this
   graph, and the **−** button on the first of them groups them again. Select it
   to see all its flows in the right panel, where a row opens one flow.
-- A **mode** says how flows travel (a shuttle, a weekly round trip). It is drawn
+- A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
   as its legs, one edge per pair of consecutive stops; selecting a leg selects
-  the mode. Its stops, schedule and lead times are edited in the right panel.
-- Create a mode by dropping a **mode type** from the type palette on an actor:
-  the mode starts with a stop there. Select several actors first (Ctrl-click,
+  the route. Its stops, schedule and lead times are edited in the right panel.
+- Create a route by dropping a **mode** from the type palette on an actor:
+  the route starts with a stop there. Select several actors first (Ctrl-click,
   in order) and drop on one of them to create a round trip through them. Drop
-  a mode from the entity palette on an actor to add a stop.
+  a route from the entity palette on an actor to add a stop.
 - Drop an item on an edge to create a flow carrying it between the same
-  actors, on the mode for a leg. Drop a mode type on a grouped edge to put all
-  its flows on a new mode.
-- On a grouped edge, **Turn into a mode** (panel or right-click) puts all its
-  flows on a new mode, and **Put on a mode** moves them onto an existing one of
-  the same domain. Deleting a row of the flow table of a mode, or **Take this
-  flow off its mode** on an expanded flow, takes the flow off the mode and
+  actors, on the route for a leg. Drop a mode on a grouped edge to put all
+  its flows on a new route.
+- On a grouped edge, **Turn into a route** (panel or right-click) puts all its
+  flows on a new route, and **Put on a route** moves them onto an existing one of
+  the same domain. Deleting a row of the flow table of a route, or **Take this
+  flow off its route** on an expanded flow, takes the flow off the route and
   keeps it.
 
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.

@@ -6,7 +6,7 @@ import { writeRecords } from "./helpers/records";
 test("two edits can be undone twice then redone twice", async () => {
   const { runtime, mcl, locator, docId } = await createTestDocument(SCHEMAS as never);
   const history = runtime.history;
-  const names = async () => ((await mcl.runCommand(locator, { kind: "query", schema: "scflow.actor_type" } as never)).after as any[]).map((t) => t.display_name.en).sort();
+  const names = async () => ((await mcl.runCommand(locator, { kind: "query", schema: "scflow.actor_type" } as never)).after as any[]).map((t) => t.name.en).sort();
   const step = async (work: () => Promise<unknown>) => {
     await history.begin(docId, "step");
     await work();
@@ -14,7 +14,7 @@ test("two edits can be undone twice then redone twice", async () => {
     await history.commit(docId);
     return delta;
   };
-  const create = (n: string) => () => writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: n }, domains: ["physical"] } } as never);
+  const create = (n: string) => () => writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: n }, domains: ["physical"] } } as never);
 
   const undo: unknown[] = [await step(create("A")), await step(create("B"))];
   const redo: unknown[] = [];

@@ -8,7 +8,7 @@ const manifests: RoutingManifest[] = [
     namespace: "scflow",
     schemas: [
       { name: "annotable", properties: [{ name: "tags", type: "string" }] },
-      { name: "actor_type", crud: { create: "scflow/create_actor_type", delete: "scflow/delete_actor_type" }, extends: "annotable", properties: [{ name: "display_name", type: "string" }] },
+      { name: "actor_type", crud: { create: "scflow/create_actor_type", delete: "scflow/delete_actor_type" }, extends: "annotable", properties: [{ name: "name", type: "string" }] },
       { name: "flow", crud: { update: "scflow/update_flow" }, properties: [{ name: "item", type: "item", updated_by: "scflow/set_flow_item" }, { name: "bidirectional", type: "boolean" }] },
       { name: "log", crud: { create: "none", update: "none", delete: "none" }, properties: [{ name: "text", type: "string" }] },
     ],
@@ -20,16 +20,16 @@ const manifests: RoutingManifest[] = [
 ];
 
 test("an edit goes to the action the schema declares", () => {
-  expect(routeEdit(manifests, "actor_type", "display_name")).toEqual({ action: "scflow/update_actor_type", param: "display_name" });
+  expect(routeEdit(manifests, "actor_type", "name")).toEqual({ action: "scflow/update_actor_type", param: "name" });
   expect(routeEdit(manifests, "flow", "bidirectional")).toEqual({ action: "scflow/update_flow", param: "bidirectional" });
   expect(routeEdit(manifests, "flow", "item")).toEqual({ action: "scflow/set_flow_item", param: "item" });
   expect(routeEdit(manifests, "actor_type", "tags")).toEqual({ action: "scflow/update_actor_type", param: "tags" });
 });
 
 test("a qualified schema name, as published by graph selections, routes like the short one", () => {
-  expect(routeEdit(manifests, "scflow.actor_type", "display_name")).toEqual(routeEdit(manifests, "actor_type", "display_name"));
+  expect(routeEdit(manifests, "scflow.actor_type", "name")).toEqual(routeEdit(manifests, "actor_type", "name"));
   expect(routeEdit(manifests, "scflow.actor_type", "graph.color")).toEqual({ action: "graph/update_graph_node_style", param: "color" });
-  expect(routeEdit(manifests, "graph.actor_type", "display_name")).toBeNull();
+  expect(routeEdit(manifests, "graph.actor_type", "name")).toBeNull();
   expect(routeDelete(manifests, "scflow.flow")).toBe("scflow/delete_flow");
 });
 
@@ -57,18 +57,18 @@ async function setup() {
 test("the real modules route the qualified schemas published by graph selections", async () => {
   const { runtime } = await setup();
   const m = runtime.routingManifests();
-  expect(routeEdit(m, "scflow.actor", "display_name")).toEqual({ action: "scflow/update_actor", param: "display_name" });
+  expect(routeEdit(m, "scflow.actor", "name")).toEqual({ action: "scflow/update_actor", param: "name" });
   expect(routeEdit(m, "graph.graph_edge", "routing")).toEqual({ action: "graph/update_graph_edge", param: "routing" });
 });
 
 test("a table creates, edits and deletes through the actions", async () => {
   const { writer, docId, read } = await setup();
-  await writer.createRow(docId, "scope", { display_name: { en: "North" } });
+  await writer.createRow(docId, "scope", { name: { en: "North" } });
   const [scope] = await read("scflow.scope");
-  await writer.setProperty(docId, "scope", scope.id, "display_name", { en: "South" });
+  await writer.setProperty(docId, "scope", scope.id, "name", { en: "South" });
   await writer.setProperty(docId, "scope", scope.id, "graph.color", "#123456");
   const [edited] = await read("scflow.scope");
-  expect(edited.display_name).toEqual({ en: "South" });
+  expect(edited.name).toEqual({ en: "South" });
   expect(edited.graph.color).toBe("#123456");
   await writer.deleteRows(docId, "scope", [scope.id]);
   expect(await read("scflow.scope")).toHaveLength(0);
@@ -76,9 +76,9 @@ test("a table creates, edits and deletes through the actions", async () => {
 
 test("a refusal of the action reaches the table", async () => {
   const { writer, docId, run } = await setup();
-  await run("scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
-  const a = await run("scflow/create_actor", { display_name: "A", type: "Plant" });
-  const b = await run("scflow/create_actor", { display_name: "B", type: "Plant", parent_actor: a.id });
+  await run("scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
+  const a = await run("scflow/create_actor", { name: "A", type: "Plant" });
+  const b = await run("scflow/create_actor", { name: "B", type: "Plant", parent_actor: a.id });
   await expect(writer.setProperty(docId, "actor", a.id, "parent_actor", b.id)).rejects.toThrow(/parent_actor/);
 });
 
@@ -86,7 +86,7 @@ test("a table edit runs the action of the module, not the graph follow-up of the
   const { writer, docId, runtime } = await setup();
   let hosted = 0;
   runtime.registerHostActions([{ id: "scflow/create_scope", title: "Wrapped", execute: () => { hosted += 1; } }]);
-  await writer.createRow(docId, "scope", { display_name: { en: "North" } });
+  await writer.createRow(docId, "scope", { name: { en: "North" } });
   expect(hosted).toBe(0);
 });
 

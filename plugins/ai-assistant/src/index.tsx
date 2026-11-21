@@ -11,7 +11,7 @@
  * core-plugin's catalogue, offered with `useSkills`.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { buildSystemPrompt, describeDataset, describeModel } from "ai-assistant-core";
+import { buildSystemPrompt, describeDataset, describeModel, nameScopesOf, namedReferences } from "ai-assistant-core";
 import "../../core-plugin/src/api";
 import type { AiApi, AiAssistantApi } from "./ai";
 
@@ -71,7 +71,7 @@ const plugin: PluginDefinition = {
       },
       {
         name: "describe_dataset",
-        description: "Instances of the active document (ids and values), at most 50 per schema.",
+        description: "Instances of the active document, at most 50 per schema. An instance that has a name shows its `reference` (the name as short as it stays unambiguous; `qualified_name` when scopes are needed) instead of an id, and relations to it use that reference; the others show their id.",
         kind: "read",
         parameters: {
           type: "object",
@@ -80,10 +80,9 @@ const plugin: PluginDefinition = {
         execute: async ({ schemas }) => {
           const doc = activeDoc();
           if (!doc) return noDoc;
-          const names = Array.isArray(schemas) && schemas.length
-            ? schemas.map(String)
-            : describeModel(await core.installedManifests() as never).schemas.map((s) => s.name);
-          return describeDataset(core.mcl, doc.locator, names);
+          const model = describeModel(await core.installedManifests() as never);
+          const names = Array.isArray(schemas) && schemas.length ? schemas.map(String) : model.schemas.map((s) => s.name);
+          return describeDataset(core.mcl, doc.locator, names, 50, nameScopesOf(await core.installedManifests() as never));
         },
       },
     ]);
@@ -93,14 +92,18 @@ const plugin: PluginDefinition = {
     // The user documentation of the installed modules, the framework and the plugins, read with `read_docs`.
     const disposeDocs = core.offerDocs(ai);
 
-    // The approval cards name an object by its display name, never by its uuid.
+    // The approval cards name an object by its reference (its name, qualified when two share it), never by its id.
     const disposeLabels = ai.registerLabeler("ai-assistant", async (schema, id) => {
       const docId = docs.model.get().activeDocId;
       if (typeof docId !== "string" || !core.isOpen(docId)) return undefined;
-      const result = await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema });
+      const locator = core.locatorOf(docId);
+      const scopes = nameScopesOf(await core.installedManifests() as never);
+      const own = (await namedReferences(core.mcl, locator, scopes)).get(id);
+      if (own) return own.reference;
+      const result = await core.mcl.runCommand(locator, { kind: "query", schema });
       for (const instance of result.after as Record<string, unknown>[]) {
         if (!Object.values(instance).includes(id)) continue;
-        const name = instance.display_name;
+        const name = instance.name;
         if (typeof name === "string") return name;
         if (name && typeof name === "object") {
           const first = Object.values(name as Record<string, unknown>)[0];

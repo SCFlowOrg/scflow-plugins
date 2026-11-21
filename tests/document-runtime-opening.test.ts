@@ -34,8 +34,8 @@ test("Model one has flows between a parent and its child with no item: it opens 
 const violating = () => ({
   dataset: { name: "d" },
   data: {
-    actor_type: { p: { id: "p", display_name: { en: "P" }, domains: ["physical"], tags: [] }, f: { id: "f", display_name: { en: "F" }, domains: ["physical"], tags: [] } },
-    actor: { a: { id: "a", display_name: { en: "A" }, type: "p", scope: null, tags: [] }, b: { id: "b", display_name: { en: "B" }, type: "f", scope: null, parent_actor: "a", tags: [] } },
+    actor_type: { p: { id: "p", name: { en: "P" }, domains: ["physical"], tags: [] }, f: { id: "f", name: { en: "F" }, domains: ["physical"], tags: [] } },
+    actor: { a: { id: "a", name: { en: "A" }, type: "p", scope: null, tags: [] }, b: { id: "b", name: { en: "B" }, type: "f", scope: null, parent_actor: "a", tags: [] } },
     flow: { x: { id: "x", source: "a", destination: "b", tags: [] } },
   },
 });
@@ -66,7 +66,7 @@ test("a read-only document refuses every write, and a framework transaction on i
   await runtime.loadDocument("a", saved, ENVELOPE);
   expect(runtime.isReadOnly("a")).toBe(true);
   const locator = runtime.locatorOf("a");
-  await expect(writeRecords(runtime.mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "S" } } } as never)).rejects.toMatchObject({ code: "read_only_dataset" });
+  await expect(writeRecords(runtime.mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "S" } } } as never)).rejects.toMatchObject({ code: "read_only_dataset" });
   runtime.registerHostActions([{ id: "host/write", title: "Write", execute: () => "written" }]);
   await expect(runtime.runModelAction("a", "host/write", {})).rejects.toMatchObject({ code: "read_only_document" });
   await runtime.history.begin("a", "gesture");
@@ -91,9 +91,9 @@ test("a major upgrade is reported, and a conversion is not", async () => {
   const first = runtimeWith();
   await first.createDocument("a", ["scflow:graph"], ENVELOPE);
   const saved = await first.saveDocument("a");
-  const runtime = runtimeWith([SCFLOW_MODULE, defineModule({ ...graphManifest, version: "2.0.0" } as never, GRAPH_CODE as never)]);
+  const runtime = runtimeWith([SCFLOW_MODULE, defineModule({ ...graphManifest, version: "3.0.0" } as never, GRAPH_CODE as never)]);
   await runtime.loadDocument("a", saved, ENVELOPE);
-  expect(runtime.openingReport("a").major).toEqual([{ module: "scflow:graph", from: (graphManifest as { version: string }).version, to: "2.0.0" }]);
+  expect(runtime.openingReport("a").major).toEqual([{ module: "scflow:graph", from: (graphManifest as { version: string }).version, to: "3.0.0" }]);
   const other = runtimeWith();
   await other.loadDocument("b", await converted(other, sample("simple")), ENVELOPE);
   expect(other.openingReport("b").major).toEqual([]);

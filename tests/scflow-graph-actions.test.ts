@@ -19,9 +19,9 @@ async function setup(area: string) {
 test("graph actions style types, format edges, move nodes and orient the graph", async () => {
   const { core, locator, exec, query } = await setup("graph-actions");
   try {
-    await exec("scflow/create_actor_type", { display_name: "Supplier" });
-    const a = await exec("scflow/create_actor", { type: "Supplier", display_name: "A" }) as { id: string };
-    const b = await exec("scflow/create_actor", { type: "Supplier", display_name: "B" }) as { id: string };
+    await exec("scflow/create_actor_type", { name: "Supplier" });
+    const a = await exec("scflow/create_actor", { type: "Supplier", name: "A" }) as { id: string };
+    const b = await exec("scflow/create_actor", { type: "Supplier", name: "B" }) as { id: string };
     const graph = await ensureGraph(core.mcl, locator);
     const [na, nb] = await placeActors(core.mcl, locator, graph, [a.id, b.id], { x: 0, y: 0 });
     await createEdge(core.mcl, locator, graph, na!, nb!);
@@ -48,7 +48,7 @@ test("graph actions style types, format edges, move nodes and orient the graph",
 test("a style action with no field to change is refused", async () => {
   const { core, exec } = await setup("graph-actions-empty");
   try {
-    await exec("scflow/create_actor_type", { display_name: "Plant" });
+    await exec("scflow/create_actor_type", { name: "Plant" });
     await expect(exec("graph/style_actor_type", { type: "Plant" })).rejects.toThrow(/parameters/);
   } finally { await core.disposeDocument("doc"); }
 });

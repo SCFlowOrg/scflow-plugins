@@ -8,8 +8,8 @@ import { createModulesRuntime } from "./helpers/runtime";
 async function businessDocument() {
   const core = createModulesRuntime();
   await core.createDocument("doc", ["scflow:core"], { type: "scflow-model", title: "Business only" });
-  await core.runModelAction("doc", "scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
-  await core.runModelAction("doc", "scflow/create_actor", { display_name: "Factory", type: "Plant" });
+  await core.runModelAction("doc", "scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
+  await core.runModelAction("doc", "scflow/create_actor", { name: "Factory", type: "Plant" });
   return { core, locator: core.locatorOf("doc") };
 }
 

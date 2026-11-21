@@ -9,8 +9,8 @@ const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_ty
 test("dragging the taxi bend saves the turn on the graph edge, clamped to 0..1", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const run = async (c: unknown) => (await writeRecords(mcl, locator, c)).after as any[];
-  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ display_name: { en: "A" }, type: type.id }, { display_name: { en: "B" }, type: type.id }] });
+  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ name: "A", type: type.id }, { name: "B", type: type.id }] });
   const graph = await ensureGraph(mcl, locator);
   const [a, b] = await placeActors(mcl, locator, graph, actors.map((x) => String(x.id)), { x: 0, y: 0 });
   await createEdge(mcl, locator, graph, a!, b!);
@@ -24,8 +24,8 @@ test("dragging the taxi bend saves the turn on the graph edge, clamped to 0..1",
 test("a curved edge keeps its routing and the bend dragged on the canvas", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const run = async (c: unknown) => (await writeRecords(mcl, locator, c)).after as any[];
-  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ display_name: { en: "A" }, type: type.id }, { display_name: { en: "B" }, type: type.id }] });
+  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ name: "A", type: type.id }, { name: "B", type: type.id }] });
   const graph = await ensureGraph(mcl, locator);
   const [a, b] = await placeActors(mcl, locator, graph, actors.map((x) => String(x.id)), { x: 0, y: 0 });
   await createEdge(mcl, locator, graph, a!, b!);

@@ -34,7 +34,7 @@ test("a gesture writes only through actions", async () => {
 
 test("the style of a type is written by the action of its facet", async () => {
   const { core, locator } = await document();
-  await core.runModelAction("doc", "scflow/create_actor_type", { display_name: "Plant", domains: ["physical"] });
+  await core.runModelAction("doc", "scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
   await core.runModelAction("doc", "graph/style_actor_type", { type: "Plant", color: "#112233" });
   const [type] = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.actor_type" } as never)).after as any[];
   expect(type.graph.color).toBe("#112233");

@@ -2,7 +2,7 @@ import { writeRecords } from "./helpers/records";
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { checkScript, describeDataset, describeModel, summariseScript } from "ai-assistant-core";
+import { checkScript, describeDataset, describeModel, nameScopesOf, summariseScript } from "ai-assistant-core";
 
 async function setup() {
   const doc = await createTestDocument(SCHEMAS as never);
@@ -21,7 +21,7 @@ test("describeModel lists business schemas without meta-schemas or generated inv
 
 test("checkScript accepts a valid script and rejects unknown schemas and properties", async () => {
   const { model } = await setup();
-  const ok = [{ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Customer" }, domains: ["physical"] } }];
+  const ok = [{ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Customer" }, domains: ["physical"] } }];
   expect(checkScript(ok, model)).toEqual([]);
   expect(checkScript([{ create: "nope", input: {} }], model)[0]).toContain("unknown schema");
   expect(checkScript([{ kind: "create", schema: "scflow.actor", input: { colour: "x" } }], model)[0]).toContain('no property "colour"');
@@ -31,8 +31,8 @@ test("checkScript accepts a valid script and rejects unknown schemas and propert
 test("a proposed script is checked, applied and summarised per instance", async () => {
   const { mcl, locator, model } = await setup();
   const commands = [
-    { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Customer" }, domains: ["physical"] }, as: "t" },
-    { kind: "create", schema: "scflow.actor", input: ["C1", "C2"].map((n) => ({ display_name: { en: n }, type: "${t.after.0.id}" })) },
+    { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Customer" }, domains: ["physical"] }, as: "t" },
+    { kind: "create", schema: "scflow.actor", input: ["C1", "C2"].map((n) => ({ name: n, type: "${t.after.0.id}" })) },
   ];
   expect(checkScript(commands, model)).toEqual([]);
   const { after } = await writeRecords(mcl, locator, commands[0]);
@@ -46,4 +46,22 @@ test("a proposed script is checked, applied and summarised per instance", async 
 test("the system prompt gives project specific instructions priority", async () => {
   const { buildSystemPrompt } = await import("ai-assistant-core");
   expect(buildSystemPrompt()).toContain("Project specific instructions");
+});
+
+test("describeDataset names entities by their shortest unambiguous reference, never by id", async () => {
+  const { mcl, locator, model, runtime } = await setup();
+  const [type] = (await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Site" }, domains: ["physical"] } })).after as { id: string }[];
+  const make = async (name: string, parent?: string) =>
+    ((await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name, type: type!.id, ...(parent ? { parent_actor: parent } : {}) } })).after as { id: string }[])[0]!.id;
+  const lyon = await make("Lyon");
+  const paris = await make("Paris");
+  await make("Line 1", lyon);
+  await make("Line 1", paris);
+  await make("Assembly", paris);
+  const data = await describeDataset(mcl, locator, ["scflow.actor"], 50, nameScopesOf(await runtime.installedManifests() as never));
+  const rows = data.instances["scflow.actor"]!;
+  expect(rows.map((r) => r.reference).sort()).toEqual(["Assembly", "Lyon", "Lyon / Line 1", "Paris", "Paris / Line 1"]);
+  expect(rows.every((r) => r.id === undefined)).toBe(true);
+  expect(rows.find((r) => r.reference === "Lyon / Line 1")).toMatchObject({ name: "Line 1", parent_actor: "Lyon", type: "Site" });
+  expect(model.schemas.find((s) => s.name === "scflow.actor")?.name_scope).toEqual(["parent_actor", "scope"]);
 });

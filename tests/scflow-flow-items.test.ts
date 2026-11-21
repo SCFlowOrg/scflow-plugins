@@ -9,10 +9,10 @@ const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_ty
 async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const run = async (c: unknown) => (await writeRecords(mcl, locator, c)).after as any[];
-  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ display_name: { en: "A" }, type: type.id }, { display_name: { en: "B" }, type: type.id }] });
-  const [itemType] = await run({ kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
-  const [bolt] = await run({ kind: "create", schema: "scflow.item", input: { display_name: { en: "Bolt" }, type: itemType.id } });
+  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ name: "A", type: type.id }, { name: "B", type: type.id }] });
+  const [itemType] = await run({ kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
+  const [bolt] = await run({ kind: "create", schema: "scflow.item", input: { name: "Bolt", type: itemType.id } });
   const graph = await ensureGraph(mcl, locator);
   const [a, b] = await placeActors(mcl, locator, graph, actors.map((x) => String(x.id)), { x: 0, y: 0 });
   const [heldA] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(bolt.id)] }, { nodeId: a!, actorId: String(actors[0].id) }, { x: 10, y: 10 });
@@ -47,7 +47,7 @@ async function twoItems() {
   const ctx = await setup();
   const { mcl, locator, run, graph, a, b } = ctx;
   const [itemType] = await run({ kind: "query", schema: "scflow.item_type" });
-  const [nut] = await run({ kind: "create", schema: "scflow.item", input: { display_name: { en: "Nut" }, type: itemType.id } });
+  const [nut] = await run({ kind: "create", schema: "scflow.item", input: { name: "Nut", type: itemType.id } });
   const [actorA, actorB] = await run({ kind: "query", schema: "scflow.actor" });
   const [heldA] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(nut.id)] }, { nodeId: a, actorId: String(actorA.id) }, { x: 20, y: 20 });
   const [heldB] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(nut.id)] }, { nodeId: b, actorId: String(actorB.id) }, { x: 20, y: 20 });

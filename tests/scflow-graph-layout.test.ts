@@ -30,9 +30,9 @@ test("automatic layout places a source before its target", () => {
 test("the layout tool writes positions through the action of the module", async () => {
   const { runtime, mcl, locator, docId } = await createTestDocument();
   const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params) as Promise<any>;
-  await exec("scflow/create_actor_type", { display_name: "Plant" });
-  const a = await exec("scflow/create_actor", { type: "Plant", display_name: "A" });
-  const b = await exec("scflow/create_actor", { type: "Plant", display_name: "B" });
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  const a = await exec("scflow/create_actor", { type: "Plant", name: "A" });
+  const b = await exec("scflow/create_actor", { type: "Plant", name: "B" });
   const graph = await ensureGraph(mcl, locator);
   const [nodeA, nodeB] = await placeActors(mcl, locator, graph, [a.id, b.id], { x: 0, y: 0 });
   await exec("graph/create_graph_edge", { graph, source: nodeA, target: nodeB });
