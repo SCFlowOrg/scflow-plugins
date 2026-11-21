@@ -13,10 +13,10 @@ const run = async (mcl: any, locator: string, cmd: unknown) => (await writeRecor
 
 async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [plant] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const [part] = await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
-  const [asm] = await run(mcl, locator, { kind: "create", schema: "scflow.transformation_type", input: { display_name: { en: "Assembly" } } });
-  const [site] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Site" }, type: plant.id } });
+  const [plant] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const [part] = await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
+  const [asm] = await run(mcl, locator, { kind: "create", schema: "scflow.transformation_type", input: { name: { en: "Assembly" } } });
+  const [site] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Site", type: plant.id } });
   const graph = await ensureGraph(mcl, locator);
   const [siteNode] = await placeActors(mcl, locator, graph, [String(site.id)], at);
   const container = (await resolveContainer(mcl, locator, graph, siteNode!))!;
@@ -75,7 +75,7 @@ test("merged palette stacks the three sections under headers with schema-prefixe
 
 test("merged palette skips empty sections", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } });
+  await run(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
   const palette = await projectMergedTypePalette(mcl, locator, "en", { actor: "A", item: "I", transformation: "T" });
   expect(palette.map((n) => n.id)).toEqual(["header/item_type", expect.stringMatching(/^item_type\//) as never]);
 });
@@ -85,7 +85,7 @@ test("palette + creates valid types; actor and item types default to the physica
   for (const schema of ["actor_type", "item_type", "transformation_type"] as const) {
     const id = await createTypeFromPalette(mcl, locator, schema, "fr");
     const [row] = await run(mcl, locator, { kind: "query", schema: `scflow.${schema}`, filters: { id } });
-    expect(Object.values(row.display_name).every((value) => typeof value === "string" && value.trim().length > 0)).toBe(true);
+    expect(Object.values(row.name).every((value) => typeof value === "string" && value.trim().length > 0)).toBe(true);
     if (schema === "actor_type") expect(row.domains).toEqual(["physical"]);
     if (schema === "item_type") expect(row.domain).toBe("physical");
   }

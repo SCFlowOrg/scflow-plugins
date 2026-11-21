@@ -5,6 +5,9 @@
  * MclAccess and locators are injected.
  */
 import type { MclAccess } from "@scfloworg/core";
+import { namedReferences, type NameScopes } from "names-core";
+
+export { nameScopesOf, namedReferences, referencesOf, type NameScopes, type ReferenceOf } from "names-core";
 
 type Row = Record<string, unknown>;
 
@@ -22,6 +25,8 @@ export interface SchemaInfo {
   description?: string;
   extends?: string;
   singleton?: boolean;
+  /** Names are unique among the instances that share the first of these relations that is set; `[]` = in the dataset. */
+  name_scope?: string[];
   properties: PropertyInfo[];
 }
 export interface ScalarInfo {
@@ -72,6 +77,7 @@ export function describeModel(modules: readonly { manifest: ManifestLike }[]): M
         if (typeof s.description === "string" && s.description) info.description = s.description;
         if (typeof s.extends === "string" && s.extends) info.extends = s.extends;
         if (s.singleton === true) info.singleton = true;
+        if (Array.isArray(s.name_scope)) info.name_scope = s.name_scope.map(String);
         return info;
       }),
     ),
@@ -106,13 +112,30 @@ function compactValue(value: unknown): unknown {
   return value;
 }
 
-/** Instances of the document, empty values dropped, at most `limit` per schema. */
+/** Name scopes of the schemas of a model description. */
+
+/**
+ * Instances of the document, empty values dropped, at most `limit` per schema.
+ * With `scopes`, an instance that is referred to by name shows its `reference`
+ * instead of its id, and so does every relation that points to one: the
+ * assistant designates entities by name, never by id.
+ */
 export async function describeDataset(
   mcl: MclAccess,
   locator: string,
   schemaNames: string[],
   limit = 50,
+  scopes: NameScopes = {},
 ): Promise<DatasetDescription> {
+  const references = await namedReferences(mcl, locator, scopes);
+  const swap = (v: unknown) => (typeof v === "string" ? references.get(v)?.reference ?? v : v);
+  const show = (row: Row): Row => {
+    const { id, ...rest } = (compactValue(row) ?? {}) as Row;
+    const own = references.get(String(row.id));
+    const out: Row = own ? { reference: own.reference, ...(own.full !== own.reference ? { qualified_name: own.full } : {}) } : { id };
+    for (const [key, value] of Object.entries(rest)) out[key] = Array.isArray(value) ? value.map(swap) : swap(value);
+    return out;
+  };
   const instances: Record<string, Row[]> = {};
   const truncated: Record<string, number> = {};
   for (const schema of schemaNames) {
@@ -123,7 +146,7 @@ export async function describeDataset(
       continue; // extension schemas are not addressable: their fields come with the target
     }
     if (rows.length === 0) continue;
-    instances[schema] = rows.slice(0, limit).map((row) => (compactValue(row) ?? {}) as Row);
+    instances[schema] = rows.slice(0, limit).map(show);
     if (rows.length > limit) truncated[schema] = rows.length;
   }
   return { instances, truncated };
@@ -194,7 +217,7 @@ export function checkScript(commands: unknown, model: ModelDescription): string[
 function labelOf(entry: unknown, language: string): string | null {
   if (!entry || typeof entry !== "object") return null;
   const e = entry as Row;
-  for (const key of ["display_name", "name", "title"]) {
+  for (const key of ["name", "title"]) {
     const v = e[key];
     if (typeof v === "string") return v;
     if (v && typeof v === "object") {
@@ -226,12 +249,12 @@ export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
     "You help the user build and modify a model in natural language.",
     "Always start by calling describe_model, then describe_dataset, before proposing changes.",
-    "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) take names instead of ids, fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas and take ids.",
+    "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas.",
     "Each action call is one approved, undoable step. Whenever a request needs more than one change, call actions_batch once with all of them, never several action tools in the same answer: the user approves one card and the whole change is one undo step.",
     "Write the steps of actions_batch as its description says: the action ids of its enum, and its syntax for using the result of an earlier step.",
     "When a tool returns an error, read it, fix the arguments and retry; quote the error to the user if you cannot fix it.",
     "localized_string / localized_markdown values are maps keyed by language, e.g. { en: 'Plant', fr: 'Usine' }.",
-    "Never invent ids: use ids read from describe_dataset or returned by earlier actions.",
+    "Designate an entity by its name, as short as it stays unambiguous (`Line 1`), or with its scopes and `/` when two share it (`Lyon / Line 1`): the `reference` that describe_dataset and the actions return. Names are unique among siblings (describe_model gives each schema's name_scope), and a name cannot contain `/`. When a name is ambiguous the error lists the candidates: pick one. Never show an id to the user, and never invent one: only the entities without a name (a flow, a conversion, a held item, a stop of a route, a note) are given by the id that describe_dataset or an earlier action returned.",
     "If no action can make the requested change, say so instead of approximating it.",
     "If the request is ambiguous, ask a question instead of acting.",
     "Project specific instructions, when given, take priority over these generic rules and the domain guidelines if they conflict.",

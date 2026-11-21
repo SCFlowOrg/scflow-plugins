@@ -57,7 +57,7 @@ test("removing the note or the actor hides its graph annotation", async () => {
 test("a note whose entity is not in the graph is not drawn", async () => {
   const { core, locator, act, graph } = await setup("notes-absent");
   try {
-    const scope = await act<{ id: string }>("scflow/create_scope", { display_name: "North" });
+    const scope = await act<{ id: string }>("scflow/create_scope", { name: "North" });
     const note = await act<{ id: string }>("scflow/add_note", { annotated: scope.id, content: "Region" });
     await showNote(core.mcl, locator, graph, note.id);
     expect(await projectAnnotations(core.mcl, locator, graph, "en")).toEqual([]);
@@ -68,7 +68,7 @@ test("a note on a conversion targets the conversion edge", async () => {
   const { core, locator, act, graph, actor, query } = await setup("notes-conversion");
   try {
     const { addItemsToActor, createEdge, projectAnnotations, projectEdges, projectNodes, resolveContainer } = await import("scflow-graph-core");
-    const [part] = ((await writeRecords(core.mcl, locator, { kind: "create", schema: "scflow.item_type", input: { display_name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
+    const [part] = ((await writeRecords(core.mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
     const partId = String(part!.id);
     const nodes = await projectNodes(core.mcl, locator, graph, "en");
     const actorNode = nodes.find((n) => n.actorId === actor)!;
@@ -93,7 +93,7 @@ test("edge look properties are projected with defaults and saved values", async 
   try {
     const { addCreatedToGraph, projectEdges, snapshotModel } = await import("scflow-graph-core");
     const before = await snapshotModel(core.mcl, locator);
-    const other = await act<{ id: string }>("scflow/create_actor", { display_name: "Depot", type: (await query("scflow.actor_type"))[0]!.id });
+    const other = await act<{ id: string }>("scflow/create_actor", { name: "Depot", type: (await query("scflow.actor_type"))[0]!.id });
     await act("scflow/create_flow", { source: actor, destination: other.id });
     await addCreatedToGraph(core.mcl, locator, graph, before);
     const [edge] = await projectEdges(core.mcl, locator, graph, "en");

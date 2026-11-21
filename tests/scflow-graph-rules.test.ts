@@ -5,9 +5,9 @@ import { createTestDocument } from "./helpers/runtime";
 async function setup() {
   const { runtime, mcl, locator, docId } = await createTestDocument();
   const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params) as Promise<any>;
-  await exec("scflow/create_actor_type", { display_name: "Plant" });
-  const a = await exec("scflow/create_actor", { type: "Plant", display_name: "A" });
-  const b = await exec("scflow/create_actor", { type: "Plant", display_name: "B" });
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  const a = await exec("scflow/create_actor", { type: "Plant", name: "A" });
+  const b = await exec("scflow/create_actor", { type: "Plant", name: "B" });
   const first = await ensureGraph(mcl, locator, "First", "left-to-right", "first");
   const second = await ensureGraph(mcl, locator, "Second", "left-to-right", "second");
   const [nodeA] = await placeActors(mcl, locator, first, [a.id], { x: 0, y: 0 });
@@ -28,7 +28,7 @@ test("an actor has one node per graph, and may have one in each graph", async ()
 
 test("a scope has one lane per graph, and a node sits in a lane of its graph", async () => {
   const { exec, first, second, nodeA } = await setup();
-  const scope = await exec("scflow/create_scope", { display_name: "Europe" });
+  const scope = await exec("scflow/create_scope", { name: "Europe" });
   await exec("graph/create_graph_lane", { graph: first, scope: scope.id });
   await expect(exec("graph/create_graph_lane", { graph: first, scope: scope.id })).rejects.toThrow(/lane_scope_unique/);
   const other = await exec("graph/create_graph_lane", { graph: second, scope: scope.id });
@@ -45,8 +45,8 @@ test("a note has one callout per graph", async () => {
 test("the parameters refuse what a body used to check", async () => {
   const { exec } = await setup();
   await expect(exec("graph/style_actor_type", { type: "Plant" })).rejects.toThrow(/parameters/);
-  await expect(exec("graph/style_actor_type", { type: "Nope", color: "#000" })).rejects.toThrow(/names no instance/);
+  await expect(exec("graph/style_actor_type", { type: "Nope", color: "#000" })).rejects.toThrow(/designates no instance/);
   await expect(exec("graph/move_node", { actor: "A", x: "left", y: 0 })).rejects.toThrow(/parameters/);
-  await expect(exec("graph/move_node", { actor: "Nope", x: 0, y: 0 })).rejects.toThrow(/names no instance/);
+  await expect(exec("graph/move_node", { actor: "Nope", x: 0, y: 0 })).rejects.toThrow(/designates no instance/);
   await expect(exec("graph/set_graph_orientation", { orientation: "up" })).rejects.toThrow(/parameters/);
 });

@@ -12,11 +12,11 @@ const run = async (mcl: any, locator: string, cmd: unknown) => (await writeRecor
 
 test("removing a lane from the graph cascades to its actors' nodes and edges, keeping the model", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
-  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
-  const [europe] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "Europe" } } });
-  const [asia] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { display_name: { en: "Asia" } } });
-  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Lyon" }, type: t.id, scope: europe.id } });
-  const [b] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { display_name: { en: "Shanghai" }, type: t.id, scope: asia.id } });
+  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+  const [europe] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "Europe" } } });
+  const [asia] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "Asia" } } });
+  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Lyon", type: t.id, scope: europe.id } });
+  const [b] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Shanghai", type: t.id, scope: asia.id } });
   const g = await ensureGraph(mcl, locator);
   const [europeLane, asiaLane] = await addScopeLanes(mcl, locator, g, [String(europe.id), String(asia.id)], { x: 0, y: 0 });
   const [na] = await placeActors(mcl, locator, g, [String(a.id)], { x: 0, y: 0 }, europeLane);

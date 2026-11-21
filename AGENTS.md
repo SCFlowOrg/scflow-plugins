@@ -80,6 +80,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Graph edge tag styles resolve from the referenced business entity and legend sections group by edge kind, so flows, conversions and transformation lines can share style definitions without merging their meanings.
 - Actor graph context is local presentation data on flow_graph; entity/scope palettes follow it, type palettes stay available, and context graph creation uses documents events with deferred initialization.
 - Attach the graph module before view initialization; optional graph reads tolerate only unknown-schema errors so business-only files show palettes without hiding transaction failures.
+- Names, not ids (scflow:core 2.x): `name` is the name of every business schema (plain `string` for actor, item, route, transformation and location, localized for the types, scope and mode); names are unique among siblings (`name_scope`) and an id is a technical key no interface, error or answer of the assistant shows. `packages/names-core` computes the reference of an instance (its name as short as it stays unambiguous, `Lyon / Line 1` when two share it) from the `name_scope` of the installed schemas; pickers, the flow table of a graph edge, the approval cards and the dataset given to the model use it, and the actions accept it where they accept an id.
 
 ## Issues and pull requests
 

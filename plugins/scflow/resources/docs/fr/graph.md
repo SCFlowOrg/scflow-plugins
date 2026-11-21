@@ -32,30 +32,30 @@ disposition, et un nouveau graphe commence vide.
 - Sélectionnez un nœud ou un lien pour modifier ses propriétés dans le panneau
   de droite.
 
-## Flux entre deux acteurs, et modes
+## Flux entre deux acteurs, et routes
 
-- Les flux sans mode entre les deux mêmes nœuds, dans le même domaine, sont
+- Les flux sans route entre les deux mêmes nœuds, dans le même domaine, sont
   tracés comme **un seul lien**. Il a une flèche quand ils vont tous dans un
   sens, deux quand certains vont dans l'autre. Son bouton **+n** trace les flux
   un par un dans ce graphe, et le bouton **−** sur le premier d'entre eux les
   regroupe. Sélectionnez-le pour voir tous ses flux dans le panneau de droite,
   où une ligne ouvre un flux.
-- Un **mode** dit comment les flux circulent (une navette, une tournée
+- Une **route** dit comment les flux circulent (une navette, une tournée
   hebdomadaire). Il est tracé par ses tronçons, un lien par paire d'arrêts
-  consécutifs ; sélectionner un tronçon sélectionne le mode. Ses arrêts, son
+  consécutifs ; sélectionner un tronçon sélectionne la route. Ses arrêts, son
   horaire et ses délais se modifient dans le panneau de droite.
-- Créez un mode en déposant un **type de mode** de la palette des types sur un
-  acteur : le mode commence par un arrêt là. Sélectionnez d'abord plusieurs
+- Créez une route en déposant un **mode** de la palette des types sur un
+  acteur : la route commence par un arrêt là. Sélectionnez d'abord plusieurs
   acteurs (Ctrl-clic, dans l'ordre) et déposez sur l'un d'eux pour créer une
-  tournée qui les dessert. Déposez un mode de la palette d'entités sur un
+  tournée qui les dessert. Déposez une route de la palette d'entités sur un
   acteur pour lui ajouter un arrêt.
 - Déposez un article sur un lien pour créer un flux qui le porte entre les
-  mêmes acteurs, sur le mode pour un tronçon. Déposez un type de mode sur un
-  lien groupé pour mettre tous ses flux sur un nouveau mode.
-- Sur un lien groupé, **Transformer en mode** (panneau ou clic droit) met tous
-  ses flux sur un nouveau mode, et **Mettre sur un mode** les fait passer par
-  un mode existant du même domaine. Supprimer une ligne du tableau des flux
-  d'un mode, ou **Retirer ce flux de son mode** sur un flux déplié, retire le
-  flux du mode et le conserve.
+  mêmes acteurs, sur la route pour un tronçon. Déposez un mode sur un
+  lien groupé pour mettre tous ses flux sur une nouvelle route.
+- Sur un lien groupé, **Transformer en route** (panneau ou clic droit) met tous
+  ses flux sur une nouvelle route, et **Mettre sur une route** les fait passer par
+  une route existante du même domaine. Supprimer une ligne du tableau des flux
+  d'une route, ou **Retirer ce flux de sa route** sur un flux déplié, retire le
+  flux de la route et le conserve.
 
 Voir [[scflow/concepts]] pour le sens des acteurs, flux, articles et périmètres.

@@ -60,12 +60,12 @@ test("the values of a facet read and write under one column key", () => {
   expect(flattenFacets({ id: "a", graph: { color: "#fff" } }, ["graph"])).toEqual({ id: "a", graph: { color: "#fff" }, "graph.color": "#fff" });
   expect(flattenFacets({ id: "a", graph: "g1" }, ["graph"])).toEqual({ id: "a", graph: "g1" });
   expect(facetPatch("graph.color", "#000")).toEqual({ graph: { color: "#000" } });
-  expect(facetPatch("display_name", "x")).toEqual({ display_name: "x" });
+  expect(facetPatch("name", "x")).toEqual({ name: "x" });
 });
 
 test("the runtime knows the namespaces of the facets and a column edit reaches the facet", async () => {
   const doc = await createTestDocument();
-  const [type] = (await writeRecords(doc.mcl, doc.locator, { kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "P" }, domains: ["physical"] } } as never)).after as { id: string }[];
+  const [type] = (await writeRecords(doc.mcl, doc.locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "P" }, domains: ["physical"] } } as never)).after as { id: string }[];
   await writeRecords(doc.mcl, doc.locator, { kind: "update", schema: "scflow.actor_type", filters: { id: type!.id }, input: facetPatch("graph.color", "#123456") } as never);
   const [row] = (await doc.mcl.runCommand(doc.locator, { kind: "query", schema: "scflow.actor_type" } as never)).after as Record<string, unknown>[];
   expect(doc.runtime.flattenFacets(row!)["graph.color"]).toBe("#123456");
@@ -92,7 +92,7 @@ test("a table shows the columns of a facet only for a document using its module"
   const { columns } = await twoDocuments();
   expect(keys(columns.get(inTable("graph")) as never)).toContain("graph.color");
   expect(keys(columns.get(inTable("core")) as never)).not.toContain("graph.color");
-  expect(keys(columns.get(inTable("core")) as never)).toContain("display_name");
+  expect(keys(columns.get(inTable("core")) as never)).toContain("name");
 });
 
 test("a property form shows the fields of a facet only for a document using its module", async () => {

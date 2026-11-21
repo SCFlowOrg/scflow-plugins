@@ -1,0 +1,137 @@
+/**
+ * Graph gestures on routes of flows: they run scflow-core actions by id, inside
+ * the transaction of the gesture, and write nothing of the graph. Creating a
+ * flow never creates a route; these gestures are the explicit ways to do it.
+ */
+import type { MclAccess } from "@scfloworg/core";
+import type { InspectRouteResult } from "@scfloworg/module-scflow-core";
+import { namedReferences, nameScopesOf } from "names-core";
+import { executeModelAction, runRecords as run } from "./modelActions";
+import { SCFLOW_MODULE } from "./scflowModule";
+
+type Row = Record<string, unknown>;
+
+function pick(map: unknown, language: string): string {
+  if (typeof map === "string") return map;
+  if (!map || typeof map !== "object") return "";
+  const m = map as Record<string, string>;
+  return m[language] || m.en || Object.values(m).find((v) => typeof v === "string" && v) || "";
+}
+
+const refOf = (v: unknown) => (typeof v === "string" ? v : v && typeof v === "object" ? String((v as Row).id ?? "") : "");
+
+async function nameOf(mcl: MclAccess, locator: string, schema: string, id: string, language: string): Promise<string> {
+  const [row] = await run(mcl, locator, { kind: "query", schema, filters: { id } });
+  return pick(row?.name, language);
+}
+
+/** The name, suffixed " 2", " 3"... while another route has it: route names are unique. */
+async function freeRouteName(mcl: MclAccess, locator: string, base: string): Promise<string> {
+  const taken = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.route" })).map((r) => String(r.name ?? "").trim()));
+  let n = 1;
+  while (taken.has(n === 1 ? base : `${base} ${n}`)) n++;
+  return n === 1 ? base : `${base} ${n}`;
+}
+
+/** "Road: A → B → C": the default name of a route through actors. */
+export function routeName(typeName: string, actorNames: string[], bidirectional = false): string {
+  const unique = actorNames.filter((n, i) => n && n !== actorNames[i - 1]);
+  return `${typeName}: ${unique.join(bidirectional ? " ↔ " : " → ")}`;
+}
+
+/**
+ * Creates a route of a type with one stop per actor, in order (an actor may
+ * come back, as the end of a round trip), and returns its id. A single actor
+ * gives a route with its first stop, to which more stops are dropped.
+ */
+export async function createRouteThroughActors(mcl: MclAccess, locator: string, modeId: string, actorIds: string[], language: string): Promise<string> {
+  const typeName = await nameOf(mcl, locator, "scflow.mode", modeId, language);
+  const names: string[] = [];
+  for (const a of actorIds) names.push(await nameOf(mcl, locator, "scflow.actor", a, language));
+  const route = await executeModelAction<Row>(mcl, locator, "scflow/create_route", {
+    name: await freeRouteName(mcl, locator, routeName(typeName || "Route", names)),
+    mode: modeId,
+  });
+  await addRouteStops(mcl, locator, String(route.id), actorIds);
+  return String(route.id);
+}
+
+/** Appends one stop per actor to a route, after its last stop. */
+export async function addRouteStops(mcl: MclAccess, locator: string, routeId: string, actorIds: string[]): Promise<void> {
+  for (const actor of actorIds) await executeModelAction(mcl, locator, "scflow/add_route_stop", { route: routeId, actor });
+}
+
+/**
+ * Turns the flows of a grouped edge into one route of a type. Flows going both
+ * ways give a bidirectional route: the flows of the main direction create it
+ * with two stops, the others join it.
+ */
+export async function createRouteFromGroup(mcl: MclAccess, locator: string, flowIds: string[], modeId: string, language: string): Promise<string> {
+  const flows = await run(mcl, locator, { kind: "query", schema: "scflow.flow", filters: { or: flowIds.map((id) => ({ id })) } });
+  if (!flows.length) throw new Error("no flow to put on a route");
+  const directions = new Map<string, Row[]>();
+  for (const f of flows) {
+    const key = `${refOf(f.source)}>${refOf(f.destination)}`;
+    (directions.get(key) ?? directions.set(key, []).get(key)!).push(f);
+  }
+  const [main, ...others] = [...directions.values()].sort((a, b) => b.length - a.length);
+  const both = others.length > 0 || flows.some((f) => f.bidirectional === true);
+  const first = main![0]!;
+  const typeName = await nameOf(mcl, locator, "scflow.mode", modeId, language);
+  const names = [await nameOf(mcl, locator, "scflow.actor", refOf(first.source), language), await nameOf(mcl, locator, "scflow.actor", refOf(first.destination), language)];
+  const route = await executeModelAction<Row>(mcl, locator, "scflow/create_route_from_flows", {
+    flows: main!.map((f) => String(f.id)),
+    mode: modeId,
+    name: await freeRouteName(mcl, locator, routeName(typeName || "Route", names, both)),
+    ...(both ? { bidirectional: true } : {}),
+  });
+  for (const f of others.flat()) await executeModelAction(mcl, locator, "scflow/set_flow_route", { id: String(f.id), route: String(route.id) });
+  return String(route.id);
+}
+
+/** Puts flows on a route, or takes them off with null. */
+export async function setFlowsRoute(mcl: MclAccess, locator: string, flowIds: string[], routeId: string | null): Promise<void> {
+  for (const id of flowIds) await executeModelAction(mcl, locator, "scflow/set_flow_route", { id, route: routeId });
+}
+
+/** The stops, lead times and flows of a route, as scflow/inspect_route describes them. */
+export function inspectRoute(mcl: MclAccess, locator: string, routeId: string): Promise<InspectRouteResult> {
+  return executeModelAction<InspectRouteResult>(mcl, locator, "scflow/inspect_route", { id: routeId });
+}
+
+/** One row of the flow table of a grouped edge or a route in the property panel. */
+export interface EdgeFlowRow {
+  id: string;
+  /** "A → B", or "A ↔ B" for a bidirectional flow. */
+  direction: string;
+  item: string;
+  lead_time?: string;
+  reverse_lead_time?: string;
+  [key: string]: unknown;
+}
+
+/** Rows of the flow table: direction and item of each flow, with lead times when known. */
+export async function edgeFlowRows(
+  mcl: MclAccess, locator: string, flowIds: string[], language: string,
+  leadTimes: Map<string, { lead_time: string | null; reverse_lead_time?: string | null }> = new Map(),
+): Promise<EdgeFlowRow[]> {
+  if (!flowIds.length) return [];
+  const [flows, actors, items] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scflow.flow", filters: { or: flowIds.map((id) => ({ id })) } }),
+    run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.item" }),
+  ]);
+  // The reference of an actor: its name, qualified when two actors share it.
+  const references = await namedReferences(mcl, locator, nameScopesOf([SCFLOW_MODULE as never]));
+  const actorName = new Map(actors.map((a) => [String(a.id), references.get(String(a.id))?.reference ?? pick(a.name, language)]));
+  const itemName = new Map(items.map((i) => [String(i.id), references.get(String(i.id))?.reference ?? pick(i.name, language)]));
+  return flows.map((f): EdgeFlowRow => {
+    const lead = leadTimes.get(String(f.id));
+    return {
+      id: String(f.id),
+      direction: `${actorName.get(refOf(f.source)) ?? ""} ${f.bidirectional === true ? "↔" : "→"} ${actorName.get(refOf(f.destination)) ?? ""}`,
+      item: itemName.get(refOf(f.item)) ?? "",
+      ...(lead ? { lead_time: lead.lead_time ?? "", reverse_lead_time: lead.reverse_lead_time ?? "" } : {}),
+    };
+  }).sort((a, b) => a.direction.localeCompare(b.direction) || a.item.localeCompare(b.item));
+}

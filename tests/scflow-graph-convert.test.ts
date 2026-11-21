@@ -66,7 +66,8 @@ describe("conversion of a current document", () => {
   test("reports the fields the model no longer has", () => {
     const { dropped } = convertLegacyDump(dumpOf("Model one.json"), modules);
     expect(dropped.map((entry) => entry.property)).toContain("domain");
-    expect(convertLegacyDump(dumpOf("simple.json"), modules).dropped).toEqual([]);
+    // A flow has no name any more: the only thing left behind.
+    expect(convertLegacyDump(dumpOf("simple.json"), modules).dropped).toEqual([{ schema: "flow", property: "display_name", count: 2 }]);
   });
 
   test("moves a two-way graph edge to its flow", () => {

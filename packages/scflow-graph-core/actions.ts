@@ -16,7 +16,7 @@ import { arrangeGroupedLanes, indexInGroup, laneGroupOf } from "./laneGroups";
 /** A scope given by its id or its exact name. */
 async function scopeIdOf(mcl: MclAccess, locator: string, scope: unknown): Promise<string> {
   const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-  const named = (row: Row) => Object.values((row.display_name ?? {}) as Row).includes(scope);
+  const named = (row: Row) => Object.values((row.name ?? {}) as Row).includes(scope);
   const found = scopes.find((row) => row.id === scope) ?? scopes.find(named);
   if (!found) throw new Error(`there is no scope "${String(scope)}"`);
   return String(found.id);
@@ -53,7 +53,7 @@ async function laneOf(mcl: MclAccess, locator: string, graphId: string, lane: un
   if (lane === undefined) return undefined;
   if (lane === "") return null;
   const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-  const named = (row: Row) => Object.values((row.display_name ?? {}) as Row).includes(lane);
+  const named = (row: Row) => Object.values((row.name ?? {}) as Row).includes(lane);
   const scope = scopes.find((row) => row.id === lane) ?? scopes.find(named);
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const found = scope && lanes.find((row) => refId(row.scope) === scope.id);

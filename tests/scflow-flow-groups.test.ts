@@ -15,16 +15,16 @@ async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const run = async (c: unknown) => (await writeRecords(mcl, locator, c)).after as Row[];
   const act = <T = Row>(id: string, params: Row) => executeModelAction<T>(mcl, locator, id, params);
-  const plant = await act("scflow/create_actor_type", { display_name: "Plant", domains: ["physical", "information"] });
+  const plant = await act("scflow/create_actor_type", { name: "Plant", domains: ["physical", "information"] });
   const actors = [] as Row[];
-  for (const name of ["A", "B", "C"]) actors.push(await act("scflow/create_actor", { display_name: name, type: plant.id }));
+  for (const name of ["A", "B", "C"]) actors.push(await act("scflow/create_actor", { name: name, type: plant.id }));
   const graph = await ensureGraph(mcl, locator);
   const nodes = await placeActors(mcl, locator, graph, actors.map((a) => String(a.id)), { x: 0, y: 0 });
-  const part = await act("scflow/create_item_type", { display_name: "Part", domain: "physical" });
-  const doc = await act("scflow/create_item_type", { display_name: "Document", domain: "information" });
+  const part = await act("scflow/create_item_type", { name: "Part", domain: "physical" });
+  const doc = await act("scflow/create_item_type", { name: "Document", domain: "information" });
   const items = new Map<string, string>();
   const item = async (name: string, type: Row) => {
-    const created = await act("scflow/create_item", { display_name: name, type: type.id });
+    const created = await act("scflow/create_item", { name: name, type: type.id });
     for (const a of actors) await act("scflow/hold_item", { actor: a.id, item: created.id });
     items.set(name, String(created.id));
     return String(created.id);
@@ -44,7 +44,7 @@ async function setup() {
   return { mcl, locator, run, act, graph, actors, nodes: nodes as [string, string, string], item, part, doc, flow, edges, drawn };
 }
 
-test("the flows without a mode between two actors are drawn as one edge, with the directions present", async () => {
+test("the flows without a route between two actors are drawn as one edge, with the directions present", async () => {
   const { flow, drawn, nodes } = await setup();
   const bolt = await flow("A", "B", "Bolt");
   expect((await drawn()).map((e) => e.kind)).toEqual(["flow"]);
@@ -104,32 +104,32 @@ test("the route of a group is stored once, on its own record", async () => {
   expect(await materializeVisualEdge(mcl, locator, graph, after!)).toBe(id);
 });
 
-test("a mode is drawn as its legs and hides its flows until expanded", async () => {
+test("a route is drawn as its legs and hides its flows until expanded", async () => {
   const { mcl, locator, graph, act, flow, edges, drawn, nodes } = await setup();
   const bolt = await flow("A", "B", "Bolt");
   const nut = await flow("A", "B", "Nut");
-  const road = await act("scflow/create_mode_type", { display_name: "Road", domain: "physical" });
-  const shuttle = await act("scflow/create_mode_from_flows", { flows: [bolt, nut], type: road.id, display_name: "Shuttle", bidirectional: true });
+  const road = await act("scflow/create_mode", { name: "Road", domain: "physical" });
+  const shuttle = await act("scflow/create_route_from_flows", { flows: [bolt, nut], mode: road.id, name: "Shuttle", bidirectional: true });
   let legs = await drawn();
   expect(legs).toHaveLength(1);
-  expect(legs[0]).toMatchObject({ kind: "mode_leg", modeId: shuttle.id, source: nodes[0], target: nodes[1], bidirectional: true, label: "Shuttle" });
+  expect(legs[0]).toMatchObject({ kind: "route_leg", routeId: shuttle.id, source: nodes[0], target: nodes[1], bidirectional: true, label: "Shuttle" });
   expect(legs[0]!.flowIds!.sort()).toEqual([bolt, nut].sort());
   await setEdgeExpanded(mcl, locator, graph, legs[0]!, true, await edges());
   const flows = await drawn();
-  expect(flows.map((e) => [e.kind, e.modeId ?? ""])).toEqual([["flow", shuttle.id], ["flow", shuttle.id]]);
+  expect(flows.map((e) => [e.kind, e.routeId ?? ""])).toEqual([["flow", shuttle.id], ["flow", shuttle.id]]);
   await setEdgeExpanded(mcl, locator, graph, visualEdgeOf(await edges(), flows[0]!.id)!, false, await edges());
   legs = await drawn();
-  expect(legs.map((e) => e.kind)).toEqual(["mode_leg"]);
+  expect(legs.map((e) => e.kind)).toEqual(["route_leg"]);
 });
 
 test("a round trip is a chain of legs; a stop at a folded actor falls back to its parent", async () => {
   const { mcl, locator, act, actors, drawn, nodes } = await setup();
-  const road = await act("scflow/create_mode_type", { display_name: "Road", domain: "physical" });
-  const milkRun = await act("scflow/create_mode", { display_name: "Milk run", type: road.id });
-  for (const a of [actors[0], actors[1], actors[2], actors[0]]) await act("scflow/add_mode_stop", { mode: milkRun.id, actor: a!.id });
+  const road = await act("scflow/create_mode", { name: "Road", domain: "physical" });
+  const milkRun = await act("scflow/create_route", { name: "Milk run", mode: road.id });
+  for (const a of [actors[0], actors[1], actors[2], actors[0]]) await act("scflow/add_route_stop", { route: milkRun.id, actor: a!.id });
   const legs = await drawn();
   expect(legs.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[2]], [nodes[2], nodes[0]]]);
-  expect(legs.every((e) => e.kind === "mode_leg" && !e.bidirectional)).toBe(true);
+  expect(legs.every((e) => e.kind === "route_leg" && !e.bidirectional)).toBe(true);
   // C inside A, A folded: the legs B -> C and C -> A become B -> A; the leg A -> A is dropped.
   await act("scflow/update_actor", { id: actors[2]!.id, parent_actor: actors[0]!.id });
   await setNodeCollapsed(mcl, locator, nodes[0]!, true);
@@ -142,7 +142,7 @@ test("the pure grouping keeps a single flow as is and labels groups shortly", ()
   const result = groupFlowLines({
     lines: [{ id: "e1", flowId: "f1", source: "a", target: "b", record }],
     flows: new Map([["f1", { domain: "physical", bidirectional: false, label: "Bolt" }]]),
-    modes: [],
+    routes: [],
     records: [],
     actorNode: () => undefined,
   });

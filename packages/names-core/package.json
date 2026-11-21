@@ -1,0 +1,7 @@
+{
+  "name": "names-core",
+  "description": "References by name: the shortest unambiguous reference of an instance, from the name_scope of its schema. Pure, with MclAccess injected.",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}

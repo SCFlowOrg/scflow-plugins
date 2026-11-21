@@ -14,9 +14,9 @@ async function fixture(area: string) {
   await core.registerSchemas("scflow", { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] });
   const locator = await core.createDocument("doc");
   const run = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, unknown>[];
-  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { display_name: { en: "Plant" }, domains: ["physical"] } });
+  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
   if (!type) throw new Error("Missing actor type");
-  const [actor] = await run({ kind: "create", schema: "scflow.actor", input: { display_name: { en: "Existing" }, type: type.id } });
+  const [actor] = await run({ kind: "create", schema: "scflow.actor", input: { name: "Existing", type: type.id } });
   if (!actor) throw new Error("Missing actor");
   return { core, locator, actor, type, run };
 }
@@ -87,11 +87,11 @@ test("graph bindings and drops use the target view; AI follows the active graph 
   const actions = withGraphFollowUp(ACTIONS, "Graph", () => "left-to-right", () => activeGraphViewKey(docs, "doc"));
   const create = actions.find((action) => action.id === "scflow/create_actor");
   if (!create) throw new Error("Missing actor action");
-  await create.execute(core.mcl, locator, { display_name: "AI second", type: "Plant" });
+  await create.execute(core.mcl, locator, { name: "AI second", type: "Plant" });
   expect(await projectNodes(core.mcl, locator, first, "en")).toHaveLength(1);
   expect(await projectNodes(core.mcl, locator, second, "en")).toHaveLength(2);
   activeKey = firstKey;
-  await create.execute(core.mcl, locator, { display_name: "AI first", type: "Plant" });
+  await create.execute(core.mcl, locator, { name: "AI first", type: "Plant" });
   expect(await projectNodes(core.mcl, locator, first, "en")).toHaveLength(2);
   expect(await projectNodes(core.mcl, locator, second, "en")).toHaveLength(2);
   expect(await run({ kind: "query", schema: "graph.flow_graph" })).toHaveLength(2);

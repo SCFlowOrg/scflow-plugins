@@ -1,0 +1,4 @@
+[install]
+# TEMPORARY: the pre-releases are younger than the 24 h release age. Remove this
+# exception once they are older (or once the stable versions replace them).
+minimumReleaseAgeExcludes = ["@scfloworg/actions", "@scfloworg/core", "@scfloworg/environment", "@scfloworg/format-file", "@scfloworg/format-js", "@scfloworg/module", "@scfloworg/workspace", "@scfloworg/module-scflow-core"]

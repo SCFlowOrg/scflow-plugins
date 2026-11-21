@@ -1,18 +1,20 @@
 /**
  * `core-plugin:relation` value type: a single-valued MCL relation.
  *
- * The stored value is the key of the target instance (`name` for schemas
- * shared by name, else `id`). Display shows the target's `display_name`;
- * the editor lists the target schema's instances of the active document.
+ * The stored value is the key of the target instance: its `id`, a technical
+ * key no one sees. Display and editor show its reference: its name, as short
+ * as it stays unambiguous (`Line 1`, or `Lyon / Line 1` when two share it); the
+ * editor lists the target schema's instances of the active document.
  */
 import { useEffect, useState } from "react";
 import type { PluginContext, ValueDisplayProps, ValueEditorProps } from "@app/kernel/plugin-api";
 import type { DocumentRuntime } from "document-runtime-core";
+import { namedReferences, nameScopesOf } from "names-core";
 import { resolveLocalized } from "./localizedValue";
 
 export interface RelationConfig {
   targetSchema: string;
-  /** Key property of the target (default `name`, falling back to `id`). */
+  /** Key property of the target (default `id`). */
   keyField?: string;
   /** Allow an empty value (non-mandatory relation). */
   optional?: boolean;
@@ -20,7 +22,7 @@ export interface RelationConfig {
 
 interface Option {
   key: string;
-  /** Raw display_name: a string or a localized map, resolved at render time. */
+  /** Raw name: a string or a localized map, resolved at render time. */
   label: unknown;
 }
 
@@ -30,17 +32,22 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
   const load = async (config: RelationConfig | undefined): Promise<Option[]> => {
     const docId = activeDocId();
     if (!config?.targetSchema || !docId || !runtime.isOpen(docId)) return [];
-    const result = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: config.targetSchema } as never);
+    const locator = runtime.locatorOf(docId);
+    const result = await runtime.mcl.runCommand(locator, { kind: "query", schema: config.targetSchema } as never);
+    // A schema with a name scope shows the qualified name when the short one is shared.
+    const scopes = nameScopesOf((await runtime.installedManifests()) as never);
+    const named = Object.keys(scopes).some((schema) => schema === config.targetSchema || schema.endsWith(`.${config.targetSchema}`));
+    const references = named ? await namedReferences(runtime.mcl, locator, scopes) : new Map<string, { reference: string }>();
     return [...(result.after as Record<string, unknown>[])].map((row) => {
-      const key = String(row[config.keyField ?? "name"] ?? row.id ?? "");
-      return { key, label: row.display_name };
+      const key = String(row[config.keyField ?? "id"] ?? row.id ?? "");
+      return { key, label: references.get(String(row.id))?.reference ?? row.name };
     });
   };
 
-  /** Option label in the current language (display_name may be localized), falling back to the key. */
+  /** Option label in the current language (name may be localized), never the key (an id is not shown). */
   const labelOf = (o: Option): string => {
     const text = typeof o.label === "string" ? o.label : resolveLocalized(o.label, ctx.i18n.locale).text;
-    return text || o.key;
+    return text;
   };
 
   const useOptions = (config: RelationConfig | undefined): Option[] => {
@@ -67,7 +74,7 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
   const Display = ({ value, config }: ValueDisplayProps<string | null, RelationConfig>) => {
     const options = useOptions(config);
     if (value === null || value === undefined || value === "") return <span />;
-    return <span>{(() => { const o = options.find((x) => x.key === value); return o ? labelOf(o) : String(value); })()}</span>;
+    return <span>{(() => { const o = options.find((x) => x.key === value); return o ? labelOf(o) : ""; })()}</span>;
   };
 
   const Editor = ({ value, config, onChange, onCommit, disabled, autoFocus, label }: ValueEditorProps<string | null, RelationConfig>) => {

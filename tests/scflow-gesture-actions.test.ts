@@ -58,7 +58,7 @@ test("an incompatible item drop fails domain validation and rolls back item crea
     const graph = await ensureGraph(core.mcl, locator);
     const [actor] = await createActorsFromTypes(core.mcl, locator, graph, [type], { x: 0, y: 0 });
     if (!actor) throw new Error("Missing actor");
-    const itemType = await executeModelAction<{ id: string }>(core.mcl, locator, "scflow/create_item_type", { display_name: "Payment", domain: "financial" });
+    const itemType = await executeModelAction<{ id: string }>(core.mcl, locator, "scflow/create_item_type", { name: "Payment", domain: "financial" });
     await core.history.begin("doc", "Drop incompatible item");
     await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [itemType.id] }, { actorId: actor, nodeId: "unused" }, { x: 0, y: 0 });
     await expect(core.history.prepare("doc")).rejects.toThrow();

@@ -6,17 +6,17 @@
       "name": "plugin-workspace",
       "dependencies": {
         "@dagrejs/dagre": "^3.1.1",
-        "@scfloworg/actions": "^0.1.0",
-        "@scfloworg/core": "^0.1.0",
+        "@scfloworg/actions": "0.2.0-next.1",
+        "@scfloworg/core": "0.2.0-next.1",
         "@scfloworg/docs": "^0.1.0",
-        "@scfloworg/environment": "^0.1.0",
-        "@scfloworg/format-file": "^0.1.0",
-        "@scfloworg/format-js": "^0.1.0",
-        "@scfloworg/module": "^0.1.0",
-        "@scfloworg/module-scflow-core": "^1.3.0",
+        "@scfloworg/environment": "0.2.0-next.1",
+        "@scfloworg/format-file": "0.2.0-next.1",
+        "@scfloworg/format-js": "0.2.0-next.1",
+        "@scfloworg/module": "0.2.0-next.1",
+        "@scfloworg/module-scflow-core": "2.0.0-next.1",
         "@scfloworg/plugin-api": "^0.2.17",
         "@scfloworg/project-file": "^0.1.0",
-        "@scfloworg/workspace": "^0.1.0",
+        "@scfloworg/workspace": "0.2.0-next.1",
         "js-yaml": "^5.4.2",
         "leaflet": "1.9.4",
       },
@@ -78,27 +78,27 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
-    "@scfloworg/actions": ["@scfloworg/actions@0.1.0", "", { "dependencies": { "ajv": "^8.17.1" } }, "sha512-UUv8HzyUwU7800XnzIPFEx7kldb42ix2XsVt8isFssU2N9F2nkf84LnEh1G/8sE+GfqSON1WuhE/Dvx6epS2Cw=="],
+    "@scfloworg/actions": ["@scfloworg/actions@0.2.0-next.1", "", { "dependencies": { "ajv": "^8.17.1" } }, "sha512-82eBwjk7w7BCtk99vKH833qx/omelUAGDaHMg2fkr+dVlT9DmgkbdjIZZQs3opyBMu5Flg7Vst2Wt435eiIWDw=="],
 
-    "@scfloworg/core": ["@scfloworg/core@0.1.0", "", { "dependencies": { "js-yaml": "^4.1.0" } }, "sha512-xe2u/BAKai6xIumaglps05uKaIA1R7L8qcZEV8KxORnezkFu5nfahh459UJR4qPh/0LY+2hrFxiMmSgAgxB1qg=="],
+    "@scfloworg/core": ["@scfloworg/core@0.2.0-next.1", "", { "dependencies": { "js-yaml": "^4.1.0" } }, "sha512-X5Gr57ILpkBjySkCv2BTxDb00rQZgLyP64AzjAlw2lq53Hw2tJlK6Ys2dZFyK4unpdQP7XKH9HlGBkYXsM8ExA=="],
 
     "@scfloworg/docs": ["@scfloworg/docs@0.1.0", "", {}, "sha512-DkKaXFk3hhhfUzuwVoMfaTj2XNCoiqGPLGgzf0Kq8ZmYgDVS9CaMXaHTlNwvdureqFV33Xe9gp098zunI2g3Yg=="],
 
-    "@scfloworg/environment": ["@scfloworg/environment@0.1.0", "", { "dependencies": { "@scfloworg/actions": "^0.1.0", "@scfloworg/core": "^0.1.0", "@scfloworg/docs": "^0.1.0", "@scfloworg/module": "^0.1.0" } }, "sha512-tM08fVITiV4XxicGjFKH13H+jY77lODX66RD8exv+jDz9buEarRLGGziSRqmibGCwy9JZVe4myRUOwna0RyrOQ=="],
+    "@scfloworg/environment": ["@scfloworg/environment@0.2.0-next.1", "", { "dependencies": { "@scfloworg/actions": "^0.2.0-next.1", "@scfloworg/core": "^0.2.0-next.1", "@scfloworg/docs": "^0.1.0", "@scfloworg/module": "^0.2.0-next.1" } }, "sha512-Viec1bp5rXj7E93nSm3FecWDznIw4oleYzr7j5vrVtndK07CLluplUpYrrXGUJw29iMO65OxPGYhpAHQSAUwvQ=="],
 
-    "@scfloworg/format-file": ["@scfloworg/format-file@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0", "@scfloworg/format-js": "^0.1.0", "@scfloworg/project-file": "^0.1.0" } }, "sha512-Az83XfPQOYOMkimcST0JJj9OQg7YLMeYso4F+Q0vMy2aI/crX3Gvdv0p7e8hCHMf5ctHMBC/fx9ZxiHzBW/B2A=="],
+    "@scfloworg/format-file": ["@scfloworg/format-file@0.2.0-next.1", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.1", "@scfloworg/format-js": "^0.2.0-next.1", "@scfloworg/project-file": "^0.1.0" } }, "sha512-2a2Q3CQgkrg07+FVlEYC91BAT5MIdKxlxJd0LCNVeOZYD+Gyv5yVrqYV0Vpa2Nr3JNak7VP3YhqDrv6iBk1PCg=="],
 
-    "@scfloworg/format-js": ["@scfloworg/format-js@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0" } }, "sha512-gvmN1MLlnX1gZU90wPAgKDVFUi4iH0ryCBE7itx50K0LSLkb00bh4Gr6MtXk8RReZPLZOddmZjMLTJiOGZ3DQw=="],
+    "@scfloworg/format-js": ["@scfloworg/format-js@0.2.0-next.1", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.1" } }, "sha512-pvppvAu5TdkRvGmHTeiFnvHalG91h3I/8XyExi1T+5IOFjuLz2zdC7FGoe9tqoQADgoxUlz1b3e0N8XiiuRfjA=="],
 
-    "@scfloworg/module": ["@scfloworg/module@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0", "acorn": "^8.18.0", "eslint-scope": "^8.4.0", "js-yaml": "^4.1.0", "rolldown": "1.2.1" } }, "sha512-GG9rMn2tQcip51My10+9OGMXLN0vBcbj+ntNLDQJ6/THmhOYWFZFNIqKMoDwxzlMW46DRR1lEahRFdxTTFBwyQ=="],
+    "@scfloworg/module": ["@scfloworg/module@0.2.0-next.1", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.1", "acorn": "^8.18.0", "eslint-scope": "^8.4.0", "js-yaml": "^4.1.0", "rolldown": "1.2.1" } }, "sha512-a/dZbXpj3GV7zJz9QPDflT51pPGbhtbUKjlPdMX3yYNrNcby6I+OUGBQ+7JDZVHIAQeWjibnyDOYof7bV5TF5g=="],
 
-    "@scfloworg/module-scflow-core": ["@scfloworg/module-scflow-core@1.3.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0" } }, "sha512-BrnvwHaaHdl+qjQlTdH9mCALLNe7t/grYOINUouVhaORkIOIZVBwZizG5jnmSTiZUly0v09OdDK3ilPkG0sMYw=="],
+    "@scfloworg/module-scflow-core": ["@scfloworg/module-scflow-core@2.0.0-next.1", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.1" } }, "sha512-SQmikqthMW983+NhO9hBxFvM74289DdkONbg+fZusI5KJ6SCVx/rE71tMiWqLMooTGMOiYEd/sdmIIfZ5iWC7Q=="],
 
     "@scfloworg/plugin-api": ["@scfloworg/plugin-api@0.2.17", "", { "peerDependencies": { "react": ">=18" } }, "sha512-JoDFk/7RDGlK3vnqYB+fLK+qcbfcJ/IrnOJDCKbI9+PGx5k4cRr2yj9DF1K09aRzKw+4fd0eMWgKFU0J6+8qpg=="],
 
     "@scfloworg/project-file": ["@scfloworg/project-file@0.1.0", "", {}, "sha512-fmsIiBx30XtDpJb4boPYvFxGtN7TCvFeb3nRN2VyyFZje4J8kwn2lmxg1qNCl/vazbJiEtfz+e/deFNmfiwkdA=="],
 
-    "@scfloworg/workspace": ["@scfloworg/workspace@0.1.0", "", { "dependencies": { "@scfloworg/core": "^0.1.0", "@scfloworg/environment": "^0.1.0", "@scfloworg/format-file": "^0.1.0", "@scfloworg/project-file": "^0.1.0" } }, "sha512-bWvXGUaR8w9PtD3jlu4BzgQpUt2ATlYkae53xEQE5qHesFrwKI7LiLbYYnQAfKqIVSI/aSmRJjl2HmQXFma7Zw=="],
+    "@scfloworg/workspace": ["@scfloworg/workspace@0.2.0-next.1", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.1", "@scfloworg/environment": "^0.2.0-next.1", "@scfloworg/format-file": "^0.2.0-next.1", "@scfloworg/project-file": "^0.1.0" } }, "sha512-t15KwWOAErp7ldxxxgdCVxzFeCgzaZYCyqNrc5LAX7ajloEX5bMruo4f5rejENXPWN670u6joXboKKloBBH3Eg=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.4", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A=="],
 

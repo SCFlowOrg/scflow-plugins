@@ -1,13 +1,13 @@
 /**
- * Grouped edges and mode legs of a graph view: a pure projection over flow
+ * Grouped edges and route legs of a graph view: a pure projection over flow
  * lines already resolved to visible nodes. Nothing here reads or writes MCL.
  *
- * - Flows without a mode between the same two visible nodes, in either
+ * - Flows without a route between the same two visible nodes, in either
  *   direction and in the same domain, become one `flow_group` edge when there
  *   are at least two of them.
- * - A mode becomes one `mode_leg` edge per pair of consecutive stops whose
+ * - A route becomes one `route_leg` edge per pair of consecutive stops whose
  *   actors are visible; its flows are then hidden.
- * - A group or a mode expanded in this graph keeps its flows drawn; its own
+ * - A group or a route expanded in this graph keeps its flows drawn; its own
  *   edges stay in the result, marked `hidden`, so the plugin can select and
  *   collapse it again.
  */
@@ -26,8 +26,8 @@ export interface FlowLineInput {
 }
 
 export interface FlowFacts {
-  /** Mode of the flow, when it exists. */
-  modeId?: string;
+  /** Route of the flow, when it exists. */
+  routeId?: string;
   /** Domain of the carried item, `""` when the flow carries none. */
   domain: string;
   bidirectional: boolean;
@@ -35,7 +35,7 @@ export interface FlowFacts {
   label: string;
 }
 
-export interface ModeFacts {
+export interface RouteFacts {
   id: string;
   label: string;
   bidirectional: boolean;
@@ -47,8 +47,8 @@ export interface ModeFacts {
 export interface EdgeGroupInput {
   lines: FlowLineInput[];
   flows: Map<string, FlowFacts>;
-  modes: ModeFacts[];
-  /** Records of kind flow_group and mode_leg of this graph. */
+  routes: RouteFacts[];
+  /** Records of kind flow_group and route_leg of this graph. */
   records: Row[];
   /** Visible node of an actor (or of its nearest visible ancestor). */
   actorNode(actorId: string): string | undefined;
@@ -75,16 +75,16 @@ export interface GroupView {
 }
 
 export interface LegView {
-  kind: "mode_leg";
+  kind: "route_leg";
   id: string;
   recordId?: string;
   source: string;
   target: string;
-  modeId: string;
-  modeStopId: string;
+  routeId: string;
+  routeStopId: string;
   /** Actors of the two stops of the leg, in the order of the stops. */
   stopActors: [string, string];
-  /** Flow lines of the mode hidden behind its legs, and their flows. */
+  /** Flow lines of the route hidden behind its legs, and their flows. */
   memberIds: string[];
   memberFlowIds: string[];
   bidirectional: boolean;
@@ -95,8 +95,8 @@ export interface LegView {
 }
 
 export interface EdgeGroupResult {
-  /** Flow lines still drawn, each with the expanded group or mode it belongs to. */
-  lines: Array<FlowLineInput & { groupId?: string; modeId?: string }>;
+  /** Flow lines still drawn, each with the expanded group or route it belongs to. */
+  lines: Array<FlowLineInput & { groupId?: string; routeId?: string }>;
   groups: GroupView[];
   legs: LegView[];
 }
@@ -125,55 +125,55 @@ export function groupLabel(names: string[], shown = 3): string {
 const depthOf = (record: Row) => (typeof record.layout_depth === "number" ? record.layout_depth : 1);
 
 export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
-  const modeById = new Map(input.modes.map((m) => [m.id, m]));
-  const legRecords = input.records.filter((r) => r.kind === "mode_leg");
+  const routeById = new Map(input.routes.map((m) => [m.id, m]));
+  const legRecords = input.records.filter((r) => r.kind === "route_leg");
   const groupRecords = input.records.filter((r) => r.kind === "flow_group");
 
-  // ---- legs of every mode with at least one visible leg ----
+  // ---- legs of every route with at least one visible leg ----
   const legs: LegView[] = [];
-  const drawnModes = new Set<string>();
-  const expandedModes = new Set(legRecords.filter((r) => r.expanded === true).map((r) => ref(r.mode) ?? ""));
-  for (const mode of input.modes) {
+  const drawnRoutes = new Set<string>();
+  const expandedRoutes = new Set(legRecords.filter((r) => r.expanded === true).map((r) => ref(r.route) ?? ""));
+  for (const route of input.routes) {
     let previous: { node: string; actorId: string } | undefined;
-    for (const stop of mode.stops) {
+    for (const stop of route.stops) {
       const node = input.actorNode(stop.actorId);
       if (!node) continue;
       if (previous && previous.node !== node) {
-        const record = legRecords.find((r) => ref(r.mode) === mode.id && ref(r.mode_stop) === stop.id);
+        const record = legRecords.find((r) => ref(r.route) === route.id && ref(r.route_stop) === stop.id);
         legs.push({
-          kind: "mode_leg",
-          id: record ? String(record.id) : `${LEG_PREFIX}${mode.id}~${stop.id}`,
+          kind: "route_leg",
+          id: record ? String(record.id) : `${LEG_PREFIX}${route.id}~${stop.id}`,
           recordId: record ? String(record.id) : undefined,
           source: previous.node,
           target: node,
-          modeId: mode.id,
-          modeStopId: stop.id,
+          routeId: route.id,
+          routeStopId: stop.id,
           stopActors: [previous.actorId, stop.actorId],
           memberIds: [],
           memberFlowIds: [],
-          bidirectional: mode.bidirectional,
-          label: mode.label,
-          expanded: expandedModes.has(mode.id),
+          bidirectional: route.bidirectional,
+          label: route.label,
+          expanded: expandedRoutes.has(route.id),
           look: record ?? {},
           depth: record ? depthOf(record) : 1,
         });
-        drawnModes.add(mode.id);
+        drawnRoutes.add(route.id);
       }
       previous = { node, actorId: stop.actorId };
     }
   }
 
-  // ---- flows: on a drawn mode, or grouped by their two ends and domain ----
+  // ---- flows: on a drawn route, or grouped by their two ends and domain ----
   const lines: EdgeGroupResult["lines"] = [];
   const byKey = new Map<string, FlowLineInput[]>();
   for (const line of input.lines) {
     const facts = input.flows.get(line.flowId);
-    const modeId = facts?.modeId && modeById.has(facts.modeId) ? facts.modeId : undefined;
-    if (modeId) {
-      // A mode with no visible leg cannot stand for its flows: they stay drawn.
-      if (!drawnModes.has(modeId)) lines.push(line);
-      else if (expandedModes.has(modeId)) lines.push({ ...line, modeId });
-      else for (const leg of legs) if (leg.modeId === modeId) { leg.memberIds.push(line.id); leg.memberFlowIds.push(line.flowId); }
+    const routeId = facts?.routeId && routeById.has(facts.routeId) ? facts.routeId : undefined;
+    if (routeId) {
+      // A route with no visible leg cannot stand for its flows: they stay drawn.
+      if (!drawnRoutes.has(routeId)) lines.push(line);
+      else if (expandedRoutes.has(routeId)) lines.push({ ...line, routeId });
+      else for (const leg of legs) if (leg.routeId === routeId) { leg.memberIds.push(line.id); leg.memberFlowIds.push(line.flowId); }
       continue;
     }
     const [a, b] = [line.source, line.target].sort();

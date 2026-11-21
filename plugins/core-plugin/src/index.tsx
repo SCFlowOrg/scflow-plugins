@@ -16,6 +16,7 @@ import { registerTagSetType } from "./tagSet";
 import { registerProperties, type SchemaInput } from "./properties";
 import { registerChildTables } from "./children";
 import { createTableWriter, type TableWriter } from "./tableWriter";
+import { refusalMessage } from "./refusal";
 
 /**
  * Generic table source for every business plugin: `"rows": { "ref":
@@ -156,7 +157,7 @@ const plugin: PluginDefinition = {
 
     /** Shows a refused edit to the user: event log plus a modal error box when interactive. */
     const reportRefusal = (error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = refusalMessage(error);
       console.error("[core-plugin] edit refused", error);
       const services = ctx.getServices();
       void services.notifications.notify("Change refused", message);
