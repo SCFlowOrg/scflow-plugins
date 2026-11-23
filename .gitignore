@@ -4,3 +4,6 @@ public/plugins/
 /dist
 # Module bundles that package tests build from their fixtures
 packages/*/tests/fixtures/**/dist/
+
+# Local Claude Code config (launch.json, worktrees, settings.local.json)
+.claude/
