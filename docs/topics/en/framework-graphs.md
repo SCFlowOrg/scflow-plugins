@@ -239,6 +239,62 @@ The selected edge shows a round handle on the curve's middle; dragging it
 reports `(edgeId, { curveDistance })` through the same `edgeRouteEvent`, and a
 double-click flips the bend to the other side.
 
+### Editing text in place
+
+A user can change the text of an element directly on the graph: **double-click**
+it, or select it and press **F2**. A small editor opens over the element;
+**Enter** commits (**Ctrl/Cmd+Enter** for a note, where Enter adds a line),
+**Escape** cancels, and leaving the field commits. Like every other gesture, the
+graph writes nothing: it reports the edited text and the plugin stores it.
+Nothing is reported when the text did not change.
+
+| Element | Declarative event | Direct callback | Payload |
+| --- | --- | --- | --- |
+| Node label | `nodeTextEvent` | `onNodeTextChange(nodeId, text)` | `{ nodeId, text }` |
+| Edge label | `edgeTextEvent` | `onEdgeTextChange(edgeId, text)` | `{ edgeId, text }` |
+| Note (annotation) | `annotationTextEvent` | `onAnnotationTextChange(annotationId, text)` | `{ annotationId, text }` |
+| Lane title | `laneTextEvent` | `onLaneTextChange(laneId, text)` | `{ laneId, text }` |
+
+Declarative payloads also carry the tab's `params` and `context`, like the other
+graph events.
+
+- **Opt in per element kind.** Without the event (or callback) the element is
+  not editable, and a `readonly` graph is never editable. A plugin enables only
+  what it can store. The reported `edgeId` is the edge's `id`, or
+  `source->target` when it has none.
+- **Node and edge labels are one line**: line breaks typed or pasted become one
+  space. Notes keep their line breaks and their `**bold**` / `*italic*` source
+  text while edited; the formatting is drawn again once the plugin stores it.
+  Only the label is editable; a node `subtitle` is not.
+- **The graph shows what the plugin gives it.** The editor opens on the text the
+  graph currently displays and the edit is displayed only when the plugin's data
+  changes, so a plugin can refuse a text (an empty name, a duplicate) by not
+  storing it. An empty text is reported as `""`; the plugin decides.
+- **No language logic in the graph.** A plugin that keeps a text in several
+  languages hands the graph the text of the active language, and writes the
+  reported text for that language; it renders again with the new text when the
+  language changes (`i18n/locale.changed`). Declare the event only for texts
+  that are data. A text resolved from a plugin i18n key (a catalogue message) is
+  code, not data: leave its event undeclared.
+- While the editor is open, Delete, Backspace, copy and paste edit the text and
+  never remove or copy the element.
+- Edits are plain events: the handler should write in one transaction so one
+  undo reverts it, as for a move.
+
+```ts
+ctx.registerHandler<{ nodeId: string; text: string; docId: string }>(
+  "tasks/node.rename", ({ payload }) => {
+    const text = payload.text.trim();
+    if (text) renameTask(payload.docId, payload.nodeId, text);
+  },
+);
+```
+
+```json
+"graph": { "nodes": { "ref": "nodes" }, "edges": { "ref": "edges" },
+  "nodeTextEvent": "tasks/node.rename", "laneTextEvent": "tasks/lane.rename" }
+```
+
 ### Grouped edges, chains and parallel edges
 
 The graph knows nothing about what an edge stands for; these fields let an

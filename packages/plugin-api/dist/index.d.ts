@@ -1288,6 +1288,20 @@ export interface GraphProps {
 	} | undefined;
 	/** Click on a lane header, without dragging it. */
 	onLaneSelect?: ((laneId: string) => void) | undefined;
+	/**
+	 * Direct text edits (double-click or F2 on the element). The graph shows the
+	 * text it was given and only reports the edited one: the owner stores it,
+	 * for the current language when it keeps several. Without the callback the
+	 * element is not editable (nor in a `readonly` graph).
+	 */
+	onNodeTextChange?: ((nodeId: string, text: string) => void) | undefined;
+	onEdgeTextChange?: ((edgeId: string, text: string) => void) | undefined;
+	onAnnotationTextChange?: ((annotationId: string, text: string) => void) | undefined;
+	onLaneTextChange?: ((laneId: string, text: string) => void) | undefined;
+	/** Shell internal: receives a function opening the text editor of an element id (F2). */
+	editRequestRef?: {
+		current: ((id: string) => boolean) | null;
+	} | undefined;
 	/** Shell internal: receives a reader of the rendered nodes (positions and sizes). */
 	renderedNodesRef?: {
 		current: (() => Array<{
@@ -1366,6 +1380,14 @@ export interface GraphDefinition {
 	annotationMoveEvent?: string | undefined;
 	/** Emitted with `{ annotationId }` when an annotation is clicked without dragging. */
 	annotationSelectEvent?: string | undefined;
+	/** Emitted with `{ nodeId, text }` after a node label is edited in place. */
+	nodeTextEvent?: string | undefined;
+	/** Emitted with `{ edgeId, text }` after an edge label is edited in place. */
+	edgeTextEvent?: string | undefined;
+	/** Emitted with `{ annotationId, text }` after a note is edited in place. */
+	annotationTextEvent?: string | undefined;
+	/** Emitted with `{ laneId, text }` after a lane title is edited in place. */
+	laneTextEvent?: string | undefined;
 	/** Emitted with `{ nodeId, collapsed }` when a node's open/close button is clicked. */
 	nodeToggleEvent?: string | undefined;
 }
@@ -1476,6 +1498,12 @@ export interface PaletteSection {
 	addEvent?: string;
 	/** i18n key for the add button tooltip. */
 	addTitle?: string;
+	/**
+	 * Double-click (or F2) on a card edits its label in place and emits
+	 * `{ id, text, sectionId, context }`. Only with `translate: false`, where
+	 * labels are data; a translated label is a key and stays read-only.
+	 */
+	textEvent?: string;
 	/** False displays the title and item labels/descriptions literally; defaults to true. */
 	translate?: boolean;
 }

@@ -94,6 +94,18 @@ it does not trigger the section toggle. `addTitle` overrides its translated tool
 `context` is the same placement context used when reading items/selected IDs and
 carrying the transfer source, including the panel's `pluginId`.
 
+**Editing a label in place.** A section may declare `textEvent`: a
+double-click on a card, or F2 on the focused card, opens an editor over its
+label. Enter commits, Escape cancels and leaving the field commits. The panel
+emits `{ id, text, sectionId, context }` (only when the text changed) and the
+owner updates the section's `items`; the shell stores nothing and the card
+keeps the old label until the items change, so the owner can refuse a text.
+`textEvent` needs `translate: false`: without it a label is an i18n key, which
+is code and not data, and the section stays read-only. A plugin that keeps
+labels in several languages returns the label of the active language from its
+items and writes the reported text for that language. Only the label is
+editable, not the description. Dragging and selecting are unchanged.
+
 ## Palettes as selection sources
 
 The palette `context` also carries `selectionScope`
