@@ -56,7 +56,7 @@ const plugin: PluginDefinition = {
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
 
-    await core.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE], { crudHidden: PRESENTATION_SCHEMAS });
+    await core.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE], { crudHidden: PRESENTATION_SCHEMAS, notExported: ["scflow:graph"] });
     const convertible = (await core.convertibleManifests()) as readonly ConvertibleModule[];
     const manifests = (await core.installedManifests()).map((entry) => entry.manifest as never);
     const facets = columnsByDocument(useDomainIconCells(addFacetColumns(uiManifest, manifests)), manifests, {

@@ -73,3 +73,23 @@ test("a CSV of the sheet comes back as the same entities", async () => {
   const report = await runtime.importSheets("a", [csvToSheet("actor", sheetToCsv(actor))]);
   expect(report).toMatchObject({ ok: true, created: 0, unchanged: 1 });
 });
+
+test("a module kept out of spreadsheets has no sheet and adds no column, and its columns are ignored on import", async () => {
+  const runtime = createModulesRuntime();
+  await runtime.createDocument("a", ["scflow:core", "scflow:graph"], ENVELOPE);
+  await runtime.runModelAction("a", "scflow/create_scope", { name: "Zone" });
+  const before = await runtime.exportSheets("a");
+  expect(before.sheets.some((sheet) => sheet.name.startsWith("graph"))).toBe(true);
+  expect(before.sheets.find((sheet) => sheet.name === "scope")?.columns.some((column) => column.startsWith("graph."))).toBe(true);
+
+  runtime.excludeFromSpreadsheets(["scflow:graph"]);
+  const after = await runtime.exportSheets("a");
+  expect(after.sheets.some((sheet) => (sheet.schema ?? sheet.name).startsWith("graph"))).toBe(false);
+  const scope = after.sheets.find((sheet) => sheet.name === "scope")!;
+  expect(scope.columns.some((column) => column.startsWith("graph."))).toBe(false);
+  expect(after.skipped.some((entry) => entry.schema.startsWith("graph") || entry.property?.startsWith("graph."))).toBe(false);
+
+  // A file from before still imports: its graph columns are not read.
+  const old = { ...scope, columns: [...scope.columns, "graph.group_index"], rows: scope.rows.map((row) => ({ ...row, "graph.group_index": 7 })) };
+  expect(await runtime.importSheets("a", [old])).toMatchObject({ ok: true, created: 0, updated: 0 });
+});

@@ -39,6 +39,10 @@ cell clears an optional property on update; a column left out of the file leaves
 the property alone. A reference may name an entity that the same file creates,
 in any sheet.
 
+## Modules kept out of spreadsheets
+
+A plugin can keep a module out of the exchange: `core.installModules(id, modules, { notExported: ["scflow:graph"] })`. None of its schemas has a sheet, and none of the properties it adds to other schemas (facets, such as `graph.color` on a scope) has a column. An import ignores such columns and sheets in a file, so an older file still loads. SCFLOW uses it for its graph module: placement and look of a graph are presentation, not model.
+
 ## What an import does not do
 
 The application places nothing in a graph after an import: a graph is

@@ -9,6 +9,7 @@
  */
 import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
+import { keepExported, keepSheets } from "./spreadsheetScope";
 import type { RoutingManifest } from "./routing";
 import type { DocsCatalogue } from "@scfloworg/docs";
 import { exportSheets, importSheets, type ExportOptions, type ExportResult, type ImportReport, type Sheet } from "@scfloworg/spreadsheet";
@@ -126,8 +127,12 @@ export interface CorePluginApi {
   languagesOf(docId: string): readonly string[];
   /** Replaces the languages of a document, as one undo step or inside the open transaction. */
   setLanguages(docId: string, languages: readonly string[]): Promise<void>;
-  /** Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal. */
-  installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[] }): Promise<void>;
+  /**
+   * Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal;
+   * `notExported` lists modules (`scflow:graph`) kept out of spreadsheets: no sheet for their schemas, no
+   * column for the properties they add to others.
+   */
+  installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[]; notExported?: string[] }): Promise<void>;
   installedManifests(): Promise<readonly InstalledManifest[]>;
   /** The manifests a file from before modules embeds once converted. */
   convertibleManifests(): Promise<readonly InstalledManifest[]>;
@@ -169,6 +174,8 @@ export function createDocumentRuntime() {
   const qualified = new Map<string, string>();
   const manifests: InstalledManifest[] = [];
   const facetNamespaces = new Set<string>();
+  /** Namespaces of the modules kept out of spreadsheets. */
+  const notExported = new Set<string>();
   const reports = new Map<string, OpeningReport>();
   /** Languages of each open document, cached for synchronous reads by value editors. */
   const languages = new Map<string, readonly string[]>();
@@ -340,6 +347,10 @@ export function createDocumentRuntime() {
       for (const entry of manifests) entry.digest ||= await moduleDigest(entry.manifest);
       return manifests;
     },
+    /** Keeps modules, by name (`scflow:graph`), out of spreadsheets; they must be installed. */
+    excludeFromSpreadsheets(names: readonly string[]): void {
+      for (const entry of manifests) if (names.includes(entry.manifest.name as string)) notExported.add(String(entry.manifest.namespace));
+    },
     registerHostActions(actions: readonly HostAction[]): void {
       for (const action of actions) hostActions.set(action.id, action);
     },
@@ -359,7 +370,7 @@ export function createDocumentRuntime() {
     },
     /** The sheets of a document, one per entity type, and what they leave out (`skipped`); reads only. */
     async exportSheets(docId: string, options?: ExportOptions): Promise<ExportResult> {
-      return exportSheets(documentOf(docId).dataset as never, options);
+      return keepExported(await exportSheets(documentOf(docId).dataset as never, options), notExported, (name) => qualified.get(name) ?? name);
     },
     /**
      * Imports sheets into a document through the actions of its model. Inside the
@@ -371,6 +382,8 @@ export function createDocumentRuntime() {
     async importSheets(docId: string, sheets: readonly Sheet[], options: { dryRun?: boolean; label?: string } = {}): Promise<ImportReport> {
       const dataset = documentOf(docId).dataset as never;
       const label = options.label ?? "Import spreadsheet";
+      // What a spreadsheet never carries (a presentation module) is not read from one either.
+      sheets = keepSheets(sheets, notExported, (name) => qualified.get(name) ?? name);
       if (options.dryRun) {
         if (!transactions.has(docId)) return importSheets(dataset, sheets, { dryRun: true, label });
         const report = await importSheets(dataset, sheets, { transaction: "caller", label });

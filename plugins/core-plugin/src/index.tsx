@@ -305,6 +305,7 @@ const plugin: PluginDefinition = {
         properties.trackSchemas(pluginId, input);
         children.track(schemas as never);
         for (const name of options?.crudHidden ?? []) crudHidden.add(name);
+        runtime.excludeFromSpreadsheets(options?.notExported ?? []);
         await exposeActions();
         // After the actions: a skill is offered only when every action it uses is.
         for (const host of skillHosts.keys()) offerSkillsTo(host);
