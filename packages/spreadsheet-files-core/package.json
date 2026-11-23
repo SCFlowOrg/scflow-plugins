@@ -1,0 +1,7 @@
+{
+  "name": "spreadsheet-files-core",
+  "description": "CSV and XLSX files for the sheets of @scfloworg/spreadsheet: rows to bytes and back. Pure, no kernel, no React, no DOM.",
+  "private": true,
+  "type": "module",
+  "main": "index.ts"
+}

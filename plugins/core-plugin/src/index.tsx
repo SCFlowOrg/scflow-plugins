@@ -10,6 +10,8 @@ import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
 import { registerLanguageCommand } from "./languages";
+import { registerSpreadsheet } from "./spreadsheet";
+import uiManifest from "../ui.json";
 import { registerLocalizedTypes } from "./localized";
 import { registerEnumSetType } from "./enumSet";
 import { registerTagSetType } from "./tagSet";
@@ -87,6 +89,8 @@ const plugin: PluginDefinition = {
     registerRelationType(ctx, runtime, () => docs.model.get().activeDocId);
     registerLocalizedTypes(ctx, runtime, () => docs.model.get().activeDocId);
     registerLanguageCommand(ctx, runtime, () => docs.model.get().activeDocId);
+    registerSpreadsheet(ctx, runtime, () => docs.model.get().activeDocId, (docId) => docs.model.get().activeViewKey?.[docId]);
+    ctx.ui.apply(uiManifest as never);
     registerEnumSetType(ctx);
     registerTagSetType(ctx, runtime, () => docs.model.get().activeDocId);
     const writerRef: { current: TableWriter | null } = { current: null };

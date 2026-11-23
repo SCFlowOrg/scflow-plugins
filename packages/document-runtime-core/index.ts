@@ -11,6 +11,7 @@ import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "
 import { flattenFacets } from "./facets";
 import type { RoutingManifest } from "./routing";
 import type { DocsCatalogue } from "@scfloworg/docs";
+import { exportSheets, importSheets, type ExportOptions, type ExportResult, type ImportReport, type Sheet } from "@scfloworg/spreadsheet";
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createSectionsFormat } from "@scfloworg/format-file/browser";
 import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
@@ -355,6 +356,37 @@ export function createDocumentRuntime() {
       if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
       if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
       return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
+    },
+    /** The sheets of a document, one per entity type, and what they leave out (`skipped`); reads only. */
+    async exportSheets(docId: string, options?: ExportOptions): Promise<ExportResult> {
+      return exportSheets(documentOf(docId).dataset as never, options);
+    },
+    /**
+     * Imports sheets into a document through the actions of its model. Inside the
+     * transaction of the framework (an event handler) the writes join it, so one
+     * undo takes the whole import back; outside one it opens its own. A preview
+     * (`dryRun`) writes, then discards its writes and leaves the transaction as it
+     * found it (open and empty, or none).
+     */
+    async importSheets(docId: string, sheets: readonly Sheet[], options: { dryRun?: boolean; label?: string } = {}): Promise<ImportReport> {
+      const dataset = documentOf(docId).dataset as never;
+      const label = options.label ?? "Import spreadsheet";
+      if (options.dryRun) {
+        if (!transactions.has(docId)) return importSheets(dataset, sheets, { dryRun: true, label });
+        const report = await importSheets(dataset, sheets, { transaction: "caller", label });
+        await history.rollback(docId);
+        await history.begin(docId, label);
+        return { ...report, dryRun: true, applied: false };
+      }
+      refuseIfReadOnly(docId);
+      const inFramework = transactions.has(docId);
+      const report = await runInTransaction(docId, label, () => importSheets(dataset, sheets, { transaction: "caller", label }));
+      if (inFramework && !report.ok) {
+        // A refused import writes nothing: the framework transaction ends empty, and a failed write has already rolled it back.
+        await history.rollback(docId);
+        await history.begin(docId, label);
+      }
+      return report;
     },
     /** Runs an action the user did not ask for, such as preparing a view, in no framework transaction. */
     async runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined> {
