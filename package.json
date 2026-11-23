@@ -24,6 +24,7 @@
     "react": "^19.2.0"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.1",
     "@scfloworg/actions": "0.2.0-next.1",
     "@scfloworg/core": "0.2.0-next.1",
     "@scfloworg/docs": "^0.1.0",
@@ -35,7 +36,7 @@
     "@scfloworg/plugin-api": "^0.2.17",
     "@scfloworg/project-file": "^0.1.0",
     "@scfloworg/workspace": "0.2.0-next.1",
-    "@dagrejs/dagre": "^3.1.1",
+    "fflate": "0.8.2",
     "js-yaml": "^5.4.2",
     "leaflet": "1.9.4"
   }

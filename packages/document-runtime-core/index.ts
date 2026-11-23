@@ -9,8 +9,10 @@
  */
 import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
+import { keepExported, keepSheets } from "./spreadsheetScope";
 import type { RoutingManifest } from "./routing";
 import type { DocsCatalogue } from "@scfloworg/docs";
+import { exportSheets, importSheets, type ExportOptions, type ExportResult, type ImportReport, type Sheet } from "@scfloworg/spreadsheet";
 import { createEnvironment } from "@scfloworg/environment/browser";
 import { createSectionsFormat } from "@scfloworg/format-file/browser";
 import { createSectionsWorkspace } from "@scfloworg/workspace/browser";
@@ -125,8 +127,12 @@ export interface CorePluginApi {
   languagesOf(docId: string): readonly string[];
   /** Replaces the languages of a document, as one undo step or inside the open transaction. */
   setLanguages(docId: string, languages: readonly string[]): Promise<void>;
-  /** Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal. */
-  installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[] }): Promise<void>;
+  /**
+   * Installs modules at start-up; `crudHidden` keeps the generated CRUD of presentation schemas internal;
+   * `notExported` lists modules (`scflow:graph`) kept out of spreadsheets: no sheet for their schemas, no
+   * column for the properties they add to others.
+   */
+  installModules(pluginId: string, modules: readonly ModuleDefinition[], options?: { crudHidden?: string[]; notExported?: string[] }): Promise<void>;
   installedManifests(): Promise<readonly InstalledManifest[]>;
   /** The manifests a file from before modules embeds once converted. */
   convertibleManifests(): Promise<readonly InstalledManifest[]>;
@@ -168,6 +174,8 @@ export function createDocumentRuntime() {
   const qualified = new Map<string, string>();
   const manifests: InstalledManifest[] = [];
   const facetNamespaces = new Set<string>();
+  /** Namespaces of the modules kept out of spreadsheets. */
+  const notExported = new Set<string>();
   const reports = new Map<string, OpeningReport>();
   /** Languages of each open document, cached for synchronous reads by value editors. */
   const languages = new Map<string, readonly string[]>();
@@ -339,6 +347,10 @@ export function createDocumentRuntime() {
       for (const entry of manifests) entry.digest ||= await moduleDigest(entry.manifest);
       return manifests;
     },
+    /** Keeps modules, by name (`scflow:graph`), out of spreadsheets; they must be installed. */
+    excludeFromSpreadsheets(names: readonly string[]): void {
+      for (const entry of manifests) if (names.includes(entry.manifest.name as string)) notExported.add(String(entry.manifest.namespace));
+    },
     registerHostActions(actions: readonly HostAction[]): void {
       for (const action of actions) hostActions.set(action.id, action);
     },
@@ -355,6 +367,39 @@ export function createDocumentRuntime() {
       if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
       if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
       return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
+    },
+    /** The sheets of a document, one per entity type, and what they leave out (`skipped`); reads only. */
+    async exportSheets(docId: string, options?: ExportOptions): Promise<ExportResult> {
+      return keepExported(await exportSheets(documentOf(docId).dataset as never, options), notExported, (name) => qualified.get(name) ?? name);
+    },
+    /**
+     * Imports sheets into a document through the actions of its model. Inside the
+     * transaction of the framework (an event handler) the writes join it, so one
+     * undo takes the whole import back; outside one it opens its own. A preview
+     * (`dryRun`) writes, then discards its writes and leaves the transaction as it
+     * found it (open and empty, or none).
+     */
+    async importSheets(docId: string, sheets: readonly Sheet[], options: { dryRun?: boolean; label?: string } = {}): Promise<ImportReport> {
+      const dataset = documentOf(docId).dataset as never;
+      const label = options.label ?? "Import spreadsheet";
+      // What a spreadsheet never carries (a presentation module) is not read from one either.
+      sheets = keepSheets(sheets, notExported, (name) => qualified.get(name) ?? name);
+      if (options.dryRun) {
+        if (!transactions.has(docId)) return importSheets(dataset, sheets, { dryRun: true, label });
+        const report = await importSheets(dataset, sheets, { transaction: "caller", label });
+        await history.rollback(docId);
+        await history.begin(docId, label);
+        return { ...report, dryRun: true, applied: false };
+      }
+      refuseIfReadOnly(docId);
+      const inFramework = transactions.has(docId);
+      const report = await runInTransaction(docId, label, () => importSheets(dataset, sheets, { transaction: "caller", label }));
+      if (inFramework && !report.ok) {
+        // A refused import writes nothing: the framework transaction ends empty, and a failed write has already rolled it back.
+        await history.rollback(docId);
+        await history.begin(docId, label);
+      }
+      return report;
     },
     /** Runs an action the user did not ask for, such as preparing a view, in no framework transaction. */
     async runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined> {
