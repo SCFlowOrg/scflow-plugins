@@ -62,10 +62,9 @@ export function arrangeLaneGroups(lanes: readonly GroupLane[], horizontal = fals
 const refId = (value: unknown): string | undefined =>
   typeof value === "string" ? value : value && typeof value === "object" && typeof (value as Row).id === "string" ? (value as Row).id as string : undefined;
 
-/** The group and the index a scope row holds in its `graph` facet. */
+/** The group and the index a scope holds: business attributes of the scope (`scope.group`, `scope.group_index`). */
 export function laneGroupOf(scope: Row | undefined): { group: string; index: number } {
-  const facet = (scope?.graph && typeof scope.graph === "object" ? scope.graph : {}) as Row;
-  return { group: typeof facet.group === "string" ? facet.group : "", index: Number(facet.group_index ?? 1) || 1 };
+  return { group: typeof scope?.group === "string" ? scope.group : "", index: Number(scope?.group_index ?? 1) || 1 };
 }
 
 /**
@@ -144,4 +143,24 @@ export async function reindexGroupsByPosition(mcl: MclAccess, locator: string, g
       }
     }
   }
+}
+
+/**
+ * The names of the groups a shift-drag creates. The shell hands each group an id of
+ * its own; the one of a group that already exists is its name, any other id is a new
+ * group. The user never types the name of a new group, so it is `G1`, `G2`, ...: the
+ * first not already the group of a scope. Returns the name to write for each id.
+ */
+export async function nameGroupsOfGesture(mcl: MclAccess, locator: string, groupIds: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
+  const used = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((scope) => laneGroupOf(scope).group).filter(Boolean));
+  const names = new Map<string, string>();
+  for (const id of groupIds) {
+    if (!id || names.has(id)) continue;
+    if (used.has(id)) { names.set(id, id); continue; }
+    let n = 1;
+    while (used.has(`G${n}`)) n++;
+    names.set(id, `G${n}`);
+    used.add(`G${n}`);
+  }
+  return names;
 }

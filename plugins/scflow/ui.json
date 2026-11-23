@@ -1555,6 +1555,20 @@
                 }
               ]
             }
+          },
+          {
+            "key": "group",
+            "type": "text",
+            "title": "scope.group",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "group_index",
+            "type": "number",
+            "title": "scope.group_index",
+            "editable": true,
+            "order": 50
           }
         ],
         "transfer": {
@@ -4034,6 +4048,18 @@
               }
             ]
           }
+        },
+        {
+          "key": "group",
+          "type": "text",
+          "label": "scope.group",
+          "order": 40
+        },
+        {
+          "key": "group_index",
+          "type": "number",
+          "label": "scope.group_index",
+          "order": 50
         }
       ]
     },

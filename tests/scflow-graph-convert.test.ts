@@ -66,8 +66,12 @@ describe("conversion of a current document", () => {
   test("reports the fields the model no longer has", () => {
     const { dropped } = convertLegacyDump(dumpOf("Model one.json"), modules);
     expect(dropped.map((entry) => entry.property)).toContain("domain");
-    // A flow has no name any more: the only thing left behind.
-    expect(convertLegacyDump(dumpOf("simple.json"), modules).dropped).toEqual([{ schema: "flow", property: "display_name", count: 2 }]);
+    // A flow has no name any more, and the group of a lane is no longer kept in the style of its scope (it is a
+    // property of the scope: nothing is carried over from the old files).
+    expect(convertLegacyDump(dumpOf("simple.json"), modules).dropped).toEqual([
+      { schema: "flow", property: "display_name", count: 2 },
+      { schema: "graph_lane_style", property: "group", count: 1 },
+    ]);
   });
 
   test("moves a two-way graph edge to its flow", () => {

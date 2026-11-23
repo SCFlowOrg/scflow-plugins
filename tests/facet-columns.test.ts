@@ -29,7 +29,7 @@ const manifest: FacetManifest = {
 
 test("the generated tables hold no property of a facet", () => {
   for (const id of ["actor_type", "item_type", "transformation_type", "scope"]) {
-    for (const key of ["color", "icon", "shape", "group"]) {
+    for (const key of ["color", "icon", "shape"]) {
       expect(keys(view(ui, id).config.columns)).not.toContain(key);
       expect(keys(form(ui, id).fields)).not.toContain(key);
     }
