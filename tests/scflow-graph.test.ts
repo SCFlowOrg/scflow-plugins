@@ -293,7 +293,7 @@ describe("scflow-graph-core lanes", () => {
     // Grouping a lane writes the group on its scope, shared by every graph.
     await setLaneGroup(mcl, locator, lanes[1]!.id, "coast");
     const [scope] = await run(mcl, locator, { kind: "query", schema: "scflow.scope", filters: { id: scopeIds[1] } });
-    expect(scope.graph.group).toBe("coast");
+    expect(scope.group).toBe("coast");
     expect((await projectLanes(mcl, locator, graph, "en"))[1]).toMatchObject({ group: "coast" });
     await setLaneGroup(mcl, locator, lanes[1]!.id, null);
     expect((await projectLanes(mcl, locator, graph, "en"))[1]!.group).toBeUndefined();

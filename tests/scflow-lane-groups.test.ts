@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { arrangeLaneGroups, ensureGraph, addScopeLanes, placeActors, projectLanes } from "scflow-graph-core";
+import { arrangeLaneGroups, nameGroupsOfGesture, ensureGraph, addScopeLanes, placeActors, projectLanes } from "scflow-graph-core";
 import { createScflowTestRuntime } from "./helpers/runtime";
 
 const lane = (id: string, group: string, index: number, x: number, extra: Partial<{ y: number; width: number; height: number }> = {}) =>
@@ -55,7 +55,7 @@ test("renaming a group changes the group of every scope in it", async () => {
   await core.runModelAction("doc", "graph/set_lane_group", { id: "B", group: "Old", arrange: false });
   await core.runModelAction("doc", "graph/rename_lane_group", { group: "Old", name: "New" });
   const scopes = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as any[];
-  expect(scopes.map((s) => s.graph?.group || "").sort()).toEqual(["", "New", "New"]);
+  expect(scopes.map((s) => s.group || "").sort()).toEqual(["", "New", "New"]);
   await expect(core.runModelAction("doc", "graph/rename_lane_group", { group: "Old", name: "Other" })).rejects.toThrow();
 });
 
@@ -131,4 +131,13 @@ test("a scope joining a group snaps beside it at the end, and the group stays wh
   const after = await projectLanes(core.mcl, locator, graph, "en");
   expect(after.filter((l) => l.group === "G").sort((a, b) => a.x - b.x).map((l) => l.title)).toEqual(["A", "B", "C"]);
   expect(after.find((l) => l.id === laneA)!.x).toBe(1000);
+});
+
+test("a group created by a gesture is named G1, G2, ... skipping the names in use; an existing group keeps its name", async () => {
+  const { core, locator } = await document();
+  for (const name of ["A", "B"]) await core.runModelAction("doc", "scflow/create_scope", { name });
+  await core.runModelAction("doc", "graph/set_lane_group", { id: "A", group: "G1", arrange: false });
+  await core.runModelAction("doc", "graph/set_lane_group", { id: "B", group: "East", arrange: false });
+  const names = await nameGroupsOfGesture(core.mcl, locator, ["East", "shell-1", null, "shell-2", "shell-1"]);
+  expect([...names]).toEqual([["East", "East"], ["shell-1", "G2"], ["shell-2", "G3"]]);
 });

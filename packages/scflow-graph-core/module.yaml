@@ -402,15 +402,8 @@ schemas:
       - name: color
         type: string
         default_value: "#64748b"
-      - name: group
-        type: string
-        default_value: ""
-        updated_by: graph/set_lane_group
-      # Position of the lane in its group, from the left, starting at 1; ties keep the order of the lanes.
-      - name: group_index
-        type: integer
-        default_value: 1
-        updated_by: graph/set_lane_group
+      # The group of a scope and its position in the group are business attributes of the scope
+      # (scope.group, scope.group_index in scflow:core); this facet keeps the look only.
 
   # Tag styles: a light semantic look layered over the type look. When an
   # actor or item carries a tag with a style, the style's set fields take
@@ -614,7 +607,7 @@ actions:
       additionalProperties: false
   - id: graph/style_scope
     title: Style scope lane
-    description: Changes the color or the group of the lanes showing one scope, in all graphs.
+    description: Changes the color of the lanes showing one scope in all graphs, or the group of the scope and its position in it (written on the scope).
     kind: action
     writes:
       - graph_lane_style
@@ -685,7 +678,6 @@ actions:
     description: Gives a new name to a group of lanes, so every scope of the group changes its group name.
     kind: action
     writes:
-      - graph_lane_style
     parameters:
       type: object
       properties:

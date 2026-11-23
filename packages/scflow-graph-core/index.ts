@@ -9,7 +9,8 @@ import { namedReferences, nameScopesOf } from "names-core";
 import { executeModelAction, runRecords } from "./modelActions";
 import { SCFLOW_MODULE } from "./scflowModule";
 export { executeModelAction } from "./modelActions";
-export { arrangeLaneGroups, arrangeGroupedLanes, reindexGroupsByPosition } from "./laneGroups";
+import { laneGroupOf } from "./laneGroups";
+export { arrangeLaneGroups, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
 import { graphPaletteContext, nearestScopeLane } from "./context";
@@ -999,7 +1000,6 @@ export async function createActorsFromTypes(
 
 export interface LaneStyle {
   color: string;
-  group?: string;
 }
 
 export const DEFAULT_LANE_STYLE: LaneStyle = { color: "#64748b" };
@@ -1009,7 +1009,6 @@ function toLaneStyle(source: Row | undefined): LaneStyle {
   const row = styleFields(source);
   return {
     color: (row.color as string) || DEFAULT_LANE_STYLE.color,
-    group: (row.group as string) || undefined,
   };
 }
 
@@ -1124,7 +1123,7 @@ export async function projectLanes(mcl: MclAccess, locator: string, graphId: str
       scopeId,
       title: pick(l.label, language) || (scope ? pick(scope.name, language) : ""),
       color: style.color,
-      group: style.group,
+      group: laneGroupOf(scope).group || undefined,
       x: Number(l.x ?? 0),
       y: Number(l.y ?? 0),
       width: Number(l.width ?? DEFAULT_LANE_WIDTH),

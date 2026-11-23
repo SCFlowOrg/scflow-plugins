@@ -10,7 +10,7 @@ import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
 import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, resizeNode, placeActors, refId, setGraphContext, showNote, type FlowDirection } from "./index";
-import { runRecords as run } from "./modelActions";
+import { executeModelAction, runRecords as run } from "./modelActions";
 import { arrangeGroupedLanes, indexInGroup, laneGroupOf } from "./laneGroups";
 
 /** A scope given by its id or its exact name. */
@@ -70,7 +70,10 @@ const BODIES: Record<string, Body> = {
     const scopeId = await scopeIdOf(mcl, locator, params.scope);
     const grouped = typeof input.group === "string" ? await indexInGroup(mcl, locator, scopeId, input.group, input.group_index as number | undefined) : undefined;
     if (grouped?.index !== undefined) input.group_index = grouped.index;
-    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: input } });
+    const { color, ...group } = input;
+    // The group is written on the scope by its own action; the color stays in the facet of the graph module.
+    if (Object.keys(group).length) await executeModelAction(mcl, locator, "scflow/update_scope", { id: scopeId, ...group });
+    if (color !== undefined) await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: { color } } });
     if (input.group !== undefined || input.group_index !== undefined) await arrangeGroupedLanes(mcl, locator, grouped?.joins ? [scopeId] : []);
     return { scope: params.scope, ...input };
   },
@@ -79,14 +82,14 @@ const BODIES: Record<string, Body> = {
     const scopeId = await scopeIdOf(mcl, locator, params.id);
     const grouped = typeof input.group === "string" ? await indexInGroup(mcl, locator, scopeId, input.group, input.group_index as number | undefined) : undefined;
     if (grouped?.index !== undefined) input.group_index = grouped.index;
-    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: input } });
+    await executeModelAction(mcl, locator, "scflow/update_scope", { id: scopeId, ...input });
     if (params.arrange !== false) await arrangeGroupedLanes(mcl, locator, grouped?.joins ? [scopeId] : []);
     return { scope: params.id, ...input };
   },
   async rename_lane_group(mcl, locator, params) {
     const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter((scope) => laneGroupOf(scope).group === params.group);
     if (!scopes.length) throw new Error(`there is no lane group "${String(params.group)}"`);
-    await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { or: scopes.map((scope) => ({ id: String(scope.id) })) }, input: { graph: { group: params.name } } });
+    for (const scope of scopes) await executeModelAction(mcl, locator, "scflow/update_scope", { id: String(scope.id), group: params.name });
     return { group: params.name, scopes: scopes.map((scope) => scope.id) };
   },
   async format_edge(mcl, locator, params) {

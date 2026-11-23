@@ -41,7 +41,7 @@ in any sheet.
 
 ## Modules kept out of spreadsheets
 
-A plugin can keep a module out of the exchange: `core.installModules(id, modules, { notExported: ["scflow:graph"] })`. None of its schemas has a sheet, and none of the properties it adds to other schemas (facets, such as `graph.color` on a scope) has a column. An import ignores such columns and sheets in a file, so an older file still loads. SCFLOW uses it for its graph module: placement and look of a graph are presentation, not model.
+A plugin can keep a module out of the exchange: `core.installModules(id, modules, { notExported: ["scflow:graph"] })`. None of its schemas has a sheet, and none of the properties it adds to other schemas (facets, such as `graph.color` on a scope) has a column. An import ignores such columns and sheets in a file, so an older file still loads. SCFLOW uses it for its graph module: placement and look of a graph are presentation, not model. The group of a scope (`group`) and its position in it (`group_index`) are not graph data: `scflow:core` holds them on the scope, so they travel as ordinary columns of the `scope` sheet.
 
 ## What an import does not do
 

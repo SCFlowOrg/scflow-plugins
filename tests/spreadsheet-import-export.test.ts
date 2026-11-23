@@ -93,3 +93,28 @@ test("a module kept out of spreadsheets has no sheet and adds no column, and its
   const old = { ...scope, columns: [...scope.columns, "graph.group_index"], rows: scope.rows.map((row) => ({ ...row, "graph.group_index": 7 })) };
   expect(await runtime.importSheets("a", [old])).toMatchObject({ ok: true, created: 0, updated: 0 });
 });
+
+test("the group of a scope travels in the scope sheet, even with the graph module kept out", async () => {
+  const source = createModulesRuntime();
+  await source.createDocument("a", ["scflow:core"], ENVELOPE);
+  await source.runModelAction("a", "scflow/create_scope", { name: "Nord", group: "Europe", group_index: 2 });
+  await source.runModelAction("a", "scflow/create_scope", { name: "Sud", group: "Europe", group_index: 1 });
+  await source.runModelAction("a", "scflow/create_scope", { name: "Asie" });
+
+  const { sheets } = await source.exportSheets("a");
+  const scope = sheets.find((sheet) => sheet.name === "scope")!;
+  expect(scope.columns).toEqual(expect.arrayContaining(["group", "group_index"]));
+  expect(scope.rows.find((row) => row["name (fr)"] === "Nord" || row.name === "Nord")).toMatchObject({ group: "Europe", group_index: 2 });
+
+  const target = createModulesRuntime();
+  await target.createDocument("b", ["scflow:core"], ENVELOPE);
+  await target.history.begin("b", "Import");
+  expect(await target.importSheets("b", xlsxToSheets(sheetsToXlsx(sheets)))).toMatchObject({ ok: true, created: 3 });
+  await target.history.prepare("b");
+  await target.history.commit("b");
+  const scopes = (await target.mcl.runCommand(target.locatorOf("b"), { kind: "query", schema: "scflow.scope" } as never)).after as Record<string, unknown>[];
+  const byName = Object.fromEntries(scopes.map((row) => [String((row.name as Record<string, string>).fr ?? (row.name as Record<string, string>).en ?? row.name), row]));
+  expect(byName.Nord).toMatchObject({ group: "Europe", group_index: 2 });
+  expect(byName.Sud).toMatchObject({ group: "Europe", group_index: 1 });
+  expect(byName.Asie).toMatchObject({ group: "" });
+});
