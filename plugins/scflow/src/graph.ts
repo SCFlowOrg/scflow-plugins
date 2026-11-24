@@ -7,6 +7,7 @@ import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, Plu
 import type { CorePluginApi } from "document-runtime-core";
 import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, materializeVisualEdge, visualEdgeOf, edgeRecordId, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, moveNode, setNodeCollapsed, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
+import { registerGraphTextEdit } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { graphContext, graphPaletteContext, refId } from "scflow-graph-core";
@@ -1073,6 +1074,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const docId = docOf(payload);
     if (!docId || !payload?.annotationId || !payload.offset) return;
     await moveAnnotation(core.mcl, core.locatorOf(docId), payload.annotationId, payload.offset);
+  });
+
+  // Text edited in place on the graph (double-click or F2): stored in the model.
+  registerGraphTextEdit(ctx, core, {
+    docOf,
+    nodes: (source) => cache.get(keyOf(source)) ?? [],
+    edges: (source) => edgeCache.get(keyOf(source)) ?? [],
+    lanes: (source) => laneCache.get(keyOf(source)) ?? [],
+    annotations: (source) => annotationCache.get(keyOf(source)) ?? [],
   });
 
   // Delete key / delete command: confirm with the impact, then delete from the model or from this graph only.
