@@ -1445,6 +1445,10 @@
           "ref": "graphAnnotations"
         },
         "annotationMoveEvent": "scflow/graph.annotation.move",
+        "nodeTextEvent": "scflow/graph.node.text",
+        "edgeTextEvent": "scflow/graph.edge.text",
+        "laneTextEvent": "scflow/graph.lane.text",
+        "annotationTextEvent": "scflow/graph.annotation.text",
         "laneOrientation": {
           "ref": "graphLaneOrientation"
         },
