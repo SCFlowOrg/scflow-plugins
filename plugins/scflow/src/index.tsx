@@ -42,7 +42,7 @@ const AI_GUIDELINES = [
 const plugin: PluginDefinition = {
   id: "scflow",
   name: "SCFLOW model",
-  version: "0.1.0",
+  version: "0.1.1",
   description: "Supply chain flow model stored as an MCL document.",
   dependsOn: ["core-plugin", "documents"],
 
