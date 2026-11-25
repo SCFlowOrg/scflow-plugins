@@ -200,6 +200,8 @@ export interface AiConfig {
 	 * `@scfloworg/ai`).
 	 */
 	strongModel?: string | undefined;
+	/** Headers added to every request, e.g. the prompt id of the hosted service; absent for none. */
+	headers?: Readonly<Record<string, string>> | undefined;
 }
 export interface AiService {
 	/** Apply connection settings (called by the `ai` plugin). */
@@ -2345,6 +2347,17 @@ export interface DocumentsApi {
 	docIdOf(context?: Record<string, unknown> | undefined): string | null;
 }
 /**
+ * Context meters: a plugin that knows the document model reports its size
+ * (objects, bytes) so Managed AI can record anonymous complexity metrics.
+ * `ai` stays ignorant of the document model; it only sums what meters report.
+ */
+export interface AiContextSize {
+	objects?: number;
+	bytes?: number;
+}
+/** Reports the current size of the document context; may be async. */
+export type AiContextMeter = () => AiContextSize | Promise<AiContextSize>;
+/**
  * What a host plugin hands `ai` to let assistants read documentation: the
  * merged catalogue, or a function giving the current one (the catalogue of
  * `ctx.docs.catalogue()` changes when a plugin adds a source).
@@ -2467,6 +2480,14 @@ export interface AiApi {
 	 * plugin is deactivated.
 	 */
 	registerSkillCatalog(pluginId: string, catalog: AiSkillCatalog): () => void;
+	/**
+	 * Report the size of the document context (`{ objects?, bytes? }`, sync or
+	 * async) so Managed AI can record anonymous complexity metrics. Meters are
+	 * summed; a failing meter or a non-finite number is ignored; registering
+	 * again replaces the plugin's meter. Removed by the returned function or
+	 * when the plugin is deactivated.
+	 */
+	registerContextMeter(pluginId: string, meter: AiContextMeter): () => void;
 	/**
 	 * Hand `ai` a documentation catalogue (`@scfloworg/docs`), or a function
 	 * giving the current one. Assistants opt in with `useDocs` and read it with
