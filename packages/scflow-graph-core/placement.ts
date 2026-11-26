@@ -60,6 +60,16 @@ export function actorLevels(ids: string[], flows: Array<{ source: string; target
   return new Map(ids.map((id) => [id, levels[component.get(id) ?? 0] ?? 0]));
 }
 
+/**
+ * Scopes in the order of the flows between them, upstream first: a scope whose actors send to another comes
+ * before it. Scopes with no flow between them, and scopes of one cycle, keep the order they were given.
+ */
+export function scopesAlongFlow(scopeIds: string[], links: Array<{ source: string; target: string }>): string[] {
+  const levels = actorLevels(scopeIds, links);
+  const order = new Map(scopeIds.map((id, index) => [id, index]));
+  return [...scopeIds].sort((a, b) => (levels.get(a) ?? 0) - (levels.get(b) ?? 0) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+
 export const DEFAULT_LANE_WIDTH = 480;
 export const DEFAULT_LANE_HEIGHT = 200;
 export const LANE_GAP = 50;
