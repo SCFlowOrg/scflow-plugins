@@ -42,7 +42,24 @@ export interface HostAction {
   id: string;
   title: string;
   kind?: "read" | "action";
-  execute(mcl: MclAccess, locator: string, params: Record<string, unknown>): Promise<unknown> | unknown;
+  execute(mcl: MclAccess, locator: string, params: Record<string, unknown>, context?: HostActionContext): Promise<unknown> | unknown;
+}
+
+/**
+ * What a host action may ask of the transaction it runs in. In a transaction of the framework (an event
+ * handler, an AI batch), `atEnd` registers work to do once, when the transaction is prepared, so a batch of
+ * steps shows its result in one pass instead of one per step.
+ */
+export interface HostActionContext {
+  /** The action runs inside a transaction of the framework, which prepares it before the commit. */
+  inFramework: boolean;
+  /**
+   * Runs `task` just before the transaction is prepared, or before the next action that is not a host
+   * action reads the document. Returns `true` when the key was not registered yet in this transaction, so
+   * the caller records what it needs (the state before its first step) exactly once. Always `false`,
+   * and `task` never runs, outside a transaction of the framework: the caller does its work at once.
+   */
+  atEnd(key: string, task: () => Promise<void>): boolean;
 }
 
 /**
@@ -189,6 +206,8 @@ export function createDocumentRuntime() {
   const listeners = new Map<string | null, Set<(docId: string) => void>>();
   const hostActions = new Map<string, HostAction>();
   const importFollowUps = new Set<ImportFollowUp>();
+  /** Work registered with `atEnd`, by document and key, for the transaction in progress. */
+  const endTasks = new Map<string, Map<string, () => Promise<void>>>();
   const qualified = new Map<string, string>();
   const manifests: InstalledManifest[] = [];
   const facetNamespaces = new Set<string>();
@@ -261,8 +280,17 @@ export function createDocumentRuntime() {
     },
   };
 
+  /** Runs and clears the work of `atEnd`; a task may register more, which runs too. */
+  async function runEndTasks(docId: string): Promise<void> {
+    for (let tasks = endTasks.get(docId); tasks && tasks.size > 0; tasks = endTasks.get(docId)) {
+      endTasks.delete(docId);
+      for (const task of tasks.values()) await task();
+    }
+  }
+
   const history = {
     async begin(docId: string, label?: string): Promise<void> {
+      endTasks.delete(docId);
       // A gesture on a read-only document writes nothing: its writes are refused one by one.
       if (documentOf(docId).readOnly) return;
       await documentOf(docId).dataset.begin(label);
@@ -270,6 +298,8 @@ export function createDocumentRuntime() {
     },
     async prepare(docId: string): Promise<{ changed: boolean; delta: unknown }> {
       if (!transactions.has(docId)) return { changed: false, delta: null };
+      // Their writes belong to the transaction, so the delta (and the undo) holds them.
+      await runEndTasks(docId);
       const { changed, delta } = await documentOf(docId).dataset.prepare();
       return { changed, delta: changed ? delta : null };
     },
@@ -282,6 +312,7 @@ export function createDocumentRuntime() {
       notify(docId);
     },
     async rollback(docId: string): Promise<void> {
+      endTasks.delete(docId);
       if (!transactions.delete(docId)) return;
       // A refused action has already rolled back the transaction it joined.
       await documentOf(docId).dataset.rollback().catch((error: { code?: string }) => {
@@ -376,13 +407,28 @@ export function createDocumentRuntime() {
     async runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
       const doc = documentOf(docId);
       const host = hostActions.get(actionId);
+      // Only a transaction opened by the framework is prepared later, so only it can defer work to its end.
+      const inFramework = transactions.has(docId);
+      const context: HostActionContext = {
+        inFramework,
+        atEnd(key, task) {
+          if (!inFramework) return false;
+          const tasks = endTasks.get(docId) ?? new Map<string, () => Promise<void>>();
+          endTasks.set(docId, tasks);
+          if (tasks.has(key)) return false;
+          tasks.set(key, task);
+          return true;
+        },
+      };
       if (host) {
-        if (host.kind === "read") return (await host.execute(mcl, doc.locator, params)) as T;
+        if (host.kind === "read") return (await host.execute(mcl, doc.locator, params, context)) as T;
         refuseIfReadOnly(docId);
-        return runInTransaction(docId, host.title, async () => (await host.execute(mcl, doc.locator, params)) as T);
+        return runInTransaction(docId, host.title, async () => (await host.execute(mcl, doc.locator, params, context)) as T);
       }
       const declared = doc.dataset.actions().find((action) => action.id === actionId);
       if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
+      // An action of a module may read what the deferred work writes (a node it moves): it runs first.
+      if (inFramework) await runEndTasks(docId);
       if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
       return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
     },
@@ -519,6 +565,7 @@ export function createDocumentRuntime() {
       languages.delete(docId);
       byLocator.delete(doc.locator);
       transactions.delete(docId);
+      endTasks.delete(docId);
       await doc.close();
     },
   };

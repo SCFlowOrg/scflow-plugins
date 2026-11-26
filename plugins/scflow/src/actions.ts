@@ -1,7 +1,7 @@
 /** SCFLOW model actions as registered on core-plugin (kernel-free, unit-testable). */
 import { type FlowDirection, type ModelSnapshot, addCreatedToGraph, ensureGraph, executeModelAction, findGraph, snapshotModel } from "scflow-graph-core";
 import type { MclAccess } from "@scfloworg/core";
-import type { ImportFollowUp } from "document-runtime-core";
+import type { HostActionContext, ImportFollowUp } from "document-runtime-core";
 
 /** An action as its manifest declares it. */
 export interface DeclaredAction {
@@ -15,7 +15,7 @@ export interface DeclaredAction {
 }
 
 export type FollowedAction = DeclaredAction & {
-  execute(mcl: MclAccess, locator: string, params: Record<string, unknown>): Promise<unknown>;
+  execute(mcl: MclAccess, locator: string, params: Record<string, unknown>, context?: HostActionContext): Promise<unknown>;
 };
 
 /** Whether the model holds something the graph may show that `before` did not. */
@@ -46,9 +46,19 @@ async function showCreated(mcl: MclAccess, locator: string, before: ModelSnapsho
  */
 export function withGraphFollowUp(actions: readonly DeclaredAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right", viewKeyOf: (locator: string) => string | undefined = () => undefined): FollowedAction[] {
   const target: GraphTarget = { graphName, orientation, viewKeyOf };
+  /** The model before the first step of a transaction of the framework, by document, until its end. */
+  const beforeBatch = new Map<string, ModelSnapshot>();
   return actions.map(({ run: _run, ...action }) => ({
     ...action,
-    async execute(mcl, locator, params) {
+    async execute(mcl, locator, params, context) {
+      // In a batch, the first step records the model and the transaction shows everything once, at its end.
+      const first = context?.atEnd(`graph-follow-up:${locator}`, async () => {
+        const recorded = beforeBatch.get(locator);
+        beforeBatch.delete(locator);
+        if (recorded) await showCreated(mcl, locator, recorded, target);
+      });
+      if (first) beforeBatch.set(locator, await snapshotModel(mcl, locator));
+      if (context?.inFramework) return executeModelAction(mcl, locator, action.id, params);
       const before = await snapshotModel(mcl, locator);
       const result = await executeModelAction(mcl, locator, action.id, params);
       await showCreated(mcl, locator, before, target);
