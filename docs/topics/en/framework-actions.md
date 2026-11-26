@@ -26,14 +26,19 @@ macros, ui.json commands and buttons, and undo:
   transaction**: one undo step per document, everything rolled back if `run`
   throws. Called from inside a running handler, it joins that transaction.
 - `kind: "read"` actions run outside any transaction and need no approval.
-- `executeBatch([{ action, params, as? }])` runs a macro in one transaction
-  (one undo step); results come back in order, as plain JSON. A step can use
-  an earlier step's result: `as: "taskA"` names it, and `"${taskA}"` or
-  `"${taskA.id}"` (any path) is replaced by that value before the step is
-  validated, keeping its type when the placeholder is the whole string. A
-  reference to an unknown or later name, or any refused step, stops the batch
-  and rolls every step back.
-  Actions should therefore return what later steps need (e.g. `{ id }`).
+- `executeBatch([{ action, params, as? }], context?, options?)` runs a macro
+  in one transaction (one undo step); results come back in order, as plain
+  JSON. A step can use an earlier step's result: `as: "taskA"` names it, and
+  `"${taskA}"` or `"${taskA.id}"` (any path) is replaced by that value before
+  the step is validated, keeping its type when the placeholder is the whole
+  string. A reference to an unknown or later name, or any refused step, stops
+  the batch and rolls every step back. Actions should therefore return what
+  later steps need (e.g. `{ id }`).
+  `options.onProgress({ completed, total, currentAction? })` reports the
+  initial step and each completion. `options.signal` requests interruption:
+  the next step never starts and the transaction rolls back. The same signal
+  is available as `context.signal` in `run`; a long action should listen for
+  `abort` and reject so the current step also stops immediately.
 
   ```ts
   await ctx.actions.executeBatch([

@@ -358,6 +358,7 @@ export interface AppEvent<P = unknown> {
 export type AppEventListener = (event: AppEvent) => void | Promise<void>;
 /** What the bus needs from the transaction manager. */
 export interface TransactionCoordinator {
+	readonly currentId: string | undefined;
 	prepare(event: {
 		name: string;
 		source: string;
@@ -850,6 +851,8 @@ export interface ActionExecutionContext {
 	readonly viewId?: string;
 	/** Current selection (`AppSelection`) at call time. */
 	readonly selection?: unknown;
+	/** Set for a cancellable batch; actions may listen to stop a long step. */
+	readonly signal?: AbortSignal;
 	[key: string]: unknown;
 }
 export interface ActionDefinition<TParams = Record<string, unknown>, TResult = unknown> {
@@ -881,6 +884,17 @@ export interface ActionStep {
 	params?: Record<string, unknown>;
 	as?: string;
 }
+/** Live progress of a batch; `currentAction` is the step running or next to run. */
+export interface ActionBatchProgress {
+	completed: number;
+	total: number;
+	currentAction?: string;
+}
+/** Cancellation and live reporting of one batch. */
+export interface ActionBatchOptions {
+	signal?: AbortSignal;
+	onProgress?: (progress: ActionBatchProgress) => void;
+}
 /** An action as an AI function-calling tool. */
 export interface ActionAiTool {
 	name: string;
@@ -896,7 +910,7 @@ export interface ActionRegistry {
 	/** Validate, resolve the context, run in one transaction, return the result. */
 	execute<TResult = unknown>(actionId: string, params?: Record<string, unknown>, contextOverrides?: Partial<ActionExecutionContext>): Promise<TResult>;
 	/** Run several actions in one transaction (one undo step); results in order. */
-	executeBatch(steps: readonly ActionStep[], contextOverrides?: Partial<ActionExecutionContext>): Promise<unknown[]>;
+	executeBatch(steps: readonly ActionStep[], contextOverrides?: Partial<ActionExecutionContext>, options?: ActionBatchOptions): Promise<unknown[]>;
 	getAll(): readonly ActionDefinition[];
 	get(actionId: string): ActionDefinition | undefined;
 	/** Every visible action as a function-calling tool (`/` becomes `-`). */
@@ -2405,7 +2419,12 @@ export interface AiTool {
 	kind: "read" | "action";
 	/** Optional human-friendly formatting of the arguments for the approval card. */
 	formatSummary?: (args: Record<string, unknown>) => string;
-	execute: (args: Record<string, unknown>) => unknown | Promise<unknown>;
+	execute: (args: Record<string, unknown>, context?: AiToolExecutionContext) => unknown | Promise<unknown>;
+}
+/** Cancellation and live progress available to an approved tool. */
+export interface AiToolExecutionContext {
+	readonly signal?: AbortSignal;
+	readonly onProgress?: (progress: ActionBatchProgress) => void;
 }
 /** What a plugin asks for when it creates its own assistant. */
 export interface AssistantOptions {
