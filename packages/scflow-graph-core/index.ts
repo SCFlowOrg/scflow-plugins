@@ -1223,11 +1223,12 @@ export interface ModelSnapshot {
   flows: Set<string>;
   heldItems: Set<string>;
   conversions: Set<string>;
+  transformations: Set<string>;
 }
 
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema: `scflow.${schema}` })).map((r) => String(r.id)));
-  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion") };
+  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion"), transformations: await ids("transformation") };
 }
 
 /**
@@ -1405,6 +1406,25 @@ export async function addCreatedToGraph(
       }));
       occupied.set(container.id, offset + 1);
       shown.add(id);
+    }
+  }
+  // New transformations are shown inside their actor, as held items are.
+  const newTransformations = (await run(mcl, locator, { kind: "query", schema: "scflow.transformation" })).filter((t) => !before.transformations?.has(String(t.id)));
+  if (newTransformations.length) {
+    const views = await projectNodes(mcl, locator, graphId, "en");
+    const containers = new Map(views.filter((n) => n.kind === "actor" && !n.parentId).map((n) => [n.actorId, n]));
+    const occupied = new Map<string, number>();
+    for (const view of views) if (view.parentId) occupied.set(view.parentId, (occupied.get(view.parentId) ?? 0) + 1);
+    for (const transformation of newTransformations) {
+      const container = containers.get(refId(transformation.actor) ?? "");
+      if (!container) continue;
+      const offset = occupied.get(container.id) ?? 0;
+      const placedNodes = await placeContent(mcl, locator, graphId, "transformation", [String(transformation.id)], {
+        x: container.x + grid.padding + offset * grid.cell,
+        y: container.y + grid.padding,
+      });
+      if (placedNodes.length) occupied.set(container.id, offset + 1);
+      contentNodes.push(...placedNodes);
     }
   }
   // New conversions: draw them between the item boxes of their actor, placing missing boxes.

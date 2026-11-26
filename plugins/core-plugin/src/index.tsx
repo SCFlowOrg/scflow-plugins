@@ -280,6 +280,8 @@ const plugin: PluginDefinition = {
       registerModelActions(actions) {
         runtime.registerHostActions(actions);
       },
+      registerImportFollowUp: runtime.registerImportFollowUp,
+      hasImportFollowUp: runtime.hasImportFollowUp,
       runOutsideHistory: runtime.runOutsideHistory,
       getModelActions: () => runtime.getHostActions(),
       isReadOnly: runtime.isReadOnly,

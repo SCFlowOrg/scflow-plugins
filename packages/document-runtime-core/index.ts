@@ -45,6 +45,16 @@ export interface HostAction {
   execute(mcl: MclAccess, locator: string, params: Record<string, unknown>): Promise<unknown> | unknown;
 }
 
+/**
+ * What a plugin adds around an import: it runs `importing` (which writes the rows) and may read the model
+ * before and write after, in the same transaction, so one undo takes everything back. It runs only for an
+ * import that writes and was asked to (`place`), never for a preview. An error it throws refuses the import.
+ */
+export type ImportFollowUp = (
+  context: { docId: string; locator: string; mcl: MclAccess },
+  importing: () => Promise<ImportReport>,
+) => Promise<ImportReport>;
+
 /** A module as a conversion needs it, its digest computed ahead. */
 export interface InstalledManifest {
   manifest: ModuleManifest;
@@ -158,6 +168,13 @@ export interface CorePluginApi {
    * deactivation of `core-plugin` removes it too.
    */
   offerDocs(host: DocsCatalogHost): () => void;
+  /**
+   * Lets a business plugin act around a spreadsheet import, such as showing what it created in a graph. The
+   * user chooses it in the preview. Returns the removal.
+   */
+  registerImportFollowUp(followUp: ImportFollowUp): () => void;
+  /** Whether a plugin registered an import follow-up, so the preview offers it. */
+  hasImportFollowUp(): boolean;
   runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T>;
   runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined>;
 }
@@ -171,6 +188,7 @@ export function createDocumentRuntime() {
   const transactions = new Set<string>();
   const listeners = new Map<string | null, Set<(docId: string) => void>>();
   const hostActions = new Map<string, HostAction>();
+  const importFollowUps = new Set<ImportFollowUp>();
   const qualified = new Map<string, string>();
   const manifests: InstalledManifest[] = [];
   const facetNamespaces = new Set<string>();
@@ -379,7 +397,7 @@ export function createDocumentRuntime() {
      * (`dryRun`) writes, then discards its writes and leaves the transaction as it
      * found it (open and empty, or none).
      */
-    async importSheets(docId: string, sheets: readonly Sheet[], options: { dryRun?: boolean; label?: string } = {}): Promise<ImportReport> {
+    async importSheets(docId: string, sheets: readonly Sheet[], options: { dryRun?: boolean; label?: string; place?: boolean } = {}): Promise<ImportReport> {
       const dataset = documentOf(docId).dataset as never;
       const label = options.label ?? "Import spreadsheet";
       // What a spreadsheet never carries (a presentation module) is not read from one either.
@@ -393,7 +411,11 @@ export function createDocumentRuntime() {
       }
       refuseIfReadOnly(docId);
       const inFramework = transactions.has(docId);
-      const report = await runInTransaction(docId, label, () => importSheets(dataset, sheets, { transaction: "caller", label }));
+      const write = () => importSheets(dataset, sheets, { transaction: "caller", label });
+      const { locator } = documentOf(docId);
+      // Each follow-up wraps the next: all run inside the transaction of the import.
+      const wrapped = options.place ? [...importFollowUps].reduceRight<() => Promise<ImportReport>>((next, followUp) => () => followUp({ docId, locator, mcl }, next), write) : write;
+      const report = await runInTransaction(docId, label, wrapped);
       if (inFramework && !report.ok) {
         // A refused import writes nothing: the framework transaction ends empty, and a failed write has already rolled it back.
         await history.rollback(docId);
@@ -401,6 +423,11 @@ export function createDocumentRuntime() {
       }
       return report;
     },
+    registerImportFollowUp(followUp: ImportFollowUp): () => void {
+      importFollowUps.add(followUp);
+      return () => void importFollowUps.delete(followUp);
+    },
+    hasImportFollowUp: (): boolean => importFollowUps.size > 0,
     /** Runs an action the user did not ask for, such as preparing a view, in no framework transaction. */
     async runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined> {
       while (transactions.has(docId)) await new Promise((resolve) => setTimeout(resolve, 25));

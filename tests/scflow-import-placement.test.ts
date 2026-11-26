@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test";
+import { refId } from "scflow-graph-core";
+import { graphImportFollowUp } from "../plugins/scflow/src/actions";
+import { createModulesRuntime } from "./helpers/runtime";
+
+const ENVELOPE = { type: "scflow-model", title: "T" };
+
+/** The sheets of a small model: two scopes, three actors, two flows, a held item, a transformation. */
+async function sheetsOfModel() {
+  const source = createModulesRuntime();
+  await source.createDocument("source", ["scflow:core"], ENVELOPE);
+  const run = (id: string, params: Record<string, unknown>) => source.runModelAction("source", id, params);
+  await run("scflow/create_actor_type", { name: "Plant" });
+  await run("scflow/create_scope", { name: "North" });
+  await run("scflow/create_scope", { name: "South" });
+  for (const [name, scope] of [["A", "North"], ["B", "North"], ["C", "South"]] as const) await run("scflow/create_actor", { type: "Plant", name, scope });
+  await run("scflow/create_flow", { source: "A", destination: "B" });
+  await run("scflow/create_flow", { source: "B", destination: "C" });
+  await run("scflow/create_item_type", { name: "Part", domain: "physical" });
+  await run("scflow/create_item", { name: "Part A", type: "Part" });
+  await run("scflow/hold_item", { actor: "A", item: "Part A" });
+  await run("scflow/create_transformation_type", { name: "Assembly" });
+  await run("scflow/create_transformation", { name: "Assemble", type: "Assembly", actor: "B" });
+  return (await source.exportSheets("source")).sheets;
+}
+
+async function target() {
+  const runtime = createModulesRuntime();
+  await runtime.createDocument("target", ["scflow:core", "scflow:graph"], ENVELOPE);
+  runtime.registerImportFollowUp(graphImportFollowUp({}));
+  const locator = runtime.locatorOf("target");
+  const query = async (schema: string) => (await runtime.mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  return { runtime, query };
+}
+
+test("an import that asks for it shows what it created in a graph, with one undo step", async () => {
+  const sheets = await sheetsOfModel();
+  const { runtime, query } = await target();
+  await runtime.history.begin("target", "Import");
+  const report = await runtime.importSheets("target", sheets, { place: true });
+  expect(report.ok).toBe(true);
+  const { delta } = await runtime.history.prepare("target");
+  await runtime.history.commit("target");
+
+  const actors = await query("scflow.actor");
+  const nodes = await query("graph.graph_node");
+  const kinds = (kind: string) => nodes.filter((node) => node.kind === kind);
+  expect(kinds("actor")).toHaveLength(3);
+  expect(kinds("item_at_actor")).toHaveLength(1);
+  expect(kinds("transformation")).toHaveLength(1);
+  expect(await query("graph.graph_edge")).toHaveLength(2);
+  expect((await query("graph.graph_lane")).map((lane) => lane.scope).length).toBe(2);
+  const at = (name: string) => nodes.find((node) => refId(node.actor) === actors.find((actor) => actor.name === name)?.id);
+  expect(Number(at("B")?.x)).toBeGreaterThan(Number(at("A")?.x));
+
+  await runtime.history.begin("target", "undo");
+  await runtime.history.revert("target", delta);
+  await runtime.history.prepare("target");
+  await runtime.history.commit("target");
+  expect(await query("scflow.actor")).toHaveLength(0);
+  expect(await query("graph.graph_node")).toHaveLength(0);
+});
+
+test("an import that does not ask for it, a preview and a refused import show nothing", async () => {
+  const sheets = await sheetsOfModel();
+  const { runtime, query } = await target();
+  await runtime.history.begin("target", "Import");
+  await runtime.importSheets("target", sheets, { dryRun: true, place: true });
+  expect(await query("graph.graph_node")).toHaveLength(0);
+  const report = await runtime.importSheets("target", sheets);
+  expect(report.ok).toBe(true);
+  expect(await query("scflow.actor")).toHaveLength(3);
+  expect(await query("graph.graph_node")).toHaveLength(0);
+  await runtime.history.prepare("target");
+  await runtime.history.commit("target");
+});
+
+test("a refused import places nothing", async () => {
+  const sheets = await sheetsOfModel();
+  const broken = sheets.map((sheet) => sheet.name === "actor" ? { ...sheet, rows: sheet.rows.map((row, i) => i === 0 ? { ...row, type: "Missing" } : row) } : sheet);
+  const { runtime, query } = await target();
+  await runtime.history.begin("target", "Import");
+  const report = await runtime.importSheets("target", broken, { place: true });
+  expect(report.ok).toBe(false);
+  await runtime.history.prepare("target");
+  await runtime.history.commit("target");
+  expect(await query("graph.graph_node")).toHaveLength(0);
+  expect(await query("graph.flow_graph")).toHaveLength(0);
+});
+
+test("a document already holding a graph gets the new elements in it, not a second graph", async () => {
+  const sheets = await sheetsOfModel();
+  const { runtime, query } = await target();
+  await runtime.history.begin("target", "Import");
+  await runtime.importSheets("target", sheets.filter((sheet) => ["actor_type", "scope", "actor"].includes(sheet.name)), { place: true });
+  await runtime.importSheets("target", sheets, { place: true });
+  await runtime.history.prepare("target");
+  await runtime.history.commit("target");
+  expect(await query("graph.flow_graph")).toHaveLength(1);
+  expect((await query("graph.graph_node")).filter((node) => node.kind === "actor")).toHaveLength(3);
+  expect(await query("graph.graph_edge")).toHaveLength(2);
+});

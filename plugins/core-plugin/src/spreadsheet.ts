@@ -43,10 +43,13 @@ function pickFile(accept: string): Promise<{ name: string; bytes: Uint8Array } |
   });
 }
 
-/** Saves bytes through the "save as" of the shell, else as a download of the browser. */
-async function saveBytes(ctx: PluginContext, bytes: Uint8Array, name: string, mimeType: string): Promise<string | null> {
+/**
+ * Saves bytes through the "save as" of the shell, else as a download of the browser. The filter names the
+ * extension: without it a "save as" dialog may offer any file type and leave the name without its extension.
+ */
+async function saveBytes(ctx: PluginContext, bytes: Uint8Array, name: string, mimeType: string, filter: { name: string; extensions: string[] }): Promise<string | null> {
   const files = ctx.getServices().files;
-  if (files.saveBinaryFile) return (await files.saveBinaryFile(bytes, { suggestedName: name, mimeType }))?.name ?? null;
+  if (files.saveBinaryFile) return (await files.saveBinaryFile(bytes, { suggestedName: name, mimeType, filters: [filter] }))?.name ?? null;
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeType }));
   const link = document.createElement("a");
   link.href = url;
@@ -97,7 +100,7 @@ export function registerSpreadsheet(ctx: PluginContext, runtime: DocumentRuntime
     try {
       const files = await loadFiles();
       const result = await runtime.exportSheets(docId);
-      const name = await saveBytes(ctx, files.sheetsToXlsx(result.sheets), `${slug("model")}.xlsx`, XLSX_MIME);
+      const name = await saveBytes(ctx, files.sheetsToXlsx(result.sheets), `${slug("model")}.xlsx`, XLSX_MIME, { name: ctx.i18n.t("spreadsheet.file.workbook"), extensions: ["xlsx"] });
       if (name) await tellSkipped(files, result, t("exportedBody", { count: result.sheets.length, file: name }));
     } catch (error) {
       await fail(t("exportFailed"), error);
@@ -124,7 +127,7 @@ export function registerSpreadsheet(ctx: PluginContext, runtime: DocumentRuntime
       }
       if (!sheet) return;
       const csv = files.sheetToCsv(sheet);
-      const name = await saveBytes(ctx, new TextEncoder().encode(csv), `${slug(sheet.name)}.csv`, "text/csv");
+      const name = await saveBytes(ctx, new TextEncoder().encode(csv), `${slug(sheet.name)}.csv`, "text/csv", { name: ctx.i18n.t("spreadsheet.file.csv"), extensions: ["csv"] });
       if (name) await tellSkipped(files, result, t("exportedCsvBody", { count: sheet.rows.length, sheet: sheet.name, file: name }));
     } catch (error) {
       await fail(t("exportFailed"), error);
@@ -162,14 +165,22 @@ export function registerSpreadsheet(ctx: PluginContext, runtime: DocumentRuntime
       }
       report = await runtime.importSheets(docId, sheets, { dryRun: true });
       const apply = report.ok && report.created + report.updated > 0;
+      // A plugin that shows the model elsewhere (the graph) offers to do it with the import.
+      const place = apply && runtime.hasImportFollowUp();
       const answer = await dialogs()?.choose({
         title: t("previewTitle"),
         message: files.previewMessage(report, translate),
-        choices: apply ? [{ id: "apply", label: t("apply") }, { id: "cancel", label: t("cancel"), variant: "outline" as const }] : ok(),
+        choices: apply
+          ? [
+              ...(place ? [{ id: "place", label: t("applyAndPlace") }] : []),
+              { id: "apply", label: t("apply"), ...(place ? { variant: "outline" as const } : {}) },
+              { id: "cancel", label: t("cancel"), variant: "outline" as const },
+            ]
+          : ok(),
       });
-      if (!apply || answer !== "apply") return;
+      if (!apply || (answer !== "apply" && answer !== "place")) return;
       // The same handler writes: its transaction is the one undo step.
-      report = await runtime.importSheets(docId, sheets);
+      report = await runtime.importSheets(docId, sheets, { place: answer === "place" });
       if (!report.ok) {
         await dialogs()?.choose({ title: t("importRefused"), message: files.previewMessage(report, translate), choices: ok() });
         return;

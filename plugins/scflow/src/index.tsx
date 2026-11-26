@@ -9,7 +9,7 @@ import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, type ConvertibleModule } from "scflow-graph-core";
 import { addFacetColumns, columnsByDocument } from "document-runtime-core/facets";
 import uiManifest from "../ui.json";
-import { withGraphFollowUp, type DeclaredAction } from "./actions";
+import { graphImportFollowUp, withGraphFollowUp, type DeclaredAction } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
 import { activeGraphViewKey } from "./graphViews";
@@ -25,6 +25,7 @@ const DOC_TYPE = "scflow-model";
 const PRESENTATION_SCHEMAS = ["flow_graph", "graph_lane", "graph_node", "graph_edge", "graph_annotation"];
 let disposeGraph: (() => void) | undefined;
 let disposeNotes: (() => void) | undefined;
+let disposeImport: (() => void) | undefined;
 
 const AI_GUIDELINES = [
   "Use the scflow_* action tools for every change. Business actions (create_actor, create_flow, define_process, ...) resolve references by name, fill defaults, keep the model consistent and add new entities to the graph; prefer them over the generic create_/update_/delete_<schema> actions, which take ids.",
@@ -67,10 +68,13 @@ const plugin: PluginDefinition = {
     const docs = ctx.useApi("documents");
     const installed = await core.installedManifests();
     const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter((action) => action.id.startsWith("scflow/"));
-    core.registerModelActions([...withGraphFollowUp(business, ctx.i18n.t("graph.default"), defaultOrientation, (locator) => {
+    const graphName = ctx.i18n.t("graph.default");
+    const viewKeyOf = (locator: string) => {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
       return doc ? activeGraphViewKey(docs, doc.id, ctx.views) : undefined;
-    }), ] as never);
+    };
+    core.registerModelActions([...withGraphFollowUp(business, graphName, defaultOrientation, viewKeyOf), ] as never);
+    disposeImport = core.registerImportFollowUp(graphImportFollowUp({ graphName, orientation: defaultOrientation, viewKeyOf }));
     ctx.ui.apply(facets.ui);
     disposeNotes = registerNotes(ctx, core);
 
@@ -103,6 +107,8 @@ const plugin: PluginDefinition = {
     disposeGraph = undefined;
     disposeNotes?.();
     disposeNotes = undefined;
+    disposeImport?.();
+    disposeImport = undefined;
   },
 };
 
