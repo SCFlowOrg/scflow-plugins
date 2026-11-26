@@ -16,7 +16,7 @@ export { SCFLOW_MODULE } from "./scflowModule";
 import { graphPaletteContext, nearestScopeLane } from "./context";
 import { groupFlowLines, isVirtualEdgeId, type FlowFacts, type RouteFacts } from "./edgeGroups";
 export { GROUP_PREFIX, LEG_PREFIX, groupFlowLines, groupLabel, isVirtualEdgeId, type EdgeGroupInput, type EdgeGroupResult, type FlowFacts, type FlowLineInput, type GroupView, type LegView, type RouteFacts } from "./edgeGroups";
-import { actorLevels, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, LANE_GAP } from "./placement";
+import { actorLevels, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, LANE_GAP } from "./placement";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
 export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, setGraphContext } from "./context";
 
@@ -1277,7 +1277,26 @@ export async function addCreatedToGraph(
   const endpoints = allActors.filter((a) => endpointIds.has(String(a.id)) && before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
   const fresh = [...actors, ...endpoints].filter((a) => !placed.has(String(a.id)));
   const endpointScopes = new Set(endpoints.filter((a) => !placed.has(String(a.id))).map((a) => refId(a.scope)).filter((id): id is string => !!id));
-  const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter((s) => (!before.scopes.has(String(s.id)) || endpointScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
+  const allScopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+  const wanted = allScopes.filter((s) => (!before.scopes.has(String(s.id)) || endpointScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
+  // New lanes follow the flow between their scopes: upstream first, which is on the side the graph flows from.
+  const direction = await graphDirection(mcl, locator, graphId);
+  const scopeOfActor = (id: string | undefined): string | undefined => {
+    for (let seen = new Set<string>(); id && !seen.has(id); id = refId(allActors.find((a) => String(a.id) === id)?.parent_actor)) {
+      seen.add(id);
+      const scope = refId(allActors.find((a) => String(a.id) === id)?.scope);
+      if (scope) return scope;
+    }
+    return undefined;
+  };
+  const scopeLinks = allFlows.flatMap((f) => {
+    const source = scopeOfActor(refId(f.source)), target = scopeOfActor(refId(f.destination));
+    return source && target && source !== target ? [{ source, target }] : [];
+  });
+  const wantedIds = new Set(wanted.map((s) => String(s.id)));
+  const alongFlow = scopesAlongFlow(allScopes.map((s) => String(s.id)), scopeLinks).filter((id) => wantedIds.has(id));
+  if (direction === "right-to-left") alongFlow.reverse();
+  const scopes = alongFlow.map((id) => wanted.find((s) => String(s.id) === id)!);
   const laneY = lanes.length ? Math.min(...lanes.map((l) => Number(l.y))) : 0;
   let nextLaneX = Math.max(0, ...lanes.map((l) => Number(l.x) + Number(l.width) + LANE_GAP), ...nodes.map((n) => Number(n.x) + grid.cell + grid.padding));
   for (const scope of scopes) {
@@ -1302,7 +1321,6 @@ export async function addCreatedToGraph(
   });
   const createdNodes = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs }) : [];
   const currentNodes = [...nodes, ...createdNodes];
-  const direction = await graphDirection(mcl, locator, graphId);
   // Translating an actor also translates its displayed content, preserving offsets.
   const translateNode = async (node: Row, x: number, y: number) => {
     const dx = x - Number(node.x), dy = y - Number(node.y);
@@ -1364,6 +1382,42 @@ export async function addCreatedToGraph(
     for (const node of currentNodes.filter((n) => moving.has(String(n.id)))) {
       node.x = Number(node.x) + dx;
       await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: node.id }, input: { x: node.x } });
+    }
+  }
+  // Actors outside every lane are placed by the levels of their flows, as in a lane, below the lanes.
+  const loose = currentNodes.filter((n) => n.kind === "actor" && !refId(n.lane));
+  const looseAuto = loose.filter((n) => n.auto_position);
+  if (looseAuto.length) {
+    const fresh = new Set(createdNodes.map((n) => String(n.id)));
+    const settled = looseAuto.filter((n) => !fresh.has(String(n.id)));
+    const belowLanes = lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) + grid.padding : grid.padding;
+    const originX = settled.length ? Math.min(...settled.map((n) => Number(n.x))) : grid.padding;
+    const originY = Math.max(belowLanes, settled.length ? Math.min(...settled.map((n) => Number(n.y))) : 0);
+    // Nodes moved by hand count in the levels and pull their successors away from them.
+    const actorOf = (n: Row) => refId(n.actor) ?? "";
+    const levels = actorLevels(loose.map(actorOf).filter(Boolean), allFlows.map((f) => ({ source: refId(f.source) ?? "", target: refId(f.destination) ?? "" })));
+    const levelOf = (n: Row) => levels.get(actorOf(n)) ?? 0;
+    const maxLevel = Math.max(0, ...looseAuto.map(levelOf));
+    const occupied = loose.filter((n) => !n.auto_position).map((n) => ({ x: Number(n.x), y: Number(n.y) }));
+    const known = new Map<string, number>(loose.filter((n) => !n.auto_position).map((n) => [actorOf(n), Number(n.x)]));
+    const leftToRight = direction !== "right-to-left";
+    const counts = new Map<number, number>();
+    for (const node of [...looseAuto].sort((a, b) => levelOf(a) - levelOf(b))) {
+      const level = levelOf(node);
+      let x = originX + (leftToRight ? level : maxLevel - level) * grid.cell;
+      for (const f of allFlows) {
+        const from = refId(f.source) ?? "";
+        if (refId(f.destination) !== actorOf(node) || !known.has(from) || (levels.get(from) ?? 0) >= level) continue;
+        const at = known.get(from)!;
+        x = leftToRight ? Math.max(x, at + grid.cell) : Math.min(x, at - grid.cell);
+      }
+      let row = counts.get(level) ?? 0;
+      let y = originY + row * grid.cell;
+      while (occupied.some((p) => Math.abs(p.x - x) < grid.cell && Math.abs(p.y - y) < grid.cell)) { row++; y = originY + row * grid.cell; }
+      counts.set(level, row + 1);
+      occupied.push({ x, y });
+      known.set(actorOf(node), x);
+      await translateNode(node, x, y);
     }
   }
   const nodeOf = new Map<string, string>();
