@@ -327,7 +327,26 @@
       "edgeMenu.title": "Edge",
       "edgeMenu.createRoute": "Turn into a route…",
       "edgeMenu.noMode": "No mode of this domain yet: create one in the type palette.",
-      "route.mode": "Mode"
+      "route.mode": "Mode",
+      "graph_edge.variant": "Arrow style",
+      "graph_edge_variant.line": "Line",
+      "graph_edge_variant.block": "Block arrow",
+      "graph_edge.outline_color": "Outline color (block arrow)",
+      "graph_edge.width": "Width",
+      "graph_edge.gap": "Gap before nodes",
+      "graph_edge.label_placement": "Label placement (line)",
+      "graph_label_placement.center": "Horizontal, centred",
+      "graph_label_placement.along": "Along the line",
+      "graph_edge.font_size": "Text size",
+      "graph_edge.parallel_index": "Parallel slot (from 0)",
+      "graph_edge.taxi_direction": "Elbow direction",
+      "graph_taxi_direction.auto": "Automatic",
+      "graph_taxi_direction.horizontal": "Horizontal",
+      "graph_taxi_direction.vertical": "Vertical",
+      "graph_node.font_size": "Text size",
+      "placeholder.auto": "auto",
+      "placeholder.edge_width": "2 (block arrow: 24)",
+      "placeholder.edge_font_size": "10 (block arrow: half the width)"
     },
     "fr": {
       "name": "SCFLOW",
@@ -655,7 +674,26 @@
       "edgeMenu.title": "Lien",
       "edgeMenu.createRoute": "Transformer en route…",
       "edgeMenu.noMode": "Aucun mode de ce domaine : créez-en un dans la palette des types.",
-      "route.mode": "Mode"
+      "route.mode": "Mode",
+      "graph_edge.variant": "Style de flèche",
+      "graph_edge_variant.line": "Ligne",
+      "graph_edge_variant.block": "Flèche pleine",
+      "graph_edge.outline_color": "Couleur du contour (flèche pleine)",
+      "graph_edge.width": "Épaisseur",
+      "graph_edge.gap": "Espace avant les nœuds",
+      "graph_edge.label_placement": "Position du libellé (ligne)",
+      "graph_label_placement.center": "Horizontal, centré",
+      "graph_label_placement.along": "Le long de la ligne",
+      "graph_edge.font_size": "Taille du texte",
+      "graph_edge.parallel_index": "Rang parallèle (à partir de 0)",
+      "graph_edge.taxi_direction": "Direction du coude",
+      "graph_taxi_direction.auto": "Automatique",
+      "graph_taxi_direction.horizontal": "Horizontale",
+      "graph_taxi_direction.vertical": "Verticale",
+      "graph_node.font_size": "Taille du texte",
+      "placeholder.auto": "auto",
+      "placeholder.edge_width": "2 (flèche pleine : 24)",
+      "placeholder.edge_font_size": "10 (flèche pleine : moitié de l'épaisseur)"
     }
   },
   "views": [
@@ -4021,7 +4059,8 @@
           "key": "group_index",
           "type": "number",
           "label": "scope.group_index",
-          "order": 50
+          "order": 50,
+          "placeholder": "1"
         }
       ]
     },
@@ -4063,7 +4102,8 @@
           "key": "layout_depth",
           "type": "number",
           "label": "graph_edge.layout_depth",
-          "order": 20
+          "order": 20,
+          "placeholder": "1"
         },
         {
           "key": "color",
@@ -4092,6 +4132,98 @@
               }
             ]
           }
+        },
+        {
+          "key": "variant",
+          "type": "enum",
+          "label": "graph_edge.variant",
+          "order": 50,
+          "config": {
+            "options": [
+              {
+                "value": "line",
+                "label": "graph_edge_variant.line"
+              },
+              {
+                "value": "block",
+                "label": "graph_edge_variant.block"
+              }
+            ]
+          }
+        },
+        {
+          "key": "outline_color",
+          "type": "color",
+          "label": "graph_edge.outline_color",
+          "order": 60
+        },
+        {
+          "key": "width",
+          "type": "number",
+          "label": "graph_edge.width",
+          "order": 70,
+          "placeholder": "placeholder.edge_width"
+        },
+        {
+          "key": "gap",
+          "type": "number",
+          "label": "graph_edge.gap",
+          "order": 80,
+          "placeholder": "0"
+        },
+        {
+          "key": "label_placement",
+          "type": "enum",
+          "label": "graph_edge.label_placement",
+          "order": 90,
+          "config": {
+            "options": [
+              {
+                "value": "center",
+                "label": "graph_label_placement.center"
+              },
+              {
+                "value": "along",
+                "label": "graph_label_placement.along"
+              }
+            ]
+          }
+        },
+        {
+          "key": "font_size",
+          "type": "number",
+          "label": "graph_edge.font_size",
+          "order": 100,
+          "placeholder": "placeholder.edge_font_size"
+        },
+        {
+          "key": "parallel_index",
+          "type": "number",
+          "label": "graph_edge.parallel_index",
+          "order": 110,
+          "placeholder": "placeholder.auto"
+        },
+        {
+          "key": "taxi_direction",
+          "type": "enum",
+          "label": "graph_edge.taxi_direction",
+          "order": 120,
+          "config": {
+            "options": [
+              {
+                "value": "auto",
+                "label": "graph_taxi_direction.auto"
+              },
+              {
+                "value": "horizontal",
+                "label": "graph_taxi_direction.horizontal"
+              },
+              {
+                "value": "vertical",
+                "label": "graph_taxi_direction.vertical"
+              }
+            ]
+          }
         }
       ]
     },
@@ -4106,14 +4238,9 @@
         "ref": "core-plugin:selectedRows"
       },
       "event": "core-plugin/property.set",
-      "fields": [
-        {
-          "key": "collapsed",
-          "type": "boolean",
-          "label": "graph_node.collapsed",
-          "order": 10
-        }
-      ]
+      "fields": {
+        "ref": "graphNodeFields"
+      }
     },
     {
       "id": "transformation_type",

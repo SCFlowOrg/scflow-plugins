@@ -14,6 +14,7 @@
  */
 import type { PluginContext, ValueSource } from "@app/kernel/plugin-api";
 import type { DocumentRuntime } from "document-runtime-core";
+import { withoutUnset } from "document-runtime-core/routing";
 import { effectiveSchemas } from "../../../scripts/schema-properties";
 import type { TableWriter } from "./tableWriter";
 
@@ -255,7 +256,7 @@ export function registerProperties(
       const k = `${docId}|${schema}|${id}`;
       if (rowCache.has(k)) {
         const row = rowCache.get(k);
-        if (row) out.push(row);
+        if (row) out.push(withoutUnset(runtime.routingManifests(), schema, row));
       } else if (!pending.has(k)) {
         pending.add(k);
         const gen = changeGen.get(docId) ?? 0;

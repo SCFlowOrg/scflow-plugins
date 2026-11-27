@@ -54,6 +54,43 @@ function facetRoute(manifests: readonly RoutingManifest[], schema: string, names
   return action ? { action, param: property } : null;
 }
 
+/** The definition of `key` on a schema; `namespace.property` names a facet. */
+function declaredProperty(manifests: readonly RoutingManifest[], schema: string, key: string): Json | undefined {
+  const dot = key.indexOf(".");
+  if (dot < 0) {
+    const found = find(manifests, schema);
+    return found && propertyOf(manifests, found.definition, key);
+  }
+  const manifest = manifests.find((entry) => String(entry.namespace) === key.slice(0, dot));
+  const property = key.slice(dot + 1);
+  for (const entry of manifest?.schemas ?? []) {
+    if (!entry.facet_of || shortName(entry.facet_of) !== shortName(schema)) continue;
+    const found = (entry.properties as Json[] | undefined)?.find((p) => p.name === property);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * What an emptied field writes: the default of the property, else `null`. A form
+ * sends `undefined` then, which an update action reads as "no change".
+ */
+export function emptyValue(manifests: readonly RoutingManifest[], schema: string, key: string): unknown {
+  return declaredProperty(manifests, schema, key)?.default_value ?? null;
+}
+
+/**
+ * A row as a form shows it: a value equal to the `null_value` of its property is
+ * left out, so the field is empty and shows its placeholder. MCL stores no
+ * absent number, so a sparse number declares the value that means "not set".
+ */
+export function withoutUnset(manifests: readonly RoutingManifest[], schema: string, row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(row).filter(([key, value]) => {
+    const unset = declaredProperty(manifests, schema, key)?.null_value;
+    return unset === undefined || unset === null || value !== unset;
+  }));
+}
+
 /** The action of an edit of `key`, or `null` when the schema offers none. `namespace.property` names a facet. */
 export function routeEdit(manifests: readonly RoutingManifest[], schema: string, key: string): EditRoute | null {
   const dot = key.indexOf(".");

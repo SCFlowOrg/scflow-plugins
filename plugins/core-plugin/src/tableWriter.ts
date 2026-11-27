@@ -1,6 +1,6 @@
 /** Routes the edits of tables and forms to the actions their schema declares. */
 import type { DocumentRuntime } from "document-runtime-core";
-import { routeCreate, routeDelete, routeEdit } from "document-runtime-core/routing";
+import { emptyValue, routeCreate, routeDelete, routeEdit } from "document-runtime-core/routing";
 import { nameConflict, nameScopesOf } from "names-core";
 import { nameTakenMessage } from "./refusal";
 
@@ -38,7 +38,8 @@ export function createTableWriter(runtime: Runtime) {
         const [current] = (await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: qualified, filters: { id } } as never)).after as Row[];
         await checkNameFree(docId, schema, { ...current, id, [key]: value });
       }
-      await runtime.runDeclaredAction(docId, route.action, { id, [route.param]: value });
+      const written = value === undefined ? emptyValue(runtime.routingManifests(), schema, key) : value;
+      await runtime.runDeclaredAction(docId, route.action, { id, [route.param]: written });
     },
     async createRow(docId: string, schema: string, values: Row | undefined): Promise<unknown> {
       const action = routeCreate(runtime.routingManifests(), schema);
