@@ -285,7 +285,7 @@ export async function materializeEdge(mcl: MclAccess, locator: string, viewId: s
   return String(created!.id);
 }
 
-const LOOK_KEYS = ["layout_depth", "routing", "color", "line_style", "taxi_turn", "curve_distance"];
+const LOOK_KEYS = ["layout_depth", "routing", "color", "line_style", "taxi_turn", "curve_distance", "variant", "outline_color", "width", "gap", "label_placement", "font_size", "parallel_index", "taxi_direction"];
 
 /**
  * The graph_edge record of a group or a leg, created on the first edit of its
@@ -303,6 +303,10 @@ export async function materializeVisualEdge(mcl: MclAccess, locator: string, gra
   input.taxi_turn = view.taxiTurn ?? 0.5;
   input.curve_distance = view.curveDistance ?? 40;
   input.layout_depth = view.depth;
+  Object.assign(input, {
+    variant: view.variant, outline_color: view.outlineColor, width: view.width, gap: view.gap,
+    label_placement: view.labelPlacement, font_size: view.fontSize, parallel_index: view.parallelIndex, taxi_direction: view.taxiDirection,
+  });
   if (view.color && !view.tagStyleId) input.color = view.color;
   for (const key of Object.keys(input)) if (input[key] === undefined) delete input[key];
   const [created] = await run(mcl, locator, { kind: "create", schema: "graph.graph_edge", input });
@@ -365,7 +369,34 @@ export async function removeLanes(mcl: MclAccess, locator: string, laneIds: stri
   await run(mcl, locator, { kind: "delete", schema: "graph.graph_lane", filters: { or: laneIds.map((id) => ({ id })) } });
 }
 
-export interface GraphEdgeView {
+/** Optional look of an edge, per graph; a field left out takes the graph default. */
+export interface EdgeShape {
+  variant?: "block";
+  outlineColor?: string;
+  width?: number;
+  gap?: number;
+  labelPlacement?: "along";
+  fontSize?: number;
+  parallelIndex?: number;
+  taxiDirection?: "horizontal" | "vertical";
+}
+
+/** The set shape fields of a graph_edge record. */
+function edgeShape(record: Row): EdgeShape {
+  const shape: EdgeShape = {};
+  if (record.variant === "block") shape.variant = "block";
+  if (typeof record.outline_color === "string" && record.outline_color) shape.outlineColor = record.outline_color;
+  for (const [key, field] of [["width", "width"], ["gap", "gap"], ["font_size", "fontSize"]] as const) {
+    const value = record[key];
+    if (typeof value === "number" && value > 0) shape[field] = value;
+  }
+  if (record.label_placement === "along") shape.labelPlacement = "along";
+  if (typeof record.parallel_index === "number" && record.parallel_index >= 0) shape.parallelIndex = record.parallel_index;
+  if (record.taxi_direction === "horizontal" || record.taxi_direction === "vertical") shape.taxiDirection = record.taxi_direction;
+  return shape;
+}
+
+export interface GraphEdgeView extends EdgeShape {
   id: string;
   source: string;
   target: string;
@@ -670,6 +701,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     const tagStyle = tagStyleOf(tags, tagStyles);
     const line = (tagStyle?.line_style as string) || look.line_style;
     return {
+      ...edgeShape(look),
       tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
       color: (typeof tagStyle?.color === "string" && tagStyle.color) || (typeof look.color === "string" && look.color) || undefined,
       lineStyle: (line === "dashed" || line === "dotted" ? line : "solid") as GraphEdgeView["lineStyle"],
@@ -707,6 +739,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     const color = (typeof tagStyle?.color === "string" && tagStyle.color) || (typeof e.color === "string" && e.color) || undefined;
     const line = (tagStyle?.line_style as string) || e.line_style;
     return {
+      ...edgeShape(e),
       tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
       transformationLineId,
       transformationId,
@@ -786,6 +819,8 @@ function toStyle(source: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE, spa
 }
 
 export interface GraphNodeView {
+  /** Label size set on this node; the graph default when absent. */
+  fontSize?: number;
   id: string;
   kind: "actor" | "item_at_actor" | "transformation";
   /** Actor shown by an actor node. */
@@ -895,7 +930,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const kind = (n.kind as GraphNodeView["kind"]) ?? "actor";
     const base = {
       id: String(n.id), kind, x: Number(n.x ?? 0), y: Number(n.y ?? 0),
-      width: Number(n.width) > 0 ? Number(n.width) : undefined, height: Number(n.height) > 0 ? Number(n.height) : undefined,
+      width: Number(n.width) > 0 ? Number(n.width) : undefined, height: Number(n.height) > 0 ? Number(n.height) : undefined, fontSize: Number(n.font_size) > 0 ? Number(n.font_size) : undefined,
     };
     if (kind === "actor") {
       const actorId = refId(n.actor)!;

@@ -14,6 +14,7 @@ import { graphContext, graphPaletteContext, refId } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
+export const GRAPH_NODE_SELECTION = "core-plugin:graph_node";
 export const ACTOR_SELECTION = "core-plugin:actor";
 
 export const ACTOR_KIND = "scflow/actor";
@@ -312,6 +313,17 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return sections.map((section) => section.schema === "route" ? section : ({ ...section, items: section.items.filter((item) => (section.schema === "actor" ? mask.actors : mask.items).has(item.id)) })).filter((section) => section.items.length);
   };
 
+  // Node properties: only actor nodes have content to fold. One reference per
+  // case, or the shell re-renders forever.
+  const nodeFields = [{ key: "font_size", type: "number", label: "graph_node.font_size", placeholder: "13", order: 10 }];
+  const actorNodeFields = [...nodeFields, { key: "collapsed", type: "boolean", label: "graph_node.collapsed", order: 20 }];
+  const graphNodeFields = (context: unknown) => {
+    const c = context as { selection?: { ids?: string[] }; context?: { selection?: { ids?: string[] } } } | undefined;
+    const ids = (c?.selection ?? c?.context?.selection)?.ids ?? [];
+    const actors = new Set([...cache.values()].flatMap((nodes) => nodes.flatMap((n) => n.kind === "actor" ? [n.id] : [])));
+    return ids.length && ids.every((id) => actors.has(id)) ? actorNodeFields : nodeFields;
+  };
+
   const EMPTY_SECTIONS: unknown[] = [];
   const sectionsMemo = new Map<string, { key: string; value: unknown[] }>();
 
@@ -349,6 +361,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     values: {
       ...(facetValues as Record<string, never>),
       ...(groups.values as unknown as Record<string, never>),
+      graphNodeFields: { subscribe, get: graphNodeFields },
       paletteSelectedIds: {
         subscribe,
         get: (context: unknown) => {
@@ -505,6 +518,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
             position: { x: n.x, y: n.y },
             width: n.width,
             height: n.height,
+            fontSize: n.fontSize,
             laneId: n.laneId,
             parentId: n.parentId ?? null,
             collapsed: n.collapsed,
@@ -552,7 +566,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
             routing: e.routing,
             color: e.color,
             lineStyle: e.lineStyle,
-            bidirectional: e.bidirectional,
+            variant: e.variant,
+            outlineColor: e.outlineColor,
+            width: e.width,
+            gap: e.gap,
+            labelPlacement: e.labelPlacement,
+            fontSize: e.fontSize,
+            parallelIndex: e.parallelIndex,
+            taxiDirection: e.taxiDirection,
             taxiTurn: e.taxiTurn,
             curveDistance: e.curveDistance,
             payload: { flowId: e.flowId, flowIds: e.flowIds, routeId: e.routeId, transformationLineId: e.transformationLineId, transformationId: e.transformationId },
@@ -927,7 +948,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       return {
         known: ids.every((id) => byNode.has(id)),
         actorIds: [...new Set(picked.flatMap((n) => n.kind === "actor" && n.actorId ? [n.actorId] : []))],
-        actorNodeIds: picked.flatMap((n) => n.kind === "actor" ? [n.id] : []),
+        nodeIds: picked.map((n) => n.id),
         heldIds: [...new Set(picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
@@ -945,8 +966,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "scflow.item", graphNodeIds: ids } }] : []),
       ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "scflow.item_at_actor", graphNodeIds: ids } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "scflow.transformation", graphNodeIds: ids } }] : []),
-      // Per-graph presentation of actor nodes (collapse toggle).
-      ...(mapped.actorNodeIds.length ? [{ kind: "core-plugin:graph_node", ids: mapped.actorNodeIds, context: { docId, schema: "graph.graph_node", graphNodeIds: ids } }] : []),
+      // Per-graph presentation of the nodes (label size, collapse toggle of actors).
+      ...(mapped.nodeIds.length ? [{ kind: GRAPH_NODE_SELECTION, ids: mapped.nodeIds, context: { docId, schema: "graph.graph_node", graphNodeIds: ids } }] : []),
     ] : [];
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };

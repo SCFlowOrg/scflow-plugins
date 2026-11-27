@@ -49,7 +49,7 @@ test("each repeated item drop selects only the new representation, with item pro
     await s.invoke("scflow/graph.drop", drop);
     const first = s.highlighted();
     expect(first).toHaveLength(1);
-    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:item", "core-plugin:item_at_actor"]);
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:item", "core-plugin:item_at_actor", "core-plugin:graph_node"]);
     expect(s.selected()[0].ids).toEqual([item?.id]);
     await s.invoke("scflow/graph.drop", drop);
     const second = s.highlighted();

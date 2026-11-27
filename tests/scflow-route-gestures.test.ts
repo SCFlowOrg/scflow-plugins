@@ -104,7 +104,7 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   const nut = await s.flow(1, 0, "Nut");
   await s.refresh();
   const [group] = s.drawn();
-  expect(group).toMatchObject({ kind: "flow_group", bidirectional: true });
+  expect(group).toMatchObject({ kind: "flow_group", arrows: "both" });
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
   expect(s.selected().map((e) => e.kind)).toEqual(["scflow:flow_group", "core-plugin:flow"]);
   expect(s.selected()[1].ids.sort()).toEqual([bolt, nut].sort());

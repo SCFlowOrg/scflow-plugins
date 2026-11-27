@@ -68,6 +68,20 @@ scalar_types:
     extends: string
     enum: [solid, dashed, dotted]
 
+  - name: graph_edge_variant
+    extends: string
+    # line: a stroke with arrowheads; block: a filled arrow with its label inside.
+    enum: [line, block]
+
+  - name: graph_label_placement
+    extends: string
+    # Label of a line edge: horizontal on its middle, or rotated along it.
+    enum: [center, along]
+
+  - name: graph_taxi_direction
+    extends: string
+    enum: [auto, horizontal, vertical]
+
   # Tag style variants: "" means "keep the type look" (sparse override).
   - name: tag_icon_variant
     extends: string
@@ -197,6 +211,13 @@ schemas:
         type: number
         default_value: 0
         minimum: 0
+      # Label size in graph pixels (the graph clamps it to 8..32); 0 = not set (13).
+      - name: font_size
+        type: integer
+        default_value: 0
+        null_value: 0
+        minimum: 0
+        maximum: 32
       # Actor nodes only: hide the actor's content in this graph (leaf look).
       - name: collapsed
         type: boolean
@@ -287,6 +308,45 @@ schemas:
       - name: line_style
         type: graph_edge_line_style
         default_value: solid
+      - name: variant
+        type: graph_edge_variant
+        default_value: line
+      # Contour of a block arrow; an empty color draws none.
+      - name: outline_color
+        type: string
+      # A number equal to its null_value is not set: the graph applies width 2
+      # (block 24), gap 0, font size 10 (block: half the width) and an automatic
+      # parallel slot.
+      - name: width
+        type: number
+        default_value: 0
+        null_value: 0
+        minimum: 0
+        maximum: 64
+      - name: gap
+        type: number
+        default_value: 0
+        null_value: 0
+        minimum: 0
+      - name: label_placement
+        type: graph_label_placement
+        default_value: center
+      - name: font_size
+        type: integer
+        default_value: 0
+        null_value: 0
+        minimum: 0
+        maximum: 32
+      # Slot (from 0) among the straight and taxi edges between the same two nodes.
+      # -1 = not set, since 0 is the first slot.
+      - name: parallel_index
+        type: integer
+        default_value: -1
+        null_value: -1
+        minimum: -1
+      - name: taxi_direction
+        type: graph_taxi_direction
+        default_value: auto
       # Position of a taxi edge's middle segment, from 0 to 1 (0.5 = centred).
       - name: taxi_turn
         type: number
