@@ -27,17 +27,17 @@ the same model, each with its own layout, and a new graph starts empty.
 ## Arrange and read
 
 - Move a node to place it; the layout button arranges the lanes for you.
-- Fold an actor to hide what it contains. Edges to hidden content attach to the
-  folded actor; nothing is deleted.
+- Collapse an actor to hide what it contains: select it and check **Collapsed**
+  in the right panel. Edges to hidden content attach to the collapsed actor;
+  nothing is deleted.
 - Select a node or an edge to edit its properties in the right panel.
 
 ## Flows between two actors, and routes
 
 - The flows without a route between the same two nodes, in the same domain, are
-  drawn as **one edge**. It has one arrow when they all go one way, two when
-  some go the other way. Its **+n** button draws the flows one by one in this
-  graph, and the **−** button on the first of them groups them again. Select it
-  to see all its flows in the right panel, where a row opens one flow.
+  always drawn as **one edge**. It has one arrow when they all go one way, two
+  when some go the other way. Select it to see all its flows in the right panel,
+  where a row opens one flow.
 - A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
   as its legs, one edge per pair of consecutive stops; selecting a leg selects
   the route. Its stops, schedule and lead times are edited in the right panel.
@@ -50,8 +50,7 @@ the same model, each with its own layout, and a new graph starts empty.
   its flows on a new route.
 - On a grouped edge, **Turn into a route** (panel or right-click) puts all its
   flows on a new route, and **Put on a route** moves them onto an existing one of
-  the same domain. Deleting a row of the flow table of a route, or **Take this
-  flow off its route** on an expanded flow, takes the flow off the route and
-  keeps it.
+  the same domain. Deleting a row of the flow table of a route takes the flow off
+  the route and keeps it.
 
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.

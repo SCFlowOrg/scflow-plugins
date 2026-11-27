@@ -35,7 +35,7 @@ scalar_types:
     # conversion: item -> item in one actor (scflow-core conversion).
     # flow_group: the flows without a route between two nodes, drawn as one edge;
     # route_leg: one leg of a route, between two consecutive stops. Both records
-    # are created only when the route or the expand state is edited.
+    # are created only when their path is edited.
     enum: [flow, containment, transformation_line, transformation, conversion, flow_group, route_leg]
 
   - name: graph_node_shape
@@ -269,11 +269,11 @@ schemas:
         type: scflow.route_stop
         inverse_name: graph_edges
         inverse_is_array: true
-      # flow_group and route_leg: the flows are drawn as separate edges in this
-      # graph. A route is expanded when one of its legs is.
+      # No longer read: kept so that saved documents still load.
       - name: expanded
         type: boolean
         default_value: false
+        ui_access: hidden
       # Per graph: the same flow can sit at different depths in different graphs.
       - name: layout_depth
         type: integer

@@ -288,8 +288,8 @@ export async function materializeEdge(mcl: MclAccess, locator: string, viewId: s
 const LOOK_KEYS = ["layout_depth", "routing", "color", "line_style", "taxi_turn", "curve_distance"];
 
 /**
- * The graph_edge record of a group or a leg, created on its first edit (route
- * or expand state) with the look it is drawn with. Other views fall back to
+ * The graph_edge record of a group or a leg, created on the first edit of its
+ * path with the look it is drawn with. Other views fall back to
  * `materializeEdge`. Writes go through the generated actions of graph_edge.
  */
 export async function materializeVisualEdge(mcl: MclAccess, locator: string, graphId: string, view: GraphEdgeView): Promise<string> {
@@ -310,23 +310,6 @@ export async function materializeVisualEdge(mcl: MclAccess, locator: string, gra
 }
 
 /**
- * Expands or collapses a group or a route in one graph: its flows are drawn
- * separately, or as the group or the legs again. A route stores the state on
- * every leg drawn in the graph, so `views` must hold the projected edges.
- */
-export async function setEdgeExpanded(mcl: MclAccess, locator: string, graphId: string, view: GraphEdgeView, expanded: boolean, views: GraphEdgeView[]): Promise<void> {
-  const targets = view.kind === "route_leg" ? views.filter((v) => v.kind === "route_leg" && v.routeId === view.routeId) : view.kind === "flow_group" ? [view] : [];
-  const ids: string[] = [];
-  for (const target of targets) ids.push(await materializeVisualEdge(mcl, locator, graphId, target));
-  if (view.kind === "route_leg" && !expanded) {
-    // Legs hidden by an earlier expand may have records not in `views` any more.
-    const records = await run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } });
-    for (const r of records) if (r.kind === "route_leg" && refId(r.route) === view.routeId && !ids.includes(String(r.id))) ids.push(String(r.id));
-  }
-  if (ids.length) await run(mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { or: ids.map((id) => ({ id })) }, input: { expanded } });
-}
-
-/**
  * A flow carrying an item, created by dropping the item on an edge: between the
  * actors of a grouped edge or of a flow, in their direction, or between the two
  * stops of a leg and on its route. The flow joins the graph between the nodes of
@@ -339,20 +322,10 @@ export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId:
   };
   const [source, destination] = view.kind === "route_leg" && view.stopActors ? view.stopActors : [actorOf(view.source), actorOf(view.target)];
   if (!source || !destination || (view.kind !== "flow_group" && view.kind !== "route_leg" && view.kind !== "flow")) return null;
-  const routeId = view.kind === "route_leg" ? view.routeId : view.kind === "flow" ? view.routeId : undefined;
+  const routeId = view.kind === "route_leg" ? view.routeId : undefined;
   const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", { source, destination, item: itemId, ...(routeId ? { route: routeId } : {}) });
   const [edge] = await run(mcl, locator, { kind: "create", schema: "graph.graph_edge", input: { graph: graphId, kind: "flow", source: view.source, target: view.target, flow: String(flow.id) } });
   return String(edge!.id);
-}
-
-/** The group or leg a view stands for, or that an expanded flow belongs to. */
-export function visualEdgeOf(views: GraphEdgeView[], id: string): GraphEdgeView | undefined {
-  const view = views.find((v) => v.id === id);
-  if (!view) return undefined;
-  if (view.kind === "flow_group" || view.kind === "route_leg") return view;
-  if (view.groupId) return views.find((v) => v.id === view.groupId);
-  if (view.routeId) return views.find((v) => v.kind === "route_leg" && v.routeId === view.routeId);
-  return undefined;
 }
 
 /**
@@ -400,23 +373,17 @@ export interface GraphEdgeView {
   flowId?: string;
   /** Group or leg: the flows it stands for (a leg: every flow of its route). */
   flowIds?: string[];
-  /** Group or collapsed leg: view ids of the flow lines it hides, and their flows (same order). */
+  /** Group or leg: view ids of the flow lines it hides, and their flows (same order). */
   memberIds?: string[];
   memberFlowIds?: string[];
-  /** Leg, or a flow drawn because its route is expanded. */
+  /** Leg: its route. */
   routeId?: string;
   /** Leg: the stop that ends it. */
   routeStopId?: string;
   /** Leg: the actors of its two stops, in the order of the stops. */
   stopActors?: [string, string];
-  /** A flow drawn because its group is expanded: the group's view id. */
-  groupId?: string;
   /** Group: domain of its flows ("" without item). */
   domain?: string;
-  /** Group or leg: its flows are drawn separately in this graph. */
-  expanded?: boolean;
-  /** Group or leg of an expanded group or route: kept for selection, not drawn. */
-  hidden?: boolean;
   /** Group or leg: its graph_edge record, once created. */
   recordId?: string;
   /** Conversion shown by an item -> item edge inside one actor. */
@@ -695,8 +662,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     records: groupRecords,
     actorNode: visibleActorNode,
   });
-  const membership = new Map(grouped.lines.map((l) => [l.id, l]));
-  const kept = drawable.filter((l) => !flowLines.includes(l) || membership.has(l.id));
+  const alone = new Set(grouped.lines.map((l) => l.id));
+  const kept = drawable.filter((l) => !flowLines.includes(l) || alone.has(l.id));
   const routeById = new Map(routeFacts.map((m) => [m.id, m]));
   const flowsOfRoute = (routeId: string) => flows.filter((f) => refId(f.route) === routeId).map((f) => String(f.id));
   const looks = (look: Row, tags: unknown) => {
@@ -715,13 +682,13 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     ...grouped.groups.map((g): GraphEdgeView => ({
       ...looks(g.look, undefined),
       id: g.id, source: g.source, target: g.target, kind: "flow_group",
-      flowIds: g.flowIds, memberIds: g.memberIds, memberFlowIds: g.memberFlowIds, domain: g.domain, expanded: g.expanded, hidden: g.expanded, recordId: g.recordId,
+      flowIds: g.flowIds, memberIds: g.memberIds, memberFlowIds: g.memberFlowIds, domain: g.domain, recordId: g.recordId,
       label: g.label, depth: g.depth, bidirectional: g.bidirectional,
     })),
     ...grouped.legs.map((l): GraphEdgeView => ({
       ...looks(l.look, routeById.get(l.routeId)?.tags),
       id: l.id, source: l.source, target: l.target, kind: "route_leg",
-      routeId: l.routeId, routeStopId: l.routeStopId, stopActors: l.stopActors, memberIds: l.memberIds, memberFlowIds: l.memberFlowIds, flowIds: flowsOfRoute(l.routeId), expanded: l.expanded, hidden: l.expanded, recordId: l.recordId,
+      routeId: l.routeId, routeStopId: l.routeStopId, stopActors: l.stopActors, memberIds: l.memberIds, memberFlowIds: l.memberFlowIds, flowIds: flowsOfRoute(l.routeId), recordId: l.recordId,
       label: l.label, depth: l.depth, bidirectional: l.bidirectional,
     })),
   ];
@@ -760,8 +727,6 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       // only when it receives a concrete position.
       taxiTurn: typeof e.taxi_turn === "number" ? Math.min(1, Math.max(0, e.taxi_turn)) : 0.5,
       curveDistance: typeof e.curve_distance === "number" ? e.curve_distance : 40,
-      ...(membership.get(id)?.groupId ? { groupId: membership.get(id)!.groupId } : {}),
-      ...(membership.get(id)?.routeId ? { routeId: membership.get(id)!.routeId } : {}),
     };
   }).concat(extra);
 }

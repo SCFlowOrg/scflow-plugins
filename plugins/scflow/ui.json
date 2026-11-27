@@ -305,7 +305,6 @@
       "edgeGroup.domain": "Domain",
       "edgeGroup.noDomain": "No item",
       "edgeGroup.count": "Flows",
-      "edgeGroup.expanded": "Show flows separately",
       "edgeGroup.createRoute": "Turn into a route",
       "edgeGroup.createRouteHelp": "Creates a route of this type for all these flows, with the two actors as stops.",
       "edgeGroup.setRoute": "Put on a route",
@@ -327,7 +326,6 @@
       "delete.impact.flowsOffRoute": "flow(s) kept, on no route",
       "edgeMenu.title": "Edge",
       "edgeMenu.createRoute": "Turn into a route…",
-      "edgeMenu.leaveRoute": "Take this flow off its route",
       "edgeMenu.noMode": "No mode of this domain yet: create one in the type palette.",
       "route.mode": "Mode"
     },
@@ -635,7 +633,6 @@
       "edgeGroup.domain": "Domaine",
       "edgeGroup.noDomain": "Sans item",
       "edgeGroup.count": "Flux",
-      "edgeGroup.expanded": "Afficher les flux séparément",
       "edgeGroup.createRoute": "Transformer en route",
       "edgeGroup.createRouteHelp": "Crée une route de ce type pour tous ces flux, avec les deux acteurs comme arrêts.",
       "edgeGroup.setRoute": "Mettre sur une route",
@@ -657,7 +654,6 @@
       "delete.impact.flowsOffRoute": "flux conservé(s), sans route",
       "edgeMenu.title": "Lien",
       "edgeMenu.createRoute": "Transformer en route…",
-      "edgeMenu.leaveRoute": "Retirer ce flux de sa route",
       "edgeMenu.noMode": "Aucun mode de ce domaine : créez-en un dans la palette des types.",
       "route.mode": "Mode"
     }
@@ -1422,7 +1418,6 @@
         "createEdgeEvent": "scflow/graph.edge.create",
         "edgeSelectEvent": "scflow/graph.edge.select",
         "edgeRouteEvent": "scflow/graph.edge.route",
-        "nodeToggleEvent": "scflow/graph.node.toggle",
         "nodeResizeEvent": "scflow/graph.node.resize",
         "selectedIds": {
           "ref": "graphSelectedIds"
@@ -1452,7 +1447,6 @@
         "laneOrientation": {
           "ref": "graphLaneOrientation"
         },
-        "edgeToggleEvent": "scflow/graph.edge.toggle",
         "edgeContextMenu": "scflow.edge"
       }
     },
@@ -2603,18 +2597,6 @@
       }
     },
     {
-      "id": "edgeExpand",
-      "title": "edgeGroup.expanded",
-      "event": "scflow/edgeMenu.expand",
-      "payload": {
-        "ref": "graphTarget"
-      },
-      "state": {
-        "ref": "edgeExpandState"
-      },
-      "hidden": true
-    },
-    {
       "id": "edgeCreateRoute",
       "title": "edgeMenu.createRoute",
       "event": "scflow/edgeMenu.createRoute",
@@ -2623,18 +2605,6 @@
       },
       "state": {
         "ref": "edgeCreateRouteState"
-      },
-      "hidden": true
-    },
-    {
-      "id": "edgeLeaveRoute",
-      "title": "edgeMenu.leaveRoute",
-      "event": "scflow/edgeMenu.leaveRoute",
-      "payload": {
-        "ref": "graphTarget"
-      },
-      "state": {
-        "ref": "edgeLeaveRouteState"
       },
       "hidden": true
     }
@@ -2689,22 +2659,10 @@
       "order": 35
     },
     {
-      "commandId": "edgeExpand",
-      "menu": "edge",
-      "group": "view",
-      "order": 10
-    },
-    {
       "commandId": "edgeCreateRoute",
       "menu": "edge",
       "group": "route",
       "order": 20
-    },
-    {
-      "commandId": "edgeLeaveRoute",
-      "menu": "edge",
-      "group": "route",
-      "order": 30
     }
   ],
   "panels": [
