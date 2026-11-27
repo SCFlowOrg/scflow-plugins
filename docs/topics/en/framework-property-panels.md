@@ -14,7 +14,7 @@ generated: false
 The shell owns **one** properties panel on the right. Plugins never declare
 it: they publish what the user selected, and contribute forms per
 *selection kind*. Several plugins may contribute to the same kind (a plugin
-depending on Notes can add a "Planning" section to tasks); each form becomes a
+depending on a task plugin can add a "Planning" section to tasks); each form becomes a
 collapsible section, ordered by `order`.
 
 **1. Publish the selection** (one per work-area tab; the panel follows the
@@ -57,7 +57,7 @@ Tables report Ctrl/Cmd-click (toggle), Shift-click (range) and Ctrl+A in
   "titleMany": "panel.taskMany",
   "order": 10,
   "values": { "ref": "selectedTasks" },
-  "event": "notes-tsx/task.property.set",
+  "event": "my-plugin/task.property.set",
   "fields": [
     { "key": "name",  "type": "text",  "label": "tasks.name", "multi": false },
     { "key": "color", "type": "color", "label": "tasks.color" }
@@ -104,8 +104,8 @@ instead of the table.
 ```json
 { "key": "subtasks", "type": "table", "label": "tasks.subtasks", "multi": false,
   "config": { "rows": { "ref": "subtaskRows" }, "creatable": true, "deletable": true,
-    "createEvent": "notes-tsx/subtask.add", "commitEvent": "notes-tsx/subtask.update",
-    "deleteEvent": "notes-tsx/subtask.remove",
+    "createEvent": "my-plugin/subtask.add", "commitEvent": "my-plugin/subtask.update",
+    "deleteEvent": "my-plugin/subtask.remove",
     "columns": [{ "key": "done", "type": "boolean", "title": "tasks.done", "editable": true },
                 { "key": "name", "type": "text", "title": "tasks.name", "editable": true }] } }
 ```

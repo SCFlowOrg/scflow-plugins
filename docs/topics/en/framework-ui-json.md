@@ -70,6 +70,5 @@ Simple cases need no code at all — small selectors read the plugin slice:
 Icon names come from the shared icon set (`ctx.icons`) or from
 `ctx.ui.define({ icons })`.
 
-The Notes sample works this way: its whole interface lives in
-`plugins/notes-tsx/ui.json`. Only handlers, the editor view, the close prompt and
-undo/redo stay in code.
+The graph-lab sample works this way: its whole interface lives in
+`plugins/graph-lab/ui.json`. Only handlers and bindings stay in code.

@@ -15,8 +15,8 @@ A plugin can declare that it needs other plugins to be active first:
 
 \`\`\`js
 export default {
-  id: "notes-sync",
-  name: "Notes sync",
+  id: "my-sync",
+  name: "My sync",
   dependsOn: ["notes"],
   setup(ctx) {
     const notes = ctx.useApi("notes");

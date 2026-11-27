@@ -59,16 +59,13 @@ ctx.contribute({
   toolbar: "panel:notes:documents" })\` fills it; pass a string to target another
   toolbar id. The panel header then stops drawing that toolbar itself.
 - \`component\` and \`panel\` are exclusive: keep \`component\` when you really need
-  custom UI (the close prompt of Notes, for example).
+  custom UI (a close prompt, for example).
 - The same tree is available anywhere in your own UI as \`ctx.ui.Tree\` (or
   \`ValueTree\` from \`@/kernel\` in TypeScript). \`ctx.ui.List\` / \`ValueList\` remain
   aliases for compatibility.
 - In \`ui.json\`, use \`panel.tree\`. Existing \`panel.list\` files still work as the
   one-level-tree alias, but a panel cannot declare both \`tree\` and \`list\`.
-- Both Notes samples declare their Documents panel this way. Notes (TSX) goes
-  one level deeper: every note has two sub-items, **Text** (the editor tab) and
-  **Tasks** (the table tab titled \`<note> : Tasks\`). Fixed sub-items like these
-  cannot be expressed by a JSON selector, so its \`ui.json\` points at a code
-  binding — \`"items": { "ref": "documentTree" }\` — registered with
-  \`ctx.ui.define({ items: { documentTree } })\`.
+- A tree with fixed sub-items per entry cannot be expressed by a JSON selector:
+  point \`ui.json\` at a code binding — \`"items": { "ref": "documentTree" }\` —
+  registered with \`ctx.ui.define({ items: { documentTree } })\`.
 `;export{e as default};

@@ -788,7 +788,7 @@ export interface PlacementInput {
  */
 /** One transported element. */
 export interface TransferItem {
-	/** Plugin-defined kind, e.g. `"notes-tsx/task"`. */
+	/** Plugin-defined kind, e.g. `"my-plugin/item"`. */
 	kind: string;
 	id: string;
 	/** Shown while dragging. */
@@ -962,6 +962,8 @@ export interface GraphLegendItem {
 	icon?: GraphNodeIcon;
 	color?: string;
 	lineStyle?: GraphEdgeLineStyle;
+	/** Stroke width of an edge symbol (1..12, default 2). */
+	width?: number;
 	bidirectional?: boolean;
 }
 export interface GraphLegendSection {
@@ -1063,6 +1065,11 @@ export interface GraphEdge {
 	routing?: GraphEdgeRouting | undefined;
 	/** Stroke pattern (default solid). */
 	lineStyle?: GraphEdgeLineStyle | undefined;
+	/**
+	 * Stroke width in graph pixels (zoom scales it). Default 2, clamped to
+	 * 1..12; the owner maps its own data (volume, capacity) to a width.
+	 */
+	width?: number | undefined;
 	/** Same as `arrows: "both"`; `arrows` wins when both are given. */
 	bidirectional?: boolean | undefined;
 	/** Arrow at the target (`forward`, default), the source, both or none. */
@@ -1463,7 +1470,7 @@ export interface FormDefinition {
 export interface PropertyFormDefinition {
 	id: string;
 	pluginId: string;
-	/** Selection kind, e.g. "notes-tsx:task". */
+	/** Selection kind, e.g. "graph-lab:node". */
 	selection: string;
 	/** Section title (i18n key); the panel title uses the first section's. */
 	title?: string | undefined;
@@ -2067,7 +2074,7 @@ export interface GraphViewsApi {
 	subscribeNodeMoves(listener: (tabId: string) => void): () => void;
 }
 export interface AppSelection {
-	/** Namespaced kind, e.g. "notes-tsx:task". */
+	/** Namespaced kind, e.g. "graph-lab:node". */
 	kind: string;
 	ids: string[];
 	/** Owner data travelling with the selection (docId…), merged in commits. */
@@ -2124,7 +2131,7 @@ export interface Logger {
 	debug(...args: unknown[]): void;
 	/** Very fine-grained flow: only printed at the "trace" level. */
 	trace(...args: unknown[]): void;
-	/** A child scope, e.g. `log.child("table")` -> `[notes-tsx/table]`. */
+	/** A child scope, e.g. `log.child("table")` -> `[graph-lab/table]`. */
 	child(scope: string): Logger;
 	/** The level currently set in the general settings. */
 	level(): LogLevel;

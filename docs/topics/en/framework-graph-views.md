@@ -11,7 +11,7 @@ generated: false
 ---
 # Graph views and automatic layouts
 
-`Graph` accepts `fitRequest?: number` (declaratively `fitRequest: ValueSource<number>`). Each time the value changes, the shell frames every node and swimlane. The shell adds no command: the plugin owns it. Example in Notes: command `notes-tsx/graph.fitAll` (Shift+1, graph toolbar) increments a per-note counter (`graphFit` in `host.ts`) that `TaskGraph` passes to `fitRequest`.
+`Graph` accepts `fitRequest?: number` (declaratively `fitRequest: ValueSource<number>`). Each time the value changes, the shell frames every node and swimlane. The shell adds no command: the plugin owns it. Example in graph-lab: command `graph-lab.fitAll` (graph toolbar) increments a per-document counter (`FitRequests` in `model.ts`) bound to `fitRequest` as `graphFit`.
 
 # Graph views and automatic layouts (`ctx.graphs`)
 
@@ -23,9 +23,9 @@ A plugin can work on any open graph without knowing who owns its data:
 - `ctx.graphs.subscribeTopology(listener)` reports structural changes after rendering; position-only writes never notify.
 - `ctx.graphs.subscribeNodeMoves(listener)` reports a released user node drag after dispatching the owner's move event. Layout position writes never notify.
 
-The `flow-layout` plugin uses this: its pure algorithm (`packages/flow-layout-core`, `flowLayout` for one region, `layoutLanes` per lane) gets the direction and the edge depths from a `"flow-layout"` provider (`{ direction(view), edgeDepth(view, edgeId) }`). Notes provides one: direction = the "Flow layout direction" setting, depth = the precedence "Layout depth" field (1 default, 0 ignored, >1 longer, negative reversed). Nodes outside lanes never move; edges between lanes are ignored.
+The `flow-layout` plugin uses this: its pure algorithm (`packages/flow-layout-core`, `flowLayout` for one region, `layoutLanes` per lane) gets the direction and the edge depths from a `"flow-layout"` provider (`{ direction(view), edgeDepth(view, edgeId) }`). graph-lab provides one: direction = a toolbar toggle kept per document, depth = the edge "Layout depth" field (1 default, 0 ignored, >1 longer, negative reversed). Nodes outside lanes never move; edges between lanes are ignored.
 
-The automatic toggle is per tab. It reruns after topology changes (including edge creation), released node drags and changes to layout inputs. A provider may expose `subscribe(listener): () => void` to signal possible parameter changes; flow-layout compares the actual direction and edge depths before scheduling. Notes subscribes to its tasks and settings, so editing depth in either the table or Properties, undo/redo and direction changes all work without putting domain attributes in the graph shell. Color, routing and layout-generated position updates do not retrigger it. Notifications are coalesced until the next frame so the owner's data and rendered geometry are available; disabling automatic mode cancels queued runs.
+The automatic toggle is per tab. It reruns after topology changes (including edge creation), released node drags and changes to layout inputs. A provider may expose `subscribe(listener): () => void` to signal possible parameter changes; flow-layout compares the actual direction and edge depths before scheduling. graph-lab subscribes to its graphs and its direction, so editing depth in either the table or Properties, undo/redo and direction changes all work without putting domain attributes in the graph shell. Color, routing and layout-generated position updates do not retrigger it. Notifications are coalesced until the next frame so the owner's data and rendered geometry are available; disabling automatic mode cancels queued runs.
 
 # Cross-plugin refs and view context
 

@@ -67,7 +67,7 @@ bunx tauri icon path/to/logo.png
 
 Against the packaged \`dist-desktop/\` bundle: the shell boots, all three built-in
 plugins activate, **Open…** loads a file from disk into a tab, and
-**Notes: Save document** (⌘K / Ctrl+K command palette) writes the edited contents
+**Save** (⌘K / Ctrl+K command palette) writes the edited contents
 back out. On the desktop these calls hit the native dialogs and filesystem.
 
 ## Help topics

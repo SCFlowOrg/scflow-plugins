@@ -13,33 +13,32 @@ generated: false
 
 Once a plugin grows beyond a handful of handlers, split its `setup` by
 concern instead of letting `index.tsx` accumulate everything. The reference
-layout is `plugins/notes-tsx`:
+layout is `plugins/graph-lab`:
 
 ```text
-packages/notes-core/        pure model + logic — no kernel, no React
-  note-file.ts              file format (parse/serialize, migrations)
-  task-store.ts             task/status/precedence transitions
-  history.ts                undo/redo stacks per document
-  content-store.ts          in-memory text store
-
-plugins/notes-tsx/src/
-  env.ts                    session stores + shared helpers + a `NotesEnv`
+plugins/graph-lab/src/
+  model.ts                  pure model and gestures: no kernel, no React
+  env.ts                    session stores + shared helpers + a `GraphLabEnv`
                             object passed to every module
-  bindings.ts               the whole `ctx.ui.define` (states, values,
-                            tables, graph nodes/edges/lanes, tree items)
+  bindings.ts               the whole `ctx.ui.define` (values, tables,
+                            graph nodes/edges/lanes)
   handlers/
-    documents.ts            note lifecycle: create, open, save, close…
-    tasks.ts                task selection, editing, moves, precedences
-    statuses.ts             swimlane add/edit/move/resize
-    history.ts              onTransaction, undo/redo, two-phase commit demo
-  index.tsx                 thin orchestrator: value types, `ctx.ui.load`,
-                            module wiring, views, public API, dispose
+    documents.ts            the document type: create, load, save, undo
+    graph.ts                moves, text edits, fit
+    edit.ts                 selection, properties, creation, deletion
+    lanes.ts                swimlane move, resize, groups
+    tables.ts               the nodes, edges and lanes tables
+  actions.ts                semantic actions, found by id or by name
+  assistant.ts              the declared assistant and its read tool
+  index.tsx                 thin orchestrator: `ctx.ui.load`, module wiring,
+                            dispose
 ```
 
 Why this shape:
 
-- **`packages/<name>`** holds everything testable without a shell: pure
-  functions over plain data. `bun test` covers it without booting the app.
+- **`model.ts`** holds everything testable without a shell: plain data and
+  the changes made to it. `bun test` covers it without booting the app. Move it
+  to `packages/<name>` when several plugins need it.
 - **`env.ts`** is the single place that owns session state (in-memory stores
   that must never be persisted) and the helpers several handlers share, so
   handlers never import each other.

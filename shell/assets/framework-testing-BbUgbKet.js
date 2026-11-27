@@ -17,11 +17,11 @@ Un **scénario** capture une session sous forme rejouable :
 {
   "version": 1,
   "name": "create, edit, rename",
-  "initialState": { "notes-tsx": { "documents": [], "activeDocId": null } },
+  "initialState": { "documents": { "documents": [], "activeDocId": null } },
   "events": [
-    { "name": "notes-tsx/document.create", "payload": { "id": "doc-1" }, "source": "notes-tsx", "at": 0 }
+    { "name": "documents/document.new", "payload": { "typeId": "graph", "id": "doc-1" }, "source": "graph-lab", "at": 0 }
   ],
-  "expectedFinal": { "notes-tsx": { "documents": ["…"], "activeDocId": "doc-1" } }
+  "expectedFinal": { "documents": { "documents": ["…"], "activeDocId": "doc-1" } }
 }
 \`\`\`
 
@@ -59,7 +59,7 @@ const result = await replayScenario(kernel, scenario);
 Le noyau headless (\`createHeadlessKernel\`) fonctionne sans React ni DOM :
 services en mémoire, plugins enregistrés depuis leur définition TypeScript,
 \`ui.json\` fourni via une base de ressources en mémoire. Voir
-\`tests/notes-scenario.test.ts\`.
+\`tests/scenario-replay.test.ts\`.
 
 \`\`\`bash
 bun test            # tous les tests
@@ -71,7 +71,7 @@ Les handlers génèrent les identifiants avec \`crypto.randomUUID()\`. Pour des
 tests déterministes :
 
 - le handler accepte un \`id\` optionnel dans le payload (le scénario écrit à la
-  main le fournit) — c'est le cas de \`notes-tsx/document.create\` ;
+  main le fournit) — c'est le cas de \`documents/document.new\` ;
 - dans \`expectedFinal\`, la chaîne \`"*"\` est un joker qui accepte n'importe
   quelle valeur (utile pour les scénarios enregistrés depuis l'application,
   dont les ids sont aléatoires).

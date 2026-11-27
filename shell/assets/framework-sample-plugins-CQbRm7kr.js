@@ -20,7 +20,6 @@ Every sample is written in TypeScript and bundled with
 | URL | What it demonstrates |
 | --- | --- |
 | \`/plugins/clock/index.js\` | The smallest plugin: slice, status bar contribution, JSON resource loading. |
-| \`/plugins/notes-tsx/index.js\` | Full tabbed editor: save/save-as/close, dirty confirmation, settings, menus, toolbars, tables, task graph, undo/redo, declarative \`ui.json\`. |
-| \`/plugins/notes-sync/index.js\` | Plugin dependency: it requires Notes and reuses its public API. |
-| \`/plugins/demo-shared-a/index.js\` + \`/plugins/demo-shared-b/index.js\` | A package bundled once by the owner plugin and reused by the dependent one. |
+| \`/plugins/graph-lab/index.js\` | A graph editor to try the graph features by hand: a document type with undo/redo, graph with lanes and notes, tables, property forms, flow layout, semantic actions, an AI assistant with a skill, declarative \`ui.json\`. |
+| \`/plugins/demo-shared-a/index.js\` + \`/plugins/demo-shared-b/index.js\` | A package bundled once by the owner plugin and reused by the dependent one (also the sample of a plugin dependency). |
 `;export{e as default};

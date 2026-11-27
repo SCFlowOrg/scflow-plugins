@@ -45,5 +45,5 @@ Declarative tables and graphs accept a `transfer` block in their `config`:
 - **Import**: `"import": { "event": "<event>", "keyColumn": "id" }` adds an Import button. The shell reads a CSV or Excel file, matches its headers to column titles/keys, lets the user change the mapping and converts cells with the column types (options by value or label, numbers, ISO or dd/mm/yyyy dates, yes/no). The plugin receives `{ ...params, rows, columns, context }` (`TableImportPayload`) and decides whether to create or update; doing it in one handler gives one undo step.
 
 ```json
-{ "export": { "fileName": "tree.tasks" }, "import": { "event": "notes-tsx/task.import", "keyColumn": "id" } }
+{ "export": { "fileName": "tree.tasks" }, "import": { "event": "my-plugin/task.import", "keyColumn": "id" } }
 ```

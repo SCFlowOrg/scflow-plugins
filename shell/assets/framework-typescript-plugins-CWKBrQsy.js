@@ -19,11 +19,12 @@ bun run plugin:build my-plugin   # bundle to public/plugins/my-plugin/
 bun run plugin:watch my-plugin   # rebuild on each save
 \`\`\`
 
-\`plugins/notes-tsx/\` is the reference for a real plugin: ordinary \`.tsx\`
-sources, \`import { FileText } from "lucide-react"\`, typed slices and settings.
-\`bun run plugin:build notes-tsx\` bundles it to \`public/plugins/notes-tsx/index.js\`,
+\`plugins/graph-lab/\` is the reference for a real plugin: ordinary TypeScript
+sources split by concern, with its interface in \`ui.json\`.
+\`bun run plugin:build graph-lab\` bundles it to \`public/plugins/graph-lab/index.js\`,
 which you install from the Plugins panel like any other runtime plugin (in your
-own project the bundle can live anywhere reachable by URL or file).
+own project the bundle can live anywhere reachable by URL or file). Sources may
+be \`.tsx\` and import npm packages such as \`lucide-react\`.
 
 Two rules matter:
 
@@ -34,6 +35,5 @@ Two rules matter:
 - Ids are namespaced by the kernel: \`ctx.registerView({ id: "editor" })\` is
   reachable as \`"<plugin-id>:editor"\`.
 
-See \`plugins/notes-tsx/README.md\` for the full walkthrough and
-[[framework/build]] for the complete tooling reference.
+See [[framework/build]] for the complete tooling reference.
 `;export{e as default};

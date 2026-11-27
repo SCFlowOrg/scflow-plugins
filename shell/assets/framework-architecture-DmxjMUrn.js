@@ -40,8 +40,7 @@ Un paquet ne connaît ni le kernel ni React : il est testable directement et
 réutilisable par plusieurs plugins. Convention : n'exporter que des fonctions
 et des types (les constantes de valeur ne passent pas par le pont de partage).
 
-Exemple : \`packages/notes-core\` (modèle \`NotesModel\` + \`createDocument\`,
-\`changeContents\`, \`renameDocument\`, \`markSaved\`, \`closeDocument\`…).
+Exemple : \`packages/map-core\`, utilisé par \`plugins/map-sample\`.
 
 ## Plugins (\`plugins/<nom>/\`)
 

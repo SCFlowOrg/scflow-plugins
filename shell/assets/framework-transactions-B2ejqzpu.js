@@ -55,16 +55,13 @@ primary event
 rejects, the whole transaction rolls back and **every** participant gets
 \`onRollback\`, including those that already prepared — undo your I/O there.
 Store writes are dropped by the kernel, but a model kept outside the store
-(Notes keeps text and tasks in memory) must be restored by the plugin.
+(graph-lab keeps its graphs in memory) must be restored by the plugin.
 
 Transactions never nest. A primary event emitted while a transaction is open
 (a user click during an async save) is queued and runs in its own, fresh
 transaction once the current one has settled. Emitting \`{ origin: "ui" }\` from
 a handler is therefore discouraged: it will not join the current work.
 \`kernel.transactions.waitSettled()\` waits for the queue too.
-
-Notes demo: *Notes → Demo: make the next change fail to save*, then edit a
-note — the fake database refuses the change after 400 ms and the note reverts.
 
 A handler can also fail the current transaction explicitly with
 \`tx.fail(error)\` from its context, or simply throw.
@@ -75,11 +72,8 @@ The kernel emits \`transaction/started\`, \`transaction/committed\` and
 ## Undo / redo belongs to the plugin
 
 The kernel has no undo stack. A transaction is the natural atom for one, so a
-plugin records history in \`onCommit\`. The Notes plugin keeps one stack pair per
-document (title, text, tasks and precedences as they were before each committed
-transaction, see \`packages/notes-core/history.ts\`) and contributes its own
-\`notes-tsx.undo\` / \`notes-tsx.redo\` commands with \`mod+z\` / \`mod+shift+z\`, placed
-in its menu and in the editor toolbar. Undo and redo run in a transaction too, so
-\`onBegin\` ignores its own \`notes-tsx/document.undo\` and \`…redo\` events instead of
-recording a new restore point.
+plugin records history in \`onCommit\`. For documents, the \`documents\` plugin does
+it: a document type gives \`snapshot\` and \`restore\` (or a \`history\` of its own,
+see [[framework/documents-plugin]]) and gets undo / redo, one step per committed
+transaction.
 `;export{e as default};

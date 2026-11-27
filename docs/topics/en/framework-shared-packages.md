@@ -14,8 +14,8 @@ generated: false
 Keep the *model* (types, initial values) and the *logic* (pure transitions) in
 a plain package under `packages/<name>/` — no kernel, no React. The plugin is
 only the adapter layer: events, handlers, store slice, declarative UI. See
-[[framework/architecture]] and `packages/notes-core` used by
-`plugins/notes-tsx`.
+[[framework/architecture]] and `packages/map-core` used by
+`plugins/map-sample`.
 
 ## Sharing a package between plugins
 
@@ -25,15 +25,15 @@ as shared:
 
 ```ts
 // plugin A (owner) — setup()
-ctx.providePackage("notes-core", notesCore);
+ctx.providePackage("demo-greeter", greeter);
 ```
 
 ```json
 // plugins/b/plugin.json
-{ "shared": ["notes-core"] }
+{ "shared": ["demo-greeter"] }
 ```
 
-The builder rewrites every import of `notes-core` in B's bundle — including
+The builder rewrites every import of `demo-greeter` in B's bundle — including
 imports inside other bundled packages — to a lazy bridge that resolves against
 A's instance at call time. `dependsOn: ["a"]` guarantees activation order.
 Convention: shared packages export functions and types only.

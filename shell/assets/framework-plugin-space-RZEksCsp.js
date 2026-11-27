@@ -26,7 +26,7 @@ A space is described by an \`index.json\` at its root; entries are relative to i
 {
   "version": 1,
   "plugins": [
-    { "id": "notes-tsx", "entry": "notes-tsx/index.js" },
+    { "id": "graph-lab", "entry": "graph-lab/index.js" },
     { "id": "demo-shared-a", "entry": "demo-shared-a/index.js" }
   ]
 }
@@ -40,13 +40,13 @@ A registry is a single JSON file describing plugins available for import:
   "name": "Sample registry",
   "plugins": [
     {
-      "id": "notes-tsx",
-      "name": "Notes (TSX)",
-      "description": "Note editor built with TypeScript and React.",
+      "id": "graph-lab",
+      "name": "Graph lab",
+      "description": "Edit pure graphs and open graph dumps.",
       "author": "Framework samples",
       "version": "1.0.0",
-      "entry": "/plugins/notes-tsx/index.js",
-      "homepage": "https://example.com/notes-tsx"
+      "entry": "/plugins/graph-lab/index.js",
+      "homepage": "https://example.com/graph-lab"
     }
   ]
 }

@@ -46,8 +46,6 @@ const columns = [
 - \`config\` is passed to the value type (enum options, duration units…).
 - A row is identified by its \`id\` field; \`idKey\` names another field.
 - In TypeScript you can also import \`ValueTable\` from \`@/kernel\` directly.
-- Try it: install \`/plugins/notes-tsx/index.js\` and run **Notes: Documents table** — the
-  title column is editable and reuses the rename event.
 
 ## Sorting, large and asynchronous data
 
@@ -88,8 +86,8 @@ editable — including in the input row.
   rows={rows}
   creatable                      // input row on top, with a "+" button
   deletable                      // checkboxes + trash button (Delete key)
-  onCreate={(values) => ctx.emit("notes-tsx/task.add", { docId, task: values })}
-  onDelete={(rowIds) => ctx.emit("notes-tsx/task.remove", { docId, taskIds: rowIds })}
+  onCreate={(values) => ctx.emit("my-plugin/task.add", { docId, task: values })}
+  onDelete={(rowIds) => ctx.emit("my-plugin/task.remove", { docId, taskIds: rowIds })}
 />
 \`\`\`
 
@@ -105,9 +103,8 @@ editable — including in the input row.
 - Same rule as everywhere: the table **emits**, the handler **writes**. The
   table creates and deletes nothing by itself, and forgets a selected
   identifier as soon as that row leaves the data.
-- Try it: install \`/plugins/notes-tsx/index.js\`, create a note, unfold it in
-  the Notes panel and open **Tasks** — name, description, due date and a done
-  checkbox, with creation and deletion enabled.
+- Try it: install \`/plugins/graph-lab/index.js\`, create a graph and open its
+  **Lanes** table — creation, cell editing and deletion are enabled.
 
 ## Filters, column manager and auto-fit
 

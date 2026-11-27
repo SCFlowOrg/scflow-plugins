@@ -42,9 +42,9 @@ macros, ui.json commands and buttons, and undo:
 
   ```ts
   await ctx.actions.executeBatch([
-    { action: "notes_tsx/create_task", params: { name: "A" }, as: "a" },
-    { action: "notes_tsx/create_task", params: { name: "B" }, as: "b" },
-    { action: "notes_tsx/link_tasks", params: { source: "${a.id}", target: "${b.id}" } },
+    { action: "planning/create_task", params: { name: "A" }, as: "a" },
+    { action: "planning/create_task", params: { name: "B" }, as: "b" },
+    { action: "planning/link_tasks", params: { source: "${a.id}", target: "${b.id}" } },
   ]);
   ```
 - `getAiTools()` returns `{ name, description, parameters, kind, actionId }`,
@@ -82,9 +82,9 @@ Anywhere an event name is accepted — commands, palette `selectEvent` /
 handler is needed. A command's `payload` gives its default parameters
 (`"event": "action:<id>", "payload": { … }`). When a required parameter is
 still missing (or the payload has `"$prompt": true`) the shell opens a
-dialog built from the schema. Notes shows the pattern: its task table
-`createEvent`, its graph `createEdgeEvent` and its "New task…" command all
-target actions.
+dialog built from the schema. graph-lab shows the pattern: its actions are
+declared in `ui.json`, bound in `src/actions.ts`, and its "New node…" command
+targets one.
 
 **Payload unpacking.** For each property the action's schema declares, the
 first defined value wins, in this order:

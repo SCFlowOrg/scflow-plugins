@@ -48,7 +48,11 @@ const { Graph } = ctx.ui;
   routing the existing Bézier rendering remains the default. `taxiTurn` is a
   proportion from `0` to `1`, defaulting to `0.5`.
 - Nodes accept an optional `subtitle`, drawn on a second line under `label`.
-  Edges accept `lineStyle`: `solid` (default), `dashed` or `dotted`.
+  Edges accept `lineStyle`: `solid` (default), `dashed` or `dotted`, and
+  `width`, the stroke width in graph pixels (default 2, clamped to 1..12, scaled
+  by zoom). Parallel edges spread further apart and a selected edge keeps its colour: a thin dashed line in a contrasting colour is drawn over it;
+  the plugin maps its own data to a width. Legend edge items accept
+  `width` too.
 - Taxi edges accept `taxiDirection`: `auto` (default), `horizontal` or
   `vertical`. `taxiTurn` strictly between 0 and 1 is a Z route whose break
   sits at that ratio between the node centres; exactly 0 or 1 is an L route
@@ -148,7 +152,7 @@ ctx.ui.define({ values: {
 An item's `kind` is `node` (default, shape/icon preview), `edge` (stroke and
 arrows), or `color` (swatch); `description` is optional. Legend entries are
 read-only, not graph elements, and never emit selection or mutation events.
-Notes includes a minimal task/precedence legend as a working example.
+graph-lab draws the legend of the open graph and edits it in a table.
 - If `onNodeMove` is present, nodes can be dragged. If `onEdgeCreate` is
   present, the link button lets the user click a source node then a target node.
 - In `ui.json`, `panel.graph` accepts `nodes`, `edges`, optional `lanes`,
@@ -156,11 +160,8 @@ Notes includes a minimal task/precedence legend as a working example.
   `createEdgeEvent`, `edgeRouteEvent` and `selectEvent`. Graph data can come from slice paths or
   from named bindings registered with `ctx.ui.define({ graphNodes, graphEdges,
   graphLanes })`.
-- Try it: install `/plugins/notes-tsx/index.js`, create a note, add tasks, then
-  open **Graph** under that note. Tasks become draggable nodes; the link button
-  creates precedence arrows between tasks.
-- Saving that note writes one JSON file containing the text, the tasks (with
-  their graph positions) and the precedence edges — see `packages/notes-core/note-file.ts`
+- Try it: install `/plugins/graph-lab/index.js`, create a graph and add nodes
+  and lanes from the graph toolbar; drag from a node to link it to another.
 
 **Lane selection.** Declare `laneSelectEvent` to receive
 `{ laneId, context, ...params }` when a lane header is clicked with less than
@@ -183,8 +184,8 @@ ctx.registerHandler<{ laneId: string; docId: string; context: { tabId: string } 
 ```
 
 The existing `propertyForms` for that selection kind then edit the lane's
-entity. Notes demonstrates this with `notes-tsx/status.selectLane` and its
-status form, shared with the palette.
+entity. graph-lab demonstrates this with `graph-lab/lane.select` and its
+lane form.
 
 Selecting one node shows eight resize handles, as in draw.io: edges and
 corners, the opposite side stays fixed, and an outline previews the new body.
@@ -263,7 +264,7 @@ graph events.
   what it can store. The reported `edgeId` is the edge's `id`, or
   `source->target` when it has none.
 - **Node and edge labels are one line**: line breaks typed or pasted become one
-  space. Notes keep their line breaks and their `**bold**` / `*italic*` source
+  space. Annotations keep their line breaks and their `**bold**` / `*italic*` source
   text while edited; the formatting is drawn again once the plugin stores it.
   Only the label is editable; a node `subtitle` is not.
 - **The graph shows what the plugin gives it.** The editor opens on the text the

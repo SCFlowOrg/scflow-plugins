@@ -57,10 +57,7 @@ block, repeated fenced `**User:**` questions and `**Assistant:**` answers;
 existing scripts with inline Assistant answers are accepted. Fences adapt to
 embedded backticks; unclosed blocks are rejected.
 
-Notes (TSX) includes a declarative `notes-tsx:assistant` panel with both options
-enabled and depends on `ai` as well as `documents`. Its read-only
-`notes_current_context` tool reads currently open notes and their live text,
-tasks, status labels, dates, subtasks and precedences, highlighting the active
-document. It shares AI Support's configured provider; its read tool never edits
-notes, while explicitly offered semantic actions remain subject to approval.
-Reload Notes after updating its bundle to see the assistant in the left rail.
+graph-lab declares an assistant (`graph-lab:assistant`) with both options enabled
+and depends on `ai` as well as `documents`. Its read-only `graph_lab_current_context`
+tool reads the open graphs (nodes, links, lanes), highlighting the active one; it
+never edits, while the semantic actions offered to it remain subject to approval.

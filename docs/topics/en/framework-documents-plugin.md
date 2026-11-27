@@ -108,5 +108,5 @@ docs.registerViewTypes(
   `documents/view.create {docId, typeId, params?}` (shows the existing view
   of a single-instance type), `view.open`, `view.delete` (multi-instance only); notifications `documents/opened|created|saved|closed|activated`
   and `documents/view.created|view.deleted {docId, key, typeId}` — plugins
-  holding per-view state (e.g. Notes' graph placements) clean it up on
+  holding per-view state (positions per view, for instance) clean it up on
   `view.deleted`.
