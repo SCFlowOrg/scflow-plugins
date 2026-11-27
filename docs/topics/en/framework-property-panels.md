@@ -73,6 +73,17 @@ Tables report Ctrl/Cmd-click (toggle), Shift-click (range) and Ctrl+A in
 - A commit emits `event` with `{ ...context, key, value, ids, kind, context }`.
   Apply every id in that one handler: it is one transaction, so one undo step.
   Committing an unchanged value emits nothing.
+- When a field commits: a typed text or number on Enter or when the field
+  loses focus; a choice, checkbox or colour at once; a number spinner step
+  (arrow button, arrow key, wheel) at once, one event per step. An emptied
+  number commits `undefined`, not 0: the field shows empty when the value is
+  absent.
+- `placeholder` on a field is shown greyed while the field is empty, usually
+  the default the plugin applies when the value is absent
+  (`"placeholder": "10"`). It is display only: nothing is stored or committed.
+  A key-like text (`placeholder.auto`) is a plugin i18n key; anything else
+  (`10`, `0.5`, `auto`) is shown as written. Text, multiline, email and number
+  fields show it.
 - `panel.form` / `panel.forms` still work for plugin-owned panels, but new
   plugins should use `propertyForms`.
 

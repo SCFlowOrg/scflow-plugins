@@ -27,6 +27,7 @@ ctx.place({
     event: "notes/document.rename",     // payload: { value, context }
     value: valueFrom(slice, (state, context) => targetDoc(context, state)?.title ?? ""),
     // commitOn: "change" to emit on every keystroke; default is Enter / blur
+    // (number spinner steps are emitted at once in both modes)
   },
 });
 \`\`\`

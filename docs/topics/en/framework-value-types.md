@@ -53,7 +53,10 @@ ctx.registerValueType<Priority, void>({
   toolbars, `"detailed"` for cards and forms), the active `locale`, `t`,
   `formatDate` and `formatNumber`.
 - `Editor` never writes state: `onChange` reports the draft, `onCommit` the
-  validated value. The caller emits the event.
+  validated value. The caller emits the event. With `commitSteps`, an editor
+  also commits a step that is not typed (a number spinner, an arrow key) at
+  once; forms and toolbar widgets set it, table cells do not, because a commit
+  closes the cell editor.
 - A surface can render a reactive typed value without a plugin component via
   `panel.value`: provide its `type`, a `value` selector, and optionally
   `hideWhenFalsy`, `size`, `config`, or `className`.

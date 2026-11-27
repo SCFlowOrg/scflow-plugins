@@ -26,7 +26,7 @@ const { Graph } = ctx.ui;
   }]}
   edges={[{
     id: "a-b", source: "a", target: "b", kind: "primary",
-    color: "#16a34a", routing: "taxi", bidirectional: true, taxiTurn: 0.6,
+    color: "#16a34a", routing: "taxi", arrows: "both", taxiTurn: 0.6,
   }]}
   lanes={[{ id: "todo", title: "To do", x: 40, y: 40, width: 320, height: 480 }]}
   onNodeMove={(nodeId, position) => ctx.emit("tasks/move", { nodeId, position })}
@@ -43,7 +43,7 @@ const { Graph } = ctx.ui;
   shell icon (`{ name: "check" }`) or an image (`{ url: "https://…" }`); an
   unknown or empty icon is ignored.
 - Edges have `source`, `target`, optional `id`, `label`, `kind`, `payload`,
-  `color`, `routing` (`straight` or `taxi`), `bidirectional` and `taxiTurn`. The
+  `color`, `routing` (`straight` or `taxi`), `arrows` and `taxiTurn`. The
   optional CSS `color` applies to the line and both arrowheads. With no
   routing the existing Bézier rendering remains the default. `taxiTurn` is a
   proportion from `0` to `1`, defaulting to `0.5`.
@@ -53,6 +53,20 @@ const { Graph } = ctx.ui;
   by zoom). Parallel edges spread further apart and a selected edge keeps its colour: a thin dashed line in a contrasting colour is drawn over it;
   the plugin maps its own data to a width. Legend edge items accept
   `width` too.
+- **Label size and wrapping.** `fontSize` sets the label size in graph pixels,
+  clamped to 8..32: 13 by default on a node, 10 on a line edge, and half the
+  width (9..20) on a block arrow. A label inside a node wraps at the node's
+  own width less 12 px on each side, so a resized node rewraps it; a label
+  above or below wraps at the larger of that width and 96 px. Lines break at
+  spaces only. A node without a stored height grows to fit its wrapped label
+  at its font size.
+- `variant: "block"` draws a filled arrow as wide as `width` (8..64, default
+  24) with its label inside, rotated along the edge, and `outlineColor` adds
+  a contour. Block arrows are drawn under the nodes; the edge keeps its
+  routing, arrows, parallel spreading and selection. `gap` leaves that many
+  graph pixels between each end and its node, for every variant.
+  `labelPlacement: "along"` rotates the label of a line edge along it, beside
+  the line. graph-lab's *Block arrows* example shows them.
 - Taxi edges accept `taxiDirection`: `auto` (default), `horizontal` or
   `vertical`. `taxiTurn` strictly between 0 and 1 is a Z route whose break
   sits at that ratio between the node centres; exactly 0 or 1 is an L route
@@ -113,7 +127,7 @@ automatically refits the graph; a hidden legend restores the full viewport.
       "id": "flows", "title": "legend.flows", "defaultCollapsed": false,
       "items": [
         { "id": "road", "label": "legend.road", "kind": "edge",
-          "lineStyle": "dashed", "color": "#2563eb", "bidirectional": true }
+          "lineStyle": "dashed", "color": "#2563eb", "arrows": "both" }
       ]
     }
   ]
@@ -296,17 +310,16 @@ ctx.registerHandler<{ nodeId: string; text: string; docId: string }>(
   "nodeTextEvent": "tasks/node.rename", "laneTextEvent": "tasks/lane.rename" }
 ```
 
-### Grouped edges, chains and parallel edges
+### Arrows, chains and parallel edges
 
-The graph knows nothing about what an edge stands for; these fields let an
-owner draw several flows as one edge, or one route as a chain of legs.
+The graph knows nothing about what an edge stands for. An owner that draws
+several flows as one edge builds that edge itself; these fields let it set
+the arrows, draw one route as a chain of legs and keep parallel edges apart.
 
-- `arrows`: `forward` (default), `backward`, `both` or `none`. It wins over
-  `bidirectional`, which stays valid.
-- `badge` draws a short text or a count on the middle of the edge. With
-  `expandable: true` it becomes a button (`+3` when closed, `−` when
-  `expanded`); a click emits `edgeToggleEvent` with `{ edgeId, expanded }`,
-  the requested state, and the owner decides what it means.
+- `arrows`: `forward` (default), `backward`, `both` or `none`, on edges and
+  legend edge items. `bidirectional: true` is deprecated: it still draws two
+  arrows when `arrows` is absent, and reading a graph dump turns it into
+  `arrows: "both"`.
 - `chainId`: a tap or hover on one edge of a chain lights every edge of the
   chain, while the bend or curve handle stays on the tapped edge.
 - Straight and taxi edges between the same two nodes, in either direction,

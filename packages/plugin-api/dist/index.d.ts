@@ -607,10 +607,18 @@ export interface ValueEditorProps<V = unknown, C = unknown> {
 	onChange: (next: V) => void;
 	/** Validated (Enter, blur, picker closed): the value is ready to be used. */
 	onCommit?: ((next: V) => void) | undefined;
+	/**
+	 * Also commit a step that is not typed (a number spinner click, an arrow
+	 * key, the wheel) as soon as it happens. Forms and toolbar widgets ask for
+	 * it; a table cell does not, since a commit closes its editor.
+	 */
+	commitSteps?: boolean | undefined;
 	disabled?: boolean | undefined;
 	autoFocus?: boolean | undefined;
 	/** Accessible label, provided by the form / widget host. */
 	label?: string | undefined;
+	/** Text shown greyed while the value is empty (already translated). */
+	placeholder?: string | undefined;
 }
 export interface ValueTypeDefinition<V = any, C = any> {
 	/** Global id. Plugin types are prefixed with the plugin id ("notes:title"). */
@@ -964,6 +972,9 @@ export interface GraphLegendItem {
 	lineStyle?: GraphEdgeLineStyle;
 	/** Stroke width of an edge symbol (1..12, default 2). */
 	width?: number;
+	/** Arrows of an edge symbol, as on an edge (default `forward`). */
+	arrows?: GraphEdgeArrows;
+	/** @deprecated Use `arrows: "both"`. */
 	bidirectional?: boolean;
 }
 export interface GraphLegendSection {
@@ -1014,6 +1025,13 @@ export type GraphEdgeTaxiDirection = "auto" | "horizontal" | "vertical";
 export type GraphEdgeArrows = "forward" | "backward" | "both" | "none";
 /** Stroke pattern of an edge line. */
 export type GraphEdgeLineStyle = "solid" | "dashed" | "dotted";
+/**
+ * How an edge is drawn: `line` (default), a stroke with triangle arrowheads,
+ * or `block`, a filled arrow as wide as `width` with its label inside.
+ */
+export type GraphEdgeVariant = "line" | "block";
+/** Where a line edge's label sits: `center` (default, horizontal) or `along` the line. */
+export type GraphEdgeLabelPlacement = "center" | "along";
 export interface GraphNode {
 	id: string;
 	label: string;
@@ -1031,6 +1049,8 @@ export interface GraphNode {
 	width?: number | undefined;
 	/** Body height in graph units (default: grows with the wrapped label). */
 	height?: number | undefined;
+	/** Label size in graph pixels (8..32, default 13); the node grows to fit it. */
+	fontSize?: number | undefined;
 	position?: GraphPosition | undefined;
 	x?: number | undefined;
 	y?: number | undefined;
@@ -1070,19 +1090,26 @@ export interface GraphEdge {
 	 * 1..12; the owner maps its own data (volume, capacity) to a width.
 	 */
 	width?: number | undefined;
-	/** Same as `arrows: "both"`; `arrows` wins when both are given. */
+	/** `block` draws a filled arrow (width 8..64, default 24); default `line`. */
+	variant?: GraphEdgeVariant | undefined;
+	/** CSS colour of a block edge's contour (none when absent). */
+	outlineColor?: string | undefined;
+	/** Space in graph pixels left between each end and its node (default 0). */
+	gap?: number | undefined;
+	/** Label of a line edge: horizontal on the middle (default) or rotated along it. */
+	labelPlacement?: GraphEdgeLabelPlacement | undefined;
+	/**
+	 * Label size in graph pixels (8..32). Default 10 on a line; on a block
+	 * arrow, half its width (9..20) when absent.
+	 */
+	fontSize?: number | undefined;
+	/**
+	 * @deprecated Use `arrows: "both"`. Still drawn when `arrows` is absent;
+	 * graph dumps convert it to `arrows` when read.
+	 */
 	bidirectional?: boolean | undefined;
 	/** Arrow at the target (`forward`, default), the source, both or none. */
 	arrows?: GraphEdgeArrows | undefined;
-	/** Short text or count drawn on the middle of the edge (for example its number of members). */
-	badge?: string | number | undefined;
-	/**
-	 * Shows an expand/collapse button on the edge (grouped edges). The owner
-	 * decides what expanding means: usually it sends the members instead.
-	 */
-	expandable?: boolean | undefined;
-	/** Current state of the button (true = expanded). */
-	expanded?: boolean | undefined;
 	/**
 	 * Edges sharing a chain id are highlighted together on tap and hover; the
 	 * route handle stays on the tapped edge.
@@ -1301,8 +1328,6 @@ export interface GraphProps {
 	onSelect?: ((id: string | null, ids?: string[]) => void) | undefined;
 	/** Tap on an edge that has an id; without it edges are not selectable. */
 	onEdgeSelect?: ((edgeId: string, edgeIds?: string[]) => void) | undefined;
-	/** The button of an `expandable` edge was clicked: requested state. */
-	onEdgeToggle?: ((edgeId: string, expanded: boolean) => void) | undefined;
 	/** The pointer is over an edge (`null` when it leaves it). */
 	onEdgeHover?: ((edgeId: string | null) => void) | undefined;
 	/** Shell internal: receives a finder of the edge under a graph point. */
@@ -1387,8 +1412,6 @@ export interface GraphDefinition {
 	selectEvent?: string | undefined;
 	/** Emitted with `{ edgeId, edgeIds, chainId? }` when an edge is tapped. */
 	edgeSelectEvent?: string | undefined;
-	/** Emitted with `{ edgeId, expanded }` when the button of an `expandable` edge is clicked. */
-	edgeToggleEvent?: string | undefined;
 	/**
 	 * Menu id opened by a right-click on an edge; its commands receive
 	 * `{ edgeId, edgeIds }` (the selected edges when the clicked one is selected).
@@ -1426,6 +1449,13 @@ export interface FormField<C = unknown> {
 	label: string;
 	/** i18n key (or plain text) shown under the label. */
 	description?: string | undefined;
+	/**
+	 * Shown greyed in the empty field: usually the default the owner applies
+	 * when the value is absent ("10", "auto"). Display only, never committed.
+	 * In `ui.json`, a key-like text (`placeholder.auto`) is a plugin i18n key;
+	 * anything else (`10`, `0.5`, `auto`) is shown as written.
+	 */
+	placeholder?: string | undefined;
 	/** Config handed to the value type. */
 	config?: C | undefined;
 	/** Shown, never edited. */
