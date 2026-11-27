@@ -3,13 +3,10 @@
  * lines already resolved to visible nodes. Nothing here reads or writes MCL.
  *
  * - Flows without a route between the same two visible nodes, in either
- *   direction and in the same domain, become one `flow_group` edge when there
- *   are at least two of them.
+ *   direction and in the same domain, are always one `flow_group` edge when
+ *   there are at least two of them.
  * - A route becomes one `route_leg` edge per pair of consecutive stops whose
  *   actors are visible; its flows are then hidden.
- * - A group or a route expanded in this graph keeps its flows drawn; its own
- *   edges stay in the result, marked `hidden`, so the plugin can select and
- *   collapse it again.
  */
 
 type Row = Record<string, unknown>;
@@ -68,7 +65,6 @@ export interface GroupView {
   memberIds: string[];
   /** Flow of each member line, in the order of `memberIds`. */
   memberFlowIds: string[];
-  expanded: boolean;
   /** Record holding the route: the group's own, else the first member's. */
   look: Row;
   depth: number;
@@ -89,14 +85,13 @@ export interface LegView {
   memberFlowIds: string[];
   bidirectional: boolean;
   label: string;
-  expanded: boolean;
   look: Row;
   depth: number;
 }
 
 export interface EdgeGroupResult {
-  /** Flow lines still drawn, each with the expanded group or route it belongs to. */
-  lines: Array<FlowLineInput & { groupId?: string; routeId?: string }>;
+  /** Flow lines drawn as themselves. */
+  lines: FlowLineInput[];
   groups: GroupView[];
   legs: LegView[];
 }
@@ -115,11 +110,11 @@ const ref = (value: unknown): string | undefined =>
   : value && typeof value === "object" && typeof (value as Row).id === "string" ? (value as Row).id as string
   : undefined;
 
-/** "A, B, C +2": the first names of a group, sorted. */
+/** "A, B, C…": the first names of a group, sorted. */
 export function groupLabel(names: string[], shown = 3): string {
   const unique = [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   if (unique.length <= shown) return unique.join(", ");
-  return `${unique.slice(0, shown).join(", ")} +${unique.length - shown}`;
+  return `${unique.slice(0, shown).join(", ")}…`;
 }
 
 const depthOf = (record: Row) => (typeof record.layout_depth === "number" ? record.layout_depth : 1);
@@ -132,7 +127,6 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
   // ---- legs of every route with at least one visible leg ----
   const legs: LegView[] = [];
   const drawnRoutes = new Set<string>();
-  const expandedRoutes = new Set(legRecords.filter((r) => r.expanded === true).map((r) => ref(r.route) ?? ""));
   for (const route of input.routes) {
     let previous: { node: string; actorId: string } | undefined;
     for (const stop of route.stops) {
@@ -153,7 +147,6 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
           memberFlowIds: [],
           bidirectional: route.bidirectional,
           label: route.label,
-          expanded: expandedRoutes.has(route.id),
           look: record ?? {},
           depth: record ? depthOf(record) : 1,
         });
@@ -172,7 +165,6 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
     if (routeId) {
       // A route with no visible leg cannot stand for its flows: they stay drawn.
       if (!drawnRoutes.has(routeId)) lines.push(line);
-      else if (expandedRoutes.has(routeId)) lines.push({ ...line, routeId });
       else for (const leg of legs) if (leg.routeId === routeId) { leg.memberIds.push(line.id); leg.memberFlowIds.push(line.flowId); }
       continue;
     }
@@ -197,7 +189,6 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
     const anyTwoWay = members.some((m) => input.flows.get(m.flowId)?.bidirectional);
     // The main direction; on a tie, the direction of the first flow.
     const [source, target] = forward > backward || (forward === backward && members[0]!.source === a) ? [a, b] : [b, a];
-    const expanded = record?.expanded === true;
     const flowIds = [...new Set(members.map((m) => m.flowId))];
     groups.push({
       kind: "flow_group",
@@ -211,11 +202,9 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
       flowIds,
       memberIds: members.map((m) => m.id),
       memberFlowIds: members.map((m) => m.flowId),
-      expanded,
       look: record ?? members[0]!.record,
       depth: record ? depthOf(record) : Math.max(...members.map((m) => depthOf(m.record))),
     });
-    if (expanded) lines.push(...members.map((m) => ({ ...m, groupId: id })));
   }
   return { lines, groups, legs };
 }

@@ -1,13 +1,12 @@
 /**
  * Grouped edges and routes in a SCFLOW graph: their property panel sections,
- * the expand button and the context menu of their edges, and the handlers:
- * expand or collapse, turn a group into a route, put flows on a route or take
- * them off, open one flow from the flow table. The projection and the writes
- * live in scflow-graph-core; this file only binds them.
+ * the context menu of their edges, and the handlers: turn a group into a route,
+ * put flows on a route or take them off, open one flow from the flow table. The
+ * projection and the writes live in scflow-graph-core; this file only binds them.
  */
 import type { DialogService, PluginContext, TableRow } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { createRouteFromGroup, edgeFlowRows, inspectRoute, refId, setEdgeExpanded, setFlowsRoute, visualEdgeOf, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
+import { createRouteFromGroup, edgeFlowRows, inspectRoute, refId, setFlowsRoute, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
 import { graphViewKey } from "./graphViews";
 
 export const FLOW_GROUP_SELECTION = "scflow:flow_group";
@@ -117,7 +116,6 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
           ends: `${label.get(v.source) ?? ""} ${v.bidirectional ? "↔" : "→"} ${label.get(v.target) ?? ""}`,
           domain: v.domain ? t(`flow_domain.${v.domain}`) : t("edgeGroup.noDomain"),
           count: String(v.flowIds?.length ?? 0),
-          expanded: v.expanded === true,
           create_route: "",
           route: "",
         })));
@@ -130,8 +128,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
         const { docId, views } = viewsOf(selection, "route_leg");
         if (!docId || !selection) return stable("routeViewValues", null);
         return stable("routeViewValues", selection.ids.map((id) => {
-          const legs = views.filter((v) => v.routeId === id);
-          return { id, expanded: legs.some((v) => v.expanded), legs: String(legs.length) };
+          return { id, legs: String(views.filter((v) => v.routeId === id).length) };
         }));
       },
     },
@@ -147,19 +144,17 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
       { key: "ends", type: "text", label: "edgeGroup.ends", readonly: true, order: 10 },
       { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
       { key: "count", type: "text", label: "edgeGroup.count", readonly: true, order: 25 },
-      { key: "expanded", type: "boolean", label: "edgeGroup.expanded", order: 30 },
+      { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 30,
+        config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
       { key: "create_route", type: "enum", label: "edgeGroup.createRoute", description: "edgeGroup.createRouteHelp", multi: false, order: 40,
         config: { translate: false, options: [none, ...types.map((type) => ({ value: String(type.id), label: pick(type.name) }))] } },
       { key: "route", type: "enum", label: "edgeGroup.setRoute", description: "edgeGroup.setRouteHelp", multi: false, order: 50,
         config: { translate: false, options: [none, ...routes.map((m) => ({ value: String(m.id), label: pick(m.name) }))] } },
-      { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 60,
-        config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
     ]);
   };
   const fields = {
     routeViewFields: [
       { key: "legs", type: "text", label: "routeView.legs", readonly: true, order: 10 },
-      { key: "expanded", type: "boolean", label: "edgeGroup.expanded", order: 20 },
       { key: "flows", type: "table", label: "routeView.flows", description: "routeView.flowsHelp", multi: false, order: 30,
         config: { rows: { ref: "routeFlows" }, columns: flowColumns(true), selectEvent: "scflow/edgeFlows.open", deletable: true, deleteEvent: "scflow/routeFlows.remove", emptyText: "routeView.empty" } },
     ],
@@ -210,27 +205,12 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
 
   ctx.registerHandler<Row & { key?: string; value?: unknown }>("scflow/flowGroup.set", async ({ payload, services }) => {
     const entry = currentEntry(FLOW_GROUP_SELECTION);
-    const { docId, key, views, all } = viewsOf(entry, "flow_group");
+    const { docId, views } = viewsOf(entry, "flow_group");
     if (!docId || !views.length || core.isReadOnly(docId)) return;
     const locator = core.locatorOf(docId);
     const flowIds = [...new Set(views.flatMap((v) => v.flowIds ?? []))];
     try {
-      if (payload.key === "expanded" && typeof payload.value === "boolean") {
-        const graphId = await deps.graphOf(docId, entry!.context);
-        if (!graphId) return;
-        for (const view of views) await setEdgeExpanded(core.mcl, locator, graphId, view, payload.value, all ?? []);
-        await deps.refresh(docId);
-        // The group may have got its record: keep it selected under its new id.
-        const sets = new Set(views.map((v) => [...(v.flowIds ?? [])].sort().join()));
-        const next = deps.edgesOf(key).filter((e) => e.kind === "flow_group" && sets.has([...(e.flowIds ?? [])].sort().join()));
-        const others = (ctx.selection.currentAll.get() as Selection[]).filter((e) => e.kind !== FLOW_GROUP_SELECTION && e.kind !== "core-plugin:graph_edge");
-        const records = next.flatMap((e) => e.recordId ? [e.recordId] : []);
-        ctx.selection.set(scopeOf(entry) as never, [
-          ...others,
-          { kind: FLOW_GROUP_SELECTION, ids: next.map((e) => e.id), context: { ...entry!.context, graphEdgeIds: next.map((e) => e.id) } },
-          ...(records.length ? [{ kind: "core-plugin:graph_edge", ids: records, context: { docId, schema: "graph.graph_edge", graphEdgeIds: next.map((e) => e.id) } }] : []),
-        ]);
-      } else if (payload.key === "create_route" && typeof payload.value === "string" && payload.value) {
+      if (payload.key === "create_route" && typeof payload.value === "string" && payload.value) {
         const routeId = await createRouteFromGroup(core.mcl, locator, flowIds, payload.value, locale());
         await deps.refresh(docId);
         selectRoute(entry, docId, routeId);
@@ -243,17 +223,6 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
       await deps.refresh(docId).catch(() => undefined);
       await report(services.dialogs, error);
     }
-  });
-
-  ctx.registerHandler<Row & { key?: string; value?: unknown }>("scflow/routeView.set", async ({ payload }) => {
-    const entry = currentEntry(ROUTE_VIEW_SELECTION);
-    const { docId, views, all } = viewsOf(entry, "route_leg");
-    if (!docId || payload.key !== "expanded" || typeof payload.value !== "boolean" || core.isReadOnly(docId)) return;
-    const graphId = await deps.graphOf(docId, entry!.context);
-    const first = views[0];
-    if (!graphId || !first) return;
-    await setEdgeExpanded(core.mcl, core.locatorOf(docId), graphId, first, payload.value, all ?? []);
-    await deps.refresh(docId);
   });
 
   // A row of a flow table opens that flow in the properties panel.
@@ -278,31 +247,20 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     await deps.refresh(docId);
   });
 
-  // ---- expand button and context menu of an edge ---------------------------
-  type EdgePayload = Row & { edgeId?: string; edgeIds?: string[]; expanded?: boolean; tabId?: string; context?: Row };
-  /** The edge under a canvas gesture, its group or route, and their graph view. */
+  // ---- context menu of an edge ---------------------------------------------
+  type EdgePayload = Row & { edgeId?: string; edgeIds?: string[]; tabId?: string; context?: Row };
+  /** The edge under a canvas gesture and its graph view. */
   const edgeAt = (payload: EdgePayload | undefined) => {
     const docId = payload ? deps.docOf(payload) : null;
     if (!docId || !payload?.edgeId) return null;
     const key = deps.keyOf(payload);
     const all = deps.edgesOf(key);
     const edge = all.find((e) => e.id === payload.edgeId);
-    return edge ? { docId, key, all, edge, visual: visualEdgeOf(all, edge.id) } : null;
+    return edge ? { docId, edge } : null;
   };
-  const toggle = async (payload: EdgePayload, expanded?: boolean) => {
-    const at = edgeAt(payload);
-    if (!at?.visual || core.isReadOnly(at.docId)) return;
-    const graphId = await deps.graphOf(at.docId, payload);
-    if (!graphId) return;
-    await setEdgeExpanded(core.mcl, core.locatorOf(at.docId), graphId, at.visual, expanded ?? !at.visual.expanded, at.all);
-    await deps.refresh(at.docId);
-  };
-  // The +n / − button drawn on a group, the first leg of a route, or the first flow of an expanded one.
-  ctx.registerHandler<EdgePayload>("scflow/graph.edge.toggle", ({ payload }) => toggle(payload, typeof payload.expanded === "boolean" ? payload.expanded : undefined));
-  ctx.registerHandler<EdgePayload>("scflow/edgeMenu.expand", ({ payload }) => toggle(payload));
   ctx.registerHandler<EdgePayload>("scflow/edgeMenu.createRoute", async ({ payload, services }) => {
     const at = edgeAt(payload);
-    const group = at?.visual?.kind === "flow_group" ? at.visual : undefined;
+    const group = at?.edge.kind === "flow_group" ? at.edge : undefined;
     if (!at || !group || core.isReadOnly(at.docId)) return;
     await loadCatalog(at.docId);
     const { types } = routesOfDomain(at.docId, group.domain ?? "");
@@ -326,36 +284,10 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
       await report(services.dialogs, error);
     }
   });
-  ctx.registerHandler<EdgePayload>("scflow/edgeMenu.leaveRoute", async ({ payload, services }) => {
-    const at = edgeAt(payload);
-    if (!at || at.edge.kind !== "flow" || !at.edge.routeId || !at.edge.flowId || core.isReadOnly(at.docId)) return;
-    try {
-      await setFlowsRoute(core.mcl, core.locatorOf(at.docId), [at.edge.flowId], null);
-    } catch (error) {
-      await report(services.dialogs, error);
-    }
-    await deps.refresh(at.docId);
-  });
   const states = {
-    edgeExpandState: {
-      subscribe: deps.subscribe,
-      get: (context: unknown) => {
-        if (!(context as EdgePayload)?.edgeId) return { visible: true };
-        const visual = edgeAt(context as EdgePayload)?.visual;
-        return { visible: !!visual, checked: visual?.expanded === true };
-      },
-    },
     edgeCreateRouteState: {
       subscribe: deps.subscribe,
-      get: (context: unknown) => ({ visible: !(context as EdgePayload)?.edgeId || edgeAt(context as EdgePayload)?.visual?.kind === "flow_group" }),
-    },
-    edgeLeaveRouteState: {
-      subscribe: deps.subscribe,
-      get: (context: unknown) => {
-        if (!(context as EdgePayload)?.edgeId) return { visible: true };
-        const edge = edgeAt(context as EdgePayload)?.edge;
-        return { visible: edge?.kind === "flow" && !!edge.routeId };
-      },
+      get: (context: unknown) => ({ visible: !(context as EdgePayload)?.edgeId || edgeAt(context as EdgePayload)?.edge.kind === "flow_group" }),
     },
   };
 

@@ -3,7 +3,7 @@ import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
   GRAPH_SCHEMAS, ensureGraph, executeModelAction, groupFlowLines, groupLabel, isVirtualEdgeId, materializeVisualEdge, placeActors,
-  projectEdges, setEdgeExpanded, setEdgeTaxiTurn, setNodeCollapsed, visualEdgeOf,
+  projectEdges, setEdgeTaxiTurn, setNodeCollapsed,
 } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
@@ -40,8 +40,7 @@ async function setup() {
     return String(created.id);
   };
   const edges = () => projectEdges(mcl, locator, graph, "en");
-  const drawn = async () => (await edges()).filter((e) => !e.hidden);
-  return { mcl, locator, run, act, graph, actors, nodes: nodes as [string, string, string], item, part, doc, flow, edges, drawn };
+  return { mcl, locator, run, act, graph, actors, nodes: nodes as [string, string, string], item, part, doc, flow, drawn: edges };
 }
 
 test("the flows without a route between two actors are drawn as one edge, with the directions present", async () => {
@@ -74,23 +73,6 @@ test("flows of different domains between the same actors stay apart", async () =
   expect(edges.find((e) => e.kind === "flow_group")!.flowIds).toHaveLength(3);
 });
 
-test("a group expands into its flows and collapses again, per graph", async () => {
-  const { mcl, locator, graph, flow, edges, drawn } = await setup();
-  await flow("A", "B", "Bolt");
-  await flow("A", "B", "Nut");
-  const [group] = await drawn();
-  await setEdgeExpanded(mcl, locator, graph, group!, true, await edges());
-  const expanded = await drawn();
-  expect(expanded.map((e) => e.kind)).toEqual(["flow", "flow"]);
-  const all = await edges();
-  const hidden = all.find((e) => e.kind === "flow_group")!;
-  expect(hidden).toMatchObject({ hidden: true, expanded: true });
-  // A tap on an expanded flow finds its group, to collapse it again.
-  expect(visualEdgeOf(all, expanded[0]!.id)?.id).toBe(hidden.id);
-  await setEdgeExpanded(mcl, locator, graph, hidden, false, all);
-  expect((await drawn()).map((e) => e.kind)).toEqual(["flow_group"]);
-});
-
 test("the route of a group is stored once, on its own record", async () => {
   const { mcl, locator, graph, flow, drawn } = await setup();
   await flow("A", "B", "Bolt");
@@ -104,22 +86,16 @@ test("the route of a group is stored once, on its own record", async () => {
   expect(await materializeVisualEdge(mcl, locator, graph, after!)).toBe(id);
 });
 
-test("a route is drawn as its legs and hides its flows until expanded", async () => {
-  const { mcl, locator, graph, act, flow, edges, drawn, nodes } = await setup();
+test("a route is drawn as its legs and always hides its flows", async () => {
+  const { act, flow, drawn, nodes } = await setup();
   const bolt = await flow("A", "B", "Bolt");
   const nut = await flow("A", "B", "Nut");
   const road = await act("scflow/create_mode", { name: "Road", domain: "physical" });
   const shuttle = await act("scflow/create_route_from_flows", { flows: [bolt, nut], mode: road.id, name: "Shuttle", bidirectional: true });
-  let legs = await drawn();
+  const legs = await drawn();
   expect(legs).toHaveLength(1);
   expect(legs[0]).toMatchObject({ kind: "route_leg", routeId: shuttle.id, source: nodes[0], target: nodes[1], bidirectional: true, label: "Shuttle" });
   expect(legs[0]!.flowIds!.sort()).toEqual([bolt, nut].sort());
-  await setEdgeExpanded(mcl, locator, graph, legs[0]!, true, await edges());
-  const flows = await drawn();
-  expect(flows.map((e) => [e.kind, e.routeId ?? ""])).toEqual([["flow", shuttle.id], ["flow", shuttle.id]]);
-  await setEdgeExpanded(mcl, locator, graph, visualEdgeOf(await edges(), flows[0]!.id)!, false, await edges());
-  legs = await drawn();
-  expect(legs.map((e) => e.kind)).toEqual(["route_leg"]);
 });
 
 test("a round trip is a chain of legs; a stop at a folded actor falls back to its parent", async () => {
@@ -148,6 +124,6 @@ test("the pure grouping keeps a single flow as is and labels groups shortly", ()
   });
   expect(result.lines.map((l) => l.id)).toEqual(["e1"]);
   expect(result.groups).toEqual([]);
-  expect(groupLabel(["d", "a", "c", "b", "a"])).toBe("a, b, c +1");
+  expect(groupLabel(["d", "a", "c", "b", "a"])).toBe("a, b, c…");
 });
 
