@@ -9,6 +9,7 @@
  */
 import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
+import { explainRefusal, type RunStep } from "./refusals";
 import { keepExported, keepSheets } from "./spreadsheetScope";
 import type { RoutingManifest } from "./routing";
 import type { DocsCatalogue } from "@scfloworg/docs";
@@ -42,6 +43,8 @@ export interface HostAction {
   id: string;
   title: string;
   kind?: "read" | "action";
+  /** Tables and forms run this action too, instead of the declared one alone (`runDeclaredAction`). */
+  followsEdits?: boolean;
   execute(mcl: MclAccess, locator: string, params: Record<string, unknown>, context?: HostActionContext): Promise<unknown> | unknown;
 }
 
@@ -214,6 +217,8 @@ export function createDocumentRuntime() {
   /** Namespaces of the modules kept out of spreadsheets. */
   const notExported = new Set<string>();
   const reports = new Map<string, OpeningReport>();
+  /** The steps run for an assistant in the transaction in progress, by document, to say which one is refused. */
+  const stepLogs = new Map<string, RunStep[]>();
   /** Languages of each open document, cached for synchronous reads by value editors. */
   const languages = new Map<string, readonly string[]>();
 
@@ -288,9 +293,14 @@ export function createDocumentRuntime() {
     }
   }
 
+  /** The instance of a schema with an id, as the transaction in progress holds it. */
+  const readById = (docId: string) => async (schema: string, id: string) =>
+    [...((await documentOf(docId).dataset.query({ kind: "query", schema, filters: { id } } as never)).after as Record<string, unknown>[])];
+
   const history = {
     async begin(docId: string, label?: string): Promise<void> {
       endTasks.delete(docId);
+      stepLogs.delete(docId);
       // A gesture on a read-only document writes nothing: its writes are refused one by one.
       if (documentOf(docId).readOnly) return;
       await documentOf(docId).dataset.begin(label);
@@ -298,21 +308,29 @@ export function createDocumentRuntime() {
     },
     async prepare(docId: string): Promise<{ changed: boolean; delta: unknown }> {
       if (!transactions.has(docId)) return { changed: false, delta: null };
-      // Their writes belong to the transaction, so the delta (and the undo) holds them.
-      await runEndTasks(docId);
-      const { changed, delta } = await documentOf(docId).dataset.prepare();
-      return { changed, delta: changed ? delta : null };
+      try {
+        // Their writes belong to the transaction, so the delta (and the undo) holds them.
+        await runEndTasks(docId);
+        const { changed, delta } = await documentOf(docId).dataset.prepare();
+        return { changed, delta: changed ? delta : null };
+      } catch (error) {
+        const steps = stepLogs.get(docId);
+        // The transaction is still open here: the instances the refusal names can be read.
+        throw steps?.length ? await explainRefusal(error, steps, readById(docId)) : error;
+      }
     },
     async commit(docId: string): Promise<void> {
       if (!transactions.has(docId)) return;
       // A commit a rule refuses leaves the transaction open, for its rollback.
       await documentOf(docId).dataset.commit();
       transactions.delete(docId);
+      stepLogs.delete(docId);
       await refreshLanguages(docId);
       notify(docId);
     },
     async rollback(docId: string): Promise<void> {
       endTasks.delete(docId);
+      stepLogs.delete(docId);
       if (!transactions.delete(docId)) return;
       // A refused action has already rolled back the transaction it joined.
       await documentOf(docId).dataset.rollback().catch((error: { code?: string }) => {
@@ -343,6 +361,35 @@ export function createDocumentRuntime() {
       await history.rollback(docId).catch((rollback) => console.error("[core-plugin] rollback failed", rollback));
       throw error;
     }
+  }
+
+  async function runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
+    const doc = documentOf(docId);
+    const host = hostActions.get(actionId);
+    // Only a transaction opened by the framework is prepared later, so only it can defer work to its end.
+    const inFramework = transactions.has(docId);
+    const context: HostActionContext = {
+      inFramework,
+      atEnd(key, task) {
+        if (!inFramework) return false;
+        const tasks = endTasks.get(docId) ?? new Map<string, () => Promise<void>>();
+        endTasks.set(docId, tasks);
+        if (tasks.has(key)) return false;
+        tasks.set(key, task);
+        return true;
+      },
+    };
+    if (host) {
+      if (host.kind === "read") return (await host.execute(mcl, doc.locator, params, context)) as T;
+      refuseIfReadOnly(docId);
+      return runInTransaction(docId, host.title, async () => (await host.execute(mcl, doc.locator, params, context)) as T);
+    }
+    const declared = doc.dataset.actions().find((action) => action.id === actionId);
+    if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
+    // An action of a module may read what the deferred work writes (a node it moves): it runs first.
+    if (inFramework) await runEndTasks(docId);
+    if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
+    return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
   }
 
   return {
@@ -404,33 +451,25 @@ export function createDocumentRuntime() {
       for (const action of actions) hostActions.set(action.id, action);
     },
     getHostActions: (): readonly HostAction[] => [...hostActions.values()],
-    async runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
-      const doc = documentOf(docId);
-      const host = hostActions.get(actionId);
-      // Only a transaction opened by the framework is prepared later, so only it can defer work to its end.
-      const inFramework = transactions.has(docId);
-      const context: HostActionContext = {
-        inFramework,
-        atEnd(key, task) {
-          if (!inFramework) return false;
-          const tasks = endTasks.get(docId) ?? new Map<string, () => Promise<void>>();
-          endTasks.set(docId, tasks);
-          if (tasks.has(key)) return false;
-          tasks.set(key, task);
-          return true;
-        },
-      };
-      if (host) {
-        if (host.kind === "read") return (await host.execute(mcl, doc.locator, params, context)) as T;
-        refuseIfReadOnly(docId);
-        return runInTransaction(docId, host.title, async () => (await host.execute(mcl, doc.locator, params, context)) as T);
+    runModelAction,
+    /**
+     * Runs one action an assistant asked for. In the transaction of the framework, a batch, a refusal of this
+     * step or of the batch when it is prepared says which step, why and with names.
+     */
+    async runStep<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
+      if (!transactions.has(docId)) return runModelAction<T>(docId, actionId, params);
+      const steps = stepLogs.get(docId) ?? [];
+      stepLogs.set(docId, steps);
+      const step: RunStep = { action: actionId, params };
+      const index = steps.push(step) - 1;
+      try {
+        const result = await runModelAction<T>(docId, actionId, params);
+        const id = (result as { id?: unknown } | null | undefined)?.id;
+        if (typeof id === "string") step.result = id;
+        return result;
+      } catch (error) {
+        throw await explainRefusal(error, steps, readById(docId), index);
       }
-      const declared = doc.dataset.actions().find((action) => action.id === actionId);
-      if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
-      // An action of a module may read what the deferred work writes (a node it moves): it runs first.
-      if (inFramework) await runEndTasks(docId);
-      if (declared.kind === "read") return (await doc.dataset.run(actionId, params)).result as T;
-      return runInTransaction(docId, declared.title ?? actionId, async () => (await doc.dataset.run(actionId, params)).result as T);
     },
     /** The sheets of a document, one per entity type, and what they leave out (`skipped`); reads only. */
     async exportSheets(docId: string, options?: ExportOptions): Promise<ExportResult> {
@@ -483,8 +522,12 @@ export function createDocumentRuntime() {
       notify(docId);
       return result as T;
     },
-    /** Runs an action of the modules of a document, without the wrapper the host may add around it. */
+    /**
+     * Runs an action of the modules of a document, as tables and forms do: without the wrapper the host may add
+     * around it, unless that wrapper follows edits too (`followsEdits`).
+     */
     async runDeclaredAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
+      if (hostActions.get(actionId)?.followsEdits) return runModelAction<T>(docId, actionId, params);
       const doc = documentOf(docId);
       const declared = doc.dataset.actions().find((action) => action.id === actionId);
       if (!declared) throw new DocumentRuntimeError("unknown_action", `Model action "${actionId}" is not available in this document`);
