@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 2.0.0
+version: 3.0.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -30,13 +30,30 @@ scalar_types:
 
   - name: graph_edge_kind
     extends: string
-    # transformation_line: item <-> transformation node (explicit operation);
-    # transformation: legacy implicit item -> item transformation;
-    # conversion: item -> item in one actor (scflow-core conversion).
-    # flow_group: the flows without a route between two nodes, drawn as one edge;
-    # route_leg: one leg of a route, between two consecutive stops. Both records
-    # are created only when their path is edited.
-    enum: [flow, containment, transformation_line, transformation, conversion, flow_group, route_leg]
+    # The business entity an edge record is keyed by: flow_group (two actors and a flow type, or a domain
+    # for untyped flows), route_leg (a route and the stop that ends the leg), flow (the line of a flow
+    # drawn on an item box), conversion, transformation_line (item <-> transformation node).
+    enum: [flow_group, route_leg, flow, conversion, transformation_line]
+
+  - name: graph_layout_correction
+    extends: string
+    # The depth an edge gives to the flow layout, when the user corrects it.
+    enum: [normal, same-level, against, longer]
+
+  - name: graph_main_domain
+    extends: string
+    # The flow domain that gives the levels of the layout; "" = every domain does.
+    enum: ["", physical, information, financial, service]
+
+  - name: graph_flow_label
+    extends: string
+    # What the labels of the flow edges of a graph show.
+    enum: [type, items, none]
+
+  - name: graph_route_label
+    extends: string
+    # What the labels of the route legs of a graph show.
+    enum: [type, route, schedule, none]
 
   - name: graph_node_shape
     extends: string
@@ -118,6 +135,24 @@ schemas:
       - name: lane_orientation
         type: graph_lane_orientation
         default_value: vertical
+      - name: main_domain
+        type: graph_main_domain
+        default_value: ""
+      - name: flow_labels
+        type: graph_flow_label
+        default_value: type
+      - name: route_labels
+        type: graph_route_label
+        default_value: type
+      # The nodes of a graph with a grid snap to it; the positions stay in x and y.
+      - name: grid
+        type: boolean
+        default_value: false
+      - name: grid_size
+        type: integer
+        default_value: 20
+        minimum: 4
+        maximum: 400
       - name: view_key
         type: string
       - name: context_actor
@@ -157,17 +192,15 @@ schemas:
         default_value: 200
 
   - name: graph_node
-    description: A node of a graph, showing an actor or an item held at an actor
+    description: >-
+      A node of a graph, showing an actor, an item held at an actor or a transformation. It holds geometry
+      and the folded state only; its lane is derived from the scope of the actor or of its nearest ancestor.
     # A held item may have several nodes in one graph, so it has no group here.
     unique:
       - name: actor_node_unique
         properties: [graph, actor]
       - name: transformation_node_unique
         properties: [graph, transformation]
-    checks:
-      - name: node_lane_in_graph
-        when: { lane: { exists: true } }
-        require: { lane.graph: { eq: "${this.graph}" } }
     properties:
       - name: graph
         type: flow_graph
@@ -191,10 +224,6 @@ schemas:
         inverse_is_array: true
       # No parent field: the containing node is derived from the model owner
       # (actor.parent_actor, item_at_actor.actor, transformation.actor).
-      - name: lane
-        type: graph_lane
-        inverse_name: nodes
-        inverse_is_array: true
       - name: x
         type: number
         default_value: 0
@@ -224,13 +253,20 @@ schemas:
         default_value: false
 
   - name: graph_edge
-    description: An edge of a graph, showing a flow or linking an item node to its actor node
-    checks:
-      - name: edge_ends_in_graph
-        require:
-          and:
-            - source.graph: { eq: "${this.graph}" }
-            - target.graph: { eq: "${this.graph}" }
+    description: >-
+      The geometry of an edge in a graph, created by the first edit of one of its fields and keyed by the
+      business entity the edge draws. An edge without a record is drawn with the default geometry.
+    unique:
+      - name: edge_group_type_unique
+        properties: [graph, actor, other_actor, flow_type]
+      - name: edge_leg_unique
+        properties: [graph, route, route_stop]
+      - name: edge_flow_unique
+        properties: [graph, flow]
+      - name: edge_conversion_unique
+        properties: [graph, conversion]
+      - name: edge_line_unique
+        properties: [graph, transformation_line]
     properties:
       - name: graph
         type: flow_graph
@@ -239,41 +275,21 @@ schemas:
         inverse_is_array: true
       - name: kind
         type: graph_edge_kind
-        default_value: flow
-      - name: source
-        type: graph_node
-        mandatory: true
-        inverse_name: outgoing_edges
-        inverse_is_array: true
-      - name: target
-        type: graph_node
-        mandatory: true
-        inverse_name: incoming_edges
-        inverse_is_array: true
-      - name: flow
-        type: scflow.flow
+        default_value: flow_group
+      # flow_group: its two actors, in the order of their ids, and its flow type; or, for flows without a
+      # type, their domain ("none" for flows with neither type nor item).
+      - name: actor
+        type: scflow.actor
         inverse_name: graph_edges
         inverse_is_array: true
-      # Per-item line of a flow: this record holds the route/look of the edge
-      # drawn for one carried item; empty = the flow's actor-to-actor edge.
-      - name: item
-        type: scflow.item
+      - name: other_actor
+        type: scflow.actor
+        inverse_name: graph_edges_as_other
+        inverse_is_array: true
+      - name: flow_type
+        type: scflow.flow_type
         inverse_name: graph_edges
         inverse_is_array: true
-      - name: transformation_line
-        type: scflow.transformation_line
-        inverse_name: graph_edges
-        inverse_is_array: true
-      - name: transformation
-        type: scflow.transformation
-        inverse_name: graph_edges
-        inverse_is_array: true
-      - name: conversion
-        type: scflow.conversion
-        inverse_name: graph_edges
-        inverse_is_array: true
-      # flow_group: the domain of its flows ("" when they carry no item); its
-      # two ends are source and target, in either order.
       - name: domain
         type: string
       # route_leg: the route, and the stop that ends the leg.
@@ -285,39 +301,44 @@ schemas:
         type: scflow.route_stop
         inverse_name: graph_edges
         inverse_is_array: true
-      # No longer read: kept so that saved documents still load.
-      - name: expanded
-        type: boolean
-        default_value: false
-        ui_access: hidden
-      # Per graph: the same flow can sit at different depths in different graphs.
-      - name: layout_depth
-        type: integer
-        default_value: 1
+      # flow: a flow drawn on an item box (it carries at most one item, so the flow is the whole key).
+      - name: flow
+        type: scflow.flow
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: conversion
+        type: scflow.conversion
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: transformation_line
+        type: scflow.transformation_line
+        inverse_name: graph_edges
+        inverse_is_array: true
       - name: routing
         type: graph_edge_routing
         default_value: taxi
-      # Per-graph look of the edge; an empty color uses the graph default.
-      - name: color
-        type: string
-      - name: line_style
-        type: graph_edge_line_style
-        default_value: solid
-      - name: variant
-        type: graph_edge_variant
-        default_value: line
-      # Contour of a block arrow; an empty color draws none.
-      - name: outline_color
-        type: string
-      # A number equal to its null_value is not set: the graph applies width 2
-      # (block 24), gap 0, font size 10 (block: half the width) and an automatic
-      # parallel slot.
-      - name: width
+      # Position of a taxi edge's middle segment, from 0 to 1 (0.5 = centred).
+      - name: taxi_turn
         type: number
-        default_value: 0
-        null_value: 0
+        default_value: 0.5
         minimum: 0
-        maximum: 64
+        maximum: 1
+      - name: taxi_direction
+        type: graph_taxi_direction
+        default_value: auto
+      # Signed offset in graph pixels of a curved edge's control point from the chord midpoint.
+      - name: curve_distance
+        type: number
+        default_value: 40
+      # Slot (from 0) among the straight and taxi edges between the same two nodes.
+      # -1 = not set, since 0 is the first slot.
+      - name: parallel_index
+        type: integer
+        default_value: -1
+        null_value: -1
+        minimum: -1
+      # A number equal to its null_value is not set: the graph applies gap 0 and font size 10
+      # (block: half the width).
       - name: gap
         type: number
         default_value: 0
@@ -332,27 +353,15 @@ schemas:
         null_value: 0
         minimum: 0
         maximum: 32
-      # Slot (from 0) among the straight and taxi edges between the same two nodes.
-      # -1 = not set, since 0 is the first slot.
-      - name: parallel_index
+      # Correction of the depth given to the flow layout; the levels count with `longer` only.
+      - name: layout_correction
+        type: graph_layout_correction
+        default_value: normal
+      - name: layout_levels
         type: integer
-        default_value: -1
-        null_value: -1
-        minimum: -1
-      - name: taxi_direction
-        type: graph_taxi_direction
-        default_value: auto
-      # Position of a taxi edge's middle segment, from 0 to 1 (0.5 = centred).
-      - name: taxi_turn
-        type: number
-        default_value: 0.5
-        minimum: 0
-        maximum: 1
-      # Signed offset in graph pixels of a curved edge's control point from the
-      # chord midpoint; edited only through the canvas handle.
-      - name: curve_distance
-        type: number
-        default_value: 40
+        default_value: 1
+        minimum: 1
+        maximum: 20
 
   # A note shown in one graph. The target (node, edge or lane) is derived from
   # the note's entity, never stored; a missing note hides the annotation.
@@ -448,6 +457,34 @@ schemas:
         type: graph_label_position
         default_value: inside
 
+  # Look of the edges of one flow type, in every graph. An empty color uses the graph default;
+  # a width of 0 is not set (the graph applies 2, block 24).
+  - name: graph_flow_style
+    description: Shared look of the graph edges of the flows of one flow type
+    facet_of: scflow.flow_type
+    properties: &edge_look
+      - name: color
+        type: string
+        default_value: ""
+      - name: line_style
+        type: graph_edge_line_style
+        default_value: solid
+      - name: variant
+        type: graph_edge_variant
+        default_value: line
+      - name: width
+        type: number
+        default_value: 0
+        null_value: 0
+        minimum: 0
+        maximum: 64
+
+  # Look of the legs of the routes of one route type, in every graph.
+  - name: graph_route_style
+    description: Shared look of the graph legs of the routes of one route type
+    facet_of: scflow.route_type
+    properties: *edge_look
+
   # Shared look of the lanes showing one scope in every graph. One style per
   # scope, stored apart once a value is set.
   - name: graph_lane_style
@@ -488,7 +525,7 @@ schemas:
         type: tag_label_position
         default_value: ""
 
-  # Look override of flow edges carrying a tag; wins over per-graph edge looks.
+  # Look override of edges carrying a tag; wins over the look of the flow type or route type.
   - name: tag_edge_style
     description: Look override of flow edges carrying a tag
     is_root: true
@@ -749,10 +786,11 @@ actions:
         - name
       additionalProperties: false
   - id: graph/format_edge
-    title: Format flow edge
+    title: Shape flow edge
     description: >-
-      Changes how one flow is drawn in one graph (color, line style, routing, bend position). Other
-      graphs keep their own look.
+      Changes the geometry of the edge drawing one flow in one graph (line routing and bend). The edge
+      can stand for several flows of one flow type between the same two actors, or for a route leg.
+      Other graphs keep their own geometry. Colors and line styles come from the flow type and the tags.
     kind: action
     writes:
       - graph_edge
@@ -767,15 +805,6 @@ actions:
           type: string
           ref: flow_graph
           description: Id or name of the graph; the document's graph when omitted.
-        color:
-          type: string
-          description: CSS color; empty string = graph default.
-        line_style:
-          type: string
-          enum:
-            - solid
-            - dashed
-            - dotted
         routing:
           type: string
           enum:
@@ -793,8 +822,6 @@ actions:
       required:
         - flow
       anyOf:
-        - required: [color]
-        - required: [line_style]
         - required: [routing]
         - required: [taxi_turn]
         - required: [curve_distance]
@@ -892,8 +919,9 @@ actions:
   - id: graph/move_node
     title: Move actor node
     description: >-
-      Places an actor at a position of a graph (adding it to the graph when absent), optionally in
-      the lane of a scope; lane "" leaves every lane.
+      Places an actor at a position of a graph (adding it to the graph when absent). With a lane, the
+      actor takes the scope of that lane, which changes the business model; lane "" takes the actor out
+      of its scope.
     kind: action
     writes:
       - graph_node
@@ -911,7 +939,7 @@ actions:
           type: number
         lane:
           type: string
-          description: Id or name of the scope whose lane receives the node; "" = no lane.
+          description: Id or name of the scope whose lane receives the actor, which takes that scope; "" = no scope.
         graph:
           type: string
           ref: flow_graph

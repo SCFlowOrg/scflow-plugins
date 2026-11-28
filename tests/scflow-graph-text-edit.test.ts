@@ -25,7 +25,6 @@ function setup(rows: Record<string, Record<string, unknown>[]>, sources: Partial
   registerGraphTextEdit(ctx, core, {
     docOf: () => "doc",
     nodes: () => [],
-    edges: () => [],
     lanes: () => [],
     annotations: () => [],
     ...sources,
@@ -58,15 +57,6 @@ test("an empty text, an item node and a transformation node are not renamed", as
   await run("scflow/graph.node.text", { nodeId: "n2", text: "Palette" });
   await run("scflow/graph.node.text", { nodeId: "n3", text: "Assemblage" });
   expect(emitted).toEqual([]);
-});
-
-test("only a transformation edge is renamed; flows, groups and legs are not", async () => {
-  const { run, emitted } = setup(
-    { "scflow.transformation": [{ id: "t1", name: { en: "Assembly" } }] },
-    { edges: () => [{ id: "e1", kind: "transformation", transformationId: "t1" }, { id: "e2", kind: "flow", flowId: "f1" }, { id: "e3", kind: "flow_group" }, { id: "e4", kind: "route_leg" }] as never },
-  );
-  for (const edgeId of ["e1", "e2", "e3", "e4"]) await run("scflow/graph.edge.text", { edgeId, text: "Montage" });
-  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "transformation", rowId: "t1", key: "name", value: { en: "Assembly", fr: "Montage" } } }]);
 });
 
 test("a lane renames its scope, unless the lane has a label of its own", async () => {

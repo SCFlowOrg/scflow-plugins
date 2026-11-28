@@ -60,7 +60,7 @@ test("each repeated item drop selects only the new representation, with item pro
   } finally { await s.core.disposeDocument("doc"); }
 });
 
-test("edge creation replaces node selection with the new flow and graph edge", async () => {
+test("edge creation replaces node selection with the new flow and its edge", async () => {
   const s = await setup("new-edge-selection");
   try {
     const [type] = await s.query({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical", "information"] } });
@@ -71,11 +71,13 @@ test("edge creation replaces node selection with the new flow and graph edge", a
     await s.invoke("scflow/graph.edge.create", { source, target });
     const edges = await projectEdges(s.core.mcl, s.locator, graph, "en");
     expect(edges).toHaveLength(1);
-    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:flow", "core-plugin:graph_edge"]);
-    expect(s.selected()[0].ids.sort()).toEqual(edges.map((edge) => edge.flowId).sort());
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:edge_geometry"]);
+    expect(s.selected()[1].ids).toEqual(edges.flatMap((edge) => edge.flowIds ?? []));
     expect(s.highlighted().sort()).toEqual(edges.map((edge) => edge.id).sort());
+    // A second flow joins the group: it is selected alone, and the group stays highlighted.
     await s.invoke("scflow/graph.edge.create", { source, target });
-    expect(s.highlighted()).toHaveLength(1);
-    expect(s.highlighted().some((id: string) => edges.some((edge) => edge.id === id))).toBe(false);
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:flow"]);
+    expect(s.selected()[0].ids).toHaveLength(1);
+    expect(s.highlighted()).toEqual(edges.map((edge) => edge.id));
   } finally { await s.core.disposeDocument("doc"); }
 });

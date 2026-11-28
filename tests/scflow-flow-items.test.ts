@@ -37,9 +37,9 @@ test("a flow carrying an item is drawn between the visible item boxes, else betw
   const [flow] = await run({ kind: "query", schema: "scflow.flow" });
   await run({ kind: "update", schema: "scflow.flow", filters: { id: flow.id }, input: { item: bolt } });
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: boltB });
-  await removeNodes(mcl, locator, [boltB]);
+  await removeNodes(mcl, locator, graph, [boltB]);
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: b });
-  await removeNodes(mcl, locator, [boltA]);
+  await removeNodes(mcl, locator, graph, [boltA]);
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: a, target: b });
 });
 
@@ -71,16 +71,17 @@ test("each item gesture between the same actors creates its own flow and edge", 
   expect(pairs).toEqual([`${boltA}>${boltB}`, `${nutA}>${nutB}`].sort());
 });
 
-test("a flow edge stays on the item box chosen by the gesture when the item has several boxes", async () => {
+test("a flow line goes to the closest box of its item when the item has several boxes", async () => {
   const { mcl, locator, run, graph, a, boltA, boltB } = await setup();
+  await createEdge(mcl, locator, graph, boltA, boltB);
   const [actorA] = await run({ kind: "query", schema: "scflow.actor" });
   const [held] = await run({ kind: "query", schema: "scflow.item_at_actor", filters: { actor: actorA.id } });
-  await addItemsToActor(mcl, locator, graph, { itemIds: [String(held.item)] }, { nodeId: a, actorId: String(actorA.id) }, { x: 60, y: 60 });
+  await addItemsToActor(mcl, locator, graph, { itemIds: [String(held.item)] }, { nodeId: a, actorId: String(actorA.id) }, { x: 400, y: 400 });
   const boxes = (await projectNodes(mcl, locator, graph, "en")).filter((n) => n.itemAtActorId === String(held.id));
-  const second = boxes.find((n) => n.id !== boltA)?.id;
-  expect(second).toBeDefined();
-  await createEdge(mcl, locator, graph, second!, boltB);
-  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: second, target: boltB });
-  await removeNodes(mcl, locator, [second!]);
-  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: boltB });
+  const second = boxes.find((n) => n.id !== boltA)!.id;
+  const [line] = await projectEdges(mcl, locator, graph, "en");
+  expect(line).toMatchObject({ kind: "flow", target: boltB });
+  const other = line!.source === boltA ? second : boltA;
+  await removeNodes(mcl, locator, graph, [line!.source]);
+  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: other, target: boltB, id: line!.id });
 });

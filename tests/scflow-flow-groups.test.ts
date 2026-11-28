@@ -2,15 +2,15 @@ import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
-  GRAPH_SCHEMAS, ensureGraph, executeModelAction, groupFlowLines, groupLabel, isVirtualEdgeId, materializeVisualEdge, placeActors,
-  projectEdges, setEdgeTaxiTurn, setNodeCollapsed,
+  GRAPH_SCHEMAS, ensureGraph, executeModelAction, groupFlows, namesLabel, placeActors,
+  projectEdges, resetEdges, setNodeCollapsed, shapeEdge,
 } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
 const ALL = { scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types], schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas] };
 type Row = Record<string, any>;
 
-/** Three actors A, B, C in one graph, item types in two domains, and a helper drawing flows actor to actor. */
+/** Three actors A, B, C in one graph, item types in two domains, and a helper creating flows between them. */
 async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const run = async (c: unknown) => (await writeRecords(mcl, locator, c)).after as Row[];
@@ -30,78 +30,115 @@ async function setup() {
     return String(created.id);
   };
   const index = (name: string) => ["A", "B", "C"].indexOf(name);
-  /** A flow from one actor to another, drawn in the graph between their nodes. */
+  /** A flow from one actor to another. */
   const flow = async (from: string, to: string, itemName?: string, extra: Row = {}) => {
     const created = await act("scflow/create_flow", {
       source: actors[index(from)]!.id, destination: actors[index(to)]!.id,
       ...(itemName ? { item: items.get(itemName) ?? await item(itemName, part) } : {}), ...extra,
     });
-    await run({ kind: "create", schema: "graph.graph_edge", input: { graph, kind: "flow", source: nodes[index(from)], target: nodes[index(to)], flow: created.id } });
     return String(created.id);
   };
   const edges = () => projectEdges(mcl, locator, graph, "en");
-  return { mcl, locator, run, act, graph, actors, nodes: nodes as [string, string, string], item, part, doc, flow, drawn: edges };
+  const records = () => run({ kind: "query", schema: "graph.graph_edge", filters: { graph } });
+  return { mcl, locator, run, act, graph, actors, nodes: nodes as [string, string, string], item, part, doc, flow, drawn: edges, records };
 }
 
-test("the flows without a route between two actors are drawn as one edge, with the directions present", async () => {
-  const { flow, drawn, nodes } = await setup();
+test("one flow is a group of one; flows between the same actors share the edge, with the directions present", async () => {
+  const { flow, drawn, nodes, records } = await setup();
   const bolt = await flow("A", "B", "Bolt");
-  expect((await drawn()).map((e) => e.kind)).toEqual(["flow"]);
+  const [single] = await drawn();
+  expect(single).toMatchObject({ kind: "flow_group", source: nodes[0], target: nodes[1], bidirectional: false, label: "Bolt", domain: "physical", flowIds: [bolt] });
   const nut = await flow("A", "B", "Nut");
   let [group, ...rest] = await drawn();
   expect(rest).toEqual([]);
-  expect(group).toMatchObject({ kind: "flow_group", source: nodes[0], target: nodes[1], bidirectional: false, label: "Bolt, Nut", domain: "physical" });
+  expect(group).toMatchObject({ id: single!.id, label: "Bolt, Nut" });
   expect(group!.flowIds!.sort()).toEqual([bolt, nut].sort());
-  expect(isVirtualEdgeId(group!.id)).toBe(true);
   // A flow the other way gives the one edge two arrows.
   const back = await flow("B", "A", "Screw");
   [group, ...rest] = await drawn();
   expect(rest).toEqual([]);
-  expect(group).toMatchObject({ kind: "flow_group", bidirectional: true, label: "Bolt, Nut, Screw" });
+  expect(group).toMatchObject({ bidirectional: true, label: "Bolt, Nut, Screw" });
   expect(group!.flowIds).toContain(back);
+  // Drawing writes no record.
+  expect(await records()).toEqual([]);
 });
 
-test("flows of different domains between the same actors stay apart", async () => {
-  const { flow, drawn, item, doc } = await setup();
+test("untyped flows group by domain, typed flows by flow type", async () => {
+  const { act, flow, drawn, item, doc } = await setup();
   await item("Order", doc);
+  const delivery = await act("scflow/create_flow_type", { name: "Delivery", domain: "physical" });
+  const returns = await act("scflow/create_flow_type", { name: "Return", domain: "physical", direction: "reverse" });
   await flow("A", "B", "Bolt");
   await flow("A", "B", "Nut");
   await flow("A", "B", "Order");
-  await flow("A", "B", "Invoice"); // a part: physical too
+  await flow("A", "B", "Screw", { type: delivery.id });
+  await flow("B", "A", "Pallet", { type: delivery.id });
+  await flow("B", "A", "Box", { type: returns.id });
   const edges = await drawn();
-  expect(edges.map((e) => [e.kind, e.domain ?? ""]).sort()).toEqual([["flow", ""], ["flow_group", "physical"]]);
-  expect(edges.find((e) => e.kind === "flow_group")!.flowIds).toHaveLength(3);
+  expect(edges.map((e) => [e.kind, e.label, e.flowIds!.length]).sort()).toEqual([
+    ["flow_group", "Bolt, Nut", 2],
+    ["flow_group", "Delivery", 2],
+    ["flow_group", "Order", 1],
+    ["flow_group", "Return", 1],
+  ]);
+  expect(edges.find((e) => e.label === "Return")).toMatchObject({ depth: -1, flowTypeId: returns.id, domain: "physical" });
 });
 
-test("the route of a group is stored once, on its own record", async () => {
-  const { mcl, locator, graph, flow, drawn } = await setup();
-  await flow("A", "B", "Bolt");
-  await flow("A", "B", "Nut");
+test("the geometry of a group is created on its first edit and keyed by the actors and the type or domain", async () => {
+  const { mcl, locator, graph, act, run, actors, flow, drawn, records } = await setup();
+  const bolt = await flow("A", "B", "Bolt");
   const [group] = await drawn();
-  const id = await materializeVisualEdge(mcl, locator, graph, group!);
-  await setEdgeTaxiTurn(mcl, locator, id, 0.2);
+  const id = await shapeEdge(mcl, locator, graph, group!, { taxi_turn: 0.2 });
   const [after] = await drawn();
-  expect(after).toMatchObject({ id, recordId: id, kind: "flow_group", taxiTurn: 0.2 });
+  expect(after).toMatchObject({ id: group!.id, recordId: id, taxiTurn: 0.2, routing: "taxi" });
+  const [record] = await records();
+  expect(record).toMatchObject({ kind: "flow_group", domain: "physical" });
+  expect([record!.actor, record!.other_actor].sort()).toEqual([actors[0]!.id, actors[1]!.id].sort());
+  expect(record).not.toHaveProperty("source");
   // A second edit reuses the record.
-  expect(await materializeVisualEdge(mcl, locator, graph, after!)).toBe(id);
+  expect(await shapeEdge(mcl, locator, graph, after!, { taxi_turn: 1.7 })).toBe(id);
+  expect((await drawn())[0]!.taxiTurn).toBe(1);
+  // The record follows the business key: the flow is deleted and another created.
+  await run({ kind: "delete", schema: "scflow.flow", filters: { id: bolt } });
+  expect(await drawn()).toEqual([]);
+  await flow("B", "A", "Nut");
+  expect((await drawn())[0]).toMatchObject({ recordId: id, taxiTurn: 1 });
+  // A typed flow is another edge, with its own geometry.
+  const delivery = await act("scflow/create_flow_type", { name: "Delivery", domain: "physical" });
+  await flow("A", "B", "Screw", { type: delivery.id });
+  const typed = (await drawn()).find((e) => e.flowTypeId === delivery.id)!;
+  expect(typed.recordId).toBeUndefined();
+  await shapeEdge(mcl, locator, graph, typed, { routing: "curved" });
+  expect((await records()).map((r) => r.kind)).toEqual(["flow_group", "flow_group"]);
+  await resetEdges(mcl, locator, await drawn());
+  expect(await records()).toEqual([]);
+});
+
+test("a deleted flow type leaves its geometry unused, and its flows join the group of their domain", async () => {
+  const { mcl, locator, graph, act, flow, drawn } = await setup();
+  const delivery = await act("scflow/create_flow_type", { name: "Delivery", domain: "physical" });
+  await flow("A", "B", "Bolt", { type: delivery.id });
+  await shapeEdge(mcl, locator, graph, (await drawn())[0]!, { routing: "curved" });
+  await act("scflow/delete_flow_type", { id: delivery.id });
+  expect((await drawn())[0]).toMatchObject({ domain: "physical", routing: "taxi", label: "Bolt" });
 });
 
 test("a route is drawn as its legs and always hides its flows", async () => {
   const { act, flow, drawn, nodes } = await setup();
   const bolt = await flow("A", "B", "Bolt");
   const nut = await flow("A", "B", "Nut");
-  const road = await act("scflow/create_mode", { name: "Road", domain: "physical" });
-  const shuttle = await act("scflow/create_route_from_flows", { flows: [bolt, nut], mode: road.id, name: "Shuttle", bidirectional: true });
+  const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
+  const shuttle = await act("scflow/create_route_from_flows", { flows: [bolt, nut], route_type: road.id, name: "Shuttle", bidirectional: true });
   const legs = await drawn();
   expect(legs).toHaveLength(1);
-  expect(legs[0]).toMatchObject({ kind: "route_leg", routeId: shuttle.id, source: nodes[0], target: nodes[1], bidirectional: true, label: "Shuttle" });
+  expect(legs[0]).toMatchObject({ kind: "route_leg", routeId: shuttle.id, routeTypeId: road.id, source: nodes[0], target: nodes[1], bidirectional: true, label: "Road" });
   expect(legs[0]!.flowIds!.sort()).toEqual([bolt, nut].sort());
 });
 
 test("a round trip is a chain of legs; a stop at a folded actor falls back to its parent", async () => {
   const { mcl, locator, act, actors, drawn, nodes } = await setup();
-  const road = await act("scflow/create_mode", { name: "Road", domain: "physical" });
-  const milkRun = await act("scflow/create_route", { name: "Milk run", mode: road.id });
+  const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
+  const milkRun = await act("scflow/create_route", { name: "Milk run", route_type: road.id });
   for (const a of [actors[0], actors[1], actors[2], actors[0]]) await act("scflow/add_route_stop", { route: milkRun.id, actor: a!.id });
   const legs = await drawn();
   expect(legs.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[2]], [nodes[2], nodes[0]]]);
@@ -113,17 +150,17 @@ test("a round trip is a chain of legs; a stop at a folded actor falls back to it
   expect(folded.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[0]]]);
 });
 
-test("the pure grouping keeps a single flow as is and labels groups shortly", () => {
-  const record = { kind: "flow" };
-  const result = groupFlowLines({
-    lines: [{ id: "e1", flowId: "f1", source: "a", target: "b", record }],
-    flows: new Map([["f1", { domain: "physical", bidirectional: false, label: "Bolt" }]]),
-    routes: [],
-    records: [],
-    actorNode: () => undefined,
-  });
-  expect(result.lines.map((l) => l.id)).toEqual(["e1"]);
-  expect(result.groups).toEqual([]);
-  expect(groupLabel(["d", "a", "c", "b", "a"])).toBe("a, b, c…");
+test("the pure grouping makes one group per pair of actors and type or domain, and labels names shortly", () => {
+  const drawn = (flowId: string, sourceActor: string, targetActor: string, flowTypeId?: string) =>
+    ({ flowId, source: `n${sourceActor}`, target: `n${targetActor}`, sourceActor, targetActor, onItem: false, flowTypeId, domain: "physical", bidirectional: false });
+  const result = groupFlows(
+    [drawn("f1", "b", "a"), drawn("f2", "a", "b"), drawn("f3", "a", "b"), drawn("f4", "a", "b", "t")],
+    [], () => undefined,
+  );
+  expect(result.lines).toEqual([]);
+  expect(result.groups.map((g) => [g.key, g.source, g.target, g.bidirectional, g.flowIds])).toEqual([
+    [{ actor: "a", otherActor: "b", flowTypeId: undefined, domain: "physical" }, "na", "nb", true, ["f1", "f2", "f3"]],
+    [{ actor: "a", otherActor: "b", flowTypeId: "t", domain: "" }, "na", "nb", false, ["f4"]],
+  ]);
+  expect(namesLabel(["d", "a", "c", "b", "a"])).toBe("a, b, c…");
 });
-

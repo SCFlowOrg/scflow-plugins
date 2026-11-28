@@ -45,6 +45,49 @@ export function nearestScopeLane(actorId: string, actors: Map<string, Row>, lane
   return undefined;
 }
 
+/**
+ * The lane each node of a graph is drawn in, never stored: the lane of the scope
+ * of the actor of its outermost container, or of that actor's nearest ancestor.
+ * The content of a container follows it.
+ */
+export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string): Promise<{ nodes: Row[]; laneOf: Map<string, string> }> {
+  const [nodes, lanes, actors, held, transformations] = await Promise.all([
+    runRecords(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
+    runRecords(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
+    rows(mcl, locator, "scflow.actor"),
+    rows(mcl, locator, "scflow.item_at_actor"),
+    rows(mcl, locator, "scflow.transformation"),
+  ]);
+  const byId = new Map(actors.map((a) => [String(a.id), a]));
+  const laneOfScope = new Map(lanes.flatMap((lane) => {
+    const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
+  }));
+  const nodeOfActor = new Map(nodes.flatMap((n) => {
+    const actor = (n.kind ?? "actor") === "actor" ? refId(n.actor) : undefined;
+    return actor ? [[actor, n] as [string, Row]] : [];
+  }));
+  const ownerOf = (n: Row): string | undefined => {
+    if ((n.kind ?? "actor") === "actor") return refId(byId.get(refId(n.actor) ?? "")?.parent_actor);
+    const content = n.kind === "item_at_actor"
+      ? held.find((h) => h.id === refId(n.item_at_actor))
+      : transformations.find((t) => t.id === refId(n.transformation));
+    return refId(content?.actor);
+  };
+  const laneOf = new Map<string, string>();
+  for (const node of nodes) {
+    let root = node;
+    const seen = new Set<Row>([node]);
+    for (let owner = nodeOfActor.get(ownerOf(root) ?? ""); owner && !seen.has(owner); owner = nodeOfActor.get(ownerOf(root) ?? "")) {
+      seen.add(owner);
+      root = owner;
+    }
+    if ((root.kind ?? "actor") !== "actor") continue;
+    const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope);
+    if (lane) laneOf.set(String(node.id), lane);
+  }
+  return { nodes, laneOf };
+}
+
 /** Entity and scope palettes use this per-graph mask; type palettes stay unrestricted. */
 export async function graphPaletteContext(mcl: MclAccess, locator: string, graphId: string) {
   const context = await graphContext(mcl, locator, graphId);

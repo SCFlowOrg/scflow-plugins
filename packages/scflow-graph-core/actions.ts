@@ -9,7 +9,7 @@ import type { MclAccess } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
-import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, resizeNode, placeActors, refId, setGraphContext, showNote, type FlowDirection } from "./index";
+import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, nodeLanes, projectEdges, resizeNode, placeActors, refId, setGraphContext, shapeEdge, showNote, type FlowDirection, type GeometryInput } from "./index";
 import { executeModelAction, runRecords as run } from "./modelActions";
 import { arrangeGroupedLanes, indexInGroup, laneGroupOf } from "./laneGroups";
 
@@ -94,12 +94,14 @@ const BODIES: Record<string, Body> = {
   },
   async format_edge(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
-    const input = changes(params, ["color", "line_style", "routing", "taxi_turn", "curve_distance"]);
-    const edges = (await run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } }))
-      .filter((edge) => refId(edge.flow) === params.flow);
-    if (edges.length === 0) throw new Error(`flow "${String(params.flow)}" is not shown in this graph`);
-    await run(mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { or: edges.map((edge) => ({ id: edge.id })) }, input });
-    return { flow: params.flow, graph: graphId, edges: edges.map((edge) => edge.id), ...input };
+    const input = changes(params, ["routing", "taxi_turn", "curve_distance"]) as GeometryInput;
+    const flow = String(params.flow);
+    const views = (await projectEdges(mcl, locator, graphId, "en"))
+      .filter((edge) => edge.flowId === flow || edge.flowIds?.includes(flow));
+    if (views.length === 0) throw new Error(`flow "${flow}" is not shown in this graph`);
+    const edges: string[] = [];
+    for (const view of views) edges.push(await shapeEdge(mcl, locator, graphId, view, input));
+    return { flow, graph: graphId, edges, ...input };
   },
   async set_graph_orientation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
@@ -146,7 +148,8 @@ const BODIES: Record<string, Body> = {
       const dx = box.x === undefined ? 0 : Number(box.x) - Number(lane?.x ?? 0);
       const dy = box.y === undefined ? 0 : Number(box.y) - Number(lane?.y ?? 0);
       if (dx || dy) {
-        for (const node of (await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } })).filter((entry) => refId(entry.lane) === laneId)) {
+        const { nodes, laneOf } = await nodeLanes(mcl, locator, graphId);
+        for (const node of nodes.filter((entry) => laneOf.get(String(entry.id)) === laneId)) {
           await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input: { x: Number(node.x ?? 0) + dx, y: Number(node.y ?? 0) + dy } });
         }
       }
@@ -160,7 +163,7 @@ const BODIES: Record<string, Body> = {
     const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
     let nodeId = nodes.find((node) => refId(node.actor) === params.actor)?.id as string | undefined;
     if (!nodeId) [nodeId] = await placeActors(mcl, locator, graphId, [String(params.actor)], position, laneId);
-    await moveNode(mcl, locator, nodeId!, position, laneId);
+    await moveNode(mcl, locator, graphId, nodeId!, position, laneId);
     return { node: nodeId, graph: graphId, ...position, lane: laneId ?? null };
   },
   async resize_node(mcl, locator, params) {

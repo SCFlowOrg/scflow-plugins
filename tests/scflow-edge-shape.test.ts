@@ -1,8 +1,12 @@
-/** The optional look of graph edges and nodes: projected when set, left out when not, cleared from a form. */
+/**
+ * The geometry of an edge: left out until set, written on the record created by
+ * the first edit, and cleared from a form. Looks come from the flow type.
+ */
 import { expect, test } from "bun:test";
 import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
 import { withoutUnset } from "document-runtime-core/routing";
-import { createEdge, ensureGraph, materializeVisualEdge, placeActors, projectEdges, projectNodes } from "scflow-graph-core";
+import { createEdge, ensureGraph, placeActors, projectEdges, projectNodes, shapeEdge } from "scflow-graph-core";
+import { geometryValues } from "../plugins/scflow/src/edgeGeometry";
 import { createScflowTestRuntime } from "./helpers/runtime";
 
 type Row = Record<string, unknown>;
@@ -17,35 +21,33 @@ async function setup() {
   const b = await exec("scflow/create_actor", { type: "Site", name: "B" });
   const graph = await ensureGraph(core.mcl, locator);
   const [na, nb] = await placeActors(core.mcl, locator, graph, [String(a.id), String(b.id)], { x: 0, y: 0 });
-  const [edge] = await createEdge(core.mcl, locator, graph, na!, nb!);
-  return { core, locator, graph, node: na!, edge: edge!, query, writer: createTableWriter(core as never) };
+  await createEdge(core.mcl, locator, graph, na!, nb!);
+  const view = async () => (await projectEdges(core.mcl, locator, graph, "en"))[0]!;
+  return { core, locator, graph, node: na!, exec, view, query, writer: createTableWriter(core as never) };
 }
 
-const SHAPE = ["variant", "outlineColor", "width", "gap", "labelPlacement", "fontSize", "parallelIndex", "taxiDirection"];
+const SHAPE = ["variant", "color", "width", "gap", "labelPlacement", "fontSize", "parallelIndex", "taxiDirection", "recordId"];
 
-test("a new edge and node send none of the optional look fields", async () => {
-  const { core, locator, graph } = await setup();
-  const [view] = await projectEdges(core.mcl, locator, graph, "en");
-  for (const key of SHAPE) expect((view as unknown as Row)[key]).toBeUndefined();
+test("a new edge and node send none of the optional fields, and have no record", async () => {
+  const { core, locator, graph, view } = await setup();
+  const edge = await view();
+  for (const key of SHAPE) expect((edge as unknown as Row)[key]).toBeUndefined();
+  expect(edge).toMatchObject({ routing: "taxi", taxiTurn: 0.5, curveDistance: 40, correction: "normal", depth: 1, lineStyle: "solid" });
+  expect(geometryValues(edge)).toMatchObject({ taxi_direction: "auto", parallel_index: "", gap: "", font_size: "", layout_correction: "normal" });
   expect((await projectNodes(core.mcl, locator, graph, "en"))[0]!.fontSize).toBeUndefined();
 });
 
-test("form edits are drawn, and an emptied number is not set again", async () => {
-  const { core, locator, graph, node, edge, query, writer } = await setup();
-  const set = (key: string, value: unknown) => writer.setProperty("doc", "graph.graph_edge", edge, key, value);
-  const edits: Row = { variant: "block", outline_color: "#000000", width: 30, gap: 4, label_placement: "along", font_size: 16, parallel_index: 0, taxi_direction: "vertical" };
-  for (const [key, value] of Object.entries(edits)) await set(key, value);
-  expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({
-    variant: "block", outlineColor: "#000000", width: 30, gap: 4, labelPlacement: "along", fontSize: 16, parallelIndex: 0, taxiDirection: "vertical",
-  });
+test("geometry edits are drawn, and an emptied number is not set again", async () => {
+  const { core, locator, graph, node, view, query, writer } = await setup();
+  const id = await shapeEdge(core.mcl, locator, graph, await view(), { gap: 4, label_placement: "along", font_size: 16, parallel_index: 0, taxi_direction: "vertical" });
+  expect(await view()).toMatchObject({ recordId: id, gap: 4, labelPlacement: "along", fontSize: 16, parallelIndex: 0, taxiDirection: "vertical" });
 
-  for (const key of ["width", "gap", "font_size", "parallel_index"]) await set(key, undefined);
-  const [view] = await projectEdges(core.mcl, locator, graph, "en");
-  for (const key of ["width", "gap", "fontSize", "parallelIndex"]) expect((view as unknown as Row)[key]).toBeUndefined();
-  const shown = withoutUnset(core.routingManifests(), "graph.graph_edge", await query("graph.graph_edge", edge));
-  expect(Object.keys(shown)).not.toContain("width");
+  for (const key of ["gap", "font_size", "parallel_index"]) await writer.setProperty("doc", "graph.graph_edge", id, key, undefined);
+  const edge = await view();
+  for (const key of ["gap", "fontSize", "parallelIndex"]) expect((edge as unknown as Row)[key]).toBeUndefined();
+  const shown = withoutUnset(core.routingManifests(), "graph.graph_edge", await query("graph.graph_edge", id));
+  expect(Object.keys(shown)).not.toContain("gap");
   expect(Object.keys(shown)).not.toContain("parallel_index");
-  expect(shown.layout_depth).toBe(1);
 
   await writer.setProperty("doc", "graph.graph_node", node, "font_size", 20);
   expect((await projectNodes(core.mcl, locator, graph, "en")).find((n) => n.id === node)!.fontSize).toBe(20);
@@ -54,10 +56,10 @@ test("form edits are drawn, and an emptied number is not set again", async () =>
 });
 
 test("emptying a number with a default restores the default", async () => {
-  const { edge, query, writer, core, locator } = await setup();
-  await writer.setProperty("doc", "graph.graph_edge", edge, "layout_depth", 3);
-  await writer.setProperty("doc", "graph.graph_edge", edge, "layout_depth", undefined);
-  expect((await query("graph.graph_edge", edge)).layout_depth).toBe(1);
+  const { view, query, writer, core, locator, graph } = await setup();
+  const id = await shapeEdge(core.mcl, locator, graph, await view(), { layout_correction: "longer", layout_levels: 3 });
+  await writer.setProperty("doc", "graph.graph_edge", id, "layout_levels", undefined);
+  expect((await query("graph.graph_edge", id)).layout_levels).toBe(1);
 
   await core.runModelAction("doc", "scflow/create_scope", { name: "North", group_index: 3 });
   const [scope] = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as Row[];
@@ -65,12 +67,14 @@ test("emptying a number with a default restores the default", async () => {
   expect((await query("scflow.scope", String(scope!.id))).group_index).toBe(1);
 });
 
-test("the record created for a grouped edge keeps its look", async () => {
-  const { core, locator, graph } = await setup();
-  const nodes = await projectNodes(core.mcl, locator, graph, "en");
-  await createEdge(core.mcl, locator, graph, nodes[0]!.id, nodes[1]!.id);
-  const [group] = await projectEdges(core.mcl, locator, graph, "en");
-  expect(group!.kind).toBe("flow_group");
-  const id = await materializeVisualEdge(core.mcl, locator, graph, { ...group!, variant: "block", gap: 6 });
-  expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ id, variant: "block", gap: 6 });
+test("the look of an edge is the look of its flow type, in every graph", async () => {
+  const { core, exec, locator, graph, view } = await setup();
+  const type = await exec("scflow/create_flow_type", { name: "Regulatory", domain: "physical" });
+  const [flow] = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.flow" } as never)).after as Row[];
+  await exec("scflow/update_flow", { id: flow!.id, type: type.id });
+  expect(await view()).toMatchObject({ lineStyle: "solid", label: "Regulatory" });
+  await exec("graph/update_graph_flow_style", { id: type.id, color: "#aa0000", line_style: "dotted", variant: "block", width: 12 });
+  expect(await view()).toMatchObject({ color: "#aa0000", lineStyle: "dotted", variant: "block", width: 12 });
+  await shapeEdge(core.mcl, locator, graph, await view(), { gap: 6 });
+  expect(await view()).toMatchObject({ color: "#aa0000", gap: 6 });
 });

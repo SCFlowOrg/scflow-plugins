@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, applyLaneGeometries, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, addScopeLanes, moveNode, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, applyLaneGeometries, createActorsFromTypes, createEdge, getEdgeDomains, ensureGraph, addScopeLanes, moveNode, nodeLanes, placeActors, projectEdges, projectLanes, projectNodes, removeNodes, setLaneGroup } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
 const ALL = {
@@ -27,7 +27,8 @@ describe("scflow-graph-core", () => {
     expect(g.orientation).toBe("left-to-right");
     const [a] = await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: { graph: g.id, x: 10, y: 20 } });
     const [b] = await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: { graph: g.id } });
-    await run(mcl, locator, { kind: "create", schema: "graph.graph_edge", input: { graph: g.id, source: a.id, target: b.id } });
+    await run(mcl, locator, { kind: "create", schema: "graph.graph_edge", input: { graph: g.id } });
+    expect([a.id, b.id]).toHaveLength(2);
     await run(mcl, locator, { kind: "delete", schema: "graph.flow_graph", filters: { id: g.id } });
     expect((await run(mcl, locator, { kind: "query", schema: "graph.graph_node" })).length).toBe(0);
     expect((await run(mcl, locator, { kind: "query", schema: "graph.graph_edge" })).length).toBe(0);
@@ -41,9 +42,9 @@ describe("scflow-graph-core", () => {
     expect((await placeActors(mcl, locator, g, [actorId], { x: 0, y: 0 })).length).toBe(0);
     const [n] = await projectNodes(mcl, locator, g, "fr");
     expect(n).toMatchObject({ actorId, label: "Lyon", x: 50, y: 60 });
-    await moveNode(mcl, locator, n!.id, { x: 5, y: 7 });
+    await moveNode(mcl, locator, g, n!.id, { x: 5, y: 7 });
     expect((await projectNodes(mcl, locator, g, "en"))[0]).toMatchObject({ label: "Lyon", x: 5, y: 7 });
-    await removeNodes(mcl, locator, [n!.id]);
+    await removeNodes(mcl, locator, g, [n!.id]);
     expect(await projectNodes(mcl, locator, g, "en")).toEqual([]);
     expect((await run(mcl, locator, { kind: "query", schema: "scflow.actor" })).length).toBe(1);
   });
@@ -85,9 +86,9 @@ describe("scflow-graph-core", () => {
     const [nodeId] = await placeActors(mcl, locator, g, [String(a.id)], { x: 20, y: 20 }, europeLane);
     expect(await scopeOf(String(a.id))).toBe(String(europe.id));
     // Moved to the Asia lane, then out of every lane.
-    await moveNode(mcl, locator, nodeId!, { x: 30, y: 30 }, asiaLane);
+    await moveNode(mcl, locator, g, nodeId!, { x: 30, y: 30 }, asiaLane);
     expect(await scopeOf(String(a.id))).toBe(String(asia.id));
-    await moveNode(mcl, locator, nodeId!, { x: 40, y: 40 }, null);
+    await moveNode(mcl, locator, g, nodeId!, { x: 40, y: 40 }, null);
     expect(await scopeOf(String(a.id))).toBeNull();
   });
   test("actor type extension defaults and updates are shared by nodes in every graph", async () => {
@@ -184,8 +185,9 @@ describe("graph edges", () => {
     expect(flows).toHaveLength(1);
     for (const flow of flows) expect(flow).toMatchObject({ source: sourceActor.id, destination: targetActor.id });
     const edges = await projectEdges(mcl, locator, graph, "en");
-    expect(edges.map((edge) => edge.flowId).sort()).toEqual(flows.map((flow) => flow.id).sort());
-    for (const edge of edges) expect(edge).toMatchObject({ source, target, kind: "flow" });
+    expect(edges.flatMap((edge) => edge.flowIds ?? [])).toEqual(flows.map((flow) => flow.id));
+    for (const edge of edges) expect(edge).toMatchObject({ source, target, kind: "flow_group" });
+    expect(await run(mcl, locator, { kind: "query", schema: "graph.graph_edge" })).toEqual([]);
   });
 
   test("repeated gestures allow multiple flows with the same actors and domain", async () => {
@@ -201,7 +203,7 @@ describe("graph edges", () => {
     expect(others).toEqual([]);
     expect(group).toMatchObject({ kind: "flow_group", source, target });
     expect(group!.flowIds).toHaveLength(2);
-    await removeNodes(mcl, locator, [source]);
+    await removeNodes(mcl, locator, graph, [source]);
     expect(await projectEdges(mcl, locator, graph, "en")).toEqual([]);
     expect(await run(mcl, locator, { kind: "query", schema: "scflow.flow" })).toHaveLength(2);
   });
@@ -247,33 +249,30 @@ describe("scflow-graph-core lanes", () => {
     expect(lanes.map((l) => l.scopeId)).toEqual([scopeIds[0]]);
   });
 
-  test("new nodes join the lane of their actor's scope unless a lane is forced", async () => {
+  test("a node is drawn in the lane of the scope of its actor or of its nearest ancestor", async () => {
     const { mcl, locator, graph, scopeIds } = await withScopes();
-    await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
+    const [northLane] = await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
     const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Lyon", type: t.id, scope: scopeIds[0] } });
     const [b] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Nice", type: t.id } });
-    await placeActors(mcl, locator, graph, [String(a.id), String(b.id)], { x: 10, y: 10 });
-    let nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graph } });
-    const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graph } });
-    const northLane = String(lanes.find((l: any) => String(l.scope?.id ?? l.scope) === scopeIds[0])!.id);
-    expect(String(nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(a.id))!.lane?.id ?? nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(a.id))!.lane)).toBe(northLane);
-    expect(nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(b.id))!.lane ?? null).toBeNull();
-    // A forced lane wins over the actor's scope; null forces no lane.
-    const [c] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Gap", type: t.id, scope: scopeIds[0] } });
-    await placeActors(mcl, locator, graph, [String(c.id)], { x: 0, y: 0 }, null);
-    nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graph } });
-    expect(nodes.find((n: any) => String(n.actor?.id ?? n.actor) === String(c.id))!.lane ?? null).toBeNull();
+    const [child] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Line", type: t.id, parent_actor: a.id } });
+    await placeActors(mcl, locator, graph, [String(a.id), String(b.id), String(child.id)], { x: 10, y: 10 });
+    const laneOf = async (id: string) => (await projectNodes(mcl, locator, graph, "en")).find((n) => n.actorId === id)?.laneId;
+    expect(await laneOf(String(a.id))).toBe(northLane);
+    expect(await laneOf(String(b.id))).toBeUndefined();
+    const { laneOf: lanes, nodes } = await nodeLanes(mcl, locator, graph);
+    expect(nodes.map((n) => lanes.get(String(n.id)))).toEqual([northLane, undefined, northLane]);
+    // Nothing about lanes is stored on a node.
+    for (const node of await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })) expect(node).not.toHaveProperty("lane");
   });
 
-  test("dropping a scope puts the lane-less nodes of its actors into the new lane", async () => {
+  test("dropping a scope draws the nodes of its actors in the new lane", async () => {
     const { mcl, locator, graph, scopeIds } = await withScopes();
     const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
     const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Lyon", type: t.id, scope: scopeIds[1] } });
-    const [nodeId] = await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 });
+    await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 });
     const [laneId] = await addScopeLanes(mcl, locator, graph, [scopeIds[1]!], { x: 30, y: 40 });
-    const [n] = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { id: nodeId } });
-    expect(String(n.lane?.id ?? n.lane)).toBe(laneId!);
+    expect((await projectNodes(mcl, locator, graph, "en"))[0]!.laneId).toBe(laneId);
     expect((await projectLanes(mcl, locator, graph, "en"))[0]).toMatchObject({ scopeId: scopeIds[1], x: 30, y: 40 });
   });
 
@@ -283,13 +282,12 @@ describe("scflow-graph-core lanes", () => {
     const lanes = await projectLanes(mcl, locator, graph, "en");
     await applyLaneGeometries(mcl, locator, [{ id: lanes[0]!.id, x: 40, y: 50, width: 1000, height: 300 }]);
     expect((await projectLanes(mcl, locator, graph, "en"))[0]).toMatchObject({ x: 40, y: 50, width: 1000, height: 300 });
-    // Moving a node with a laneId changes its lane.
+    // Moving a node into a lane gives its actor the scope of the lane.
     const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
     const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Lyon", type: t.id } });
-    const [nodeId] = await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 }, null);
-    await moveNode(mcl, locator, nodeId!, { x: 5, y: 5 }, lanes[1]!.id);
-    const [n] = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { id: nodeId } });
-    expect(String(n.lane?.id ?? n.lane)).toBe(lanes[1]!.id);
+    const [nodeId] = await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 });
+    await moveNode(mcl, locator, graph, nodeId!, { x: 5, y: 5 }, lanes[1]!.id);
+    expect((await projectNodes(mcl, locator, graph, "en"))[0]!.laneId).toBe(lanes[1]!.id);
     // Grouping a lane writes the group on its scope, shared by every graph.
     await setLaneGroup(mcl, locator, lanes[1]!.id, "coast");
     const [scope] = await run(mcl, locator, { kind: "query", schema: "scflow.scope", filters: { id: scopeIds[1] } });

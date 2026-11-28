@@ -32,6 +32,8 @@ const FACET_OF: Record<string, string> = {
   "scflow.item_type": "graph_item_style",
   "scflow.transformation_type": "graph_transformation_style",
   "scflow.scope": "graph_lane_style",
+  "scflow.flow_type": "graph_flow_style",
+  "scflow.route_type": "graph_route_style",
 };
 
 interface WriteCommand {
@@ -41,7 +43,18 @@ interface WriteCommand {
   filters?: Row;
 }
 
+/** The ids a filter names outright, so that a write by id reads nothing. */
+function namedIds(filters: Row | undefined): string[] | undefined {
+  const only = (filter: Row) => (Object.keys(filter).length === 1 && typeof filter.id === "string" ? filter.id : undefined);
+  if (!filters) return undefined;
+  const alternatives = Object.keys(filters).length === 1 && Array.isArray(filters.or) ? (filters.or as Row[]) : [filters];
+  const ids = alternatives.map(only);
+  return ids.every((id) => id !== undefined) ? (ids as string[]) : undefined;
+}
+
 async function idsOf(mcl: MclAccess, locator: string, schema: string, filters: Row | undefined): Promise<string[]> {
+  const named = namedIds(filters);
+  if (named) return named;
   const { after } = await mcl.runCommand(locator, { kind: "query", schema, ...(filters ? { filters } : {}) } as never);
   return (after as Row[]).map((row) => String(row.id));
 }

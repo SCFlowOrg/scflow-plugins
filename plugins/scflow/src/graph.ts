@@ -5,15 +5,17 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, setEdgeTaxiTurn, setEdgeCurveDistance, materializeEdge, materializeVisualEdge, edgeRecordId, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeEdges, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, moveAnnotation, resizeNode, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, shapeEdge, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, moveNode, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
+import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
+import { toShellEdge, toShellNode } from "./shellGraph";
 import { graphContext, graphPaletteContext, refId } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
-export const GRAPH_EDGE_SELECTION = "core-plugin:graph_edge";
+export const GRAPH_SELECTION = "core-plugin:flow_graph";
 export const GRAPH_NODE_SELECTION = "core-plugin:graph_node";
 export const ACTOR_SELECTION = "core-plugin:actor";
 
@@ -23,7 +25,7 @@ export const SCOPE_KIND = "scflow/scope";
 export const ITEM_KIND = "scflow/item";
 export const ITEM_TYPE_KIND = "scflow/item_type";
 export const TRANSFORMATION_TYPE_KIND = "scflow/transformation_type";
-export const MODE_KIND = "scflow/mode";
+export const ROUTE_TYPE_KIND = "scflow/route_type";
 export const ROUTE_KIND = "scflow/route";
 /** Merged type palette: one kind, the node id carries the schema (`actor_type/<id>`). */
 export const TYPE_KIND = "scflow/type";
@@ -31,7 +33,7 @@ export const ITEM_AT_ACTOR_SELECTION = "core-plugin:item_at_actor";
 export const ITEM_SELECTION = "core-plugin:item";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
 export const CONVERSION_SELECTION = "core-plugin:conversion";
-export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:mode", "core-plugin:route", "core-plugin:scope", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
+export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:flow_type", "core-plugin:route_type", "core-plugin:route", "core-plugin:scope", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
 export const SCOPE_SELECTION = "core-plugin:scope";
 export const FLOW_DOMAINS = ["physical", "information", "financial", "service"] as const;
 export const TRANSFORMATION_LINE_SELECTION = "core-plugin:transformation_line";
@@ -150,7 +152,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const actorTypePalette = new Map<string, PaletteNodeView[]>();
   const itemTypePalette = new Map<string, PaletteNodeView[]>();
   const transformationTypePalette = new Map<string, PaletteNodeView[]>();
-  const modePalette = new Map<string, PaletteNodeView[]>();
+  const flowTypePalette = new Map<string, PaletteNodeView[]>();
+  const routeTypePalette = new Map<string, PaletteNodeView[]>();
   const scopePalette = new Map<string, PaletteNodeView[]>();
   const tagNodeStylePalette = new Map<string, PaletteNodeView[]>();
   const tagEdgeStylePalette = new Map<string, PaletteNodeView[]>();
@@ -168,18 +171,28 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Language each document was projected in: labels follow the current locale.
   const projectedLocale = new Map<string, string>();
   const legendCache = new Map<string, GraphLegendSectionView[]>();
+  // The nodes and edges of the shell, built once per refresh: a read of the graph returns them as they are.
+  const shellNodes = new Map<string, ReturnType<typeof toShellNode>[]>();
+  const shellEdges = new Map<string, ReturnType<typeof toShellEdge>[]>();
+  const grids = new Map<string, GraphGridView>();
+  const legendTitles = () => ({
+    actorTypes: ctx.i18n.t("legend.actorTypes"), itemTypes: ctx.i18n.t("legend.itemTypes"), transformationTypes: ctx.i18n.t("legend.transformationTypes"),
+    flowTypes: ctx.i18n.t("legend.flowTypes"), routeTypes: ctx.i18n.t("legend.routeTypes"), nodeTags: ctx.i18n.t("legend.nodeTags"), edgeTags: ctx.i18n.t("legend.edgeTags"),
+  });
   const refresh = async (docId: string) => {
     if (!core.isOpen(docId)) {
       clearStalePaletteSelections();
       cache.delete(docId);
       edgeCache.delete(docId);
+      for (const map of [shellNodes, shellEdges, grids]) for (const key of [...map.keys()]) if (graphContexts.get(key)?.docId === docId) map.delete(key);
       legendCache.delete(docId);
       laneCache.delete(docId);
       annotationCache.delete(docId);
       actorTypePalette.delete(docId);
       itemTypePalette.delete(docId);
       transformationTypePalette.delete(docId);
-      modePalette.delete(docId);
+      flowTypePalette.delete(docId);
+      routeTypePalette.delete(docId);
       scopePalette.delete(docId);
       tagNodeStylePalette.delete(docId);
       tagEdgeStylePalette.delete(docId);
@@ -204,15 +217,23 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         legacyLanes.delete(key);
         setTimeout(() => void core.runOutsideHistory(docId, "graph/set_lane_orientation", { graph: graphId, lane_orientation: "horizontal", transpose: false }).then(() => docs?.markDirty(docId)), 0);
       } else if (legacyLanes.has(key)) legacyLanes.delete(key);
-      cache.set(key, graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-      edgeCache.set(key, graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-      legendCache.set(key, await projectLegend(core.mcl, locator, cache.get(key) ?? [], edgeCache.get(key) ?? [], ctx.i18n.locale, ctx.i18n.t("legend.flows"), ctx.i18n.t("legend.conversions"), ctx.i18n.t("legend.transformationLines")));
+      const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : [];
+      const edges = graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale, nodes) : [];
+      const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
+      const grid = graphId ? await graphGridOf(core.mcl, locator, graphId) : NO_GRID;
+      cache.set(key, nodes);
+      shellNodes.set(key, nodes.map(toShellNode));
+      edgeCache.set(key, edges);
+      shellEdges.set(key, edges.map(toShellEdge));
+      legendCache.set(key, legend);
+      const previousGrid = grids.get(key);
+      if (!previousGrid || previousGrid.enabled !== grid.enabled || previousGrid.cellSize !== grid.cellSize) grids.set(key, grid);
       laneCache.set(key, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
-      annotationCache.set(key, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+      annotationCache.set(key, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale, { nodes, edges }) : []);
       paletteContexts.set(key, graphId ? await graphPaletteContext(core.mcl, locator, graphId) : undefined);
     }
     for (const [schema, source] of [
-      ["actor_type", actorTypePalette], ["item_type", itemTypePalette], ["transformation_type", transformationTypePalette], ["mode", modePalette], ["scope", scopePalette],
+      ["actor_type", actorTypePalette], ["item_type", itemTypePalette], ["transformation_type", transformationTypePalette], ["flow_type", flowTypePalette], ["route_type", routeTypePalette], ["scope", scopePalette],
       ["tag_node_style", tagNodeStylePalette], ["tag_edge_style", tagEdgeStylePalette],
     ] as const) {
       const previous = source.get(docId) ?? [];
@@ -325,6 +346,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   };
 
   const EMPTY_SECTIONS: unknown[] = [];
+  const EMPTY_SHELL: never[] = [];
   const sectionsMemo = new Map<string, { key: string; value: unknown[] }>();
 
   // Grouped edges and routes: their panel sections and handlers, bound with the rest below.
@@ -337,6 +359,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     refresh: (docId) => refresh(docId),
     subscribe,
     notify: () => listeners.forEach((l) => l()),
+  });
+
+  // Geometry of the selected edges: its property form and handler, bound with the rest below.
+  const geometry = registerEdgeGeometry(ctx, core, {
+    docOf: (source) => docOf(source as Payload),
+    keyOf,
+    edgesOf: (key) => edgeCache.get(key) ?? [],
+    graphOf: (docId, source) => graphOf(docId, source),
+    refresh: (docId) => refresh(docId),
+    subscribe,
   });
 
   ctx.ui.define({
@@ -373,7 +405,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       paletteNodes: { subscribe, get: (context: unknown) => paletteOf(actorTypePalette, "actor_type", context) },
       itemTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(itemTypePalette, "item_type", context) },
       transformationTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(transformationTypePalette, "transformation_type", context) },
-      modePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(modePalette, "mode", context) },
+      flowTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(flowTypePalette, "flow_type", context) },
+      routeTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(routeTypePalette, "route_type", context) },
+      graphGrid: {
+        subscribe,
+        get: (context: unknown) => (docOf(context as Record<string, unknown>) ? grids.get(keyOf(context)) ?? NO_GRID : NO_GRID),
+      },
+      ...(geometry.values as unknown as Record<string, never>),
       scopePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(scopePalette, "scope", context) },
       tagNodeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagNodeStylePalette, "tag_node_style", context) },
       entityPaletteSections: {
@@ -470,7 +508,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
           const tapped = all.flatMap((s) => Array.isArray(s.context?.graphEdgeIds) ? s.context.graphEdgeIds as string[] : []);
           tapped.forEach((id) => out.add(id));
           for (const selection of all) {
-            if (selection.kind === GRAPH_EDGE_SELECTION) { if (!tapped.length) selection.ids.forEach((id) => out.add(id)); continue; }
+            if (selection.kind === EDGE_GEOMETRY_SELECTION) { if (!tapped.length) selection.ids.forEach((id) => out.add(id)); continue; }
             if (selection.kind === EDGE_SELECTION) {
               if (tapped.length) continue;
               const docId = docOf(context as Record<string, unknown>);
@@ -506,24 +544,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     graphNodes: {
       graphNodes: {
         subscribe,
-        get: (context: unknown) =>
-          nodesOf(context).map((n) => ({
-            id: n.id,
-            label: n.label,
-            kind: n.kind,
-            color: n.style.color,
-            shape: n.style.shape,
-            icon: n.style.icon ? { name: n.style.icon, variant: n.style.iconVariant } : undefined,
-            labelPosition: n.style.labelPosition,
-            position: { x: n.x, y: n.y },
-            width: n.width,
-            height: n.height,
-            fontSize: n.fontSize,
-            laneId: n.laneId,
-            parentId: n.parentId ?? null,
-            collapsed: n.collapsed,
-            payload: { actorId: n.actorId, itemAtActorId: n.itemAtActorId, transformationId: n.transformationId },
-          })),
+        get: (context: unknown) => {
+          nodesOf(context);
+          return shellNodes.get(keyOf(context)) ?? EMPTY_SHELL;
+        },
       },
     },
     graphLanes: {
@@ -551,33 +575,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       graphEdges: {
         subscribe,
         get: (context: unknown) => {
-          const docId = docOf(context as Record<string, unknown>);
-          if (!docId) return [];
+          if (!docOf(context as Record<string, unknown>)) return EMPTY_SHELL;
           nodesOf(context);
-          const all = edgeCache.get(keyOf(context)) ?? [];
-          return all.map((e) => ({
-            ...(e.kind === "route_leg" ? { chainId: `route:${e.routeId}` } : {}),
-            arrows: e.bidirectional ? "both" : "forward",
-            id: e.id,
-            source: e.source,
-            target: e.target,
-            kind: e.kind,
-            label: e.label || undefined,
-            routing: e.routing,
-            color: e.color,
-            lineStyle: e.lineStyle,
-            variant: e.variant,
-            outlineColor: e.outlineColor,
-            width: e.width,
-            gap: e.gap,
-            labelPlacement: e.labelPlacement,
-            fontSize: e.fontSize,
-            parallelIndex: e.parallelIndex,
-            taxiDirection: e.taxiDirection,
-            taxiTurn: e.taxiTurn,
-            curveDistance: e.curveDistance,
-            payload: { flowId: e.flowId, flowIds: e.flowIds, routeId: e.routeId, transformationLineId: e.transformationLineId, transformationId: e.transformationId },
-          }));
+          return shellEdges.get(keyOf(context)) ?? EMPTY_SHELL;
         },
       },
     },
@@ -686,18 +686,18 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!graphId) return;
     const ids = new Set((await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).map((node) => node.id));
     for (const node of payload.nodePositions) {
-      if (ids.has(node.id)) await moveNode(core.mcl, locator, node.id, node.position);
+      if (ids.has(node.id)) await moveNode(core.mcl, locator, graphId, node.id, node.position);
     }
     fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
     await refresh(docId);
   });
 
   /**
-   * A mode dropped on an actor creates a route with a first stop there, or
+   * A route type dropped on an actor creates a route with a first stop there, or
    * a round trip through the selected actors (in the order they were picked)
    * when the actor is one of them. A route dropped on an actor gets a stop there.
    */
-  const dropRoutes = async (payload: Payload & TransferDropPayload, docId: string, modeIds: string[], routeIds: string[]) => {
+  const dropRoutes = async (payload: Payload & TransferDropPayload, docId: string, routeTypeIds: string[], routeIds: string[]) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const nodeOf = () => (cache.get(keyOf(payload)) ?? []).find((n) => n.id === payload.targetNodeId);
@@ -711,7 +711,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       .filter((e) => e.kind === ACTOR_SELECTION && e.context?.docId === docId).flatMap((e) => e.ids);
     const stops = picked.length > 1 && picked.includes(actorId) ? picked : [actorId];
     let routeId = routeIds[0];
-    if (modeIds[0]) routeId = await createRouteThroughActors(core.mcl, locator, modeIds[0], stops, ctx.i18n.locale);
+    if (routeTypeIds[0]) routeId = await createRouteThroughActors(core.mcl, locator, routeTypeIds[0], stops, ctx.i18n.locale);
     else if (routeId) await addRouteStops(core.mcl, locator, routeId, [actorId]);
     if (!routeId) return;
     await refresh(docId);
@@ -724,9 +724,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   /**
    * Drops on an edge: each item makes a flow carrying it between the ends of
-   * the edge (on the route of a leg); a mode turns a grouped edge into a route.
+   * the edge (on the route of a leg); a route type turns a grouped edge into a route.
    */
-  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], modeIds: string[]) => {
+  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], routeTypeIds: string[]) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const locator = core.locatorOf(docId);
@@ -734,10 +734,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const edgeOf = () => (edgeCache.get(key) ?? []).find((e) => e.id === payload.targetEdgeId);
     if (!edgeOf()) await refresh(docId).catch(() => undefined);
     const edge = edgeOf();
-    const graphId = await graphOf(docId, payload);
-    if (!edge || !graphId) return;
-    if (modeIds[0] && edge.kind === "flow_group") {
-      const routeId = await createRouteFromGroup(core.mcl, locator, edge.flowIds ?? [], modeIds[0], ctx.i18n.locale);
+    if (!edge) return;
+    if (routeTypeIds[0] && edge.kind === "flow_group") {
+      const routeId = await createRouteFromGroup(core.mcl, locator, edge.flowIds ?? [], routeTypeIds[0], ctx.i18n.locale);
       await refresh(docId);
       const viewKey = graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views);
       ctx.selection.set(payload as never, [
@@ -749,7 +748,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const created: string[] = [];
     const nodes = cache.get(key) ?? [];
     for (const itemId of itemIds) {
-      const edgeId = await createFlowOnEdge(core.mcl, locator, graphId, edge, itemId, nodes);
+      const edgeId = await createFlowOnEdge(core.mcl, locator, edge, itemId, nodes);
       if (edgeId) created.push(edgeId);
     }
     if (!created.length) return;
@@ -770,7 +769,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const itemIds = sameDoc.filter((i) => i.kind === ITEM_KIND).map((i) => i.id);
     const itemTypeIds = sameDoc.filter((i) => i.kind === ITEM_TYPE_KIND).map((i) => i.id);
     const transformationTypeIds = sameDoc.filter((i) => i.kind === TRANSFORMATION_TYPE_KIND).map((i) => i.id);
-    const modeIds = sameDoc.filter((i) => i.kind === MODE_KIND).map((i) => i.id);
+    const routeTypeIds = sameDoc.filter((i) => i.kind === ROUTE_TYPE_KIND).map((i) => i.id);
     const routeIds = sameDoc.filter((i) => i.kind === ROUTE_KIND).map((i) => i.id);
     // Merged palette: one kind, the id carries the schema (`actor_type/<id>`).
     for (const item of sameDoc.filter((i) => i.kind === TYPE_KIND)) {
@@ -780,11 +779,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (schema === "actor_type") typeIds.push(id);
       else if (schema === "item_type") itemTypeIds.push(id);
       else if (schema === "transformation_type") transformationTypeIds.push(id);
-      else if (schema === "mode") modeIds.push(id);
+      else if (schema === "route_type") routeTypeIds.push(id);
     }
-    // Over an edge and no node: an item makes a flow there, a mode turns a group into a route.
-    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || modeIds.length)) return dropOnEdge(payload, docId, itemIds, modeIds);
-    if (modeIds.length || routeIds.length) return dropRoutes(payload, docId, modeIds, routeIds);
+    // Over an edge and no node: an item makes a flow there, a route type turns a group into a route.
+    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds);
+    if (routeTypeIds.length || routeIds.length) return dropRoutes(payload, docId, routeTypeIds, routeIds);
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload, true);
@@ -816,13 +815,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     }
   });
 
-  const SECTION_SCHEMA: Record<string, "actor" | "item" | "actor_type" | "item_type" | "transformation_type" | "mode" | "scope" | "tag_node_style" | "tag_edge_style"> = {
-    actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", modes: "mode", scopes: "scope",
+  const SECTION_SCHEMA: Record<string, "actor" | "item" | "actor_type" | "item_type" | "transformation_type" | "flow_type" | "route_type" | "scope" | "tag_node_style" | "tag_edge_style"> = {
+    actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", flow_types: "flow_type", route_types: "route_type", scopes: "scope",
     tag_node_styles: "tag_node_style", tag_edge_styles: "tag_edge_style", actors: "actor", items: "item",
   };
   // Dynamic entity sections carry their type schema in the id (`item_type/<id>`).
   const sectionSchemaOf = (sectionId: string): "actor" | "item" | "route" | undefined =>
-    sectionId.startsWith("item_type/") ? "item" : sectionId.startsWith("actor_type/") ? "actor" : sectionId.startsWith("mode/") ? "route" : undefined;
+    sectionId.startsWith("item_type/") ? "item" : sectionId.startsWith("actor_type/") ? "actor" : sectionId.startsWith("route_type/") ? "route" : undefined;
 
   // Palette domain checkboxes: the shell sends the whole checked set.
   ctx.registerHandler<Payload & { selectedIds?: string[] }>("scflow/palette.filter", ({ payload }) => {
@@ -863,7 +862,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const locator = core.locatorOf(docId);
     const id = schema === "tag_node_style" || schema === "tag_edge_style"
       ? await createTagStyleFromPalette(core.mcl, locator, schema, ctx.i18n.locale)
-      // A new item or mode takes the domain of the palette filter when only one is checked.
+      // A new item, flow type or route type takes the domain of the palette filter when only one is checked.
       : await createTypeFromPalette(core.mcl, locator, schema, ctx.i18n.locale, paletteDomains.length === 1 ? paletteDomains[0] : undefined);
     await refresh(docId).catch(() => undefined);
     selectType(payload, docId, schema, id);
@@ -873,22 +872,25 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const docId = docOf(payload);
     if (!docId || !payload?.nodeId || !payload.position) return;
     const locator = core.locatorOf(docId);
+    const graphId = await graphOf(docId, payload);
+    if (!graphId) return;
     // `null` laneId = dropped out of every lane: detach the actor's scope too.
-    await moveNode(core.mcl, locator, payload.nodeId, payload.position, payload.laneId === undefined ? undefined : payload.laneId);
+    await moveNode(core.mcl, locator, graphId, payload.nodeId, payload.position, payload.laneId === undefined ? undefined : payload.laneId);
     // Shift-drag into or out of a box changes the parent actor.
     const current = (cache.get(keyOf(payload)) ?? []).find((n) => n.id === payload.nodeId);
     if (current && payload.parentId !== undefined && (payload.parentId ?? null) !== (current.parentId ?? null)) {
-      const graphId = await graphOf(docId, payload);
-      if (graphId) await reparentNode(core.mcl, locator, graphId, payload.nodeId, payload.parentId ?? null);
+      await reparentNode(core.mcl, locator, graphId, payload.nodeId, payload.parentId ?? null);
     }
-    await applyNodePositions(docId, payload.nodePositions);
+    await applyNodePositions(docId, payload, payload.nodePositions);
   });
 
   // ---- lanes: the shell emits full geometries, we persist them as is -------
-  const applyNodePositions = async (docId: string, positions?: Array<{ id: string; position: { x: number; y: number } }>) => {
+  const applyNodePositions = async (docId: string, source: Payload, positions?: Array<{ id: string; position: { x: number; y: number } }>) => {
     if (!positions?.length) return;
+    const graphId = await graphOf(docId, source);
+    if (!graphId) return;
     const locator = core.locatorOf(docId);
-    for (const n of positions) await moveNode(core.mcl, locator, n.id, n.position);
+    for (const n of positions) await moveNode(core.mcl, locator, graphId, n.id, n.position);
   };
   const laneGeometry = (docId: string, payload: Payload, id: string, at: { x: number; y: number }): LaneGeometry => {
     const lane = (laneCache.get(keyOf(payload)) ?? []).find((l) => l.id === id);
@@ -901,14 +903,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const docId = docOf(payload);
     if (!docId || !payload?.laneId || !payload.position) return;
     await applyLaneGeometries(core.mcl, core.locatorOf(docId), [laneGeometry(docId, payload, payload.laneId, payload.position)]);
-    await applyNodePositions(docId, payload.nodePositions ?? payload.move?.nodePositions);
+    await applyNodePositions(docId, payload, payload.nodePositions ?? payload.move?.nodePositions);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.lane.resize", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.layout?.lanes?.length) return;
     await applyLaneGeometries(core.mcl, core.locatorOf(docId), payload.layout.lanes);
-    await applyNodePositions(docId, payload.layout.nodePositions);
+    await applyNodePositions(docId, payload, payload.layout.nodePositions);
   });
 
   ctx.registerHandler<Payload>("scflow/graph.lane.groupMove", async ({ payload }) => {
@@ -918,7 +920,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (positions.length) {
       await applyLaneGeometries(core.mcl, core.locatorOf(docId), positions.map((p) => laneGeometry(docId, payload, p.id, p)));
     }
-    await applyNodePositions(docId, payload.nodePositions ?? payload.move?.nodePositions);
+    await applyNodePositions(docId, payload, payload.nodePositions ?? payload.move?.nodePositions);
   });
 
   // Shift-drag of a lane: the shell computed the new groups; the group of a
@@ -932,7 +934,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     for (const lane of payload.layout.lanes) await setLaneGroup(core.mcl, locator, lane.id, lane.groupId ? names.get(lane.groupId) ?? null : null);
     const graphId = await graphOf(docId, payload);
     if (graphId) await reindexGroupsByPosition(core.mcl, locator, graphId);
-    await applyNodePositions(docId, payload.layout.nodePositions);
+    await applyNodePositions(docId, payload, payload.layout.nodePositions);
   });
 
   // Node tap: the actors of the tapped nodes become the selection, so the
@@ -960,6 +962,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       await refresh(docId).catch(() => undefined);
       mapped = actorsOf();
     }
+    const viewKey = docId ? graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) : undefined;
     // A held item selects the shared item first, then its item_at_actor record.
     const entries = docId ? [
       ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "scflow.actor", graphNodeIds: ids } }] : []),
@@ -967,38 +970,46 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "scflow.item_at_actor", graphNodeIds: ids } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "scflow.transformation", graphNodeIds: ids } }] : []),
       // Per-graph presentation of the nodes (label size, collapse toggle of actors).
-      ...(mapped.nodeIds.length ? [{ kind: GRAPH_NODE_SELECTION, ids: mapped.nodeIds, context: { docId, schema: "graph.graph_node", graphNodeIds: ids } }] : []),
+      ...(mapped.nodeIds.length ? [{ kind: GRAPH_NODE_SELECTION, ids: mapped.nodeIds, context: { docId, schema: "graph.graph_node", graphNodeIds: ids, params: { docId, viewKey } } }] : []),
     ] : [];
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };
   ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload }) => selectNodes(payload));
 
-  // Taxi bend or curve handle dragged: the route is saved on the graph edge (per graph).
+  // Taxi bend or curve handle dragged: the geometry is saved on the graph edge (per graph), created on this first edit.
   ctx.registerHandler<Payload & { edgeId?: string; taxiTurn?: number; curveDistance?: number; route?: { taxiTurn?: number; curveDistance?: number } }>("scflow/graph.edge.route", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.edgeId) return;
-    const locator = core.locatorOf(docId);
     const turn = payload.route?.taxiTurn ?? payload.taxiTurn;
     const curve = payload.route?.curveDistance ?? payload.curveDistance;
-    if (typeof turn !== "number" && typeof curve !== "number") return;
-    // A derived per-item edge, a group or a leg gets its own record on first edit.
+    const input = {
+      ...(typeof turn === "number" && Number.isFinite(turn) ? { taxi_turn: turn } : {}),
+      ...(typeof curve === "number" && Number.isFinite(curve) ? { curve_distance: curve } : {}),
+    };
+    if (!Object.keys(input).length) return;
     const view = (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.edgeId);
-    const graphId = view && (view.kind === "flow_group" || view.kind === "route_leg") ? await graphOf(docId, payload) : null;
-    const edgeId = view && graphId ? await materializeVisualEdge(core.mcl, locator, graphId, view) : await materializeEdge(core.mcl, locator, payload.edgeId);
-    if (typeof turn === "number") await setEdgeTaxiTurn(core.mcl, locator, edgeId, turn);
-    if (typeof curve === "number") await setEdgeCurveDistance(core.mcl, locator, edgeId, curve);
-    if (edgeId !== payload.edgeId) await refresh(docId);
+    const graphId = view ? await graphOf(docId, payload) : null;
+    if (!view || !graphId) return;
+    await shapeEdge(core.mcl, core.locatorOf(docId), graphId, view, input);
+    if (!view.recordId) await refresh(docId);
   });
 
   const selectEdges = (payload: Payload & { edgeId?: string; edgeIds?: string[] }) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const docId = docOf(payload);
-    const ids = payload?.edgeIds ?? (payload?.edgeId ? [payload.edgeId] : []);
-    const selected = new Set(ids);
+    const asked = payload?.edgeIds ?? (payload?.edgeId ? [payload.edgeId] : []);
     const cached = docId ? edgeCache.get(keyOf(payload)) ?? [] : [];
+    const holderOf = (id: string) => cached.find((e) => e.memberIds?.includes(id));
+    // Flows named by their view: a group whose flows are all named stands for them.
+    const ids = [...new Set(asked.map((id) => {
+      if (cached.some((e) => e.id === id)) return id;
+      const holder = holderOf(id);
+      return holder?.kind === "flow_group" && holder.memberIds?.every((member) => asked.includes(member)) ? holder.id : id;
+    }))];
+    const selected = new Set(ids);
     const edges = cached.filter((edge) => selected.has(edge.id));
-    // An edge hidden in a group or a route (a flow just created there): its flow,
+    // A flow hidden among others in a group or a route (a flow just created there): its flow,
     // shown on the edge that draws it.
     const holders = ids.filter((id) => !edges.some((e) => e.id === id))
       .flatMap((id) => cached.filter((e) => e.memberIds?.includes(id)).map((e) => ({ holder: e, flowId: e.memberFlowIds?.[e.memberIds!.indexOf(id)] })));
@@ -1006,30 +1017,23 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const flows = [...new Set(holders.flatMap((h) => h.flowId ? [h.flowId] : []))];
       return ctx.selection.set(payload as never, { kind: EDGE_SELECTION, ids: flows, context: { docId, schema: "scflow.flow", graphEdgeIds: [...new Set(holders.map((h) => h.holder.id))] } });
     }
-    const flowIds = [...new Set(edges.flatMap((edge) => edge.flowId ? [edge.flowId] : []))];
     if (!docId || !edges.length) return ctx.selection.set(payload as never, null);
-    // Compound selection: the flow (shared) first, then the graph edge (per graph: depth, routing).
+    // Compound selection: the model entities (shared) first, then the geometry of the edges (per graph).
+    const flowIds = [...new Set(edges.flatMap((edge) => edge.kind === "flow_group" ? edge.flowIds ?? [] : edge.flowId ? [edge.flowId] : []))];
     const lineIds = [...new Set(edges.flatMap((edge) => edge.transformationLineId ? [edge.transformationLineId] : []))];
-    const transformationIds = [...new Set(edges.flatMap((edge) => edge.transformationId ? [edge.transformationId] : []))];
     const conversionIds = [...new Set(edges.flatMap((edge) => edge.conversionId ? [edge.conversionId] : []))];
     // A grouped edge selects all its flows; a leg selects its route. Either stays one visual edge.
-    for (const edge of edges) if (edge.kind === "flow_group") for (const f of edge.flowIds ?? []) if (!flowIds.includes(f)) flowIds.push(f);
     const routeIds = [...new Set(edges.flatMap((edge) => edge.kind === "route_leg" && edge.routeId ? [edge.routeId] : []))];
     const viewContext = { docId, params: { docId, viewKey: graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) }, tabId: payload.context?.tabId ?? payload.tabId, graphEdgeIds: ids };
     const groupViews = edges.filter((e) => e.kind === "flow_group");
-        const records = edges.filter((e) => e.kind !== "flow_group" && e.kind !== "route_leg").map((e) => edgeRecordId(e.id))
-      .concat(edges.flatMap((e) => (e.kind === "flow_group" || e.kind === "route_leg") && e.recordId ? [e.recordId] : []));
     const entries = [
       ...(routeIds.length ? [{ kind: ROUTE_SELECTION, ids: routeIds, context: { docId, schema: "scflow.route", graphEdgeIds: ids } }] : []),
       ...(routeIds.length ? [{ kind: ROUTE_VIEW_SELECTION, ids: routeIds, context: viewContext }] : []),
       ...(groupViews.length ? [{ kind: FLOW_GROUP_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
       ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "scflow.conversion" } }] : []),
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
-      ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { docId, schema: "scflow.transformation" } }] : []),
       ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "scflow.transformation_line" } }] : []),
-      // Derived per-item edges edit their template record until they get their own;
-      // a group or a leg has a record only once its path is edited.
-      ...(records.length ? [{ kind: GRAPH_EDGE_SELECTION, ids: [...new Set(records)], context: { docId, schema: "graph.graph_edge", graphEdgeIds: edges.map((e) => e.id) } }] : []),
+      { kind: EDGE_GEOMETRY_SELECTION, ids: edges.map((e) => e.id), context: viewContext },
     ];
     ctx.selection.set(payload as never, entries);
   };
@@ -1071,7 +1075,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   registerGraphTextEdit(ctx, core, {
     docOf,
     nodes: (source) => cache.get(keyOf(source)) ?? [],
-    edges: (source) => edgeCache.get(keyOf(source)) ?? [],
     lanes: (source) => laneCache.get(keyOf(source)) ?? [],
     annotations: (source) => annotationCache.get(keyOf(source)) ?? [],
   });
@@ -1123,23 +1126,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!nodeIds.length && !edgeIds.length && !laneIds.length) return;
     const scopeTargets: DeleteTarget[] = lanes.filter((l) => laneIds.includes(l.id) && l.scopeId).map((l) => ({ schema: "scope", ref: l.scopeId ?? "" }));
     const targets = [...targetsFromGraph(cache.get(keyOf(payload)) ?? [], edgeCache.get(keyOf(payload)) ?? [], nodeIds, edgeIds), ...scopeTargets];
-    // A leg is drawn from the stops of its route: it leaves the graph only with its route.
-    const views = edgeCache.get(keyOf(payload)) ?? [];
-    const legs = views.filter((e) => edgeIds.includes(e.id) && e.kind === "route_leg");
-    const mode = await confirmDelete(services.dialogs, docId, targets, legs.length === 0);
+    // An edge is drawn from the model: it leaves a graph only with its nodes or lanes.
+    const removable = nodeIds.length > 0 || laneIds.length > 0;
+    if (!targets.length && !removable) return;
+    const mode = await confirmDelete(services.dialogs, docId, targets, removable);
     if (!mode) return;
     const locator = core.locatorOf(docId);
     if (mode === "model") await deleteTargets(core.mcl, locator, targets);
     await removeLanes(core.mcl, locator, laneIds).catch(() => undefined);
-    // A group leaves the graph with its flows and its own record.
-    const graphEdges = edgeIds.flatMap((id) => {
-      const view = views.find((e) => e.id === id);
-      if (view?.kind === "flow_group") return [...(view.memberIds ?? []), ...(view.recordId ? [view.recordId] : [])];
-      if (view?.kind === "route_leg") return view.recordId ? [view.recordId] : [];
-      return [id];
-    });
-    await removeEdges(core.mcl, locator, graphEdges).catch(() => undefined);
-    await removeNodes(core.mcl, locator, nodeIds).catch(() => undefined);
+    const graphId = await graphOf(docId, payload);
+    if (graphId) await removeNodes(core.mcl, locator, graphId, nodeIds).catch(() => undefined);
     ctx.selection.set(payload as never, null);
     for (const t of scopeTargets) ctx.selection.prune(SCOPE_SELECTION, [t.ref]);
   });
@@ -1156,7 +1152,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!mode) return;
     const locator = core.locatorOf(docId);
     if (mode === "model") await deleteTargets(core.mcl, locator, targets);
-    else await removeNodes(core.mcl, locator, nodeIds).catch(() => undefined);
+    else {
+      const view = entries.find((e) => Array.isArray(e.context?.graphNodeIds));
+      const graphId = await graphOf(docId, view);
+      if (graphId) await removeNodes(core.mcl, locator, graphId, nodeIds).catch(() => undefined);
+    }
     for (const e of entries) ctx.selection.prune(e.kind, e.ids);
   });
 
@@ -1183,5 +1183,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ctx.selection.set(scope, null);
     await refresh(docId).catch(() => undefined);
   });
+  // The settings of the graph of a view, in the shared properties panel.
+  ctx.registerHandler<Payload>("scflow/graph.settings", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId) return;
+    const graphId = await graphOf(docId, payload, true);
+    if (!graphId) return;
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
+    ctx.selection.set(payload as never, { kind: GRAPH_SELECTION, ids: [graphId], context: { docId, schema: "graph.flow_graph" } });
+  });
+
   return () => { offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); groups.dispose(); };
 }

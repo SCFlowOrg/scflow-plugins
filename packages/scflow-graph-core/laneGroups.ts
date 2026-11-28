@@ -5,6 +5,7 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { executeModelAction, runRecords as run } from "./modelActions";
+import { nodeLanes } from "./context";
 
 type Row = Record<string, unknown>;
 
@@ -92,11 +93,11 @@ export async function arrangeGroupedLanes(mcl: MclAccess, locator: string, joine
   for (const [graph, members] of byGraph) {
     const moves = arrangeLaneGroups(members, graphs.get(graph)?.lane_orientation === "horizontal");
     if (!moves.length) continue;
-    const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } });
+    const { nodes, laneOf } = await nodeLanes(mcl, locator, graph);
     for (const move of moves) {
       await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: move.id }, input: { x: move.x, y: move.y, width: move.width, height: move.height } });
       if (!move.dx && !move.dy) continue;
-      for (const node of nodes.filter((entry) => refId(entry.lane) === move.id)) {
+      for (const node of nodes.filter((entry) => laneOf.get(String(entry.id)) === move.id)) {
         await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input: { x: Number(node.x ?? 0) + move.dx, y: Number(node.y ?? 0) + move.dy } });
       }
     }

@@ -44,23 +44,38 @@ test("a color-only tag preserves an actor type's icon and unframed shape", async
   expect(node?.style).toMatchObject({ color: "#ff0000", icon: "factory", iconVariant: "silhouette", shape: "none", labelPosition: "below" });
 });
 
-test("legend has one section per type with tag-styled nodes, and a flows section only for styled flows", async () => {
+test("the legend has one entry per type shown, then the tags, for nodes and edges alike", async () => {
   const s = await setup();
   let nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
   let edges = await projectEdges(s.mcl, s.locator, s.graph, "en");
-  let legend = await projectLegend(s.mcl, s.locator, nodes, edges, "en", "Flows");
-  expect(legend.map((x) => x.title)).toEqual(["Customer"]);
-  expect(legend[0]!.items.map((i) => [i.label, i.color, i.shape])).toEqual([["Domestic customers", "#ff0000", "ellipse"]]);
+  let legend = await projectLegend(s.mcl, s.locator, nodes, edges, "en");
+  expect(legend.map((x) => [x.title, x.items.map((i) => i.label)])).toEqual([["Actors", ["Customer", "Plant"]], ["Tags", ["Domestic customers"]]]);
+  // A type entry has the look of the type, a tag entry the look of the tagged node.
+  expect(legend[0]!.items[0]).toMatchObject({ color: "#111111", shape: "ellipse" });
+  expect(legend[1]!.items[0]).toMatchObject({ color: "#ff0000", shape: "ellipse" });
 
   await run(s.mcl, s.locator, { kind: "create", schema: "graph.tag_edge_style", input: { tag: "express", name: { en: "Express" }, color: "#0000ff", line_style: "dashed" } });
-  const [na, nb] = [nodes.find((n) => n.actorId === s.a)!.id, nodes.find((n) => n.actorId === s.b)!.id];
-  await createEdge(s.mcl, s.locator, s.graph, nb, na);
-  await run(s.mcl, s.locator, { kind: "update", schema: "scflow.flow", filters: {}, input: { tags: ["express"] } });
-  nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
+  const [delivery] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.flow_type", input: { name: { en: "Delivery" }, domain: "physical", graph: { color: "#123456" } } });
+  await run(s.mcl, s.locator, { kind: "create", schema: "scflow.flow", input: { source: s.b, destination: s.a, type: delivery.id, tags: ["express"] } });
   edges = await projectEdges(s.mcl, s.locator, s.graph, "en");
   expect([edges[0]!.color, edges[0]!.lineStyle]).toEqual(["#0000ff", "dashed"]);
-  legend = await projectLegend(s.mcl, s.locator, nodes, edges, "en", "Flows");
-  expect(legend.map((x) => x.title)).toEqual(["Customer", "Flows"]);
+  nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
+  legend = await projectLegend(s.mcl, s.locator, nodes, edges, "en");
+  expect(legend.map((x) => [x.title, x.items.map((i) => [i.label, i.color])])).toEqual([
+    ["Actors", [["Customer", "#111111"], ["Plant", "#3b82f6"]]],
+    ["Flows", [["Delivery", "#123456"]]],
+    ["Tags", [["Domestic customers", "#ff0000"]]],
+    ["Link tags", [["Express", "#0000ff"]]],
+  ]);
+});
+
+test("a tag style colors a group only when all its flows carry the tag", async () => {
+  const s = await setup();
+  await run(s.mcl, s.locator, { kind: "create", schema: "graph.tag_edge_style", input: { tag: "express", name: { en: "Express" }, color: "#0000ff" } });
+  await run(s.mcl, s.locator, { kind: "create", schema: "scflow.flow", input: { source: s.a, destination: s.b, tags: ["express"] } });
+  expect((await projectEdges(s.mcl, s.locator, s.graph, "en"))[0]!.color).toBe("#0000ff");
+  await run(s.mcl, s.locator, { kind: "create", schema: "scflow.flow", input: { source: s.b, destination: s.a } });
+  expect((await projectEdges(s.mcl, s.locator, s.graph, "en"))[0]!.color).toBeUndefined();
 });
 
 test("palette + creates tag styles with unique placeholder tags, listed in the palette", async () => {
@@ -109,13 +124,10 @@ for (const kind of ["conversion", "transformation_line"] as const) {
   });
 }
 
-test("shared tag styles stay in distinct legend sections for each visible edge kind", async () => {
+test("a tag style used by several kinds of edge has one legend entry", async () => {
   const s = await setupStyledEdges();
   const edges = await projectEdges(s.mcl, s.locator, s.graph, "en");
   const legend = await projectLegend(s.mcl, s.locator, s.nodes, edges, "en");
   const sections = legend.filter((section) => section.items.some((item) => item.kind === "edge"));
-  expect(sections.map((section) => section.id)).toEqual(["flows", "conversions", "transformation_lines"]);
-  expect(sections.map((section) => section.items.length)).toEqual([1, 1, 1]);
-  const withoutConversions = await projectLegend(s.mcl, s.locator, s.nodes, edges.filter((edge) => edge.kind !== "conversion"), "en");
-  expect(withoutConversions.some((section) => section.id === "conversions")).toBe(false);
+  expect(sections.map((section) => [section.id, section.items.length])).toEqual([["edge_tags", 1]]);
 });

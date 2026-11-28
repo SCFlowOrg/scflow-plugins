@@ -18,6 +18,8 @@ const FACETS: Record<string, string> = {
   graph_item_style: "scflow.item_type",
   graph_transformation_style: "scflow.transformation_type",
   graph_lane_style: "scflow.scope",
+  graph_flow_style: "scflow.flow_type",
+  graph_route_style: "scflow.route_type",
 };
 
 describe("module scflow:graph", () => {
@@ -32,7 +34,7 @@ describe("module scflow:graph", () => {
     expect(createModuleSet([scflow, manifest]).resolveSchema("graph.graph_node")).toBeDefined();
   });
 
-  test("declares the four styles as facets and no extension", () => {
+  test("declares the styles as facets and no extension", () => {
     expect(text).not.toMatch(/^\s*extension:/m);
     const targets = Object.fromEntries(
       manifest.schemas.flatMap((schema) => (schema.facet_of ? [[schema.name, schema.facet_of]] : [])),

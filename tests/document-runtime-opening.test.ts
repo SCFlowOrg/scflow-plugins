@@ -91,9 +91,9 @@ test("a major upgrade is reported, and a conversion is not", async () => {
   const first = runtimeWith();
   await first.createDocument("a", ["scflow:graph"], ENVELOPE);
   const saved = await first.saveDocument("a");
-  const runtime = runtimeWith([SCFLOW_MODULE, defineModule({ ...graphManifest, version: "3.0.0" } as never, GRAPH_CODE as never)]);
+  const runtime = runtimeWith([SCFLOW_MODULE, defineModule({ ...graphManifest, version: "4.0.0" } as never, GRAPH_CODE as never)]);
   await runtime.loadDocument("a", saved, ENVELOPE);
-  expect(runtime.openingReport("a").major).toEqual([{ module: "scflow:graph", from: (graphManifest as { version: string }).version, to: "3.0.0" }]);
+  expect(runtime.openingReport("a").major).toEqual([{ module: "scflow:graph", from: (graphManifest as { version: string }).version, to: "4.0.0" }]);
   const other = runtimeWith();
   await other.loadDocument("b", await converted(other, sample("simple")), ENVELOPE);
   expect(other.openingReport("b").major).toEqual([]);

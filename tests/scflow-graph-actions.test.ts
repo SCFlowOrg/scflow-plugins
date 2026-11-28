@@ -31,9 +31,11 @@ test("graph actions style types, format edges, move nodes and orient the graph",
     const type = (await query("scflow.actor_type"))[0]!;
     expect([(type.graph as any).color, (type.graph as any).shape]).toEqual(["#22c55e", "hexagon"]);
 
-    await exec("graph/format_edge", { flow, line_style: "dashed", taxi_turn: 0.2 });
-    const edge = (await query("graph.graph_edge")).find((e) => e.flow === flow || (e.flow as { id?: string })?.id === flow)!;
-    expect([edge.line_style, edge.taxi_turn]).toEqual(["dashed", 0.2]);
+    await exec("graph/format_edge", { flow, routing: "curved", taxi_turn: 0.2 });
+    const [edge, ...others] = await query("graph.graph_edge");
+    expect(others).toEqual([]);
+    expect(edge).toMatchObject({ kind: "flow_group", routing: "curved", taxi_turn: 0.2 });
+    await expect(exec("graph/format_edge", { flow, line_style: "dashed" })).rejects.toThrow(/parameters/);
     await expect(exec("graph/format_edge", { flow, taxi_turn: 2 })).rejects.toThrow();
 
     await exec("graph/move_node", { actor: "B", x: 300, y: 120 });

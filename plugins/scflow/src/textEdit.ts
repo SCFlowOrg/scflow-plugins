@@ -9,13 +9,12 @@
  * checks that a name stays unique among its siblings and reports a refusal;
  * the graph keeps showing the old text until the model changes, so a refused
  * text simply comes back. Only texts that are data are editable: the label of
- * an actor, the title of a lane (the name of its scope), the label of a
- * transformation edge and the content of a note. The labels the plugin
- * derives (groups, route legs, items, transformations drawn as nodes) are not.
+ * an actor, the title of a lane (the name of its scope) and the content of a
+ * note. The labels the plugin derives (edges, items, transformations) are not.
  */
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import type { GraphAnnotationView, GraphEdgeView, GraphLaneView, GraphNodeView } from "scflow-graph-core";
+import type { GraphAnnotationView, GraphLaneView, GraphNodeView } from "scflow-graph-core";
 
 type Row = Record<string, unknown>;
 
@@ -26,7 +25,6 @@ type TextPayload = Row & { text?: string; nodeId?: string; edgeId?: string; lane
 export interface GraphTextSources {
   docOf(source: unknown): string | null;
   nodes(source: unknown): readonly GraphNodeView[];
-  edges(source: unknown): readonly GraphEdgeView[];
   lanes(source: unknown): readonly GraphLaneView[];
   annotations(source: unknown): readonly GraphAnnotationView[];
 }
@@ -56,16 +54,6 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
     if (!docId || !payload?.nodeId || !text) return;
     const node = sources.nodes(payload).find((n) => n.id === payload.nodeId);
     if (node?.kind === "actor" && node.actorId) await rename(docId, "actor", node.actorId, text);
-  });
-
-  // Only a transformation edge carries a name of its own; a flow, a flow group
-  // and a route leg are labelled from the model and stay as they are.
-  ctx.registerHandler<TextPayload>("scflow/graph.edge.text", async ({ payload }) => {
-    const docId = sources.docOf(payload);
-    const text = payload?.text?.trim();
-    if (!docId || !payload?.edgeId || !text) return;
-    const edge = sources.edges(payload).find((e) => e.id === payload.edgeId);
-    if (edge?.kind === "transformation" && edge.transformationId) await rename(docId, "transformation", edge.transformationId, text);
   });
 
   // The title of a lane is the name of its scope, unless the lane has a label of
