@@ -4,13 +4,16 @@
  * The stored value is the key of the target instance: its `id`, a technical
  * key no one sees. Display and editor show its reference: its name, as short
  * as it stays unambiguous (`Line 1`, or `Lyon / Line 1` when two share it); the
- * editor lists the target schema's instances of the active document.
+ * editor lists the target schema's instances of the active document. A
+ * localized name is read in the order of the localized editors
+ * (`displayLanguages`): the interface language when the document declares it,
+ * else its source language; the labels follow a change of either.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { PluginContext, ValueDisplayProps, ValueEditorProps } from "@app/kernel/plugin-api";
 import type { DocumentRuntime } from "document-runtime-core";
 import { namedReferences, nameScopesOf } from "names-core";
-import { resolveLocalized } from "./localizedValue";
+import { displayLanguages, resolveIn } from "./localizedValue";
 
 export interface RelationConfig {
   targetSchema: string;
@@ -22,14 +25,20 @@ export interface RelationConfig {
 
 interface Option {
   key: string;
-  /** Raw name: a string or a localized map, resolved at render time. */
+  /** Reference, or raw name (a string or a localized map) of a schema without a name scope. */
   label: unknown;
 }
 
 type Runtime = DocumentRuntime;
 
 export function registerRelationType(ctx: PluginContext, runtime: Runtime, activeDocId: () => string | null): void {
-  const load = async (config: RelationConfig | undefined): Promise<Option[]> => {
+  /** Reading order of names: interface language and languages of the active document. */
+  const orderOf = (): string[] => {
+    const docId = activeDocId();
+    return displayLanguages(ctx.i18n.locale, docId ? runtime.languagesOf(docId) : []);
+  };
+
+  const load = async (config: RelationConfig | undefined, order: readonly string[]): Promise<Option[]> => {
     const docId = activeDocId();
     if (!config?.targetSchema || !docId || !runtime.isOpen(docId)) return [];
     const locator = runtime.locatorOf(docId);
@@ -37,27 +46,29 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
     // A schema with a name scope shows the qualified name when the short one is shared.
     const scopes = nameScopesOf((await runtime.installedManifests()) as never);
     const named = Object.keys(scopes).some((schema) => schema === config.targetSchema || schema.endsWith(`.${config.targetSchema}`));
-    const references = named ? await namedReferences(runtime.mcl, locator, scopes) : new Map<string, { reference: string }>();
+    const references = named ? await namedReferences(runtime.mcl, locator, scopes, order) : new Map<string, { reference: string }>();
     return [...(result.after as Record<string, unknown>[])].map((row) => {
       const key = String(row[config.keyField ?? "id"] ?? row.id ?? "");
       return { key, label: references.get(String(row.id))?.reference ?? row.name };
     });
   };
 
-  /** Option label in the current language (name may be localized), never the key (an id is not shown). */
-  const labelOf = (o: Option): string => {
-    const text = typeof o.label === "string" ? o.label : resolveLocalized(o.label, ctx.i18n.locale).text;
-    return text;
-  };
+  /** Option label in the reading order (name may be localized), never the key (an id is not shown). */
+  const labelOf = (o: Option): string => (typeof o.label === "string" ? o.label : resolveIn(o.label, orderOf()).text);
+
+  const subscribe = (listener: () => void) => runtime.onChange(null, () => listener());
+  const snapshot = () => orderOf().join(",");
 
   const useOptions = (config: RelationConfig | undefined): Option[] => {
     ctx.hooks.useT();
+    // The interface language (useT) and the document languages (onChange) change the reading order.
+    const order = useSyncExternalStore(subscribe, snapshot, snapshot);
     const [options, setOptions] = useState<Option[]>([]);
     useEffect(() => {
       let alive = true;
       // Reads are refused while a shell transaction is prepared: retry shortly.
       const refresh = (attempt = 0): void =>
-        void load(config).then(
+        void load(config, order.split(",")).then(
           (o) => alive && setOptions(o),
           () => alive && attempt < 10 && setTimeout(() => refresh(attempt + 1), 50 * (attempt + 1)),
         );
@@ -67,7 +78,7 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
         alive = false;
         off();
       };
-    }, [config?.targetSchema, config?.keyField]);
+    }, [config?.targetSchema, config?.keyField, order]);
     return options;
   };
 

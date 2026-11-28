@@ -38,20 +38,43 @@ export function setLocalized(value: unknown, language: string, text: string): Lo
 }
 
 /**
- * Fallback for `language` given the document languages: the source language
- * (first document language) when stated, else `fallback` (default `en`).
+ * The order in which a localized text is read, shared by the localized editors
+ * and the names shown by relations. When the document states its languages:
+ * the interface language if the list holds it (or its base language, `fr` for
+ * `fr-ch`), then the document languages from the source one. Without a list:
+ * the interface language, then `fallback` (default `en`). Any other language
+ * present in a text comes after these (see `resolveIn`).
  */
-export function fallbackLanguage(documentLanguages: readonly string[], fallback = "en"): string {
-  return documentLanguages[0] ?? fallback;
+export function displayLanguages(interfaceLanguage: string, documentLanguages: readonly string[], fallback = "en"): [string, ...string[]] {
+  if (documentLanguages.length === 0) return Array.from(new Set([interfaceLanguage, fallback])) as [string, ...string[]];
+  const base = interfaceLanguage.split("-")[0] ?? interfaceLanguage;
+  const preferred = documentLanguages.includes(interfaceLanguage) ? interfaceLanguage : documentLanguages.includes(base) ? base : undefined;
+  return Array.from(new Set([...(preferred ? [preferred] : []), ...documentLanguages])) as [string, ...string[]];
 }
 
 /**
- * Languages an unfolded editor shows: the current one first, then the
- * document languages in their declared order, then any other language
- * already present in the value. Without document languages, the fallback
- * stands in for them.
+ * Text of `value` in the first language of `order` that has one, else in any
+ * language present; `isFallback` when it is not the first language of `order`.
+ */
+export function resolveIn(value: unknown, order: readonly string[]): Resolved {
+  const map = asLocalized(value);
+  const language = order.find((l) => map[l]) ?? Object.keys(map).find((l) => map[l]);
+  return language ? { text: map[language] ?? "", language, isFallback: language !== order[0] } : { text: "", language: null, isFallback: false };
+}
+
+/**
+ * Languages an unfolded editor gives a field to: the document languages in
+ * their declared order when the document states them; else the interface
+ * language, the fallback and any language already present in the value.
  */
 export function editorLanguages(current: string, documentLanguages: readonly string[], value: unknown, fallback = "en"): string[] {
-  const declared = documentLanguages.length > 0 ? documentLanguages : [fallback];
-  return Array.from(new Set([current, ...declared, ...Object.keys(asLocalized(value))]));
+  if (documentLanguages.length > 0) return [...documentLanguages];
+  return Array.from(new Set([current, fallback, ...Object.keys(asLocalized(value))]));
+}
+
+/** Languages that hold a text in `value` but are not document languages (none when the document states no list). */
+export function otherLanguages(documentLanguages: readonly string[], value: unknown): string[] {
+  if (documentLanguages.length === 0) return [];
+  const map = asLocalized(value);
+  return Object.keys(map).filter((l) => map[l] && !documentLanguages.includes(l));
 }
