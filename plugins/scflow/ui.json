@@ -3092,6 +3092,11 @@
             "items": {
               "ref": "flowTypePaletteNodes"
             },
+            "transfer": {
+              "export": {
+                "kind": "scflow/flow_type"
+              }
+            },
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
