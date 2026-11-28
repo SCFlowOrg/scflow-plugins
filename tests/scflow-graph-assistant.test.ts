@@ -80,7 +80,7 @@ test("the pharmaceutical script is covered by the actions an assistant gets", as
     ["Retour", "physical", "reverse", "blue", "solid", "block"],
     ["Destruction", "physical", "reverse", "orange", "solid", "block"],
     ["Vignettes", "physical", "forward", "grey", "dashed", "block"],
-    ["Demande de vignettes", "information", "forward", "black", "dashed", "line"],
+    ["Demande de vignettes", "information", "reverse", "black", "dashed", "line"],
     ["Communication réglementaire", "information", "forward", "black", "dashed", "line"],
   ] as const) {
     await act("scflow/create_flow_type", { name: { fr: name }, domain, direction });
@@ -133,6 +133,14 @@ test("the pharmaceutical script is covered by the actions an assistant gets", as
     expect(x > Number(lane.x) && x < Number(lane.x) + Number(lane.width) && y > Number(lane.y) && y < Number(lane.y) + Number(lane.height)).toBe(true);
   }
   expect(new Set(shown.nodes.map((n) => JSON.stringify(n.position))).size).toBe(7);
+
+  // A request going upstream is reverse: it gives the authority the side the delivery of the labels starts from.
+  const demand = shown.edges.find((e) => (e.key as Row).flow_type === "Demande de vignettes");
+  expect(demand).toMatchObject({ layout_depth: -1 });
+  expect(cell("Imprimerie nationale").column).toBeLessThanOrEqual(cell("Laboratoire").column);
+  // Horizontal lanes: one left edge, one length of 1200 at least, the two of the group touching.
+  expect([bottom!.x, Number(bottom!.y)]).toEqual([top!.x, Number(top!.y) + Number(top!.height)]);
+  expect(Number(top!.width)).toBeGreaterThanOrEqual(1200);
 
   // The edges carry the key shape_edge takes, the type as label and the look of the type.
   const returns = shown.edges.find((e) => (e.key as Row).flow_type === "Retour" && (e.from as Row).actor === "Répartiteur");
