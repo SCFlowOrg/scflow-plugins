@@ -8,7 +8,7 @@ import type { CorePluginApi } from "document-runtime-core";
 import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit } from "./textEdit";
-import { registerEdgeGroups, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
+import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { toShellEdge, toShellNode } from "./shellGraph";
@@ -1041,6 +1041,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(groupViews.length ? [{ kind: FLOW_GROUP_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
       ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "scflow.conversion" } }] : []),
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
+      ...(groupViews.length ? [{ kind: GROUP_ROUTE_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
       ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "scflow.transformation_line" } }] : []),
       { kind: EDGE_GEOMETRY_SELECTION, ids: edges.map((e) => e.id), context: viewContext },
     ];

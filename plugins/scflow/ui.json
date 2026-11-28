@@ -287,6 +287,7 @@
       "edgeGroup.domain": "Domain",
       "edgeGroup.noDomain": "No item",
       "edgeGroup.count": "Flows",
+      "edgeGroup.route": "Route",
       "edgeGroup.createRoute": "Turn into a route",
       "edgeGroup.createRouteHelp": "Creates a route of this type for all these flows, with the two actors as stops.",
       "edgeGroup.setRoute": "Put on a route",
@@ -681,6 +682,7 @@
       "edgeGroup.domain": "Domaine",
       "edgeGroup.noDomain": "Sans item",
       "edgeGroup.count": "Flux",
+      "edgeGroup.route": "Route",
       "edgeGroup.createRoute": "Transformer en route",
       "edgeGroup.createRouteHelp": "Crée une route de ce type pour tous ces flux, avec les deux acteurs comme arrêts.",
       "edgeGroup.setRoute": "Mettre sur une route",
@@ -4097,7 +4099,7 @@
           "key": "type",
           "type": "core-plugin:relation",
           "label": "flow.type",
-          "order": 50,
+          "order": 10,
           "config": {
             "targetSchema": "flow_type",
             "optional": true
@@ -5558,6 +5560,21 @@
       },
       "fields": {
         "ref": "flowGroupFields"
+      },
+      "event": "scflow/flowGroup.set",
+      "commitOn": "change"
+    },
+    {
+      "id": "group_route",
+      "generated": false,
+      "selection": "scflow:group_route",
+      "title": "edgeGroup.route",
+      "order": 22,
+      "values": {
+        "ref": "groupRouteValues"
+      },
+      "fields": {
+        "ref": "groupRouteFields"
       },
       "event": "scflow/flowGroup.set",
       "commitOn": "change"

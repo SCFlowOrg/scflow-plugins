@@ -4,6 +4,7 @@ import { createScflowTestRuntime } from "./helpers/runtime";
 import { ensureGraph, executeModelAction, impactLines, inspectDelete, placeActors, projectEdges, targetsFromGraph, projectNodes } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
 import { writeRecords } from "./helpers/records";
+import uiManifest from "../plugins/scflow/ui.json";
 
 type Row = Record<string, any>;
 
@@ -66,6 +67,22 @@ async function setup() {
   };
 }
 
+type Form = { id: string; selection: string; order: number; fields: Array<{ key: string; order: number }> | unknown };
+const forms = (uiManifest as unknown as { propertyForms: Form[] }).propertyForms;
+
+/** The sections of the properties panel for a selection, in their order, as the manifest declares them. */
+function expectSections(selected: Array<{ kind: string }>, ids: string[]) {
+  const shown = selected.flatMap((entry) => forms.filter((form) => form.selection === entry.kind));
+  expect([...shown].sort((a, b) => a.order - b.order).map((form) => form.id)).toEqual(ids);
+  // The order is the one of the selection too.
+  expect(shown.map((form) => form.id)).toEqual(ids);
+}
+
+test("the properties of a flow start with its type", () => {
+  const fields = forms.find((form) => form.id === "flow")!.fields as Array<{ key: string; order: number }>;
+  expect([...fields].sort((a, b) => a.order - b.order)[0]!.key).toBe("type");
+});
+
 const routeTypeDrop = (s: Awaited<ReturnType<typeof setup>>, target: string) =>
   s.invoke("scflow/graph.drop", { targetNodeId: target, items: [{ id: String(s.road.id), kind: "scflow/route_type", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
 
@@ -84,6 +101,7 @@ test("a route type dropped on an actor creates a route with a stop there, select
   expect(legs.map((e) => [e.source, e.target])).toEqual([[s.nodes[0], s.nodes[1]]]);
   await s.invoke("scflow/graph.edge.select", { edgeId: legs[0]!.id });
   expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:route", "scflow:route_view", "scflow:edge_geometry"]);
+  expectSections(s.selected(), ["route", "route_view", "edge_geometry"]);
   expect(s.highlighted()).toEqual([legs[0]!.id]);
 });
 
@@ -105,7 +123,8 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   const [group] = s.drawn();
   expect(group).toMatchObject({ kind: "flow_group", arrows: "both" });
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
-  expect(s.selected().map((e) => e.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:edge_geometry"]);
+  expect(s.selected().map((e) => e.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:group_route", "scflow:edge_geometry"]);
+  expectSections(s.selected(), ["flow_group", "flow", "group_route", "edge_geometry"]);
   expect(s.selected()[1].ids.sort()).toEqual([bolt, nut].sort());
   expect(s.highlighted()).toEqual([group!.id]);
   // The panel: ends, domain, and the flow table with one row per flow.
@@ -256,9 +275,11 @@ test("the route pickers of a grouped edge list the route types and routes of its
   const [group] = s.drawn();
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
   // The first read loads the route types in the background and notifies; the shell reads again.
-  s.bindings().values.flowGroupFields.get({ selection: s.selected()[0] });
+  const routeSection = { selection: s.selected().find((e) => e.kind === "scflow:group_route") };
+  s.bindings().values.groupRouteFields.get(routeSection);
   await new Promise((resolve) => setTimeout(resolve, 50));
-  const fields = s.bindings().values.flowGroupFields.get({ selection: s.selected()[0] }) as Row[];
+  const fields = s.bindings().values.groupRouteFields.get(routeSection) as Row[];
+  expect(fields.map((f) => f.key)).toEqual(["create_route", "route"]);
   const createRoute = fields.find((f) => f.key === "create_route")!;
   expect(createRoute.config).toEqual({ translate: false, options: [{ value: "", label: "—" }, { value: String(s.road.id), label: "Road" }] });
 });
