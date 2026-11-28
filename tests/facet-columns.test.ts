@@ -21,6 +21,7 @@ const manifest: FacetManifest = {
         { name: "icon", type: "string" },
         { name: "shape", type: "shape_kind" },
         { name: "group", type: "string" },
+        { name: "outline_color", type: "string" },
       ],
     },
     { name: "flow_graph", properties: [{ name: "orientation", type: "string" }] },
@@ -47,6 +48,8 @@ test("a facet adds its columns and fields to the table and the form of its targe
   expect(columns.find((column) => column.key === "graph.icon")).toMatchObject({ type: "icon" });
   expect(columns.find((column) => column.key === "graph.shape")).toMatchObject({ type: "enum", config: { options: [{ value: "ellipse", label: "shape_kind.ellipse" }, { value: "hexagon", label: "shape_kind.hexagon" }] } });
   expect(columns.find((column) => column.key === "graph.group")).toMatchObject({ type: "text" });
+  // Every `<something>_color` takes the color picker too.
+  expect(columns.find((column) => column.key === "graph.outline_color")).toMatchObject({ type: "color" });
   expect(keys(form(out, "actor_type").fields)).toContain("graph.shape");
   expect((form(out, "actor_type").fields as Record<string, any>[]).find((field) => field.key === "graph.color")).toMatchObject({ type: "color", label: "actor_type.color" });
 });

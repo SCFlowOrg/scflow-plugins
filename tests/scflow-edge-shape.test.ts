@@ -78,4 +78,20 @@ test("the look of an edge is the look of its flow type, in every graph", async (
   expect(await view()).toMatchObject({ color: "#aa0000", lineStyle: "dotted", variant: "block", width: 12 });
   await shapeEdge(core.mcl, locator, graph, await view(), { gap: 6 });
   expect(await view()).toMatchObject({ color: "#aa0000", gap: 6 });
+  expect((await view()).outlineColor).toBeUndefined();
+  await exec("graph/style_flow_type", { type: type.id, outline_color: "#111111" });
+  expect(await view()).toMatchObject({ variant: "block", outlineColor: "#111111" });
+});
+
+test("the outline color of a tag style wins over the one of the flow type", async () => {
+  const { core, exec, locator, view } = await setup();
+  const type = await exec("scflow/create_flow_type", { name: "Regulatory", domain: "physical" });
+  const [flow] = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.flow" } as never)).after as Row[];
+  await exec("scflow/update_flow", { id: flow!.id, type: type.id, tags: ["critical"] });
+  await exec("graph/style_flow_type", { type: type.id, variant: "block", outline_color: "#111111" });
+  await exec("graph/style_tag", { tag: "critical", element: "edge", line_style: "dashed" });
+  // A tag style without an outline color keeps the one of the type.
+  expect(await view()).toMatchObject({ lineStyle: "dashed", outlineColor: "#111111" });
+  await exec("graph/style_tag", { tag: "critical", element: "edge", outline_color: "#ef4444" });
+  expect(await view()).toMatchObject({ outlineColor: "#ef4444" });
 });

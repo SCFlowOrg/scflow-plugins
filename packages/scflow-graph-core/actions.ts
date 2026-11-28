@@ -46,8 +46,8 @@ function changes(params: Row, keys: readonly string[]): Row {
 }
 
 const NODE_LOOK_KEYS = ["color", "icon", "icon_variant", "shape", "label_position"];
-const EDGE_LOOK_KEYS = ["color", "line_style", "variant", "width"];
-const TAG_LOOK_KEYS = { node: NODE_LOOK_KEYS, edge: ["color", "line_style"] } as const;
+const EDGE_LOOK_KEYS = ["color", "line_style", "variant", "width", "outline_color"];
+const TAG_LOOK_KEYS = { node: NODE_LOOK_KEYS, edge: ["color", "line_style", "outline_color"] } as const;
 const CONTENT_KEYS = ["scopes", "actors", "items", "transformations"] as const;
 const NODE_GEOMETRY_KEYS = ["x", "y", "width", "height", "font_size"];
 

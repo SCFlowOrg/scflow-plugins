@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 4.0.0
+version: 4.1.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -458,7 +458,8 @@ schemas:
         default_value: inside
 
   # Look of the edges of one flow type, in every graph. An empty color uses the graph default;
-  # a width of 0 is not set (the graph applies 2, block 24).
+  # a width of 0 is not set (the graph applies 2, block 24); an empty outline color draws no
+  # contour around a block arrow.
   - name: graph_flow_style
     description: Shared look of the graph edges of the flows of one flow type
     facet_of: scflow.flow_type
@@ -478,6 +479,9 @@ schemas:
         null_value: 0
         minimum: 0
         maximum: 64
+      - name: outline_color
+        type: string
+        default_value: ""
 
   # Look of the legs of the routes of one route type, in every graph.
   - name: graph_route_style
@@ -541,6 +545,8 @@ schemas:
       - name: line_style
         type: tag_edge_line_style
         default_value: ""
+      - name: outline_color
+        type: string
 
 # The bodies are in actions.ts. A description says what the action does, its
 # target and its parameters; the principles of graphs are given once, in the
@@ -658,6 +664,9 @@ actions:
           minimum: 0
           maximum: 64
           description: Width in graph units; 0 for the default.
+        outline_color: &outline_color
+          type: string
+          description: CSS color of the contour of a block arrow, e.g. "#1e293b"; "" for no contour.
       required:
         - type
       anyOf: &edge_look_fields
@@ -665,6 +674,7 @@ actions:
         - required: [line_style]
         - required: [variant]
         - required: [width]
+        - required: [outline_color]
       additionalProperties: false
   - id: graph/style_route_type
     title: Style route type
@@ -683,6 +693,7 @@ actions:
         line_style: *line_style
         variant: *variant
         width: *width
+        outline_color: *outline_color
       required:
         - type
       anyOf: *edge_look_fields
@@ -692,7 +703,7 @@ actions:
     description: >-
       Sets the look the entities carrying one tag take over the look of their type: of the nodes
       (element node: color, icon, icon_variant, shape, label_position) or of the edges (element
-      edge: color, line_style). An empty value keeps the look of the type. Only the given fields
+      edge: color, line_style, outline_color). An empty value keeps the look of the type. Only the given fields
       change.
     kind: action
     writes:
@@ -724,6 +735,9 @@ actions:
         line_style:
           type: string
           enum: ["", solid, dashed, dotted]
+        outline_color:
+          type: string
+          description: CSS color of the contour of a block arrow, e.g. "#1e293b"; "" keeps the look of the type.
         label:
           type: string
           minLength: 1
@@ -738,6 +752,7 @@ actions:
         - required: [shape]
         - required: [label_position]
         - required: [line_style]
+        - required: [outline_color]
         - required: [label]
       additionalProperties: false
   - id: graph/style_scope

@@ -232,10 +232,13 @@ test("an action creates the record it writes: the lane of a scope, the style of 
   await f.assistant("graph/style_tag", { tag: "critique", element: "node", icon: "flask" });
   expect((await f.query("graph.tag_node_style"))[0]).toMatchObject({ tag: "critique", icon: "flask" });
   await expect(f.assistant("graph/style_tag", { tag: "critique", element: "edge", icon: "flask" })).rejects.toThrow(/no icon/);
+  await f.assistant("graph/style_tag", { tag: "critique", element: "edge", outline_color: "#1e293b" });
+  expect((await f.query("graph.tag_edge_style"))[0]).toMatchObject({ outline_color: "#1e293b", line_style: "dotted" });
+  await expect(f.assistant("graph/style_tag", { tag: "critique", element: "node", outline_color: "#1e293b" })).rejects.toThrow(/no outline_color/);
 
   await f.assistant("scflow/create_route_type", { name: { fr: "Route" }, domain: "physical" });
-  await f.assistant("graph/style_route_type", { type: "Route", color: "teal", width: 3 });
-  expect((await f.query("scflow.route_type"))[0]!.graph).toMatchObject({ color: "teal", width: 3 });
+  await f.assistant("graph/style_route_type", { type: "Route", color: "teal", width: 3, outline_color: "#0f172a" });
+  expect((await f.query("scflow.route_type"))[0]!.graph).toMatchObject({ color: "teal", width: 3, outline_color: "#0f172a" });
 
   await f.assistant("graph/set_edge_labels", { flow_labels: "none", route_labels: "schedule" });
   expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ flow_labels: "none", route_labels: "schedule" });

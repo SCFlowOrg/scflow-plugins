@@ -37,7 +37,8 @@ export function facetPatch(key: string, value: unknown): Row {
 }
 
 function cellType(property: Json, manifest: FacetManifest): Json {
-  if (property.name === "color") return { type: "color" };
+  // `color` and every `<something>_color`, such as the outline color of an edge.
+  if (property.name === "color" || String(property.name).endsWith("_color")) return { type: "color" };
   if (property.name === "icon") return { type: "icon", config: { allowEmpty: true } };
   const scalar = (manifest.scalar_types ?? []).find((entry) => entry.name === shortName(property.type));
   if (Array.isArray(scalar?.enum)) {

@@ -92,6 +92,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
         ...(edge.bidirectional ? { bidirectional: true } : {}),
         layout_depth: edge.depth,
         ...(edge.color ? { color: edge.color } : {}), line_style: edge.lineStyle,
+        ...(edge.outlineColor ? { outline_color: edge.outlineColor } : {}),
         ...(edge.correction !== "normal" ? { layout_correction: edge.correction, layout_levels: edge.levels } : {}),
         ...(edge.recordId ? { shaped: true } : {}),
       };
