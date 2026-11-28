@@ -27,6 +27,11 @@ disposition, et un nouveau graphe commence vide.
 ## Disposer et lire
 
 - Déplacez un nœud pour le placer ; le bouton de disposition range les couloirs.
+- Les couloirs suivent l'orientation du graphe. Un nouveau couloir horizontal
+  mesure 1200 de long ; les couloirs horizontaux ont le même bord gauche et la
+  même longueur, et un couloir qui grandit pousse ceux du dessous. Les couloirs
+  d'un même groupe se touchent toujours.
+- Un nouveau graphe a sa grille activée, avec des cases de 20.
 - Repliez un acteur pour masquer son contenu. Les liens vers le contenu masqué
   s'attachent à l'acteur replié ; rien n'est supprimé.
 - Sélectionnez un nœud ou un lien pour modifier ses propriétés dans le panneau
@@ -51,8 +56,9 @@ disposition, et un nouveau graphe commence vide.
 - Déposez un article sur un lien pour créer un flux qui le porte entre les
   mêmes acteurs, sur la route pour un tronçon. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
-- Sur un lien groupé, **Transformer en route** (panneau ou clic droit) met tous
-  ses flux sur une nouvelle route, et **Mettre sur une route** les fait passer par
+- Sur un lien groupé, la section **Route** du panneau suit les propriétés des
+  flux : **Transformer en route** (aussi au clic droit) met tous ses flux sur une
+  nouvelle route, et **Mettre sur une route** les fait passer par
   une route existante du même domaine. Supprimer une ligne du tableau des flux
   d'une route retire le flux de la route et le conserve.
 

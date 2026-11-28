@@ -17,7 +17,8 @@ import {
   type ArrangeCell, type ContentEntities, type EdgeTarget, type FlowDirection, type GeometryInput, type NodeTarget,
 } from "./index";
 import { executeModelAction, runRecords as run } from "./modelActions";
-import { arrangeGroupedLanes, indexInGroup, laneGroupOf } from "./laneGroups";
+import { arrangeGroupedLanes, indexInGroup, laneBoxes, laneGroupOf, settleLanes } from "./laneGroups";
+import { fitLanes } from "./orientation";
 
 /** A scope given by its id or its exact name. */
 async function scopeIdOf(mcl: MclAccess, locator: string, scope: unknown): Promise<string> {
@@ -187,6 +188,7 @@ const BODIES: Record<string, Body> = {
           await run(mcl, locator, { kind: "update", schema, filters: { id: String(row.id) }, input: { x: Number(row.y ?? 0), y: Number(row.x ?? 0), width: Number(row.height ?? 0), height: Number(row.width ?? 0) } });
         }
       }
+      await fitLanes(mcl, locator, graphId);
     }
     return { graph: graphId, lane_orientation: params.lane_orientation };
   },
@@ -197,7 +199,7 @@ const BODIES: Record<string, Body> = {
     const box = changes(params, ["x", "y", "width", "height"]);
     let lane = (await lanesOfGraph()).find((row) => refId(row.scope) === scopeId);
     if (!lane) {
-      await addScopeLanes(mcl, locator, graphId, [scopeId], { x: Number(box.x ?? 0), y: Number(box.y ?? 0) });
+      await addScopeLanes(mcl, locator, graphId, [scopeId], { x: Number(box.x ?? 0), y: Number(box.y ?? 0) }, { settle: params.arrange !== false });
       lane = (await lanesOfGraph()).find((row) => refId(row.scope) === scopeId)!;
     }
     const laneId = String(lane.id);
@@ -216,10 +218,11 @@ const BODIES: Record<string, Body> = {
       const shared = graph?.lane_orientation === "horizontal" ? "width" : "height";
       const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
       const peers = (await lanesOfGraph()).filter((entry) => laneGroupOf(scopes.find((s) => s.id === refId(entry.scope))).group === group);
+      const before = await laneBoxes(mcl, locator, graphId);
       if (box[shared] !== undefined) await write({ or: peers.map((entry) => ({ id: String(entry.id) })) }, { [shared]: box[shared] });
       const own = changes(box, shared === "width" ? ["height"] : ["width"]);
       if (Object.keys(own).length) await write({ id: laneId }, own);
-      await arrangeGroupedLanes(mcl, locator);
+      await settleLanes(mcl, locator, graphId, { before });
     } else {
       await write({ id: laneId }, box);
       const dx = box.x === undefined ? 0 : Number(box.x) - Number(lane.x ?? 0);

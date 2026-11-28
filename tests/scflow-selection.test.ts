@@ -17,7 +17,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   const [actor] = await query({ kind: "create", schema: "scflow.actor", input: { name: "Existing", type: type.id } });
   if (!actor) throw new Error("Missing actor");
   const graph = await ensureGraph(core.mcl, locator);
-  await placeActors(core.mcl, locator, graph, [String(actor.id)], { x: 10, y: 20 });
+  await placeActors(core.mcl, locator, graph, [String(actor.id)], { x: 20, y: 40 });
   const dump = await core.saveDocument("doc");
   await core.loadDocument("doc", dump);
   const handlers = new Map<string, (event: any) => any>();
@@ -68,7 +68,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   await core.history.begin("doc", "undo deletion");
   await core.history.revert("doc", deletion.delta);
   await core.history.commit("doc");
-  expect((await projectNodes(core.mcl, locator, graph, "en")).find((n) => n.actorId === actor.id)).toMatchObject({ x: 10, y: 20 });
+  expect((await projectNodes(core.mcl, locator, graph, "en")).find((n) => n.actorId === actor.id)).toMatchObject({ x: 20, y: 40 });
   await core.disposeDocument("doc");
 });
 

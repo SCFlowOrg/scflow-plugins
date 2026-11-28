@@ -27,6 +27,10 @@ the same model, each with its own layout, and a new graph starts empty.
 ## Arrange and read
 
 - Move a node to place it; the layout button arranges the lanes for you.
+- Lanes follow the orientation of the graph. A new horizontal lane is 1200 long;
+  horizontal lanes share one left edge and one length, and a lane that grows
+  pushes the lanes below it down. The lanes of one group always touch.
+- A new graph has its grid on, with cells of 20.
 - Collapse an actor to hide what it contains: select it and check **Collapsed**
   in the right panel. Edges to hidden content attach to the collapsed actor;
   nothing is deleted.
@@ -49,9 +53,10 @@ the same model, each with its own layout, and a new graph starts empty.
 - Drop an item on an edge to create a flow carrying it between the same
   actors, on the route for a leg. Drop a route type on a grouped edge to put all
   its flows on a new route.
-- On a grouped edge, **Turn into a route** (panel or right-click) puts all its
-  flows on a new route, and **Put on a route** moves them onto an existing one of
-  the same domain. Deleting a row of the flow table of a route takes the flow off
+- On a grouped edge, the **Route** section of the panel comes after the
+  properties of the flows: **Turn into a route** (also on right-click) puts all
+  its flows on a new route, and **Put on a route** moves them onto an existing
+  one of the same domain. Deleting a row of the flow table of a route takes the flow off
   the route and keeps it.
 
 ## How edges look

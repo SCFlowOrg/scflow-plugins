@@ -10,6 +10,8 @@ import { createRouteFromGroup, edgeFlowRows, inspectRoute, refId, setFlowsRoute,
 import { graphViewKey } from "./graphViews";
 
 export const FLOW_GROUP_SELECTION = "scflow:flow_group";
+/** The same groups, for their Route section: a selection kind of its own, listed after the flows. */
+export const GROUP_ROUTE_SELECTION = "scflow:group_route";
 export const ROUTE_VIEW_SELECTION = "scflow:route_view";
 export const ROUTE_SELECTION = "core-plugin:route";
 const FLOW_SELECTION = "core-plugin:flow";
@@ -116,9 +118,14 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
           ends: `${label.get(v.source) ?? ""} ${v.bidirectional ? "↔" : "→"} ${label.get(v.target) ?? ""}`,
           domain: v.domain ? t(`flow_domain.${v.domain}`) : t("edgeGroup.noDomain"),
           count: String(v.flowIds?.length ?? 0),
-          create_route: "",
-          route: "",
         })));
+      },
+    },
+    groupRouteValues: {
+      subscribe: deps.subscribe,
+      get: (context: unknown) => {
+        const { docId, views } = viewsOf(selectionOf(context), "flow_group");
+        return stable("groupRouteValues", docId ? views.map((v) => ({ id: v.id, create_route: "", route: "" })) : null);
       },
     },
     routeViewValues: {
@@ -134,21 +141,24 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     },
   };
 
+  // The fields of a group: what it is, then its flows.
+  const flowGroupFields = [
+    { key: "ends", type: "text", label: "edgeGroup.ends", readonly: true, order: 10 },
+    { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
+    { key: "count", type: "text", label: "edgeGroup.count", readonly: true, order: 25 },
+    { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 30,
+      config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
+  ];
   // Route types and routes of the group's domain, shown by name (`translate: false`).
-  const flowGroupFields = (context: unknown) => {
+  const groupRouteFields = (context: unknown) => {
     const { docId, views } = viewsOf(selectionOf(context), "flow_group");
     const domain = views[0]?.domain ?? "";
     const { types, routes } = docId ? routesOfDomain(docId, domain) : { types: [], routes: [] };
     const none = { value: "", label: "—" };
-    return stable(`flowGroupFields:${docId}:${domain}`, [
-      { key: "ends", type: "text", label: "edgeGroup.ends", readonly: true, order: 10 },
-      { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
-      { key: "count", type: "text", label: "edgeGroup.count", readonly: true, order: 25 },
-      { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 30,
-        config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
-      { key: "create_route", type: "enum", label: "edgeGroup.createRoute", description: "edgeGroup.createRouteHelp", multi: false, order: 40,
+    return stable(`groupRouteFields:${docId}:${domain}`, [
+      { key: "create_route", type: "enum", label: "edgeGroup.createRoute", description: "edgeGroup.createRouteHelp", multi: false, order: 10,
         config: { translate: false, options: [none, ...types.map((type) => ({ value: String(type.id), label: pick(type.name) }))] } },
-      { key: "route", type: "enum", label: "edgeGroup.setRoute", description: "edgeGroup.setRouteHelp", multi: false, order: 50,
+      { key: "route", type: "enum", label: "edgeGroup.setRoute", description: "edgeGroup.setRouteHelp", multi: false, order: 20,
         config: { translate: false, options: [none, ...routes.map((m) => ({ value: String(m.id), label: pick(m.name) }))] } },
     ]);
   };
@@ -294,7 +304,8 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
   return {
     values: {
       ...values,
-      flowGroupFields: { subscribe: deps.subscribe, get: flowGroupFields },
+      flowGroupFields: { subscribe: deps.subscribe, get: () => flowGroupFields },
+      groupRouteFields: { subscribe: deps.subscribe, get: groupRouteFields },
       routeViewFields: { subscribe: deps.subscribe, get: () => fields.routeViewFields },
     },
     tables,

@@ -41,7 +41,8 @@ describe("scflow-graph-core", () => {
     expect((await placeActors(mcl, locator, g, [actorId], { x: 50, y: 60 })).length).toBe(1);
     expect((await placeActors(mcl, locator, g, [actorId], { x: 0, y: 0 })).length).toBe(0);
     const [n] = await projectNodes(mcl, locator, g, "fr");
-    expect(n).toMatchObject({ actorId, label: "Lyon", x: 50, y: 60 });
+    // A new graph has its grid on: the drop point goes on it.
+    expect(n).toMatchObject({ actorId, label: "Lyon", x: 60, y: 60 });
     await executeModelAction(mcl, locator, "graph/place_node", { graph: g, actor: actorId, x: 5, y: 7 });
     expect((await projectNodes(mcl, locator, g, "en"))[0]).toMatchObject({ label: "Lyon", x: 5, y: 7 });
     await removeNodes(mcl, locator, g, [n!.id]);
@@ -56,7 +57,7 @@ describe("scflow-graph-core", () => {
     const [actorId] = await createActorsFromTypes(mcl, locator, g, [String(t.id)], { x: 30, y: 40 });
     const [a] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
     expect(a.name).toBe("Plant");
-    expect((await projectNodes(mcl, locator, g, "fr"))[0]).toMatchObject({ actorId, label: "Plant", x: 30, y: 40 });
+    expect((await projectNodes(mcl, locator, g, "fr"))[0]).toMatchObject({ actorId, label: "Plant", x: 40, y: 40 });
   });
   test("dropping an actor type gives the new actor the type's default scope", async () => {
     const { mcl, locator } = await createTestDocument(ALL as never);

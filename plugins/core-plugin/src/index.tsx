@@ -119,7 +119,7 @@ const plugin: PluginDefinition = {
             const docId = docOf(context);
             try {
               if (!docId) throw new Error(`Action ${action.id} needs an open document`);
-              return await runtime.runModelAction(docId, action.id, params ?? {});
+              return await runtime.runStep(docId, action.id, params ?? {});
             } catch (error) {
               // Full error in the browser console: chat cards may truncate it.
               console.error(`[core-plugin] action ${action.id} failed`, { params, docId, error });

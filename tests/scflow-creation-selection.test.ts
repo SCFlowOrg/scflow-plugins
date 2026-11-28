@@ -71,7 +71,7 @@ test("edge creation replaces node selection with the new flow and its edge", asy
     await s.invoke("scflow/graph.edge.create", { source, target });
     const edges = await projectEdges(s.core.mcl, s.locator, graph, "en");
     expect(edges).toHaveLength(1);
-    expect(s.selected().map((entry) => entry.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:edge_geometry"]);
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:group_route", "scflow:edge_geometry"]);
     expect(s.selected()[1].ids).toEqual(edges.flatMap((edge) => edge.flowIds ?? []));
     expect(s.highlighted().sort()).toEqual(edges.map((edge) => edge.id).sort());
     // A second flow joins the group: it is selected alone, and the group stays highlighted.

@@ -82,6 +82,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Attach the graph module before view initialization; optional graph reads tolerate only unknown-schema errors so business-only files show palettes without hiding transaction failures.
 - Names, not ids (scflow:core 2.x): `name` is the name of every business schema (plain `string` for actor, item, route, transformation and location, localized for the types, scope and mode); names are unique among siblings (`name_scope`) and an id is a technical key no interface, error or answer of the assistant shows. `packages/names-core` computes the reference of an instance (its name as short as it stays unambiguous, `Lyon / Line 1` when two share it) from the `name_scope` of the installed schemas; pickers, the flow table of a graph edge, the approval cards and the dataset given to the model use it, and the actions accept it where they accept an id.
 - Spreadsheet import/export of the model lives in `core-plugin` (see `docs/spreadsheet-import-export.md`); `@scfloworg/spreadsheet` gives the rows, `packages/spreadsheet-files-core` the CSV/XLSX files.
+- core-plugin runs the actions offered to assistants through `runStep`, which keeps the steps of the framework transaction: a refused step, or a rule checked at `prepare` (the transaction is still open there), says which step, why and with names (`document-runtime-core/refusals.ts`, with a sentence per rule of `scflow:core` until the model gives rules a message).
 
 ## Issues and pull requests
 

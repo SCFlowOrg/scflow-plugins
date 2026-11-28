@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { arrangeLaneGroups, nameGroupsOfGesture, ensureGraph, addScopeLanes, placeActors, projectLanes } from "scflow-graph-core";
-import { createScflowTestRuntime } from "./helpers/runtime";
+import { createScflowTestRuntime, withoutGrid } from "./helpers/runtime";
 
 const lane = (id: string, group: string, index: number, x: number, extra: Partial<{ y: number; width: number; height: number }> = {}) =>
   ({ id, group, index, x, y: 0, width: 100, height: 200, ...extra });
@@ -70,7 +70,7 @@ async function lanesDocument() {
   await core.runModelAction("doc", "scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
   for (const name of ["North", "South"]) await core.runModelAction("doc", "scflow/create_scope", { name: name });
   await core.runModelAction("doc", "scflow/create_actor", { name: "Lyon", type: "Plant", scope: "North" });
-  const graph = await ensureGraph(core.mcl, locator);
+  const graph = await withoutGrid(core.mcl, locator, await ensureGraph(core.mcl, locator));
   const lanes = await addScopeLanes(core.mcl, locator, graph, await scopeIds(core, locator), { x: 0, y: 0 });
   return { core, locator, graph, lanes };
 }
@@ -85,8 +85,9 @@ test("the orientation of the lanes is a field of the graph, and the lanes and no
   await core.runModelAction("doc", "graph/set_lane_orientation", { lane_orientation: "horizontal" });
   expect((await query(core, locator, "graph.flow_graph"))[0].lane_orientation).toBe("horizontal");
   const [north, south] = await query(core, locator, "graph.graph_lane");
-  expect([north.x, north.y, north.width, north.height]).toEqual([0, 0, 200, 480]);
-  expect(south.y).toBe(530);
+  // Each lane takes the sizes of a horizontal one, around its content, and keeps its gap.
+  expect([north.x, north.y, north.width, north.height]).toEqual([0, 0, 1200, 200]);
+  expect([south.x, south.y, south.width, south.height]).toEqual([0, 250, 1200, 200]);
   const [node] = await query(core, locator, "graph.graph_node");
   expect([node.x, node.y]).toEqual([30, 20]);
   await core.runModelAction("doc", "graph/set_lane_orientation", { lane_orientation: "vertical" });

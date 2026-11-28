@@ -8,11 +8,11 @@
 import type { MclAccess } from "@scfloworg/core";
 import { nodeLanes } from "./context";
 import { projectEdges } from "./edges";
-import { graphGridOf, snapPoint } from "./grid";
+import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
 import { laneGroupOf } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
-import { actorLevels, DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, LANE_GAP, type LevelLink } from "./placement";
+import { actorLevels, DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, type LevelLink } from "./placement";
 
 type Row = Record<string, unknown>;
 
@@ -145,8 +145,10 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     if (lanes.length) return Math.min(...lanes.map((lane) => Number(lane[along] ?? 0)));
     return roots.length ? Math.min(...roots.map((node) => node[along])) - margin : 0;
   };
-  const left = origin("x", SPACING.marginX);
-  const top = origin("y", SPACING.marginY);
+  // The edges of the lanes go on the grid. Sizes are rounded up and positions add them, so the lanes of a group still touch.
+  const left = snap(origin("x", SPACING.marginX));
+  const top = snap(origin("y", SPACING.marginY));
+  const gap = snapSize(LANE_GAP, grid);
   const spanX = (low: number, high: number) => SPACING.marginX * 2 + (high - low) * stepX;
   const spanY = (slot: number) => SPACING.marginY * 2 + slot * stepY;
   const maxLevel = Math.max(0, ...placed.map((entry) => entry.level));
@@ -166,13 +168,13 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   let previous: string | undefined;
   if (horizontal) {
     // Rows: every lane has the same left edge and width, so the columns run through all of them.
-    const width = Math.max(DEFAULT_LANE_WIDTH, spanX(0, maxLevel));
+    const width = snapSize(Math.max(HORIZONTAL_LANE_LENGTH, spanX(0, maxLevel)), grid);
     let y = top;
     for (const lane of ordered) {
-      if (previous !== undefined && previous !== blockOf(lane)) y += LANE_GAP;
+      if (previous !== undefined && previous !== blockOf(lane)) y += gap;
       previous = blockOf(lane);
       const members = membersOf(String(lane.id));
-      const height = Math.max(DEFAULT_LANE_HEIGHT, spanY(highestSlot(members)));
+      const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, spanY(highestSlot(members))), grid);
       boxes.push({ id: String(lane.id), x: left, y, width, height });
       lay(members, left, y, 0, maxLevel);
       y += height;
@@ -180,15 +182,15 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     bottom = y;
   } else {
     // Columns side by side: each lane holds its own levels, and all share one height.
-    const height = Math.max(DEFAULT_LANE_HEIGHT, ...ordered.map((lane) => spanY(highestSlot(membersOf(String(lane.id))))));
+    const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, ...ordered.map((lane) => spanY(highestSlot(membersOf(String(lane.id)))))), grid);
     let x = left;
     for (const lane of ordered) {
-      if (previous !== undefined && previous !== blockOf(lane)) x += LANE_GAP;
+      if (previous !== undefined && previous !== blockOf(lane)) x += gap;
       previous = blockOf(lane);
       const members = membersOf(String(lane.id));
       const low = members.length ? Math.min(...members.map((entry) => entry.level)) : 0;
       const high = Math.max(low, ...members.map((entry) => entry.level));
-      const width = Math.max(DEFAULT_LANE_WIDTH, spanX(low, high));
+      const width = snapSize(Math.max(DEFAULT_LANE_WIDTH, spanX(low, high)), grid);
       boxes.push({ id: String(lane.id), x, y: top, width, height });
       lay(members, x, top, low, high);
       x += width;
@@ -196,11 +198,11 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     if (ordered.length) bottom = top + height;
   }
   const loose = membersOf("");
-  lay(loose, left, lanes.length ? bottom + LANE_GAP : top, 0, maxLevel);
+  lay(loose, left, lanes.length ? bottom + gap : top, 0, maxLevel);
 
   for (const box of boxes) {
     const { id, ...geometry } = box;
-    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id }, input: { x: snap(geometry.x), y: snap(geometry.y), width: snap(geometry.width), height: snap(geometry.height) } });
+    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id }, input: geometry });
   }
   for (const root of roots) {
     const to = positions.get(root.id);
