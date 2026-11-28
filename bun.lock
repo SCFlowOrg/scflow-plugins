@@ -12,7 +12,7 @@
         "@scfloworg/format-file": "0.2.0-next.2",
         "@scfloworg/format-js": "0.2.0-next.2",
         "@scfloworg/module": "0.2.0-next.2",
-        "@scfloworg/module-scflow-core": "2.0.0-next.2",
+        "@scfloworg/module-scflow-core": "2.0.0-next.3",
         "@scfloworg/plugin-api": "^0.2.17",
         "@scfloworg/project-file": "^0.1.0",
         "@scfloworg/spreadsheet": "0.2.0-next.2",
@@ -89,7 +89,7 @@
 
     "@scfloworg/module": ["@scfloworg/module@0.2.0-next.2", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.2", "acorn": "^8.18.0", "eslint-scope": "^8.4.0", "js-yaml": "^4.1.0", "rolldown": "1.2.1" } }, "sha512-YSF/1CYZHkUEavd36lkfAu/TWPlNtVCaVPWgKqgAU+X/DK3zrk6zLMn1JOq2MSo/I/x/Y9QxOiVlDidMMsWl3w=="],
 
-    "@scfloworg/module-scflow-core": ["@scfloworg/module-scflow-core@2.0.0-next.2", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.2" } }, "sha512-VS/+lwf+pZV6Gf6DTePkCFN15QIHTCx50yhfyZtB/5aau2gp5KLBUMsfJgxrOZFvKy0R9vPgwelT35HW1bXvEg=="],
+    "@scfloworg/module-scflow-core": ["@scfloworg/module-scflow-core@2.0.0-next.3", "", { "dependencies": { "@scfloworg/core": "^0.2.0-next.2" } }, "sha512-qbtPQ0tSNBZryps1dA80L9hP0SvrNNdeMH51nCMB+gOCiCL1Rz/3UjdM79ztPdfv66yCcfCsbZfZciQm9YyHrw=="],
 
     "@scfloworg/plugin-api": ["@scfloworg/plugin-api@0.2.17", "", { "peerDependencies": { "react": ">=18" } }, "sha512-JoDFk/7RDGlK3vnqYB+fLK+qcbfcJ/IrnOJDCKbI9+PGx5k4cRr2yj9DF1K09aRzKw+4fd0eMWgKFU0J6+8qpg=="],
 
