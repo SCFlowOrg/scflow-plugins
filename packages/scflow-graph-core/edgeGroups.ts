@@ -1,154 +1,118 @@
 /**
- * Grouped edges and route legs of a graph view: a pure projection over flow
- * lines already resolved to visible nodes. Nothing here reads or writes MCL.
+ * What the flows of a graph view are drawn as: a pure projection over flows
+ * already resolved to visible nodes. Nothing here reads or writes MCL.
  *
- * - Flows without a route between the same two visible nodes, in either
- *   direction and in the same domain, are always one `flow_group` edge when
- *   there are at least two of them.
- * - A route becomes one `route_leg` edge per pair of consecutive stops whose
- *   actors are visible; its flows are then hidden.
+ * - A route becomes one `route_leg` per pair of consecutive stops whose actors
+ *   are visible; its flows are then hidden.
+ * - A flow drawn on an item box, at either end, is a line of its own.
+ * - Every other flow joins a `flow_group`: the flows of one flow type between
+ *   two visible actors, in either direction, or of one domain when they have no
+ *   type. One flow is a group of one.
+ *
+ * The view id of an edge comes from the business entity it draws, so it does
+ * not change when the edge gets a record.
  */
 
-type Row = Record<string, unknown>;
-
-/** A flow edge as resolved by the projection: the nodes it is drawn between. */
-export interface FlowLineInput {
-  /** View id of the line (a record id, or a derived per-item id). */
-  id: string;
+/** A flow resolved to the nodes it would be drawn between. */
+export interface DrawnFlow {
   flowId: string;
   source: string;
   target: string;
-  /** The graph_edge record drawing the line (look, depth). */
-  record: Row;
-}
-
-export interface FlowFacts {
-  /** Route of the flow, when it exists. */
+  /** The visible actors at the two ends (the actor, or its nearest visible ancestor). */
+  sourceActor: string;
+  targetActor: string;
+  /** An end is the box of the carried item. */
+  onItem: boolean;
   routeId?: string;
-  /** Domain of the carried item, `""` when the flow carries none. */
+  flowTypeId?: string;
+  /** Domain of the flow type, else of the carried item, `""` when unknown. */
   domain: string;
   bidirectional: boolean;
-  /** Item name, else flow name: the label of the flow inside a group. */
-  label: string;
 }
 
 export interface RouteFacts {
   id: string;
-  label: string;
   bidirectional: boolean;
   /** Stops in sequence order. */
   stops: Array<{ id: string; actorId: string }>;
-  tags?: unknown;
 }
 
-export interface EdgeGroupInput {
-  lines: FlowLineInput[];
-  flows: Map<string, FlowFacts>;
-  routes: RouteFacts[];
-  /** Records of kind flow_group and route_leg of this graph. */
-  records: Row[];
-  /** Visible node of an actor (or of its nearest visible ancestor). */
-  actorNode(actorId: string): string | undefined;
-}
-
-export interface GroupView {
-  kind: "flow_group";
-  id: string;
-  recordId?: string;
-  source: string;
-  target: string;
+export interface GroupKey {
+  /** The two actors, in the order of their ids. */
+  actor: string;
+  otherActor: string;
+  flowTypeId?: string;
+  /** Domain of untyped flows, `""` when they carry no item either. */
   domain: string;
-  bidirectional: boolean;
-  label: string;
-  flowIds: string[];
-  /** View ids of the member flow lines. */
-  memberIds: string[];
-  /** Flow of each member line, in the order of `memberIds`. */
-  memberFlowIds: string[];
-  /** Record holding the route: the group's own, else the first member's. */
-  look: Row;
-  depth: number;
 }
 
-export interface LegView {
-  kind: "route_leg";
+export interface FlowGroup {
   id: string;
-  recordId?: string;
+  key: GroupKey;
+  /** Ends in the main direction of the flows. */
   source: string;
   target: string;
+  bidirectional: boolean;
+  flowIds: string[];
+}
+
+export interface RouteLeg {
+  id: string;
   routeId: string;
+  /** The stop that ends the leg. */
   routeStopId: string;
   /** Actors of the two stops of the leg, in the order of the stops. */
   stopActors: [string, string];
-  /** Flow lines of the route hidden behind its legs, and their flows. */
-  memberIds: string[];
-  memberFlowIds: string[];
+  source: string;
+  target: string;
   bidirectional: boolean;
-  label: string;
-  look: Row;
-  depth: number;
+  /** The flows of the route, hidden behind its legs. */
+  flowIds: string[];
 }
 
-export interface EdgeGroupResult {
-  /** Flow lines drawn as themselves. */
-  lines: FlowLineInput[];
-  groups: GroupView[];
-  legs: LegView[];
+export interface EdgeGrouping {
+  lines: DrawnFlow[];
+  groups: FlowGroup[];
+  legs: RouteLeg[];
 }
 
-/** Prefixes of the view ids of groups and legs without a record yet. */
-export const GROUP_PREFIX = "group~";
-export const LEG_PREFIX = "leg~";
+/** View id of the line of one flow, also how a flow hidden in a group or a leg is named. */
+export const flowViewId = (flowId: string) => `flow~${flowId}`;
+export const groupViewId = (key: GroupKey) => `group~${key.actor}~${key.otherActor}~${key.flowTypeId ? `t:${key.flowTypeId}` : `d:${key.domain}`}`;
+export const legViewId = (routeId: string, stopId: string) => `leg~${routeId}~${stopId}`;
+export const conversionViewId = (id: string) => `conversion~${id}`;
+export const lineViewId = (id: string) => `line~${id}`;
 
-/** True for the view id of a group or a leg that has no record yet. */
-export function isVirtualEdgeId(id: string): boolean {
-  return id.startsWith(GROUP_PREFIX) || id.startsWith(LEG_PREFIX);
-}
-
-const ref = (value: unknown): string | undefined =>
-  typeof value === "string" ? value
-  : value && typeof value === "object" && typeof (value as Row).id === "string" ? (value as Row).id as string
-  : undefined;
-
-/** "A, B, C…": the first names of a group, sorted. */
-export function groupLabel(names: string[], shown = 3): string {
+/** "A, B, C…": the first names of a list, sorted. */
+export function namesLabel(names: string[], shown = 3): string {
   const unique = [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   if (unique.length <= shown) return unique.join(", ");
   return `${unique.slice(0, shown).join(", ")}…`;
 }
 
-const depthOf = (record: Row) => (typeof record.layout_depth === "number" ? record.layout_depth : 1);
-
-export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
-  const routeById = new Map(input.routes.map((m) => [m.id, m]));
-  const legRecords = input.records.filter((r) => r.kind === "route_leg");
-  const groupRecords = input.records.filter((r) => r.kind === "flow_group");
-
-  // ---- legs of every route with at least one visible leg ----
-  const legs: LegView[] = [];
+export function groupFlows(
+  flows: readonly DrawnFlow[],
+  routes: readonly RouteFacts[],
+  /** Visible node of an actor, or of its nearest visible ancestor. */
+  actorNode: (actorId: string) => string | undefined,
+): EdgeGrouping {
+  const legs: RouteLeg[] = [];
   const drawnRoutes = new Set<string>();
-  for (const route of input.routes) {
+  for (const route of routes) {
     let previous: { node: string; actorId: string } | undefined;
     for (const stop of route.stops) {
-      const node = input.actorNode(stop.actorId);
+      const node = actorNode(stop.actorId);
       if (!node) continue;
       if (previous && previous.node !== node) {
-        const record = legRecords.find((r) => ref(r.route) === route.id && ref(r.route_stop) === stop.id);
         legs.push({
-          kind: "route_leg",
-          id: record ? String(record.id) : `${LEG_PREFIX}${route.id}~${stop.id}`,
-          recordId: record ? String(record.id) : undefined,
-          source: previous.node,
-          target: node,
+          id: legViewId(route.id, stop.id),
           routeId: route.id,
           routeStopId: stop.id,
           stopActors: [previous.actorId, stop.actorId],
-          memberIds: [],
-          memberFlowIds: [],
+          source: previous.node,
+          target: node,
           bidirectional: route.bidirectional,
-          label: route.label,
-          look: record ?? {},
-          depth: record ? depthOf(record) : 1,
+          flowIds: [],
         });
         drawnRoutes.add(route.id);
       }
@@ -156,55 +120,39 @@ export function groupFlowLines(input: EdgeGroupInput): EdgeGroupResult {
     }
   }
 
-  // ---- flows: on a drawn route, or grouped by their two ends and domain ----
-  const lines: EdgeGroupResult["lines"] = [];
-  const byKey = new Map<string, FlowLineInput[]>();
-  for (const line of input.lines) {
-    const facts = input.flows.get(line.flowId);
-    const routeId = facts?.routeId && routeById.has(facts.routeId) ? facts.routeId : undefined;
-    if (routeId) {
-      // A route with no visible leg cannot stand for its flows: they stay drawn.
-      if (!drawnRoutes.has(routeId)) lines.push(line);
-      else for (const leg of legs) if (leg.routeId === routeId) { leg.memberIds.push(line.id); leg.memberFlowIds.push(line.flowId); }
+  const lines: DrawnFlow[] = [];
+  const members = new Map<string, { key: GroupKey; flows: DrawnFlow[] }>();
+  for (const flow of flows) {
+    // A route with no visible leg cannot stand for its flows: they stay drawn.
+    if (flow.routeId && drawnRoutes.has(flow.routeId)) {
+      for (const leg of legs) if (leg.routeId === flow.routeId) leg.flowIds.push(flow.flowId);
       continue;
     }
-    const [a, b] = [line.source, line.target].sort();
-    const key = JSON.stringify([a, b, facts?.domain ?? ""]);
-    (byKey.get(key) ?? byKey.set(key, []).get(key)!).push(line);
+    if (flow.onItem) {
+      lines.push(flow);
+      continue;
+    }
+    const [actor, otherActor] = [flow.sourceActor, flow.targetActor].sort() as [string, string];
+    const key: GroupKey = { actor, otherActor, flowTypeId: flow.flowTypeId, domain: flow.flowTypeId ? "" : flow.domain };
+    const id = groupViewId(key);
+    (members.get(id) ?? members.set(id, { key, flows: [] }).get(id)!).flows.push(flow);
   }
-  const groups: GroupView[] = [];
-  for (const [key, members] of byKey) {
-    if (members.length < 2) {
-      lines.push(...members);
-      continue;
-    }
-    const [a, b, domain] = JSON.parse(key) as [string, string, string];
-    const record = groupRecords.find((r) => {
-      const ends = [ref(r.source), ref(r.target)].sort();
-      return ends[0] === a && ends[1] === b && String(r.domain ?? "") === domain;
-    });
-    const id = record ? String(record.id) : `${GROUP_PREFIX}${a}~${b}~${domain}`;
-    const forward = members.filter((m) => m.source === a).length;
-    const backward = members.length - forward;
-    const anyTwoWay = members.some((m) => input.flows.get(m.flowId)?.bidirectional);
+
+  const groups = [...members].map(([id, { key, flows: grouped }]): FlowGroup => {
+    const first = grouped[0]!;
+    const forward = grouped.filter((f) => f.sourceActor === key.actor).length;
+    const backward = grouped.length - forward;
     // The main direction; on a tie, the direction of the first flow.
-    const [source, target] = forward > backward || (forward === backward && members[0]!.source === a) ? [a, b] : [b, a];
-    const flowIds = [...new Set(members.map((m) => m.flowId))];
-    groups.push({
-      kind: "flow_group",
+    const fromActor = forward > backward || (forward === backward && first.sourceActor === key.actor);
+    const nodeOf = (actorId: string) => (first.sourceActor === actorId ? first.source : first.target);
+    return {
       id,
-      recordId: record ? String(record.id) : undefined,
-      source,
-      target,
-      domain,
-      bidirectional: anyTwoWay || (forward > 0 && backward > 0),
-      label: groupLabel(flowIds.map((f) => input.flows.get(f)?.label ?? "")),
-      flowIds,
-      memberIds: members.map((m) => m.id),
-      memberFlowIds: members.map((m) => m.flowId),
-      look: record ?? members[0]!.record,
-      depth: record ? depthOf(record) : Math.max(...members.map((m) => depthOf(m.record))),
-    });
-  }
+      key,
+      source: nodeOf(fromActor ? key.actor : key.otherActor),
+      target: nodeOf(fromActor ? key.otherActor : key.actor),
+      bidirectional: grouped.some((f) => f.bidirectional) || (forward > 0 && backward > 0),
+      flowIds: grouped.map((f) => f.flowId),
+    };
+  });
   return { lines, groups, legs };
 }

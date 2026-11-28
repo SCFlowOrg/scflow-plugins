@@ -18,8 +18,9 @@ only reproduces the visual syntax of the source image in the graph.
    - `graph/style_item_type` for items,
    - `graph/style_transformation_type` for transformations.
 4. Color the lanes of the scopes with `graph/style_scope`.
-5. Format edges only when the image distinguishes them (dashed information
-   flows, colored money flows) with `graph/format_edge`.
+5. Edge colors and line styles belong to flow types and route types, not to
+   one edge. Use `graph/format_edge` only to change the routing or the bend of
+   an edge.
 6. Match the main reading direction with `graph/set_graph_orientation`.
 7. Do not move nodes: the automatic placement already follows the flows and
    the orientation. Reproduce exact positions only when the user asks.

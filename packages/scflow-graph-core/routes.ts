@@ -44,13 +44,13 @@ export function routeName(typeName: string, actorNames: string[], bidirectional 
  * come back, as the end of a round trip), and returns its id. A single actor
  * gives a route with its first stop, to which more stops are dropped.
  */
-export async function createRouteThroughActors(mcl: MclAccess, locator: string, modeId: string, actorIds: string[], language: string): Promise<string> {
-  const typeName = await nameOf(mcl, locator, "scflow.mode", modeId, language);
+export async function createRouteThroughActors(mcl: MclAccess, locator: string, routeTypeId: string, actorIds: string[], language: string): Promise<string> {
+  const typeName = await nameOf(mcl, locator, "scflow.route_type", routeTypeId, language);
   const names: string[] = [];
   for (const a of actorIds) names.push(await nameOf(mcl, locator, "scflow.actor", a, language));
   const route = await executeModelAction<Row>(mcl, locator, "scflow/create_route", {
     name: await freeRouteName(mcl, locator, routeName(typeName || "Route", names)),
-    mode: modeId,
+    route_type: routeTypeId,
   });
   await addRouteStops(mcl, locator, String(route.id), actorIds);
   return String(route.id);
@@ -66,7 +66,7 @@ export async function addRouteStops(mcl: MclAccess, locator: string, routeId: st
  * ways give a bidirectional route: the flows of the main direction create it
  * with two stops, the others join it.
  */
-export async function createRouteFromGroup(mcl: MclAccess, locator: string, flowIds: string[], modeId: string, language: string): Promise<string> {
+export async function createRouteFromGroup(mcl: MclAccess, locator: string, flowIds: string[], routeTypeId: string, language: string): Promise<string> {
   const flows = await run(mcl, locator, { kind: "query", schema: "scflow.flow", filters: { or: flowIds.map((id) => ({ id })) } });
   if (!flows.length) throw new Error("no flow to put on a route");
   const directions = new Map<string, Row[]>();
@@ -77,11 +77,11 @@ export async function createRouteFromGroup(mcl: MclAccess, locator: string, flow
   const [main, ...others] = [...directions.values()].sort((a, b) => b.length - a.length);
   const both = others.length > 0 || flows.some((f) => f.bidirectional === true);
   const first = main![0]!;
-  const typeName = await nameOf(mcl, locator, "scflow.mode", modeId, language);
+  const typeName = await nameOf(mcl, locator, "scflow.route_type", routeTypeId, language);
   const names = [await nameOf(mcl, locator, "scflow.actor", refOf(first.source), language), await nameOf(mcl, locator, "scflow.actor", refOf(first.destination), language)];
   const route = await executeModelAction<Row>(mcl, locator, "scflow/create_route_from_flows", {
     flows: main!.map((f) => String(f.id)),
-    mode: modeId,
+    route_type: routeTypeId,
     name: await freeRouteName(mcl, locator, routeName(typeName || "Route", names, both)),
     ...(both ? { bidirectional: true } : {}),
   });

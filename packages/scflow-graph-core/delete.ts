@@ -12,7 +12,7 @@ import type { GraphEdgeView, GraphNodeView } from "./index";
 export type DeleteSchema =
   | "actor" | "actor_type" | "scope" | "item" | "item_type"
   | "flow" | "conversion" | "transformation" | "transformation_type" | "item_at_actor"
-  | "route" | "mode";
+  | "route" | "route_type" | "flow_type";
 
 export interface DeleteTarget { schema: DeleteSchema; ref: string }
 
@@ -29,12 +29,14 @@ const DELETE_ACTION: Record<DeleteSchema, { id: string; param: string }> = {
   scope: { id: "scflow/delete_scope", param: "id" },
   // Cascade keeps the flows of a route and clears their route.
   route: { id: "scflow/delete_route", param: "id" },
-  mode: { id: "scflow/delete_mode", param: "id" },
+  route_type: { id: "scflow/delete_route_type", param: "id" },
+  // The flows of a deleted type are kept, without a type.
+  flow_type: { id: "scflow/delete_flow_type", param: "id" },
 };
 /** Schemas that scflow/inspect_delete_impact does not take: their impact is computed here. */
-const ROUTE_SCHEMAS = new Set<DeleteSchema>(["route", "mode"]);
+const ROUTE_SCHEMAS = new Set<DeleteSchema>(["route", "route_type"]);
 /** Narrow entities first, so a wider cascade never deletes a later target. */
-const ORDER: DeleteSchema[] = ["flow", "conversion", "item_at_actor", "transformation", "item", "actor", "transformation_type", "item_type", "actor_type", "scope", "route", "mode"];
+const ORDER: DeleteSchema[] = ["flow", "conversion", "item_at_actor", "transformation", "item", "actor", "transformation_type", "item_type", "actor_type", "scope", "route", "route_type", "flow_type"];
 
 function dedupe(targets: DeleteTarget[]): DeleteTarget[] {
   const seen = new Set<string>();
@@ -104,7 +106,7 @@ export function impactLines(impact: GraphDeleteImpact): Array<{ key: string; cou
   ] as Array<[string, number]>).filter(([, n]) => n > 0).map(([key, count]) => ({ key, count }));
 }
 
-/** The impact of scflow-core, plus what deleting routes and modes does. */
+/** The impact of scflow-core, plus what deleting routes and route types does. */
 export interface GraphDeleteImpact extends DeleteImpactResult {
   routes?: { deleted: number; flowsOffRoute: number };
 }
@@ -120,11 +122,11 @@ export async function inspectDelete(mcl: MclAccess, locator: string, targets: De
   const impact: GraphDeleteImpact = core.length ? await executeModelAction<GraphDeleteImpact>(mcl, locator, "scflow/inspect_delete_impact", { targets: core }) : empty();
   if (!routeTargets.length) return impact;
   const query = async (schema: string) => [...(await mcl.runCommand(locator, { kind: "query", schema } as never)).after] as Row[];
-  const [routes, types, flows, stops] = await Promise.all([query("scflow.route"), query("scflow.mode"), query("scflow.flow"), query("scflow.route_stop")]);
+  const [routes, types, flows, stops] = await Promise.all([query("scflow.route"), query("scflow.route_type"), query("scflow.flow"), query("scflow.route_stop")]);
   const doomed = new Set<string>();
   for (const t of routeTargets) {
     if (t.schema === "route") { const m = routes.find((x) => x.id === t.ref || nameOf(x.name) === t.ref); if (m) doomed.add(String(m.id)); }
-    else { const type = types.find((x) => x.id === t.ref || nameOf(x.name) === t.ref); for (const m of routes) if (type && refOf(m.mode) === type.id) doomed.add(String(m.id)); }
+    else { const type = types.find((x) => x.id === t.ref || nameOf(x.name) === t.ref); for (const m of routes) if (type && refOf(m.route_type) === type.id) doomed.add(String(m.id)); }
   }
   const deletedFlows = new Set(core.filter((t) => t.schema === "flow").map((t) => t.ref));
   const labels = routeTargets.map((t) => {
@@ -137,7 +139,7 @@ export async function inspectDelete(mcl: MclAccess, locator: string, targets: De
     ...impact,
     targets: [...impact.targets, ...labels],
     routes: {
-      deleted: routeTargets.some((t) => t.schema === "mode") ? doomed.size : 0,
+      deleted: routeTargets.some((t) => t.schema === "route_type") ? doomed.size : 0,
       flowsOffRoute: flows.filter((f) => doomed.has(refOf(f.route)) && !deletedFlows.has(String(f.id))).length,
     },
   };
