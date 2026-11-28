@@ -46,14 +46,14 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     return m[locale()] || m.en || Object.values(m).find((v) => typeof v === "string" && v) || "";
   };
 
-  // Modes and routes of each document, read in the background: form fields are read synchronously.
+  // Route types and routes of each document, read in the background: form fields are read synchronously.
   const catalog = new Map<string, { types: Row[]; routes: Row[] }>();
   const loadCatalog = async (docId: string, attempt = 0): Promise<void> => {
     if (!core.isOpen(docId)) { catalog.delete(docId); return; }
     const locator = core.locatorOf(docId);
     try {
       const [types, routes] = await Promise.all([
-        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.mode" } as never),
+        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.route_type" } as never),
         core.mcl.runCommand(locator, { kind: "query", schema: "scflow.route" } as never),
       ]);
       catalog.set(docId, { types: [...types.after] as Row[], routes: [...routes.after] as Row[] });
@@ -64,13 +64,13 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     }
   };
   const offCatalog = core.onChange(null, (docId) => void loadCatalog(docId));
-  /** Modes of a domain ("" = every domain), and the routes of those types. */
+  /** Route types of a domain ("" = every domain), and the routes of those types. */
   const routesOfDomain = (docId: string, domain: string) => {
     const entry = catalog.get(docId);
     if (!entry) void loadCatalog(docId);
     const types = (entry?.types ?? []).filter((type) => !domain || type.domain === domain);
     const typeIds = new Set(types.map((type) => String(type.id)));
-    return { types, routes: (entry?.routes ?? []).filter((m) => typeIds.has(refId(m.mode) ?? "")) };
+    return { types, routes: (entry?.routes ?? []).filter((m) => typeIds.has(refId(m.route_type) ?? "")) };
   };
 
   /** The group views of a selection, from the graph view the selection came from. */
@@ -134,7 +134,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     },
   };
 
-  // Modes and routes of the group's domain, shown by name (`translate: false`).
+  // Route types and routes of the group's domain, shown by name (`translate: false`).
   const flowGroupFields = (context: unknown) => {
     const { docId, views } = viewsOf(selectionOf(context), "flow_group");
     const domain = views[0]?.domain ?? "";
@@ -266,7 +266,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     const { types } = routesOfDomain(at.docId, group.domain ?? "");
     const choice = types.length === 1 && !services.dialogs ? String(types[0]!.id) : await services.dialogs?.choose({
       title: t("edgeGroup.createRoute"),
-      message: types.length ? t("edgeGroup.createRouteHelp") : t("edgeMenu.noMode"),
+      message: types.length ? t("edgeGroup.createRouteHelp") : t("edgeMenu.noRouteType"),
       choices: [...types.map((type) => ({ id: String(type.id), label: pick(type.name) })), { id: "", label: t("delete.cancel"), variant: "outline" as const }],
     });
     if (!choice) return;

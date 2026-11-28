@@ -47,7 +47,6 @@
       "actor_type.domains": "Domains",
       "graph.view": "Graph",
       "legend.title": "Legend",
-      "legend.flows": "Flows",
       "graph.empty": "Drag actors from the actor table to place them here.",
       "graph.default": "Graph",
       "notes.title": "Notes",
@@ -122,12 +121,7 @@
       "actor.tags": "Tags",
       "flow.tags": "Tags",
       "item.tags": "Tags",
-      "graph_edge.properties": "Graph edge",
-      "graph_edge.propertiesMany": "Graph edges",
       "graph_edge.routing": "Line",
-      "graph_edge.layout_depth": "Layout depth",
-      "graph_edge.color": "Color",
-      "graph_edge.line_style": "Line style",
       "graph_edge_line_style.solid": "Solid",
       "graph_edge_line_style.dashed": "Dashed",
       "graph_edge_line_style.dotted": "Dotted",
@@ -242,8 +236,6 @@
       "graph_node.propertiesMany": "Graph nodes",
       "graph_node.collapsed": "Collapsed (hide content)",
       "flow.item": "Item",
-      "legend.conversions": "Conversions",
-      "legend.transformationLines": "Transformation lines",
       "graph.context": "Graph context",
       "graph.contextActor": "Context actor",
       "graph.wholeModel": "Whole model",
@@ -272,15 +264,6 @@
       "location.empty": "No row.",
       "graph.laneOrientation": "Toggle lane orientation (vertical / horizontal)",
       "flow.route": "Route",
-      "mode.tags": "Tags",
-      "mode.name": "Name",
-      "mode.description": "Description",
-      "mode.domain": "Domain",
-      "mode.properties": "Mode",
-      "mode.propertiesEmpty": "Select a row in the mode table.",
-      "mode.propertiesMany": "Mode (multiple)",
-      "mode.view": "Mode",
-      "mode.empty": "No row.",
       "route.tags": "Tags",
       "route.name": "Name",
       "route.description": "Description",
@@ -298,7 +281,6 @@
       "route_stop.reverse_lead_time": "Reverse lead time",
       "route.stops": "Stops",
       "route_stop.empty": "No row.",
-      "typePalette.modes": "Modes",
       "edgeGroup.properties": "Flows between two actors",
       "edgeGroup.propertiesMany": "Flows between actors (multiple)",
       "edgeGroup.ends": "Between",
@@ -326,13 +308,8 @@
       "delete.impact.flowsOffRoute": "flow(s) kept, on no route",
       "edgeMenu.title": "Edge",
       "edgeMenu.createRoute": "Turn into a route…",
-      "edgeMenu.noMode": "No mode of this domain yet: create one in the type palette.",
-      "route.mode": "Mode",
-      "graph_edge.variant": "Arrow style",
       "graph_edge_variant.line": "Line",
       "graph_edge_variant.block": "Block arrow",
-      "graph_edge.outline_color": "Outline color (block arrow)",
-      "graph_edge.width": "Width",
       "graph_edge.gap": "Gap before nodes",
       "graph_edge.label_placement": "Label placement (line)",
       "graph_label_placement.center": "Horizontal, centred",
@@ -345,8 +322,78 @@
       "graph_taxi_direction.vertical": "Vertical",
       "graph_node.font_size": "Text size",
       "placeholder.auto": "auto",
-      "placeholder.edge_width": "2 (block arrow: 24)",
-      "placeholder.edge_font_size": "10 (block arrow: half the width)"
+      "placeholder.edge_font_size": "10 (block arrow: half the width)",
+      "flow_type.tags": "Tags",
+      "flow_type.name": "Name",
+      "flow_type.description": "Description",
+      "flow_type.domain": "Domain",
+      "flow_direction.forward": "Forward",
+      "flow_direction.same-level": "Same-level",
+      "flow_direction.reverse": "Reverse",
+      "flow_type.direction": "Direction",
+      "flow_type.properties": "Flow type",
+      "flow_type.propertiesEmpty": "Select a row in the flow type table.",
+      "flow_type.propertiesMany": "Flow type (multiple)",
+      "flow_type.view": "Flow type",
+      "flow_type.empty": "No row.",
+      "route_type.tags": "Tags",
+      "route_type.name": "Name",
+      "route_type.description": "Description",
+      "route_type.domain": "Domain",
+      "route_type.properties": "Route type",
+      "route_type.propertiesEmpty": "Select a row in the route type table.",
+      "route_type.propertiesMany": "Route type (multiple)",
+      "route_type.view": "Route type",
+      "route_type.empty": "No row.",
+      "route.route_type": "Route type",
+      "typePalette.flowTypes": "Flow types",
+      "typePalette.routeTypes": "Route types",
+      "edgeMenu.noRouteType": "No route type of this domain yet: create one in the type palette.",
+      "legend.actorTypes": "Actors",
+      "legend.itemTypes": "Items",
+      "legend.transformationTypes": "Transformations",
+      "legend.flowTypes": "Flows",
+      "legend.routeTypes": "Routes",
+      "legend.nodeTags": "Tags",
+      "legend.edgeTags": "Link tags",
+      "graph.settings": "Graph settings",
+      "edgeGeometry.properties": "Edge in this graph",
+      "edgeGeometry.propertiesMany": "Edges in this graph ({count})",
+      "graph_edge.layout_correction": "Layout correction",
+      "graph_layout_correction.normal": "Normal",
+      "graph_layout_correction.same-level": "Same level",
+      "graph_layout_correction.against": "Against the flow",
+      "graph_layout_correction.longer": "Longer",
+      "graph_edge.layout_levels": "Extra levels (longer)",
+      "graph_edge.curve_distance": "Curve bend",
+      "flow_graph.properties": "Graph",
+      "flow_graph.propertiesMany": "Graphs ({count})",
+      "flow_graph.name": "Name",
+      "flow_graph.main_domain": "Domain giving the layout levels",
+      "graph_main_domain.all": "Every domain",
+      "graph_main_domain.physical": "Physical",
+      "graph_main_domain.information": "Information",
+      "graph_main_domain.financial": "Financial",
+      "graph_main_domain.service": "Service",
+      "flow_graph.flow_labels": "Flow labels",
+      "graph_flow_label.type": "Flow type",
+      "graph_flow_label.items": "Items",
+      "graph_flow_label.none": "Nothing",
+      "flow_graph.route_labels": "Route labels",
+      "graph_route_label.type": "Route type",
+      "graph_route_label.route": "Route",
+      "graph_route_label.schedule": "Schedule",
+      "graph_route_label.none": "Nothing",
+      "flow_graph.grid": "Grid",
+      "flow_graph.grid_size": "Grid cell size",
+      "flow_type.color": "Edge color",
+      "flow_type.line_style": "Edge line style",
+      "flow_type.variant": "Edge arrow style",
+      "flow_type.width": "Edge width",
+      "route_type.color": "Edge color",
+      "route_type.line_style": "Edge line style",
+      "route_type.variant": "Edge arrow style",
+      "route_type.width": "Edge width"
     },
     "fr": {
       "name": "SCFLOW",
@@ -394,7 +441,6 @@
       "actor_type.domains": "Domains",
       "graph.view": "Graphe",
       "legend.title": "Légende",
-      "legend.flows": "Flux",
       "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
       "graph.default": "Graphe",
       "notes.title": "Notes",
@@ -469,12 +515,7 @@
       "actor.tags": "Tags",
       "flow.tags": "Tags",
       "item.tags": "Tags",
-      "graph_edge.properties": "Arête du graphe",
-      "graph_edge.propertiesMany": "Arêtes du graphe",
       "graph_edge.routing": "Tracé",
-      "graph_edge.layout_depth": "Profondeur de layout",
-      "graph_edge.color": "Couleur",
-      "graph_edge.line_style": "Style de trait",
       "graph_edge_line_style.solid": "Plein",
       "graph_edge_line_style.dashed": "Tirets",
       "graph_edge_line_style.dotted": "Pointillés",
@@ -589,8 +630,6 @@
       "graph_node.propertiesMany": "Nœuds du graphe",
       "graph_node.collapsed": "Replié (masquer le contenu)",
       "flow.item": "Item",
-      "legend.conversions": "Conversions",
-      "legend.transformationLines": "Lignes de transformation",
       "graph.context": "Contexte du graphe",
       "graph.contextActor": "Acteur de contexte",
       "graph.wholeModel": "Modèle complet",
@@ -619,15 +658,6 @@
       "location.empty": "Aucune ligne.",
       "graph.laneOrientation": "Basculer les couloirs verticaux / horizontaux",
       "flow.route": "Route",
-      "mode.tags": "Tags",
-      "mode.name": "Nom",
-      "mode.description": "Description",
-      "mode.domain": "Domain",
-      "mode.properties": "Mode",
-      "mode.propertiesEmpty": "Sélectionnez une ligne dans la table.",
-      "mode.propertiesMany": "Mode (plusieurs)",
-      "mode.view": "Mode",
-      "mode.empty": "Aucune ligne.",
       "route.tags": "Tags",
       "route.name": "Nom",
       "route.description": "Description",
@@ -645,7 +675,6 @@
       "route_stop.reverse_lead_time": "Reverse lead time",
       "route.stops": "Stops",
       "route_stop.empty": "Aucune ligne.",
-      "typePalette.modes": "Modes",
       "edgeGroup.properties": "Flux entre deux acteurs",
       "edgeGroup.propertiesMany": "Flux entre acteurs (plusieurs)",
       "edgeGroup.ends": "Entre",
@@ -673,13 +702,8 @@
       "delete.impact.flowsOffRoute": "flux conservé(s), sans route",
       "edgeMenu.title": "Lien",
       "edgeMenu.createRoute": "Transformer en route…",
-      "edgeMenu.noMode": "Aucun mode de ce domaine : créez-en un dans la palette des types.",
-      "route.mode": "Mode",
-      "graph_edge.variant": "Style de flèche",
       "graph_edge_variant.line": "Ligne",
       "graph_edge_variant.block": "Flèche pleine",
-      "graph_edge.outline_color": "Couleur du contour (flèche pleine)",
-      "graph_edge.width": "Épaisseur",
       "graph_edge.gap": "Espace avant les nœuds",
       "graph_edge.label_placement": "Position du libellé (ligne)",
       "graph_label_placement.center": "Horizontal, centré",
@@ -692,8 +716,78 @@
       "graph_taxi_direction.vertical": "Verticale",
       "graph_node.font_size": "Taille du texte",
       "placeholder.auto": "auto",
-      "placeholder.edge_width": "2 (flèche pleine : 24)",
-      "placeholder.edge_font_size": "10 (flèche pleine : moitié de l'épaisseur)"
+      "placeholder.edge_font_size": "10 (flèche pleine : moitié de l'épaisseur)",
+      "flow_type.tags": "Tags",
+      "flow_type.name": "Name",
+      "flow_type.description": "Description",
+      "flow_type.domain": "Domain",
+      "flow_direction.forward": "Forward",
+      "flow_direction.same-level": "Same-level",
+      "flow_direction.reverse": "Reverse",
+      "flow_type.direction": "Direction",
+      "flow_type.properties": "Flow type",
+      "flow_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "flow_type.propertiesMany": "Flow type (plusieurs)",
+      "flow_type.view": "Flow type",
+      "flow_type.empty": "Aucune ligne.",
+      "route_type.tags": "Tags",
+      "route_type.name": "Name",
+      "route_type.description": "Description",
+      "route_type.domain": "Domain",
+      "route_type.properties": "Route type",
+      "route_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "route_type.propertiesMany": "Route type (plusieurs)",
+      "route_type.view": "Route type",
+      "route_type.empty": "Aucune ligne.",
+      "route.route_type": "Route type",
+      "typePalette.flowTypes": "Types de flux",
+      "typePalette.routeTypes": "Types de route",
+      "edgeMenu.noRouteType": "Aucun type de route de ce domaine : créez-en un dans la palette des types.",
+      "legend.actorTypes": "Acteurs",
+      "legend.itemTypes": "Items",
+      "legend.transformationTypes": "Transformations",
+      "legend.flowTypes": "Flux",
+      "legend.routeTypes": "Routes",
+      "legend.nodeTags": "Tags",
+      "legend.edgeTags": "Tags des liens",
+      "graph.settings": "Réglages du graphe",
+      "edgeGeometry.properties": "Arête dans ce graphe",
+      "edgeGeometry.propertiesMany": "Arêtes dans ce graphe ({count})",
+      "graph_edge.layout_correction": "Correction du placement",
+      "graph_layout_correction.normal": "Normale",
+      "graph_layout_correction.same-level": "Même niveau",
+      "graph_layout_correction.against": "À contre-sens",
+      "graph_layout_correction.longer": "Plus long",
+      "graph_edge.layout_levels": "Niveaux en plus (plus long)",
+      "graph_edge.curve_distance": "Courbure",
+      "flow_graph.properties": "Graphe",
+      "flow_graph.propertiesMany": "Graphes ({count})",
+      "flow_graph.name": "Nom",
+      "flow_graph.main_domain": "Domaine donnant les niveaux du placement",
+      "graph_main_domain.all": "Tous les domaines",
+      "graph_main_domain.physical": "Physique",
+      "graph_main_domain.information": "Information",
+      "graph_main_domain.financial": "Financier",
+      "graph_main_domain.service": "Service",
+      "flow_graph.flow_labels": "Libellés des flux",
+      "graph_flow_label.type": "Type de flux",
+      "graph_flow_label.items": "Items",
+      "graph_flow_label.none": "Rien",
+      "flow_graph.route_labels": "Libellés des routes",
+      "graph_route_label.type": "Type de route",
+      "graph_route_label.route": "Route",
+      "graph_route_label.schedule": "Horaire",
+      "graph_route_label.none": "Rien",
+      "flow_graph.grid": "Grille",
+      "flow_graph.grid_size": "Taille de la case",
+      "flow_type.color": "Couleur des liens",
+      "flow_type.line_style": "Style de trait des liens",
+      "flow_type.variant": "Style de flèche des liens",
+      "flow_type.width": "Épaisseur des liens",
+      "route_type.color": "Couleur des liens",
+      "route_type.line_style": "Style de trait des liens",
+      "route_type.variant": "Style de flèche des liens",
+      "route_type.width": "Épaisseur des liens"
     }
   },
   "views": [
@@ -786,6 +880,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -818,7 +916,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -921,6 +1019,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -953,7 +1055,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -1055,6 +1157,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1087,7 +1193,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -1203,6 +1309,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1235,7 +1345,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -1285,6 +1395,17 @@
             "title": "flow.route",
             "editable": true,
             "order": 80
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "flow_type",
+              "optional": true
+            },
+            "title": "flow.type",
+            "editable": true,
+            "order": 50
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -1350,6 +1471,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1382,7 +1507,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -1468,7 +1593,7 @@
             "scflow/item",
             "scflow/item_type",
             "scflow/transformation_type",
-            "scflow/mode",
+            "scflow/route_type",
             "scflow/route"
           ],
           "dropEvent": "scflow/graph.drop"
@@ -1479,13 +1604,15 @@
         },
         "annotationMoveEvent": "scflow/graph.annotation.move",
         "nodeTextEvent": "scflow/graph.node.text",
-        "edgeTextEvent": "scflow/graph.edge.text",
         "laneTextEvent": "scflow/graph.lane.text",
         "annotationTextEvent": "scflow/graph.annotation.text",
         "laneOrientation": {
           "ref": "graphLaneOrientation"
         },
-        "edgeContextMenu": "scflow.edge"
+        "edgeContextMenu": "scflow.edge",
+        "grid": {
+          "ref": "graphGrid"
+        }
       }
     },
     {
@@ -1538,6 +1665,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1570,7 +1701,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -1665,6 +1796,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -1697,7 +1832,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -2179,6 +2314,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -2211,7 +2350,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -2311,141 +2450,6 @@
       "document": "scflow-model"
     },
     {
-      "id": "mode",
-      "title": "mode.view",
-      "type": "table",
-      "config": {
-        "rows": {
-          "ref": "core-plugin:tableRows"
-        },
-        "creatable": true,
-        "deletable": true,
-        "emptyText": "mode.empty",
-        "createEvent": "core-plugin/row.create",
-        "commitEvent": "core-plugin/row.update",
-        "deleteEvent": "core-plugin/row.delete",
-        "selectEvent": "core-plugin/row.select",
-        "activeId": {
-          "ref": "core-plugin:selectedId"
-        },
-        "columns": [
-          {
-            "key": "tags",
-            "type": "core-plugin:tag_set",
-            "config": {
-              "sources": [
-                {
-                  "schema": "actor_type",
-                  "key": "tags"
-                },
-                {
-                  "schema": "item_type",
-                  "key": "tags"
-                },
-                {
-                  "schema": "actor",
-                  "key": "tags"
-                },
-                {
-                  "schema": "flow",
-                  "key": "tags"
-                },
-                {
-                  "schema": "item",
-                  "key": "tags"
-                },
-                {
-                  "schema": "item_at_actor",
-                  "key": "tags"
-                },
-                {
-                  "schema": "transformation_type",
-                  "key": "tags"
-                },
-                {
-                  "schema": "transformation",
-                  "key": "tags"
-                },
-                {
-                  "schema": "transformation_line",
-                  "key": "tags"
-                },
-                {
-                  "schema": "conversion",
-                  "key": "tags"
-                },
-                {
-                  "schema": "mode",
-                  "key": "tags"
-                },
-                {
-                  "schema": "route",
-                  "key": "tags"
-                },
-                {
-                  "schema": "route_stop",
-                  "key": "tags"
-                },
-                {
-                  "schema": "scope",
-                  "key": "tags"
-                },
-                {
-                  "schema": "location",
-                  "key": "tags"
-                }
-              ]
-            },
-            "title": "mode.tags",
-            "editable": true,
-            "order": 10
-          },
-          {
-            "key": "name",
-            "type": "core-plugin:localized_string",
-            "title": "mode.name",
-            "editable": true,
-            "order": 20
-          },
-          {
-            "key": "description",
-            "type": "core-plugin:localized_markdown",
-            "title": "mode.description",
-            "editable": true,
-            "order": 30
-          },
-          {
-            "key": "domain",
-            "type": "enum",
-            "config": {
-              "options": [
-                {
-                  "value": "physical",
-                  "label": "flow_domain.physical"
-                },
-                {
-                  "value": "information",
-                  "label": "flow_domain.information"
-                },
-                {
-                  "value": "financial",
-                  "label": "flow_domain.financial"
-                },
-                {
-                  "value": "service",
-                  "label": "flow_domain.service"
-                }
-              ]
-            },
-            "title": "mode.domain",
-            "editable": true,
-            "order": 40
-          }
-        ]
-      },
-      "document": "scflow-model"
-    },
-    {
       "id": "route",
       "title": "route.view",
       "type": "table",
@@ -2478,6 +2482,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -2510,7 +2518,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "mode",
+                  "schema": "route_type",
                   "key": "tags"
                 },
                 {
@@ -2564,12 +2572,313 @@
             "order": 60
           },
           {
-            "key": "mode",
+            "key": "route_type",
             "type": "core-plugin:relation",
             "config": {
-              "targetSchema": "mode"
+              "targetSchema": "route_type"
             },
-            "title": "route.mode",
+            "title": "route.route_type",
+            "editable": true,
+            "order": 40
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "flow_type",
+      "title": "flow_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "flow_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "flow_type.tags",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "flow_type.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "flow_type.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            },
+            "title": "flow_type.domain",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "direction",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "forward",
+                  "label": "flow_direction.forward"
+                },
+                {
+                  "value": "same-level",
+                  "label": "flow_direction.same-level"
+                },
+                {
+                  "value": "reverse",
+                  "label": "flow_direction.reverse"
+                }
+              ]
+            },
+            "title": "flow_type.direction",
+            "editable": true,
+            "order": 50
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "route_type",
+      "title": "route_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "route_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "route_type.tags",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "route_type.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "route_type.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            },
+            "title": "route_type.domain",
             "editable": true,
             "order": 40
           }
@@ -2645,6 +2954,15 @@
         "ref": "edgeCreateRouteState"
       },
       "hidden": true
+    },
+    {
+      "id": "graphSettings",
+      "title": "graph.settings",
+      "event": "scflow/graph.settings",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "pencil"
     }
   ],
   "placements": [
@@ -2701,6 +3019,12 @@
       "menu": "edge",
       "group": "route",
       "order": 20
+    },
+    {
+      "commandId": "graphSettings",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 37
     }
   ],
   "panels": [
@@ -2763,14 +3087,25 @@
             "translate": false
           },
           {
-            "id": "modes",
-            "title": "typePalette.modes",
+            "id": "flow_types",
+            "title": "typePalette.flowTypes",
             "items": {
-              "ref": "modePaletteNodes"
+              "ref": "flowTypePaletteNodes"
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
+          },
+          {
+            "id": "route_types",
+            "title": "typePalette.routeTypes",
+            "items": {
+              "ref": "routeTypePaletteNodes"
             },
             "transfer": {
               "export": {
-                "kind": "scflow/mode"
+                "kind": "scflow/route_type"
               }
             },
             "selectEvent": "scflow/palette.select",
@@ -2949,6 +3284,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -2981,7 +3320,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -3070,6 +3409,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -3102,7 +3445,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -3184,6 +3527,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -3216,7 +3563,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -3289,6 +3636,10 @@
                       "key": "tags"
                     },
                     {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
                       "schema": "actor",
                       "key": "tags"
                     },
@@ -3321,7 +3672,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "mode",
+                      "schema": "route_type",
                       "key": "tags"
                     },
                     {
@@ -3390,6 +3741,10 @@
                       "key": "tags"
                     },
                     {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
                       "schema": "actor",
                       "key": "tags"
                     },
@@ -3422,7 +3777,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "mode",
+                      "schema": "route_type",
                       "key": "tags"
                     },
                     {
@@ -3505,6 +3860,10 @@
                       "key": "tags"
                     },
                     {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
                       "schema": "actor",
                       "key": "tags"
                     },
@@ -3537,7 +3896,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "mode",
+                      "schema": "route_type",
                       "key": "tags"
                     },
                     {
@@ -3651,6 +4010,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -3683,7 +4046,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -3722,6 +4085,16 @@
           "order": 80,
           "config": {
             "targetSchema": "route",
+            "optional": true
+          }
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "flow.type",
+          "order": 50,
+          "config": {
+            "targetSchema": "flow_type",
             "optional": true
           }
         }
@@ -3876,6 +4249,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -3908,7 +4285,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -3995,6 +4372,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -4027,7 +4408,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -4065,16 +4446,17 @@
       ]
     },
     {
-      "id": "graph_edge",
+      "id": "edge_geometry",
       "generated": false,
-      "selection": "core-plugin:graph_edge",
-      "title": "graph_edge.properties",
-      "titleMany": "graph_edge.propertiesMany",
+      "selection": "scflow:edge_geometry",
+      "title": "edgeGeometry.properties",
+      "titleMany": "edgeGeometry.propertiesMany",
       "order": 25,
       "values": {
-        "ref": "core-plugin:selectedRows"
+        "ref": "edgeGeometryValues"
       },
-      "event": "core-plugin/property.set",
+      "event": "scflow/edgeGeometry.set",
+      "commitOn": "change",
       "fields": [
         {
           "key": "routing",
@@ -4099,83 +4481,93 @@
           }
         },
         {
-          "key": "layout_depth",
-          "type": "number",
-          "label": "graph_edge.layout_depth",
+          "key": "layout_correction",
+          "type": "enum",
+          "label": "graph_edge.layout_correction",
           "order": 20,
+          "config": {
+            "options": [
+              {
+                "value": "normal",
+                "label": "graph_layout_correction.normal"
+              },
+              {
+                "value": "same-level",
+                "label": "graph_layout_correction.same-level"
+              },
+              {
+                "value": "against",
+                "label": "graph_layout_correction.against"
+              },
+              {
+                "value": "longer",
+                "label": "graph_layout_correction.longer"
+              }
+            ]
+          }
+        },
+        {
+          "key": "layout_levels",
+          "type": "number",
+          "label": "graph_edge.layout_levels",
+          "order": 25,
           "placeholder": "1"
         },
         {
-          "key": "color",
-          "type": "color",
-          "label": "graph_edge.color",
-          "order": 30
+          "key": "taxi_turn",
+          "type": "number",
+          "label": "graph_edge.taxi_turn",
+          "order": 30,
+          "placeholder": "0.5"
         },
         {
-          "key": "line_style",
+          "key": "taxi_direction",
           "type": "enum",
-          "label": "graph_edge.line_style",
+          "label": "graph_edge.taxi_direction",
           "order": 40,
           "config": {
             "options": [
               {
-                "value": "solid",
-                "label": "graph_edge_line_style.solid"
+                "value": "auto",
+                "label": "graph_taxi_direction.auto"
               },
               {
-                "value": "dashed",
-                "label": "graph_edge_line_style.dashed"
+                "value": "horizontal",
+                "label": "graph_taxi_direction.horizontal"
               },
               {
-                "value": "dotted",
-                "label": "graph_edge_line_style.dotted"
+                "value": "vertical",
+                "label": "graph_taxi_direction.vertical"
               }
             ]
           }
         },
         {
-          "key": "variant",
-          "type": "enum",
-          "label": "graph_edge.variant",
-          "order": 50,
-          "config": {
-            "options": [
-              {
-                "value": "line",
-                "label": "graph_edge_variant.line"
-              },
-              {
-                "value": "block",
-                "label": "graph_edge_variant.block"
-              }
-            ]
-          }
-        },
-        {
-          "key": "outline_color",
-          "type": "color",
-          "label": "graph_edge.outline_color",
-          "order": 60
-        },
-        {
-          "key": "width",
+          "key": "curve_distance",
           "type": "number",
-          "label": "graph_edge.width",
-          "order": 70,
-          "placeholder": "placeholder.edge_width"
+          "label": "graph_edge.curve_distance",
+          "order": 50,
+          "placeholder": "40"
+        },
+        {
+          "key": "parallel_index",
+          "type": "number",
+          "label": "graph_edge.parallel_index",
+          "order": 60,
+          "placeholder": "placeholder.auto"
         },
         {
           "key": "gap",
           "type": "number",
           "label": "graph_edge.gap",
-          "order": 80,
+          "order": 70,
           "placeholder": "0"
         },
         {
           "key": "label_placement",
           "type": "enum",
           "label": "graph_edge.label_placement",
-          "order": 90,
+          "order": 80,
           "config": {
             "options": [
               {
@@ -4193,37 +4585,119 @@
           "key": "font_size",
           "type": "number",
           "label": "graph_edge.font_size",
-          "order": 100,
+          "order": 90,
           "placeholder": "placeholder.edge_font_size"
+        }
+      ]
+    },
+    {
+      "id": "graph_settings",
+      "generated": false,
+      "selection": "core-plugin:flow_graph",
+      "title": "flow_graph.properties",
+      "titleMany": "flow_graph.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "flow_graph.name",
+          "order": 10
         },
         {
-          "key": "parallel_index",
-          "type": "number",
-          "label": "graph_edge.parallel_index",
-          "order": 110,
-          "placeholder": "placeholder.auto"
-        },
-        {
-          "key": "taxi_direction",
+          "key": "main_domain",
           "type": "enum",
-          "label": "graph_edge.taxi_direction",
-          "order": 120,
+          "label": "flow_graph.main_domain",
+          "order": 20,
           "config": {
             "options": [
               {
-                "value": "auto",
-                "label": "graph_taxi_direction.auto"
+                "value": "",
+                "label": "graph_main_domain.all"
               },
               {
-                "value": "horizontal",
-                "label": "graph_taxi_direction.horizontal"
+                "value": "physical",
+                "label": "graph_main_domain.physical"
               },
               {
-                "value": "vertical",
-                "label": "graph_taxi_direction.vertical"
+                "value": "information",
+                "label": "graph_main_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "graph_main_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "graph_main_domain.service"
               }
             ]
           }
+        },
+        {
+          "key": "flow_labels",
+          "type": "enum",
+          "label": "flow_graph.flow_labels",
+          "order": 30,
+          "config": {
+            "options": [
+              {
+                "value": "type",
+                "label": "graph_flow_label.type"
+              },
+              {
+                "value": "items",
+                "label": "graph_flow_label.items"
+              },
+              {
+                "value": "none",
+                "label": "graph_flow_label.none"
+              }
+            ]
+          }
+        },
+        {
+          "key": "route_labels",
+          "type": "enum",
+          "label": "flow_graph.route_labels",
+          "order": 40,
+          "config": {
+            "options": [
+              {
+                "value": "type",
+                "label": "graph_route_label.type"
+              },
+              {
+                "value": "route",
+                "label": "graph_route_label.route"
+              },
+              {
+                "value": "schedule",
+                "label": "graph_route_label.schedule"
+              },
+              {
+                "value": "none",
+                "label": "graph_route_label.none"
+              }
+            ]
+          }
+        },
+        {
+          "key": "grid",
+          "type": "boolean",
+          "label": "flow_graph.grid",
+          "order": 50
+        },
+        {
+          "key": "grid_size",
+          "type": "number",
+          "label": "flow_graph.grid_size",
+          "order": 60,
+          "placeholder": "20"
         }
       ]
     },
@@ -4281,6 +4755,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -4313,7 +4791,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -4697,6 +5175,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -4729,7 +5211,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -4814,127 +5296,6 @@
       ]
     },
     {
-      "id": "mode",
-      "selection": "core-plugin:mode",
-      "title": "mode.properties",
-      "titleMany": "mode.propertiesMany",
-      "order": 20,
-      "values": {
-        "ref": "core-plugin:selectedRows"
-      },
-      "event": "core-plugin/property.set",
-      "fields": [
-        {
-          "key": "tags",
-          "type": "core-plugin:tag_set",
-          "label": "mode.tags",
-          "order": 10,
-          "config": {
-            "sources": [
-              {
-                "schema": "actor_type",
-                "key": "tags"
-              },
-              {
-                "schema": "item_type",
-                "key": "tags"
-              },
-              {
-                "schema": "actor",
-                "key": "tags"
-              },
-              {
-                "schema": "flow",
-                "key": "tags"
-              },
-              {
-                "schema": "item",
-                "key": "tags"
-              },
-              {
-                "schema": "item_at_actor",
-                "key": "tags"
-              },
-              {
-                "schema": "transformation_type",
-                "key": "tags"
-              },
-              {
-                "schema": "transformation",
-                "key": "tags"
-              },
-              {
-                "schema": "transformation_line",
-                "key": "tags"
-              },
-              {
-                "schema": "conversion",
-                "key": "tags"
-              },
-              {
-                "schema": "mode",
-                "key": "tags"
-              },
-              {
-                "schema": "route",
-                "key": "tags"
-              },
-              {
-                "schema": "route_stop",
-                "key": "tags"
-              },
-              {
-                "schema": "scope",
-                "key": "tags"
-              },
-              {
-                "schema": "location",
-                "key": "tags"
-              }
-            ]
-          }
-        },
-        {
-          "key": "name",
-          "type": "core-plugin:localized_string",
-          "label": "mode.name",
-          "order": 20
-        },
-        {
-          "key": "description",
-          "type": "core-plugin:localized_markdown",
-          "label": "mode.description",
-          "order": 30
-        },
-        {
-          "key": "domain",
-          "type": "enum",
-          "label": "mode.domain",
-          "order": 40,
-          "config": {
-            "options": [
-              {
-                "value": "physical",
-                "label": "flow_domain.physical"
-              },
-              {
-                "value": "information",
-                "label": "flow_domain.information"
-              },
-              {
-                "value": "financial",
-                "label": "flow_domain.financial"
-              },
-              {
-                "value": "service",
-                "label": "flow_domain.service"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
       "id": "route",
       "selection": "core-plugin:route",
       "title": "route.properties",
@@ -4961,6 +5322,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -4993,7 +5358,7 @@
                 "key": "tags"
               },
               {
-                "schema": "mode",
+                "schema": "route_type",
                 "key": "tags"
               },
               {
@@ -5040,12 +5405,12 @@
           "order": 60
         },
         {
-          "key": "mode",
+          "key": "route_type",
           "type": "core-plugin:relation",
-          "label": "route.mode",
+          "label": "route.route_type",
           "order": 40,
           "config": {
-            "targetSchema": "mode"
+            "targetSchema": "route_type"
           }
         },
         {
@@ -5076,6 +5441,10 @@
                     },
                     {
                       "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow_type",
                       "key": "tags"
                     },
                     {
@@ -5111,7 +5480,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "mode",
+                      "schema": "route_type",
                       "key": "tags"
                     },
                     {
@@ -5203,6 +5572,278 @@
       },
       "event": "scflow/routeView.set",
       "commitOn": "change"
+    },
+    {
+      "id": "flow_type",
+      "selection": "core-plugin:flow_type",
+      "title": "flow_type.properties",
+      "titleMany": "flow_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "flow_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "flow_type.name",
+          "order": 20
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "flow_type.description",
+          "order": 30
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "flow_type.domain",
+          "order": 40,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
+          }
+        },
+        {
+          "key": "direction",
+          "type": "enum",
+          "label": "flow_type.direction",
+          "order": 50,
+          "config": {
+            "options": [
+              {
+                "value": "forward",
+                "label": "flow_direction.forward"
+              },
+              {
+                "value": "same-level",
+                "label": "flow_direction.same-level"
+              },
+              {
+                "value": "reverse",
+                "label": "flow_direction.reverse"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "route_type",
+      "selection": "core-plugin:route_type",
+      "title": "route_type.properties",
+      "titleMany": "route_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "route_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "route_type.name",
+          "order": 20
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "route_type.description",
+          "order": 30
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "route_type.domain",
+          "order": 40,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "menus": [
