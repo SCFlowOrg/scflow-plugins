@@ -3,6 +3,7 @@
  * of the design (a supply chain with returns, disposal and regulatory flows), and
  * the content, reading and meaning actions around it.
  */
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { expect, test } from "bun:test";
 import fs from "node:fs";
 import { readModuleManifest } from "@scfloworg/core";
@@ -138,9 +139,9 @@ test("the pharmaceutical script is covered by the actions an assistant gets", as
   const demand = shown.edges.find((e) => (e.key as Row).flow_type === "Demande de vignettes");
   expect(demand).toMatchObject({ layout_depth: -1 });
   expect(cell("Imprimerie nationale").column).toBeLessThanOrEqual(cell("Laboratoire").column);
-  // Horizontal lanes: one left edge, one length of 1200 at least, the two of the group touching.
+  // Horizontal lanes: one left edge, the default length at least, the two of the group touching.
   expect([bottom!.x, Number(bottom!.y)]).toEqual([top!.x, Number(top!.y) + Number(top!.height)]);
-  expect(Number(top!.width)).toBeGreaterThanOrEqual(1200);
+  expect(Number(top!.width)).toBeGreaterThanOrEqual(HORIZONTAL_LANE_LENGTH);
 
   // The edges carry the key shape_edge takes, the type as label and the look of the type.
   const returns = shown.edges.find((e) => (e.key as Row).flow_type === "Retour" && (e.from as Row).actor === "Répartiteur");

@@ -3,6 +3,7 @@
  * always touch, and the grid of a new graph. The first tests replay the first two
  * steps of the pharmaceutical script, in the orders an assistant may take.
  */
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { expect, test } from "bun:test";
 import { SCFLOW_MODULE, ensureGraph, executeModelAction, nodeLanes, settleLaneGeometry, type GraphDescription } from "scflow-graph-core";
 import { createScflowTestRuntime } from "./helpers/runtime";
@@ -52,11 +53,11 @@ async function setup() {
 
 type Lanes = Awaited<ReturnType<Awaited<ReturnType<typeof setup>>["lanes"]>>;
 
-/** One left edge, one length of 1200 at least, and each lane `gap` under the one above. */
+/** One left edge, the default length at least, and each lane `gap` under the one above. */
 function expectStacked(lanes: Lanes, gaps: number[]) {
   expect(new Set(lanes.map((lane) => lane.x)).size).toBe(1);
   expect(new Set(lanes.map((lane) => lane.width)).size).toBe(1);
-  expect(lanes[0]!.width).toBeGreaterThanOrEqual(1200);
+  expect(lanes[0]!.width).toBeGreaterThanOrEqual(HORIZONTAL_LANE_LENGTH);
   expect(lanes.slice(1).map((lane, i) => lane.y - (lanes[i]!.y + lanes[i]!.height))).toEqual(gaps);
 }
 
@@ -84,14 +85,14 @@ for (const [title, calls] of orders) {
     for (const steps of calls.slice(0, -1)) await f.batch(steps);
     let lanes = await f.lanes();
     expect(lanes.map((lane) => lane.scope)).toEqual([CHAIN, AUTHORITIES]);
-    expect(lanes.map((lane) => [lane.width, lane.height])).toEqual([[1200, 200], [1200, 200]]);
+    expect(lanes.map((lane) => [lane.width, lane.height])).toEqual([[HORIZONTAL_LANE_LENGTH, DEFAULT_LANE_HEIGHT], [HORIZONTAL_LANE_LENGTH, DEFAULT_LANE_HEIGHT]]);
     expectStacked(lanes, [0]);
 
     await f.batch(calls.at(-1)!);
     lanes = await f.lanes();
     expect(lanes.map((lane) => lane.scope)).toEqual([CHAIN, AUTHORITIES]);
     // The lane of the five actors grew downwards, and the one below went down with it.
-    expect(lanes[0]!.height).toBeGreaterThan(200);
+    expect(lanes[0]!.height).toBeGreaterThan(DEFAULT_LANE_HEIGHT);
     expectStacked(lanes, [0]);
     await f.expectNodesInside();
   });
@@ -175,7 +176,7 @@ test("a group typed in the property panel, in the transaction of its event or wi
   }
 });
 
-test("arrange keeps horizontal lanes at least 1200 long, on the grid, and a group touching", async () => {
+test("arrange keeps horizontal lanes at least their default length, on the grid, and a group touching", async () => {
   const f = await setup();
   for (const steps of [[horizontal], scopes(true), chainActors]) await f.batch(steps);
   await f.act("graph/arrange", {});
@@ -191,11 +192,11 @@ test("lanes that hold actors take the sizes of each orientation and keep them in
   await f.act(...horizontal);
   let lanes = await f.lanes();
   expectStacked(lanes, [lanes[1]!.y - (lanes[0]!.y + lanes[0]!.height)]);
-  expect(lanes[1]!.height).toBe(200);
+  expect(lanes[1]!.height).toBe(DEFAULT_LANE_HEIGHT);
   await f.expectNodesInside();
   await f.act("graph/set_lane_orientation", { lane_orientation: "vertical" });
   lanes = await f.lanes();
-  for (const lane of lanes) expect(lane.width).toBeGreaterThanOrEqual(480);
+  for (const lane of lanes) expect(lane.width).toBeGreaterThanOrEqual(DEFAULT_LANE_WIDTH);
   await f.expectNodesInside();
 });
 

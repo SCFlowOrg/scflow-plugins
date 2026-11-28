@@ -12,7 +12,7 @@ import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
 import { laneGroupOf } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
-import { actorLevels, DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, type LevelLink } from "./placement";
+import { actorLevels, DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, SPACING, type LevelLink } from "./placement";
 
 type Row = Record<string, unknown>;
 
@@ -24,8 +24,6 @@ export interface ArrangeCell {
 }
 
 /** Spacing of the columns and of the rows, and the room around them in a lane. */
-const SPACING = { column: 180, row: 110, marginX: 100, marginY: 70 };
-
 /**
  * The links between the first-level actors of a graph, as its edges are drawn,
  * each with the depth the layout gives it.

@@ -1,3 +1,4 @@
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
@@ -57,7 +58,7 @@ test("AI scopes appear horizontally after existing scopes without overlap or dup
   expect(first.x).toBeGreaterThan(oldLane.x + oldLane.width);
   expect(second.x).toBeGreaterThan(first.x + first.width);
   expect([first.y, second.y]).toEqual([400, 400]);
-  expect([first.width, second.width]).toEqual([480, 480]);
+  expect([first.width, second.width]).toEqual([DEFAULT_LANE_WIDTH, DEFAULT_LANE_WIDTH]);
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } });
   expect(nodes).toHaveLength(4);
   const { laneOf } = await nodeLanes(mcl, locator, graph);
