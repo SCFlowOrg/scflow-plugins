@@ -4,11 +4,11 @@ import { addScopeLanes, ensureGraph, executeModelAction, refId } from "scflow-gr
 import { actorLevels } from "../packages/scflow-graph-core/placement";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { writeRecords } from "./helpers/records";
-import { createTestDocument } from "./helpers/runtime";
+import { createTestDocument, withoutGrid } from "./helpers/runtime";
 
 async function fixture(direction: "left-to-right" | "right-to-left" = "left-to-right") {
   const { runtime, mcl, locator, docId } = await createTestDocument();
-  const graph = await ensureGraph(mcl, locator, "Graph", direction);
+  const graph = await withoutGrid(mcl, locator, await ensureGraph(mcl, locator, "Graph", direction));
   runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
   const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];

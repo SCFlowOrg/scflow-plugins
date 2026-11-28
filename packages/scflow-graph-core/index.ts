@@ -9,8 +9,8 @@ import { namedReferences, nameScopesOf } from "names-core";
 import { executeModelAction, runRecords } from "./modelActions";
 import { SCFLOW_MODULE } from "./scflowModule";
 export { executeModelAction } from "./modelActions";
-import { laneGroupOf } from "./laneGroups";
-export { arrangeLaneGroups, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition } from "./laneGroups";
+import { laneGroupOf, settleLanes, type LaneBox } from "./laneGroups";
+export { arrangeLaneGroups, settleLaneGeometry, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition, type LaneBox } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
 import { graphPaletteContext, nearestScopeLane, nodeLanes } from "./context";
@@ -19,9 +19,9 @@ export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineV
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
-import { graphGridOf, snapPoint } from "./grid";
+import { graphGridOf, snapPoint, snapSize } from "./grid";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
-import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, LANE_GAP } from "./placement";
+import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
@@ -69,6 +69,9 @@ function namesOf(map: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(map as Record<string, unknown>).filter(([, v]) => typeof v === "string" && v)) as Record<string, string>;
 }
 
+/** The cell size of the grid of a new graph. */
+const NEW_GRID_SIZE = 20;
+
 /** The graph shown by default: the first flow_graph, created when none exists. */
 export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string): Promise<string> {
   const existing = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" });
@@ -83,7 +86,8 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.flow_graph",
-    input: { name: { en: defaultName }, orientation, ...(viewKey ? { view_key: viewKey } : {}) },
+    // A new graph has its grid on; the graphs already there keep theirs.
+    input: { name: { en: defaultName }, orientation, grid: true, grid_size: NEW_GRID_SIZE, ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   return String(created.id);
@@ -661,8 +665,11 @@ export async function pruneLanes(mcl: MclAccess, locator: string, graphId: strin
 }
 
 /**
- * Adds a lane for each dropped scope not yet in the graph (arranged horizontally from
- * `position`): the nodes of the actors of that scope are then drawn in it.
+ * Adds a lane for each dropped scope not yet in the graph, from `position`: side
+ * by side, or, in a graph with horizontal lanes, stacked with the left edge and
+ * the length of the lanes already there. The lanes are then settled, so that the
+ * lanes of a group touch, unless `settle` is false because the caller writes the
+ * geometry itself. The nodes of the actors of a scope are drawn in its lane.
  * Returns the ids of the created lanes.
  */
 export async function addScopeLanes(
@@ -671,17 +678,26 @@ export async function addScopeLanes(
   graphId: string,
   scopeIds: string[],
   position: { x: number; y: number },
+  { settle = true } = {},
 ): Promise<string[]> {
   const lanes = await pruneLanes(mcl, locator, graphId);
   const laned = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
   const scopes = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((s) => String(s.id)));
   const missing = [...new Set(scopeIds)].filter((id) => scopes.has(id) && !laned.has(id));
   if (!missing.length) return [];
+  const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
+  const left = lanes.length ? Math.min(...lanes.map((l) => Number(l.x))) : position.x;
+  const length = Math.max(HORIZONTAL_LANE_LENGTH, ...lanes.map((l) => Number(l.x) + Number(l.width) - left));
+  const boxOf = (i: number): LaneBox => horizontal
+    ? { x: left, y: position.y + i * (DEFAULT_LANE_HEIGHT + LANE_GAP), width: length, height: DEFAULT_LANE_HEIGHT }
+    : { x: position.x + i * (DEFAULT_LANE_WIDTH + LANE_GAP), y: position.y, width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT };
+  const before = new Map(lanes.map((l) => [String(l.id), { x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height) }]));
   const created = await run(mcl, locator, {
     kind: "create",
     schema: "graph.graph_lane",
-    input: missing.map((scope, i) => ({ graph: graphId, scope, x: position.x + i * (DEFAULT_LANE_WIDTH + LANE_GAP), y: position.y, width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT })),
+    input: missing.map((scope, i) => ({ graph: graphId, scope, ...boxOf(i) })),
   });
+  if (settle) await settleLanes(mcl, locator, graphId, { before, joined: missing });
   return created.map((l) => String(l.id));
 }
 
@@ -800,11 +816,29 @@ export interface ModelSnapshot {
   heldItems: Set<string>;
   conversions: Set<string>;
   transformations: Set<string>;
+  /** The lane group of each scope and its position there, to tell the scopes that changed. */
+  laneGroups?: Map<string, { group: string; index: number }>;
 }
 
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema: `scflow.${schema}` })).map((r) => String(r.id)));
-  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion"), transformations: await ids("transformation") };
+  const laneGroups = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((scope) => [String(scope.id), laneGroupOf(scope)]));
+  return { laneGroups, scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion"), transformations: await ids("transformation") };
+}
+
+/**
+ * The scopes there before whose lane group or position in it changed, and, among
+ * them, those that joined a group.
+ */
+export function regroupedSince(before: ModelSnapshot, after: ModelSnapshot): { changed: string[]; joined: string[] } {
+  const changed: string[] = [], joined: string[] = [];
+  for (const [id, was] of before.laneGroups ?? []) {
+    const is = after.laneGroups?.get(id);
+    if (!is || (is.group === was.group && (!is.group || is.index === was.index))) continue;
+    changed.push(id);
+    if (is.group && is.group !== was.group) joined.push(id);
+  }
+  return { changed, joined };
 }
 
 /**
@@ -878,9 +912,9 @@ export interface Placement {
  * Adds nodes to a graph and places them: the actors of one call are placed
  * together, by the levels their edges give and the graph direction. A node
  * already in the graph keeps its place, whoever set it, and the new ones avoid
- * it. A lane that receives actors grows as necessary and moves right, with its
- * content, the lanes it would then cover; items remain inside actors. Returns
- * the ids of the new nodes.
+ * it. A lane that receives actors grows as necessary and pushes, with their
+ * content, the lanes it would then cover: to the right, or down when the lanes
+ * are horizontal. Items remain inside actors. Returns the ids of the new nodes.
  */
 export async function placeInGraph(
   mcl: MclAccess,
@@ -894,8 +928,9 @@ export async function placeInGraph(
   const context = await graphPaletteContext(mcl, locator, graphId);
   const flows = added.flows ?? [];
   const allFlows = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
-  const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
+  let nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   let lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
+  const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const wantedActors = new Set(added.actors ?? []);
   const joined = new Set(added.joined ?? added.actors ?? []);
@@ -923,15 +958,17 @@ export async function placeInGraph(
   const alongFlow = scopesAlongFlow(allScopes.map((s) => String(s.id)), scopeLinks).filter((id) => wantedIds.has(id));
   if (direction === "right-to-left") alongFlow.reverse();
   const scopes = alongFlow.map((id) => wanted.find((s) => String(s.id) === id)!);
-  const laneY = lanes.length ? Math.min(...lanes.map((l) => Number(l.y))) : 0;
-  let nextLaneX = Math.max(0, ...lanes.map((l) => Number(l.x) + Number(l.width) + LANE_GAP), ...nodes.map((n) => Number(n.x) + grid.cell + grid.padding));
-  for (const scope of scopes) {
-    const scopeId = String(scope.id);
-    if (lanes.some((l) => refId(l.scope) === scopeId)) continue;
-    await addScopeLanes(mcl, locator, graphId, [scopeId], { x: nextLaneX, y: laneY });
-    nextLaneX += DEFAULT_LANE_WIDTH + LANE_GAP;
+  const unlaned = scopes.map((s) => String(s.id)).filter((id) => !lanes.some((l) => refId(l.scope) === id));
+  if (unlaned.length) {
+    // New lanes go after the lanes and the nodes already there: to their right, or below when they are horizontal.
+    const along = horizontal ? "y" : "x";
+    const end = Math.max(0, ...lanes.map((l) => Number(l[along]) + Number(horizontal ? l.height : l.width) + LANE_GAP), ...nodes.map((n) => Number(n[along]) + grid.cell + grid.padding));
+    const across = lanes.length ? Math.min(...lanes.map((l) => Number(horizontal ? l.x : l.y))) : 0;
+    await addScopeLanes(mcl, locator, graphId, unlaned, horizontal ? { x: across, y: end } : { x: end, y: across });
+    // A lane joining a group may have moved lanes already there, and their nodes with them.
+    lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
+    nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   }
-  if (scopes.length) lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const actorById = new Map(allActors.map((a) => [String(a.id), a]));
   const laneIds = new Map(lanes.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
@@ -976,12 +1013,13 @@ export async function placeInGraph(
       }
       x = Math.max(x, minX);
       let row = counts.get(level) ?? 0;
-      let y = originY + row * grid.cell;
-      while (occupied.some((p) => Math.abs(p.x - x) < grid.cell && Math.abs(p.y - y) < grid.cell)) { row++; y = originY + row * grid.cell; }
+      // The room is looked for where the node will be: on the grid, as the nodes already there are.
+      const spot = () => snapPoint({ x, y: originY + row * grid.cell }, snapGrid);
+      let at = spot();
+      while (occupied.some((p) => Math.abs(p.x - at.x) < grid.cell && Math.abs(p.y - at.y) < grid.cell)) { row++; at = spot(); }
       counts.set(level, row + 1);
-      occupied.push({ x, y });
-      known.set(actorOf(node), x);
-      const at = snapPoint({ x, y }, snapGrid);
+      occupied.push(at);
+      known.set(actorOf(node), at.x);
       node.x = at.x;
       node.y = at.y;
       await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: node.id }, input: at });
@@ -989,7 +1027,7 @@ export async function placeInGraph(
   };
   // The lanes as they were, to tell which ones this call enlarges or shifts.
   const lanesBefore = new Map(lanes.map((l) => [String(l.id), { x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height) }]));
-  const changedLanes = new Set<string>();
+  let changedLanes = false;
   for (const lane of lanes) {
     const members = currentNodes.filter((n) => n.kind === "actor" && drawnLane(n) === String(lane.id));
     const fresh = members.filter((n) => freshIds.has(String(n.id)));
@@ -1002,36 +1040,19 @@ export async function placeInGraph(
     await placeFresh(members, obstacles, levels,
       (level) => Number(lane.x) + (leftToRight ? grid.padding + level * grid.cell : width - grid.padding - grid.cell - level * grid.cell),
       Number(lane.y) + grid.padding, Number(lane.x) + grid.padding);
-    lane.width = Math.max(width, ...members.map((n) => Number(n.x) - Number(lane.x) + grid.cell + grid.padding));
-    lane.height = Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - Number(lane.y) + grid.cell + grid.padding));
+    lane.width = snapSize(Math.max(width, ...members.map((n) => Number(n.x) - Number(lane.x) + grid.cell + grid.padding)), snapGrid);
+    lane.height = snapSize(Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - Number(lane.y) + grid.cell + grid.padding)), snapGrid);
     const was = lanesBefore.get(String(lane.id))!;
     if (lane.width === was.width && lane.height === was.height) continue;
-    changedLanes.add(String(lane.id));
+    changedLanes = true;
     await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { width: lane.width, height: lane.height } });
   }
-  // Keep existing gaps where possible; only shift the lanes that a lane enlarged or shifted by this call would newly cover.
-  const sorted = [...lanes].sort((a, b) => Number(a.x) - Number(b.x));
-  for (let i = 0; i < sorted.length; i++) {
-    const lane = sorted[i];
-    if (!lane) continue;
-    let x = Number(lane.x);
-    for (const previous of sorted.slice(0, i)) {
-      if (!changedLanes.has(String(previous.id))) continue;
-      const was = lanesBefore.get(String(lane.id))!, previousWas = lanesBefore.get(String(previous.id))!;
-      if (was.y < previousWas.y + previousWas.height && previousWas.y < was.y + was.height && was.x < previousWas.x + previousWas.width) continue;
-      const overlapY = Number(lane.y) < Number(previous.y) + Number(previous.height) && Number(previous.y) < Number(lane.y) + Number(lane.height);
-      if (overlapY && x < Number(previous.x) + Number(previous.width) + LANE_GAP) x = Number(previous.x) + Number(previous.width) + LANE_GAP;
-    }
-    const dx = x - Number(lane.x);
-    if (!dx) continue;
-    changedLanes.add(String(lane.id));
-    lane.x = x;
-    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x } });
-    const moving = new Set(currentNodes.filter((n) => drawnLane(n) === String(lane.id)).map((n) => String(n.id)));
-    for (const node of currentNodes.filter((n) => moving.has(String(n.id)))) {
-      node.x = Number(node.x) + dx;
-      await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: node.id }, input: { x: node.x } });
-    }
+  if (changedLanes) {
+    // Keeps the groups touching and shifts the lanes a grown one would newly cover, with their nodes.
+    await settleLanes(mcl, locator, graphId, { before: lanesBefore });
+    lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
+    const moved = new Map((await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } })).map((n) => [String(n.id), n]));
+    for (const node of currentNodes) Object.assign(node, { x: moved.get(String(node.id))?.x, y: moved.get(String(node.id))?.y });
   }
   // Actors outside every lane are placed by the levels of their flows, as in a lane, below the lanes.
   const loose = currentNodes.filter((n) => n.kind === "actor" && !laneOfNode(n));

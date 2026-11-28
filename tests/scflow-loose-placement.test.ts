@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
 import { ensureGraph, executeModelAction, refId, type FlowDirection } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
-import { createTestDocument } from "./helpers/runtime";
+import { createTestDocument, withoutGrid } from "./helpers/runtime";
 
 async function fixture(direction: FlowDirection = "left-to-right") {
   const { runtime, mcl, locator, docId } = await createTestDocument();
-  const graph = await ensureGraph(mcl, locator, "Graph", direction);
+  const graph = await withoutGrid(mcl, locator, await ensureGraph(mcl, locator, "Graph", direction));
   runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
   const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];

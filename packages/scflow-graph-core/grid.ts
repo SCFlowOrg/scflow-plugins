@@ -15,6 +15,11 @@ export async function graphGridOf(mcl: MclAccess, locator: string, graphId: stri
   return { enabled: graph?.grid === true, cellSize: size > 0 ? size : NO_GRID.cellSize };
 }
 
+/** A size rounded up to whole cells of the grid; the size itself without a grid. */
+export function snapSize(size: number, grid: GraphGridView): number {
+  return grid.enabled ? Math.ceil(size / grid.cellSize) * grid.cellSize : size;
+}
+
 /** The grid point closest to a position; the position itself without a grid. */
 export function snapPoint(point: { x: number; y: number }, grid: GraphGridView): { x: number; y: number } {
   if (!grid.enabled) return { x: point.x, y: point.y };

@@ -111,4 +111,6 @@ export function scopesAlongFlow(scopeIds: string[], links: readonly LevelLink[])
 
 export const DEFAULT_LANE_WIDTH = 480;
 export const DEFAULT_LANE_HEIGHT = 200;
+/** The shortest length of a horizontal lane: the columns of the graph run along it. */
+export const HORIZONTAL_LANE_LENGTH = 1200;
 export const LANE_GAP = 50;

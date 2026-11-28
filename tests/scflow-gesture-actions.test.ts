@@ -38,10 +38,10 @@ test("actor creation and graph placement are undone together at the requested co
     const type = await createTypeFromPalette(core.mcl, locator, "actor_type", "en");
     const graph = await ensureGraph(core.mcl, locator);
     await core.history.begin("doc", "Drop type");
-    const [actor] = await createActorsFromTypes(core.mcl, locator, graph, [type], { x: 213, y: 87 });
+    const [actor] = await createActorsFromTypes(core.mcl, locator, graph, [type], { x: 220, y: 80 });
     const prepared = await core.history.prepare("doc");
     await core.history.commit("doc");
-    expect((await projectNodes(core.mcl, locator, graph, "en"))[0]).toMatchObject({ actorId: actor, x: 213, y: 87 });
+    expect((await projectNodes(core.mcl, locator, graph, "en"))[0]).toMatchObject({ actorId: actor, x: 220, y: 80 });
     if (!prepared.delta) throw new Error("Missing undo delta");
     await core.history.begin("doc", "Undo drop");
     await core.history.revert("doc", prepared.delta);

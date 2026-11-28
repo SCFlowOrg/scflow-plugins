@@ -5,7 +5,8 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
-import { addScopeLanes, placeInGraph, placeActors, projectNodes, refId, removeLanes, removeNodes } from "./index";
+import { LANE_GAP } from "./placement";
+import { addScopeLanes, laneOrientationOf, placeInGraph, placeActors, projectNodes, refId, removeLanes, removeNodes } from "./index";
 import { runRecords as run } from "./modelActions";
 import type { NodeTarget } from "./targets";
 
@@ -72,11 +73,14 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
   return (await graphNodes(mcl, locator, graphId)).map((node) => String(node.id)).filter((id) => !old.has(id));
 }
 
-/** Right of the lanes of a graph, where a new lane goes. */
+/** Where a new lane goes: right of the lanes of a graph, or below them when they are horizontal. */
 async function freeCorner(mcl: MclAccess, locator: string, graphId: string): Promise<{ x: number; y: number }> {
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   if (!lanes.length) return { x: 0, y: 0 };
-  return { x: Math.max(...lanes.map((lane) => Number(lane.x) + Number(lane.width))) + 50, y: Math.min(...lanes.map((lane) => Number(lane.y))) };
+  if (await laneOrientationOf(mcl, locator, graphId) === "horizontal") {
+    return { x: Math.min(...lanes.map((lane) => Number(lane.x))), y: Math.max(...lanes.map((lane) => Number(lane.y) + Number(lane.height))) + LANE_GAP };
+  }
+  return { x: Math.max(...lanes.map((lane) => Number(lane.x) + Number(lane.width))) + LANE_GAP, y: Math.min(...lanes.map((lane) => Number(lane.y))) };
 }
 
 /**
