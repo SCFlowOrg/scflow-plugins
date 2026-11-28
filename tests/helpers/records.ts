@@ -4,7 +4,7 @@ import { executeModelAction, runRecords } from "../../packages/scflow-graph-core
 type Row = Record<string, any>;
 
 /** The schemas whose `graph` input is the style facet; on the graph schemas it is the owning graph. */
-const STYLED = new Set(["scflow.actor_type", "scflow.item_type", "scflow.transformation_type", "scflow.scope"]);
+const STYLED = new Set(["scflow.actor_type", "scflow.item_type", "scflow.transformation_type", "scflow.scope", "scflow.flow_type", "scflow.route_type"]);
 
 async function create(mcl: any, locator: string, schema: string, input: Row): Promise<Row> {
   // A held item has no generated create: `crud.create` of its schema is scflow/hold_item.

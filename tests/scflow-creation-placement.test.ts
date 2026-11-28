@@ -101,7 +101,7 @@ test("parallel actors expand height and a later flow moves no node", async () =>
   expect((await f.query("graph.graph_lane"))[0]?.height).toBe(580);
   const node = nodes[0];
   if (!node) throw new Error("Missing manual node");
-  await moveNode(f.mcl, f.locator, String(node.id), { x: 220, y: 220 });
+  await moveNode(f.mcl, f.locator, f.graph, String(node.id), { x: 220, y: 220 });
   const before = await f.positions();
   await f.flow("A", "B");
   expect(await f.positions()).toEqual(before);

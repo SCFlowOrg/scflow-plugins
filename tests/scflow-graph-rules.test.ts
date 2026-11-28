@@ -12,12 +12,20 @@ async function setup() {
   const second = await ensureGraph(mcl, locator, "Second", "left-to-right", "second");
   const [nodeA] = await placeActors(mcl, locator, first, [a.id], { x: 0, y: 0 });
   const [nodeB] = await placeActors(mcl, locator, second, [b.id], { x: 0, y: 0 });
-  return { exec, a, b, first, second, nodeA: nodeA!, nodeB: nodeB! };
+  expect(nodeA && nodeB).toBeTruthy();
+  return { exec, a, b, first, second };
 }
 
-test("an edge joins two nodes of its own graph", async () => {
-  const { exec, first, nodeA, nodeB } = await setup();
-  await expect(exec("graph/create_graph_edge", { graph: first, source: nodeA, target: nodeB })).rejects.toThrow(/edge_ends_in_graph/);
+test("a business entity has one edge record per graph", async () => {
+  const { exec, a, b, first, second } = await setup();
+  const flow = await exec("scflow/create_flow", { source: a.id, destination: b.id });
+  await exec("graph/create_graph_edge", { graph: first, kind: "flow", flow: flow.id });
+  await expect(exec("graph/create_graph_edge", { graph: first, kind: "flow", flow: flow.id })).rejects.toThrow(/edge_flow_unique/);
+  await expect(exec("graph/create_graph_edge", { graph: second, kind: "flow", flow: flow.id })).resolves.toBeDefined();
+  const type = await exec("scflow/create_flow_type", { name: "Delivery", domain: "physical" });
+  const key = { graph: first, kind: "flow_group", actor: a.id, other_actor: b.id, flow_type: type.id };
+  await exec("graph/create_graph_edge", key);
+  await expect(exec("graph/create_graph_edge", key)).rejects.toThrow(/edge_group_type_unique/);
 });
 
 test("an actor has one node per graph, and may have one in each graph", async () => {
@@ -26,13 +34,12 @@ test("an actor has one node per graph, and may have one in each graph", async ()
   await expect(exec("graph/create_graph_node", { graph: second, actor: a.id })).resolves.toBeDefined();
 });
 
-test("a scope has one lane per graph, and a node sits in a lane of its graph", async () => {
-  const { exec, first, second, nodeA } = await setup();
+test("a scope has one lane per graph", async () => {
+  const { exec, first, second } = await setup();
   const scope = await exec("scflow/create_scope", { name: "Europe" });
   await exec("graph/create_graph_lane", { graph: first, scope: scope.id });
   await expect(exec("graph/create_graph_lane", { graph: first, scope: scope.id })).rejects.toThrow(/lane_scope_unique/);
-  const other = await exec("graph/create_graph_lane", { graph: second, scope: scope.id });
-  await expect(exec("graph/update_graph_node", { id: nodeA, lane: other.id })).rejects.toThrow(/node_lane_in_graph/);
+  await expect(exec("graph/create_graph_lane", { graph: second, scope: scope.id })).resolves.toBeDefined();
 });
 
 test("a note has one callout per graph", async () => {

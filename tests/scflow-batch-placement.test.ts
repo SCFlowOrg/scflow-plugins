@@ -37,7 +37,7 @@ test("a batch shows its elements in the graph once, when the transaction is prep
   const nodes = await f.query("graph.graph_node");
   const x = (name: string) => Number(nodes.find((node) => refId(node.actor) === actors.find((actor) => actor.name === name)?.id)?.x);
   expect([x("A0"), x("A1"), x("A2"), x("A3")]).toEqual([50, 170, 290, 410]);
-  expect(await f.query("graph.graph_edge")).toHaveLength(3);
+  expect(await f.query("graph.graph_edge")).toHaveLength(0);
 
   await f.runtime.history.begin(f.docId, "undo");
   await f.runtime.history.revert(f.docId, delta);

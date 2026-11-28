@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, addCreatedToGraph, ensureGraph, placeActors, projectNodes, refId, snapshotModel } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, addCreatedToGraph, ensureGraph, nodeLanes, placeActors, projectEdges, projectNodes, refId, snapshotModel } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
 const ALL = {
@@ -29,14 +29,14 @@ test("script-created held items appear inside their displayed actor once", async
   expect(added.nodes).toHaveLength(1);
   const views = await projectNodes(mcl, locator, graph, "en");
   expect(views.find((n) => n.itemAtActorId === String(held.id))).toMatchObject({ parentId: actorNode, ownerActorId: String(actor.id), itemId: String(item.id) });
-  expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [], edges: [] });
+  expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [] });
 });
 
 test("held items do not add absent actors or floating graph nodes", async () => {
   const { mcl, locator, graph, actor, item } = await heldItemFixture();
   const before = await snapshotModel(mcl, locator);
   await run(mcl, locator, { kind: "create", schema: "scflow.item_at_actor", input: { actor: actor.id, item: item.id } });
-  expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [], edges: [] });
+  expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [] });
   expect(await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })).toHaveLength(0);
 });
 
@@ -60,8 +60,9 @@ test("AI scopes appear horizontally after existing scopes without overlap or dup
   expect([first.width, second.width]).toEqual([480, 480]);
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } });
   expect(nodes).toHaveLength(4);
+  const { laneOf } = await nodeLanes(mcl, locator, graph);
   for (const node of nodes) {
-    expect(refId(node.lane)).toBe(first.id);
+    expect(laneOf.get(node.id)).toBe(first.id);
     expect(node.y + 50).toBeLessThanOrEqual(first.y + first.height);
   }
   await addCreatedToGraph(mcl, locator, graph, before);
@@ -89,10 +90,10 @@ test("actors and flows created by a script are added to the graph, once", async 
   await run(mcl, locator, { kind: "create", schema: "scflow.flow", input: { source: old.id, destination: a.id } });
   const added = await addCreatedToGraph(mcl, locator, g, before);
   expect(added.nodes.length).toBe(1);
-  expect(added.edges.length).toBe(1);
+  expect((await projectEdges(mcl, locator, g, "en")).map((edge) => edge.flowIds?.length)).toEqual([1]);
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: g } });
   expect(nodes.find((n) => n.actor === a.id || n.actor?.id === a.id).x).toBeGreaterThan(100);
-  expect(await addCreatedToGraph(mcl, locator, g, before)).toEqual({ nodes: [], edges: [] });
+  expect(await addCreatedToGraph(mcl, locator, g, before)).toEqual({ nodes: [] });
 });
 
 test("created actors go into their scope lane, in one vertical column", async () => {
@@ -112,11 +113,11 @@ test("created actors go into their scope lane, in one vertical column", async ()
   const at = (id: string) => nodes.find((n) => (n.actor?.id ?? n.actor) === id);
   const [a, b, c] = created.map((x) => at(x.id));
   expect(a.x).toBe(b.x);
-  expect(a.lane?.id ?? a.lane).toBe(lane.id);
-  expect(b.lane?.id ?? b.lane).toBe(lane.id);
+  const { laneOf } = await nodeLanes(mcl, locator, g);
+  expect([laneOf.get(a.id), laneOf.get(b.id)]).toEqual([lane.id, lane.id]);
   expect(a.y).toBeGreaterThanOrEqual(300);
   expect(b.y).toBeGreaterThan(a.y);
-  expect(c.lane ?? null).toBeNull();
+  expect(laneOf.get(c.id)).toBeUndefined();
   const [grown] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: lane.id } });
   expect(grown.height).toBeGreaterThanOrEqual(b.y - 300 + 50);
 });
@@ -136,5 +137,5 @@ test("script-created actors without scope get their type's default scope, then j
   const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: a.id } });
   expect(actor.scope?.id ?? actor.scope).toBe(s.id);
   const [node] = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: g } });
-  expect(node.lane?.id ?? node.lane).toBe(lane.id);
+  expect((await nodeLanes(mcl, locator, g)).laneOf.get(node.id)).toBe(lane.id);
 });

@@ -48,7 +48,8 @@ test("an import that asks for it shows what it created in a graph, with one undo
   expect(kinds("actor")).toHaveLength(3);
   expect(kinds("item_at_actor")).toHaveLength(1);
   expect(kinds("transformation")).toHaveLength(1);
-  expect(await query("graph.graph_edge")).toHaveLength(2);
+  // The edges are drawn from the model: none is stored.
+  expect(await query("graph.graph_edge")).toHaveLength(0);
   expect((await query("graph.graph_lane")).map((lane) => lane.scope).length).toBe(2);
   const at = (name: string) => nodes.find((node) => refId(node.actor) === actors.find((actor) => actor.name === name)?.id);
   expect(Number(at("B")?.x)).toBeGreaterThan(Number(at("A")?.x));
@@ -98,5 +99,5 @@ test("a document already holding a graph gets the new elements in it, not a seco
   await runtime.history.commit("target");
   expect(await query("graph.flow_graph")).toHaveLength(1);
   expect((await query("graph.graph_node")).filter((node) => node.kind === "actor")).toHaveLength(3);
-  expect(await query("graph.graph_edge")).toHaveLength(2);
+  expect(await query("graph.graph_edge")).toHaveLength(0);
 });

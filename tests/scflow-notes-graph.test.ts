@@ -88,10 +88,10 @@ test("a note on a conversion targets the conversion edge", async () => {
   } finally { await core.disposeDocument("doc"); }
 });
 
-test("edge look properties are projected with defaults and saved values", async () => {
+test("an edge is projected with defaults, then its saved geometry", async () => {
   const { core, locator, act, graph, actor, query } = await setup("edge-look");
   try {
-    const { addCreatedToGraph, projectEdges, snapshotModel } = await import("scflow-graph-core");
+    const { addCreatedToGraph, projectEdges, shapeEdge, snapshotModel } = await import("scflow-graph-core");
     const before = await snapshotModel(core.mcl, locator);
     const other = await act<{ id: string }>("scflow/create_actor", { name: "Depot", type: (await query("scflow.actor_type"))[0]!.id });
     await act("scflow/create_flow", { source: actor, destination: other.id });
@@ -99,11 +99,15 @@ test("edge look properties are projected with defaults and saved values", async 
     const [edge] = await projectEdges(core.mcl, locator, graph, "en");
     expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false });
     expect(edge!.color).toBeUndefined();
-    expect(edge!.taxiTurn ?? 0.5).toBe(0.5);
-    await writeRecords(core.mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { id: edge!.id }, input: { color: "#ff0000", line_style: "dashed", taxi_turn: 0.25 } } as never);
+    expect(edge!.taxiTurn).toBe(0.5);
+    await shapeEdge(core.mcl, locator, graph, edge!, { taxi_turn: 0.25 });
     // The two-way arrow comes from the flow itself, edited through scflow/update_flow.
-    await act("scflow/update_flow", { id: edge!.flowId, bidirectional: true });
-    expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ color: "#ff0000", lineStyle: "dashed", bidirectional: true, taxiTurn: 0.25 });
+    await act("scflow/update_flow", { id: edge!.flowIds![0], bidirectional: true });
+    expect((await projectEdges(core.mcl, locator, graph, "en"))[0]).toMatchObject({ bidirectional: true, taxiTurn: 0.25 });
+    // A note on a flow targets the edge that draws it.
+    const note = await act<{ id: string }>("scflow/add_note", { annotated: edge!.flowIds![0], content: "Weekly" });
+    await showNote(core.mcl, locator, graph, note.id);
+    expect((await projectAnnotations(core.mcl, locator, graph, "en"))[0]!.target).toEqual({ type: "edge", id: edge!.id });
   } finally { await core.disposeDocument("doc"); }
 });
 

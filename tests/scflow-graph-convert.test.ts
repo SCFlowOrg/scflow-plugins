@@ -68,7 +68,10 @@ describe("conversion of a current document", () => {
     expect(dropped.map((entry) => entry.property)).toContain("domain");
     // A flow has no name any more, and the group of a lane is no longer kept in the style of its scope (it is a
     // property of the scope: nothing is carried over from the old files).
-    expect(convertLegacyDump(dumpOf("simple.json"), modules).dropped).toEqual([
+    // Graph edges hold geometry only: their old ends and looks are reported as left out too.
+    const dropped2 = convertLegacyDump(dumpOf("simple.json"), modules).dropped;
+    expect(dropped2.filter((entry) => entry.schema === "graph_edge").map((entry) => entry.property)).toContain("source");
+    expect(dropped2.filter((entry) => entry.schema !== "graph_edge" && entry.schema !== "graph_node")).toEqual([
       { schema: "flow", property: "display_name", count: 2 },
       { schema: "graph_lane_style", property: "group", count: 1 },
     ]);

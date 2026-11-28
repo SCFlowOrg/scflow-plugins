@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, addItemsToActor, createEdge, createActorsFromTypes, createTypeFromPalette, ensureGraph, deleteTargets, impactLines, inspectDelete, projectEdges, projectNodes, removeEdges, resolveContainer, targetsFromGraph, targetsFromSelection } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, addItemsToActor, createEdge, createActorsFromTypes, createTypeFromPalette, ensureGraph, deleteTargets, impactLines, inspectDelete, projectEdges, projectNodes, removeNodes, resolveContainer, targetsFromGraph, targetsFromSelection } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 
 async function setup(area: string) {
@@ -59,17 +59,16 @@ test("deleting a conversion arrow resolves and deletes its model entity without 
   const impact = await inspectDelete(s.core.mcl, s.locator, targets);
   expect(impact.targets.map((t) => t.id)).toEqual([s.conversionId]);
   await deleteTargets(s.core.mcl, s.locator, targets);
-  await removeEdges(s.core.mcl, s.locator, s.edgeIds);
   expect(await s.query("scflow.conversion")).toHaveLength(0);
   expect(await s.query("scflow.item")).toHaveLength(2);
   expect(await s.query("scflow.item_at_actor")).toHaveLength(2);
   expect(await s.query("scflow.actor")).toHaveLength(2);
-  expect(await projectEdges(s.core.mcl, s.locator, s.graph, "en")).toHaveLength(0);
+  expect((await projectEdges(s.core.mcl, s.locator, s.graph, "en")).filter((e) => e.kind === "conversion")).toHaveLength(0);
 });
 
-test("removing a conversion arrow from the graph only preserves its model entity", async () => {
+test("a conversion arrow leaves a graph with its item box only, and the conversion stays", async () => {
   const s = await conversionSetup("delete-conversion-graph-only");
-  await removeEdges(s.core.mcl, s.locator, s.edgeIds);
+  await removeNodes(s.core.mcl, s.locator, s.graph, [s.edges.find((e) => e.kind === "conversion")!.source]);
   expect((await s.query("scflow.conversion")).map((c) => c.id)).toEqual([s.conversionId]);
-  expect(await projectEdges(s.core.mcl, s.locator, s.graph, "en")).toHaveLength(0);
+  expect((await projectEdges(s.core.mcl, s.locator, s.graph, "en")).filter((e) => e.kind === "conversion")).toHaveLength(0);
 });

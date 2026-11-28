@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, ensureGraph, graphDirection, toggleGraphDirection, placeActors, createEdge, projectEdges, projectNodes, addScopeLanes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, ensureGraph, graphDirection, toggleGraphDirection, placeActors, layoutDepth, shapeEdge, projectEdges, projectNodes, addScopeLanes } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
 const ALL = {
@@ -22,37 +22,41 @@ test("graph direction toggles left-to-right/right-to-left independently for each
   expect(await toggleGraphDirection(mcl, locator, graph)).toBe("left-to-right");
 });
 
-test("flow depth defaults to 1 and projects zero, long and reversed depths in every graph", async () => {
+test("the layout depth comes from the edge correction, then the domain, then the flow type direction", () => {
+  expect(layoutDepth({})).toBe(1);
+  expect(layoutDepth({ direction: "forward" })).toBe(1);
+  expect(layoutDepth({ direction: "reverse" })).toBe(-1);
+  expect(layoutDepth({ direction: "same-level" })).toBe(0);
+  expect(layoutDepth({ domain: "information", mainDomain: "physical", direction: "reverse" })).toBe(0);
+  expect(layoutDepth({ domain: "physical", mainDomain: "physical", direction: "reverse" })).toBe(-1);
+  expect(layoutDepth({ domain: "", mainDomain: "physical" })).toBe(1);
+  const off = { domain: "information", mainDomain: "physical" } as const;
+  expect(layoutDepth({ ...off, correction: "normal" })).toBe(0);
+  expect(layoutDepth({ ...off, correction: "same-level" })).toBe(0);
+  expect(layoutDepth({ ...off, correction: "against" })).toBe(-1);
+  expect(layoutDepth({ ...off, correction: "longer", levels: 2 })).toBe(3);
+});
+
+test("the depth of an edge follows its correction in its graph and the main domain of that graph", async () => {
   const { mcl, locator } = await createTestDocument(ALL as never);
   const run = async (command: unknown) => (await writeRecords(mcl, locator, command)).after as Record<string, unknown>[];
-  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
-  if (!type) throw new Error("Missing type");
-  const actors = await run({ kind: "create", schema: "scflow.actor", input: [
-    { name: "A", type: type.id }, { name: "B", type: type.id },
-  ] });
+  const [type] = await run({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical", "information"] } });
+  const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ name: "A", type: type!.id }, { name: "B", type: type!.id }] });
+  const [orders] = await run({ kind: "create", schema: "scflow.flow_type", input: { name: { en: "Order" }, domain: "information", direction: "reverse" } });
+  await run({ kind: "create", schema: "scflow.flow", input: { source: actors[1]!.id, destination: actors[0]!.id, type: orders!.id } });
   const graph = await ensureGraph(mcl, locator);
-  const [source, target] = await placeActors(mcl, locator, graph, actors.map((a) => String(a.id)), { x: 0, y: 0 });
-  if (!source || !target) throw new Error("Missing nodes");
-  await createEdge(mcl, locator, graph, source, target);
-  const [edge] = await projectEdges(mcl, locator, graph, "en");
-  if (!edge?.flowId) throw new Error("Missing flow");
-  expect(edge.depth).toBe(1);
   const [other] = await run({ kind: "create", schema: "graph.flow_graph", input: { name: { en: "Other" } } });
-  if (!other) throw new Error("Missing graph");
-  const [otherSource, otherTarget] = await placeActors(mcl, locator, String(other.id), actors.map((a) => String(a.id)), { x: 0, y: 0 });
-  if (!otherSource || !otherTarget) throw new Error("Missing second graph nodes");
-  await run({ kind: "create", schema: "graph.graph_edge", input: { graph: other.id, source: otherSource, target: otherTarget, flow: edge.flowId } });
-  expect(edge.routing).toBe("taxi");
-  for (const depth of [0, 3, -2]) {
-    await run({ kind: "update", schema: "graph.graph_edge", filters: { id: edge.id }, input: { layout_depth: depth, routing: "straight" } });
-    const [here] = await projectEdges(mcl, locator, graph, "en");
-    expect(here?.depth).toBe(depth);
-    expect(here?.routing).toBe("straight");
-    // Depth and routing are per graph: the other graph's edge keeps its defaults.
-    const [there] = await projectEdges(mcl, locator, String(other.id), "en");
-    expect(there?.depth).toBe(1);
-    expect(there?.routing).toBe("taxi");
-  }
+  for (const id of [graph, String(other!.id)]) await placeActors(mcl, locator, id, actors.map((a) => String(a.id)), { x: 0, y: 0 });
+  const here = async () => (await projectEdges(mcl, locator, graph, "en"))[0]!;
+  const there = async () => (await projectEdges(mcl, locator, String(other!.id), "en"))[0]!;
+  expect((await here()).depth).toBe(-1);
+  await run({ kind: "update", schema: "graph.flow_graph", filters: { id: graph }, input: { main_domain: "physical" } });
+  expect((await here()).depth).toBe(0);
+  expect((await there()).depth).toBe(-1);
+  await shapeEdge(mcl, locator, graph, await here(), { layout_correction: "longer", layout_levels: 2, routing: "straight" });
+  expect(await here()).toMatchObject({ depth: 3, routing: "straight" });
+  // The correction and the routing are per graph.
+  expect(await there()).toMatchObject({ depth: -1, routing: "taxi" });
 });
 
 test("projected actor nodes expose lane membership to the integrated layout", async () => {

@@ -6,7 +6,7 @@ import { createTestDocument } from "./helpers/runtime";
 
 async function fixture(direction: FlowDirection = "left-to-right") {
   const { runtime, mcl, locator, docId } = await createTestDocument();
-  await ensureGraph(mcl, locator, "Graph", direction);
+  const graph = await ensureGraph(mcl, locator, "Graph", direction);
   runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
   const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
@@ -25,7 +25,7 @@ async function fixture(direction: FlowDirection = "left-to-right") {
     const node = (await query("graph.graph_node")).find((n) => refId(n.actor) === actors.find((a) => a.name === name)?.id);
     return [Number(node?.x), Number(node?.y)];
   };
-  return { query, batch, actor, flow, position, mcl, locator };
+  return { query, batch, actor, flow, position, mcl, locator, graph };
 }
 
 const diamond = (f: Awaited<ReturnType<typeof fixture>>) => [
@@ -56,7 +56,7 @@ test("a node moved by hand stays and is not stacked on, and a later actor extend
   const nodes = await f.query("graph.graph_node");
   const actors = await f.query("scflow.actor");
   const idOf = (name: string) => String(nodes.find((n) => refId(n.actor) === actors.find((a) => a.name === name)?.id)?.id);
-  await moveNode(f.mcl, f.locator, idOf("E"), { x: 500, y: 500 });
+  await moveNode(f.mcl, f.locator, f.graph, idOf("E"), { x: 500, y: 500 });
   await f.batch([f.actor("F"), f.flow("D", "F")]);
   expect(await f.position("E")).toEqual([500, 500]);
   expect(await f.position("F")).toEqual([410, 50]);
@@ -68,7 +68,7 @@ test("an actor downstream of a node placed by hand lands beyond it, on the side 
     const f = await fixture(direction);
     await f.batch([f.actor("Hand")]);
     const nodes = await f.query("graph.graph_node");
-    await moveNode(f.mcl, f.locator, String(nodes[0]?.id), { x: 700, y: 300 });
+    await moveNode(f.mcl, f.locator, f.graph, String(nodes[0]?.id), { x: 700, y: 300 });
     await f.batch([f.actor("Next"), f.flow("Hand", "Next")]);
     const [x] = await f.position("Next");
     expect(direction === "left-to-right" ? x! >= beyond : x! <= beyond).toBe(true);
