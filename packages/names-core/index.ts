@@ -25,11 +25,21 @@ export interface ReferenceOf {
   full: string;
 }
 
-const textOf = (name: unknown): string => {
+/**
+ * Languages in which a localized name is read, first that has a text, then any
+ * language present. An interface passes its display order (the interface
+ * language when the document declares it, else the source language); `en`
+ * when none is given.
+ */
+export type NameLanguages = readonly string[];
+
+const DEFAULT_LANGUAGES: NameLanguages = ["en"];
+
+const textOf = (name: unknown, languages: NameLanguages): string => {
   if (typeof name === "string") return name;
   if (name && typeof name === "object") {
     const map = name as Record<string, unknown>;
-    const text = map.en ?? Object.values(map).find((v) => typeof v === "string" && v);
+    const text = [...languages.map((l) => map[l]), ...Object.values(map)].find((v) => typeof v === "string" && v);
     return typeof text === "string" ? text : "";
   }
   return "";
@@ -39,9 +49,10 @@ const textOf = (name: unknown): string => {
  * The reference of every instance of the schemas that have a `name_scope`, by
  * id: its name, preceded by the names of its scopes only as far as another
  * instance of the schema shares the same ending. `rowsBySchema` holds the whole
- * dataset of those schemas (the scopes are read in it).
+ * dataset of those schemas (the scopes are read in it). Localized names are read
+ * in `languages`, and two instances are told apart in that reading.
  */
-export function referencesOf(rowsBySchema: Record<string, Row[]>, scopes: NameScopes): Map<string, ReferenceOf> {
+export function referencesOf(rowsBySchema: Record<string, Row[]>, scopes: NameScopes, languages: NameLanguages = DEFAULT_LANGUAGES): Map<string, ReferenceOf> {
   const byId = new Map<string, { schema: string; row: Row }>();
   for (const [schema, rows] of Object.entries(rowsBySchema)) for (const row of rows) byId.set(String(row.id), { schema, row });
   const chainOf = (id: string, seen = new Set<string>()): string[] => {
@@ -49,7 +60,7 @@ export function referencesOf(rowsBySchema: Record<string, Row[]>, scopes: NameSc
     if (!entry || seen.has(id)) return [];
     seen.add(id);
     const parent = (scopes[entry.schema] ?? []).map((relation) => entry.row[relation]).find((v) => typeof v === "string" && v) as string | undefined;
-    return [...(parent ? chainOf(parent, seen) : []), textOf(entry.row.name)];
+    return [...(parent ? chainOf(parent, seen) : []), textOf(entry.row.name, languages)];
   };
   const out = new Map<string, ReferenceOf>();
   for (const [schema, rows] of Object.entries(rowsBySchema)) {
@@ -72,7 +83,7 @@ export function referencesOf(rowsBySchema: Record<string, Row[]>, scopes: NameSc
 }
 
 /** The whole dataset of the schemas referred to by name, read to compute their references. */
-export async function namedReferences(mcl: MclAccess, locator: string, scopes: NameScopes): Promise<Map<string, ReferenceOf>> {
+export async function namedReferences(mcl: MclAccess, locator: string, scopes: NameScopes, languages: NameLanguages = DEFAULT_LANGUAGES): Promise<Map<string, ReferenceOf>> {
   const rows: Record<string, Row[]> = {};
   for (const schema of Object.keys(scopes)) {
     try {
@@ -81,7 +92,7 @@ export async function namedReferences(mcl: MclAccess, locator: string, scopes: N
       rows[schema] = [];
     }
   }
-  return referencesOf(rows, scopes);
+  return referencesOf(rows, scopes, languages);
 }
 
 
