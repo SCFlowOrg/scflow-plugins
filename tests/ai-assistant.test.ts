@@ -1,4 +1,5 @@
 import { writeRecords } from "./helpers/records";
+import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
@@ -64,4 +65,21 @@ test("describeDataset names entities by their shortest unambiguous reference, ne
   expect(rows.every((r) => r.id === undefined)).toBe(true);
   expect(rows.find((r) => r.reference === "Lyon / Line 1")).toMatchObject({ name: "Line 1", parent_actor: "Lyon", type: "Site" });
   expect(model.schemas.find((s) => s.name === "scflow.actor")?.name_scope).toEqual(["parent_actor", "scope"]);
+});
+
+test("describeDataset gives the document notes in full and in order, apart from the instances", async () => {
+  const { mcl, locator, model } = await setup();
+  const long = "Assumption. ".repeat(30);
+  await executeModelAction(mcl, locator, "scflow/add_document_note", { title: { en: "Assumptions" }, content: { en: long } });
+  await executeModelAction(mcl, locator, "scflow/add_document_note", { title: { en: "Context" }, content: { en: "Model of the Lyon plant." }, position: 1 });
+  const data = await describeDataset(mcl, locator, model.schemas.map((s) => s.name));
+  expect(data.instances["scflow.document_note"]).toBeUndefined();
+  expect(data.document_notes?.map((n) => (n.title as Record<string, string>).en)).toEqual(["Context", "Assumptions"]);
+  expect((data.document_notes?.[1]?.content as Record<string, string>).en).toBe(long);
+});
+
+test("describeDataset has no document notes when the document has none", async () => {
+  const { mcl, locator, model } = await setup();
+  const data = await describeDataset(mcl, locator, model.schemas.map((s) => s.name));
+  expect(data.document_notes).toBeUndefined();
 });

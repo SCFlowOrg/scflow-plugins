@@ -96,7 +96,15 @@ export interface DatasetDescription {
   instances: Record<string, Row[]>;
   /** Schemas whose list was cut at `limit`, with their real count. */
   truncated: Record<string, number>;
+  /**
+   * The notes about the document as a whole, by position, with their full
+   * title and content: the context of the document. Absent when there is none.
+   */
+  document_notes?: Row[];
 }
+
+/** Schema of the notes about the whole document; they are the context of the dataset, not one of its entities. */
+export const DOCUMENT_NOTE_SCHEMA = "scflow.document_note";
 
 function compactValue(value: unknown): unknown {
   if (typeof value === "string" && value.length > 200) return `${value.slice(0, 200)}…`;
@@ -138,6 +146,7 @@ export async function describeDataset(
   };
   const instances: Record<string, Row[]> = {};
   const truncated: Record<string, number> = {};
+  const description: DatasetDescription = { instances, truncated };
   for (const schema of schemaNames) {
     let rows: Row[];
     try {
@@ -146,10 +155,17 @@ export async function describeDataset(
       continue; // extension schemas are not addressable: their fields come with the target
     }
     if (rows.length === 0) continue;
+    if (schema === DOCUMENT_NOTE_SCHEMA) {
+      // Context, read in full and in order: neither cut at 200 characters nor at `limit`.
+      description.document_notes = [...rows]
+        .sort((a, b) => Number(a.position) - Number(b.position))
+        .map(({ id, title, content, position }) => ({ id, position, title, content }));
+      continue;
+    }
     instances[schema] = rows.slice(0, limit).map(show);
     if (rows.length > limit) truncated[schema] = rows.length;
   }
-  return { instances, truncated };
+  return description;
 }
 
 export type ScriptStep = Row & { kind?: string; schema?: string; as?: string; input?: unknown; filters?: unknown };
@@ -249,6 +265,7 @@ export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
     "You help the user build and modify a model in natural language.",
     "Always start by calling describe_model, then describe_dataset, before proposing changes.",
+    "The document_notes that describe_dataset returns are the context of the document, such as its purpose and its assumptions: read them before answering, and follow them.",
     "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas.",
     "Each action call is one approved, undoable step. Whenever a request needs more than one change, call actions_batch once with all of them, never several action tools in the same answer: the user approves one card and the whole change is one undo step.",
     "Write the steps of actions_batch as its description says: the action ids of its enum, and its syntax for using the result of an earlier step.",
