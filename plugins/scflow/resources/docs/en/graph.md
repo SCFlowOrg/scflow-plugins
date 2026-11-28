@@ -34,23 +34,37 @@ the same model, each with its own layout, and a new graph starts empty.
 
 ## Flows between two actors, and routes
 
-- The flows without a route between the same two nodes, in the same domain, are
-  always drawn as **one edge**. It has one arrow when they all go one way, two
-  when some go the other way. Select it to see all its flows in the right panel,
-  where a row opens one flow.
+- The flows without a route of **one flow type** between two actors are drawn as
+  **one edge** (flows without a type are grouped by domain). It has one arrow when
+  they all go one way, two when some go the other way. Select it to see all its
+  flows in the right panel, where a row opens one flow. A flow drawn between two
+  item boxes keeps its own line.
 - A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
   as its legs, one edge per pair of consecutive stops; selecting a leg selects
   the route. Its stops, schedule and lead times are edited in the right panel.
-- Create a route by dropping a **mode** from the type palette on an actor:
+- Create a route by dropping a **route type** from the type palette on an actor:
   the route starts with a stop there. Select several actors first (Ctrl-click,
   in order) and drop on one of them to create a round trip through them. Drop
   a route from the entity palette on an actor to add a stop.
 - Drop an item on an edge to create a flow carrying it between the same
-  actors, on the route for a leg. Drop a mode on a grouped edge to put all
+  actors, on the route for a leg. Drop a route type on a grouped edge to put all
   its flows on a new route.
 - On a grouped edge, **Turn into a route** (panel or right-click) puts all its
   flows on a new route, and **Put on a route** moves them onto an existing one of
   the same domain. Deleting a row of the flow table of a route takes the flow off
   the route and keeps it.
+
+## How edges look
+
+- The color, line style, arrow style and width of an edge come from its **flow
+  type** or **route type**: select the type in the type palette and edit it.
+  Tag styles come on top. The legend lists the types shown, then the tags.
+- An edge is drawn from the model: it leaves a graph only with its nodes. What
+  you change on one edge in one graph is its **geometry**: line, bend, label
+  placement, and the **layout correction** that moves a node to the same level,
+  against the flow, or further away.
+- **Graph settings** (toolbar) choose what edge labels show (the type name by
+  default), the domain that gives the levels of the layout, and a **grid** the
+  nodes snap to.
 
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.

@@ -34,28 +34,40 @@ disposition, et un nouveau graphe commence vide.
 
 ## Flux entre deux acteurs, et routes
 
-- Les flux sans route entre les deux mêmes nœuds, dans le même domaine, sont
-  tracés comme **un seul lien**. Il a une flèche quand ils vont tous dans un
-  sens, deux quand certains vont dans l'autre. Son bouton **+n** trace les flux
-  un par un dans ce graphe, et le bouton **−** sur le premier d'entre eux les
-  regroupe. Sélectionnez-le pour voir tous ses flux dans le panneau de droite,
-  où une ligne ouvre un flux.
+- Les flux sans route d'**un même type de flux** entre deux acteurs sont tracés
+  comme **un seul lien** (les flux sans type sont groupés par domaine). Il a une
+  flèche quand ils vont tous dans un sens, deux quand certains vont dans l'autre.
+  Sélectionnez-le pour voir tous ses flux dans le panneau de droite, où une ligne
+  ouvre un flux. Un flux tracé entre deux boîtes d'articles garde sa propre ligne.
 - Une **route** dit comment les flux circulent (une navette, une tournée
-  hebdomadaire). Il est tracé par ses tronçons, un lien par paire d'arrêts
+  hebdomadaire). Elle est tracée par ses tronçons, un lien par paire d'arrêts
   consécutifs ; sélectionner un tronçon sélectionne la route. Ses arrêts, son
   horaire et ses délais se modifient dans le panneau de droite.
-- Créez une route en déposant un **mode** de la palette des types sur un
+- Créez une route en déposant un **type de route** de la palette des types sur un
   acteur : la route commence par un arrêt là. Sélectionnez d'abord plusieurs
   acteurs (Ctrl-clic, dans l'ordre) et déposez sur l'un d'eux pour créer une
   tournée qui les dessert. Déposez une route de la palette d'entités sur un
   acteur pour lui ajouter un arrêt.
 - Déposez un article sur un lien pour créer un flux qui le porte entre les
-  mêmes acteurs, sur la route pour un tronçon. Déposez un mode sur un
+  mêmes acteurs, sur la route pour un tronçon. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
 - Sur un lien groupé, **Transformer en route** (panneau ou clic droit) met tous
   ses flux sur une nouvelle route, et **Mettre sur une route** les fait passer par
   une route existante du même domaine. Supprimer une ligne du tableau des flux
-  d'une route, ou **Retirer ce flux de sa route** sur un flux déplié, retire le
-  flux de la route et le conserve.
+  d'une route retire le flux de la route et le conserve.
+
+## L'apparence des liens
+
+- La couleur, le style de trait, le style de flèche et l'épaisseur d'un lien
+  viennent de son **type de flux** ou de son **type de route** : sélectionnez le
+  type dans la palette des types et modifiez-le. Les styles de tags s'ajoutent.
+  La légende liste les types affichés, puis les tags.
+- Un lien est tracé à partir du modèle : il ne quitte un graphe qu'avec ses
+  nœuds. Sur un lien, dans un graphe, vous ne modifiez que sa **géométrie** :
+  tracé, coude, place du libellé, et la **correction du placement**, qui met un
+  nœud au même niveau, à contre-sens ou plus loin.
+- Les **réglages du graphe** (barre d'outils) choisissent ce que montrent les
+  libellés des liens (par défaut le nom du type), le domaine qui donne les niveaux
+  du placement, et une **grille** sur laquelle les nœuds s'alignent.
 
 Voir [[scflow/concepts]] pour le sens des acteurs, flux, articles et périmètres.
