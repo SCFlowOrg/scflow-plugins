@@ -44,7 +44,11 @@ waits for a completed answer (including tool approvals) before allowing another
 step; Run to the end sends the remaining questions in order. Recorded
 answers and introductory prose are never executed or sent back to the model.
 Action tools still require explicit approval; playback waits for all pending
-actions. Stop, session changes, provider errors and failed tools halt playback.
+actions. After a failed tool the model receives the error and gets one new try
+per question; playback goes on when a later action succeeds (for a failed read,
+any later call). It stops when a second answer fails, when the model does not
+recover, on a provider error, on Stop, on a message of your own and on a session
+change. The panel says why; **Resume** continues with the next question.
 
 The pure helpers are exposed as `ai.formatScript({ title, instructions, turns:
 [{ question, answer }] })` and `ai.parseScript(markdown)` (returning
