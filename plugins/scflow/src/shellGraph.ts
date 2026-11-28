@@ -38,6 +38,7 @@ export function toShellEdge(e: GraphEdgeView) {
     lineStyle: e.lineStyle,
     variant: e.variant,
     width: e.width,
+    outlineColor: e.outlineColor,
     gap: e.gap,
     labelPlacement: e.labelPlacement,
     fontSize: e.fontSize,

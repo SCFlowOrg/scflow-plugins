@@ -9,7 +9,7 @@ import { namedReferences, nameScopesOf } from "names-core";
 import { executeModelAction, runRecords } from "./modelActions";
 import { SCFLOW_MODULE } from "./scflowModule";
 export { executeModelAction } from "./modelActions";
-import { laneGroupOf, settleLanes, type LaneBox } from "./laneGroups";
+import { applyLaneMoves, laneGroupOf, settleLanes, type LaneBox } from "./laneGroups";
 export { arrangeLaneGroups, settleLaneGeometry, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition, type LaneBox } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
@@ -70,8 +70,6 @@ function namesOf(map: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(map as Record<string, unknown>).filter(([, v]) => typeof v === "string" && v)) as Record<string, string>;
 }
 
-/** The cell size of the grid of a new graph. */
-const NEW_GRID_SIZE = 20;
 
 /** The graph shown by default: the first flow_graph, created when none exists. */
 export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string): Promise<string> {
@@ -88,7 +86,7 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
     kind: "create",
     schema: "graph.flow_graph",
     // A new graph has its grid on; the graphs already there keep theirs.
-    input: { name: { en: defaultName }, orientation, grid: true, grid_size: NEW_GRID_SIZE, ...(viewKey ? { view_key: viewKey } : {}) },
+    input: { name: { en: defaultName }, orientation, grid: true, ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   return String(created.id);
@@ -1038,15 +1036,37 @@ export async function placeInGraph(
     const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, grid.padding * 2 + (maxLevel + 1) * grid.cell);
     // The content of the other lanes is no obstacle: it moves away with its lane.
     const obstacles = nodes.filter((n) => [undefined, String(lane.id)].includes(drawnLane(n)));
-    await placeFresh(members, obstacles, levels,
-      (level) => Number(lane.x) + (leftToRight ? grid.padding + level * grid.cell : width - grid.padding - grid.cell - level * grid.cell),
-      Number(lane.y) + grid.padding, Number(lane.x) + grid.padding);
-    lane.width = snapSize(Math.max(width, ...members.map((n) => Number(n.x) - Number(lane.x) + grid.cell + grid.padding)), snapGrid);
+    if (leftToRight) {
+      // The levels run from the left edge, which stays; the lane grows to the right.
+      await placeFresh(members, obstacles, levels, (level) => Number(lane.x) + grid.padding + level * grid.cell, Number(lane.y) + grid.padding, Number(lane.x) + grid.padding);
+      lane.width = snapSize(Math.max(width, ...members.map((n) => Number(n.x) - Number(lane.x) + grid.cell + grid.padding)), snapGrid);
+    } else {
+      // The levels run from the right edge, which stays; the lane grows to the left, and the nodes already there keep their place.
+      const right = Number(lane.x) + Number(lane.width);
+      await placeFresh(members, obstacles, levels, (level) => right - grid.padding - grid.cell - level * grid.cell, Number(lane.y) + grid.padding);
+      const reach = Math.min(right - width, ...members.map((n) => Number(n.x) - grid.padding));
+      const left = Math.min(Number(lane.x), snapGrid.enabled ? Math.floor(reach / snapGrid.cellSize) * snapGrid.cellSize : reach);
+      const grown = Number(lane.x) - left;
+      if (grown > 0 && !horizontal) {
+        // The vertical lanes on its left go left as far, with their nodes: the gaps and the groups stay as they were.
+        const before = lanesBefore.get(String(lane.id))!;
+        const pushed = lanes.filter((other) => other !== lane && Number(other.x) < before.x);
+        await applyLaneMoves(mcl, locator, graphId, pushed.map((other) => {
+          other.x = Number(other.x) - grown;
+          return { id: String(other.id), x: Number(other.x), y: Number(other.y), width: Number(other.width), height: Number(other.height), dx: -grown, dy: 0 };
+        }));
+        // The later lanes of this call are placed from where their nodes now are.
+        const moved = new Set(pushed.map((other) => String(other.id)));
+        for (const node of currentNodes) if (moved.has(drawnLane(node) ?? "")) node.x = Number(node.x) - grown;
+      }
+      lane.x = left;
+      lane.width = right - left;
+    }
     lane.height = snapSize(Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - Number(lane.y) + grid.cell + grid.padding)), snapGrid);
     const was = lanesBefore.get(String(lane.id))!;
-    if (lane.width === was.width && lane.height === was.height) continue;
+    if (lane.x === was.x && lane.width === was.width && lane.height === was.height) continue;
     changedLanes = true;
-    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { width: lane.width, height: lane.height } });
+    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x: lane.x, width: lane.width, height: lane.height } });
   }
   if (changedLanes) {
     // Keeps the groups touching and shifts the lanes a grown one would newly cover, with their nodes.

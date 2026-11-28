@@ -28,6 +28,8 @@ export interface EdgeLook {
   lineStyle: EdgeLineStyle;
   variant?: "block";
   width?: number;
+  /** Contour of a block arrow; none when absent. */
+  outlineColor?: string;
 }
 
 /** The geometry of an edge in one graph; a field left out takes the graph default. */
@@ -114,6 +116,7 @@ export function typeLook(type: Row | undefined): EdgeLook {
   if (typeof look.color === "string" && look.color) out.color = look.color;
   if (look.variant === "block") out.variant = "block";
   if (typeof look.width === "number" && look.width > 0) out.width = look.width;
+  if (typeof look.outline_color === "string" && look.outline_color) out.outlineColor = look.outline_color;
   return out;
 }
 
@@ -126,6 +129,7 @@ function withTags(look: EdgeLook, tags: unknown, styles: Map<string, Row>): Edge
     ...look,
     ...(typeof style.color === "string" && style.color ? { color: style.color } : {}),
     ...(line === "solid" || line === "dashed" || line === "dotted" ? { lineStyle: line } : {}),
+    ...(typeof style.outline_color === "string" && style.outline_color ? { outlineColor: style.outline_color } : {}),
     tagStyleId: String(style.id),
   };
 }

@@ -1,3 +1,4 @@
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { ACTIONS, SCHEMAS } from "@scfloworg/module-scflow-core";
@@ -47,7 +48,7 @@ test("create_scope action creates a graph and places each new scope right of the
   expect(lanes).toHaveLength(2);
   expect(new Set(lanes.map((lane) => refId(lane.scope)))).toEqual(new Set(scopes.map((scope) => String(scope.id))));
   expect(lanes.every((lane) => refId(lane.graph) === graphs[0]?.id)).toBe(true);
-  expect(lanes.map((lane) => [lane.x, lane.y, lane.width])).toEqual([[0, 0, 480], [530, 0, 480]]);
+  expect(lanes.map((lane) => [lane.x, lane.y, lane.width])).toEqual([[0, 0, DEFAULT_LANE_WIDTH], [DEFAULT_LANE_WIDTH + LANE_GAP, 0, DEFAULT_LANE_WIDTH]]);
 });
 
 test("an actor created by the create_actor action appears in the graph", async () => {

@@ -1,3 +1,4 @@
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { expect, test } from "bun:test";
 import { arrangeLaneGroups, nameGroupsOfGesture, ensureGraph, addScopeLanes, placeActors, projectLanes } from "scflow-graph-core";
 import { createScflowTestRuntime, withoutGrid } from "./helpers/runtime";
@@ -86,12 +87,12 @@ test("the orientation of the lanes is a field of the graph, and the lanes and no
   expect((await query(core, locator, "graph.flow_graph"))[0].lane_orientation).toBe("horizontal");
   const [north, south] = await query(core, locator, "graph.graph_lane");
   // Each lane takes the sizes of a horizontal one, around its content, and keeps its gap.
-  expect([north.x, north.y, north.width, north.height]).toEqual([0, 0, 1200, 200]);
-  expect([south.x, south.y, south.width, south.height]).toEqual([0, 250, 1200, 200]);
+  expect([north.x, north.y, north.width, north.height]).toEqual([0, 0, HORIZONTAL_LANE_LENGTH, DEFAULT_LANE_HEIGHT]);
+  expect([south.x, south.y, south.width, south.height]).toEqual([0, DEFAULT_LANE_HEIGHT + LANE_GAP, HORIZONTAL_LANE_LENGTH, DEFAULT_LANE_HEIGHT]);
   const [node] = await query(core, locator, "graph.graph_node");
   expect([node.x, node.y]).toEqual([30, 20]);
   await core.runModelAction("doc", "graph/set_lane_orientation", { lane_orientation: "vertical" });
-  expect((await query(core, locator, "graph.graph_lane"))[1].x).toBe(530);
+  expect((await query(core, locator, "graph.graph_lane"))[1].x).toBe(DEFAULT_LANE_WIDTH + LANE_GAP);
 });
 
 test("a lane is placed and sized by its scope, and its nodes move with it", async () => {
@@ -126,7 +127,7 @@ test("a scope joining a group snaps beside it at the end, and the group stays wh
   const lanes = await projectLanes(core.mcl, locator, graph, "en");
   const at = (id: string) => lanes.find((l) => l.id === id)!;
   expect([at(laneA!).x, at(laneA!).y]).toEqual([1000, 100]);
-  expect([at(laneB!).x, at(laneB!).y]).toEqual([1480, 100]);
+  expect([at(laneB!).x, at(laneB!).y]).toEqual([1000 + DEFAULT_LANE_WIDTH, 100]);
   expect(at(laneC!).group).toBeUndefined();
   await core.runModelAction("doc", "graph/style_scope", { scope: "C", group: "G" });
   const after = await projectLanes(core.mcl, locator, graph, "en");

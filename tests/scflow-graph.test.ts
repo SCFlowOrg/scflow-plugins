@@ -1,3 +1,4 @@
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
@@ -234,8 +235,8 @@ describe("scflow-graph-core lanes", () => {
     await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     let lanes = await projectLanes(mcl, locator, graph, "fr");
     expect(lanes).toHaveLength(2);
-    expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: 480, height: 200 });
-    expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", x: 530, y: 0 });
+    expect(lanes[0]).toMatchObject({ scopeId: scopeIds[0], title: "Nord", color: "#64748b", x: 0, y: 0, width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT });
+    expect(lanes[1]).toMatchObject({ scopeId: scopeIds[1], title: "South", x: DEFAULT_LANE_WIDTH + LANE_GAP, y: 0 });
     // Idempotent: dropping again adds no duplicate lane.
     expect(await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 })).toEqual([]);
     expect(await projectLanes(mcl, locator, graph, "en")).toHaveLength(2);

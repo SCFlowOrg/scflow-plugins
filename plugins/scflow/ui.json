@@ -176,6 +176,7 @@
       "tag_edge_style.shape": "Shape",
       "tag_edge_style.label_position": "Label position",
       "tag_edge_style.line_style": "Line style",
+      "tag_edge_style.outline_color": "Outline color",
       "typePalette.tagNodeStyles": "Tag styles (nodes)",
       "typePalette.tagEdgeStyles": "Tag styles (edges)",
       "typePalette.addTagStyle": "New tag style",
@@ -386,15 +387,16 @@
       "graph_route_label.schedule": "Schedule",
       "graph_route_label.none": "Nothing",
       "flow_graph.grid": "Grid",
-      "flow_graph.grid_size": "Grid cell size",
       "flow_type.color": "Edge color",
       "flow_type.line_style": "Edge line style",
       "flow_type.variant": "Edge arrow style",
       "flow_type.width": "Edge width",
+      "flow_type.outline_color": "Edge outline color",
       "route_type.color": "Edge color",
       "route_type.line_style": "Edge line style",
       "route_type.variant": "Edge arrow style",
       "route_type.width": "Edge width",
+      "route_type.outline_color": "Edge outline color",
       "document_note.title": "Title",
       "document_note.content": "Content",
       "document_note.position": "Position",
@@ -579,6 +581,7 @@
       "tag_edge_style.shape": "Forme",
       "tag_edge_style.label_position": "Position du libellé",
       "tag_edge_style.line_style": "Style de trait",
+      "tag_edge_style.outline_color": "Couleur du contour",
       "typePalette.tagNodeStyles": "Styles de tags (nœuds)",
       "typePalette.tagEdgeStyles": "Styles de tags (arêtes)",
       "typePalette.addTagStyle": "Nouveau style de tag",
@@ -789,15 +792,16 @@
       "graph_route_label.schedule": "Horaire",
       "graph_route_label.none": "Rien",
       "flow_graph.grid": "Grille",
-      "flow_graph.grid_size": "Taille de la case",
       "flow_type.color": "Couleur des liens",
       "flow_type.line_style": "Style de trait des liens",
       "flow_type.variant": "Style de flèche des liens",
       "flow_type.width": "Épaisseur des liens",
+      "flow_type.outline_color": "Couleur du contour des liens",
       "route_type.color": "Couleur des liens",
       "route_type.line_style": "Style de trait des liens",
       "route_type.variant": "Style de flèche des liens",
       "route_type.width": "Épaisseur des liens",
+      "route_type.outline_color": "Couleur du contour des liens",
       "document_note.title": "Title",
       "document_note.content": "Content",
       "document_note.position": "Position",
@@ -2178,6 +2182,13 @@
             "title": "tag_edge_style.line_style",
             "editable": true,
             "order": 40
+          },
+          {
+            "key": "outline_color",
+            "type": "color",
+            "title": "tag_edge_style.outline_color",
+            "editable": true,
+            "order": 50
           }
         ]
       },
@@ -4758,13 +4769,6 @@
           "type": "boolean",
           "label": "flow_graph.grid",
           "order": 50
-        },
-        {
-          "key": "grid_size",
-          "type": "number",
-          "label": "flow_graph.grid_size",
-          "order": 60,
-          "placeholder": "20"
         }
       ]
     },
@@ -5172,6 +5176,16 @@
           },
           "order": 40,
           "label": "tag_edge_style.line_style"
+        },
+        {
+          "key": "outline_color",
+          "type": "scflow:override",
+          "order": 50,
+          "label": "tag_edge_style.outline_color",
+          "config": {
+            "type": "color",
+            "default": "#1e293b"
+          }
         }
       ]
     },

@@ -64,7 +64,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
     graph: {
       id: graphId, name: nameOf(graph), orientation: graph.orientation, lane_orientation: graph.lane_orientation,
       main_domain: graph.main_domain || "all", flow_labels: graph.flow_labels, route_labels: graph.route_labels,
-      grid: grid.enabled, grid_size: grid.cellSize, ...(refId(graph.context_actor) ? { context_actor: named(refId(graph.context_actor)!) } : {}),
+      grid: grid.enabled, ...(refId(graph.context_actor) ? { context_actor: named(refId(graph.context_actor)!) } : {}),
       ...(others.length ? { other_graphs: others.map((row) => ({ id: row.id, name: nameOf(row) })) } : {}),
     },
     lanes: laneViews.map((lane) => ({
@@ -92,6 +92,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
         ...(edge.bidirectional ? { bidirectional: true } : {}),
         layout_depth: edge.depth,
         ...(edge.color ? { color: edge.color } : {}), line_style: edge.lineStyle,
+        ...(edge.outlineColor ? { outline_color: edge.outlineColor } : {}),
         ...(edge.correction !== "normal" ? { layout_correction: edge.correction, layout_levels: edge.levels } : {}),
         ...(edge.recordId ? { shaped: true } : {}),
       };

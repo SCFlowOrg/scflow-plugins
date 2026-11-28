@@ -1,3 +1,4 @@
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { expect, test } from "bun:test";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
 import { addScopeLanes, ensureGraph, executeModelAction, refId } from "scflow-graph-core";
@@ -39,12 +40,12 @@ async function fixture(direction: "left-to-right" | "right-to-left" = "left-to-r
   return { runtime, mcl, locator, docId, graph, exec, query, actor, flow, batch, chain, nodeOf, positions };
 }
 
-test("palette scope drops start at 480 pixels and arrange multiple lanes horizontally", async () => {
+test("palette scope drops create lanes of the default width side by side", async () => {
   const f = await fixture();
   await f.exec("scflow/create_scope", { name: "Other" });
   const graph = await ensureGraph(f.mcl, f.locator, "Second", "left-to-right", "second");
   await addScopeLanes(f.mcl, f.locator, graph, (await f.query("scflow.scope")).map((s) => String(s.id)), { x: 100, y: 80 });
-  expect((await f.query("graph.graph_lane")).filter((l) => refId(l.graph) === graph).map((l) => [l.x, l.y, l.width])).toEqual([[100, 80, 480], [630, 80, 480]]);
+  expect((await f.query("graph.graph_lane")).filter((l) => refId(l.graph) === graph).map((l) => [l.x, l.y, l.width])).toEqual([[100, 80, DEFAULT_LANE_WIDTH], [100 + DEFAULT_LANE_WIDTH + LANE_GAP, 80, DEFAULT_LANE_WIDTH]]);
 });
 
 for (const direction of ["left-to-right", "right-to-left"] as const) {
@@ -55,7 +56,10 @@ for (const direction of ["left-to-right", "right-to-left"] as const) {
       await f.flow("A", "B"); await f.flow("B", "C");
     });
     const [a, b, c] = [await f.nodeOf("A"), await f.nodeOf("B"), await f.nodeOf("C")];
-    expect([a.x, b.x, c.x]).toEqual(direction === "left-to-right" ? [50, 170, 290] : [310, 190, 70]);
+    // Right-to-left, the levels run from the right edge of the lane, which stays: the lane grows to the left.
+    expect([a.x, b.x, c.x]).toEqual(direction === "left-to-right" ? [50, 170, 290] : [210, 90, -30]);
+    const [lane] = await f.query("graph.graph_lane");
+    expect(Number(lane!.x) + Number(lane!.width)).toBe(direction === "left-to-right" ? 460 : DEFAULT_LANE_WIDTH);
     expect([a.y, b.y, c.y]).toEqual([50, 50, 50]);
   });
 
@@ -86,11 +90,37 @@ test("six actor levels expand a lane and push the next lane with its actor to th
   await f.actor("Neighbour", "Other");
   await f.chain(0, 6);
   const lanes = await f.query("graph.graph_lane");
-  expect(lanes.map((l) => [l.x, l.width])).toEqual([[0, 820], [870, 480]]);
+  expect(lanes.map((l) => [l.x, l.width])).toEqual([[0, 820], [870, DEFAULT_LANE_WIDTH]]);
   const actors = await f.query("scflow.actor");
   const neighbour = actors.find((a) => a.name === "Neighbour");
   const node = (await f.query("graph.graph_node")).find((n) => refId(n.actor) === neighbour?.id);
   expect(node?.x).toBe(920);
+});
+
+test("six actor levels right-to-left expand a lane to the left and push the lane on its left with its actor", async () => {
+  const f = await fixture("right-to-left");
+  await f.exec("scflow/create_scope", { name: "Other" });
+  await f.actor("Neighbour");
+  const scopeOf = async (name: string) => String((await f.query("scflow.scope")).find((s) => (s.name as Record<string, string>).en === name || s.name === name)?.id);
+  const laneOf = async (scope: string) => (await f.query("graph.graph_lane")).find((l) => refId(l.scope) === scope)!;
+  const [main, other] = [await scopeOf("Main"), await scopeOf("Other")];
+  const [mainBefore, otherBefore] = [await laneOf(main), await laneOf(other)];
+  const neighbourBefore = Number((await f.nodeOf("Neighbour")).x);
+  expect(Number(mainBefore.x)).toBeLessThan(Number(otherBefore.x));
+  await f.batch(async () => {
+    for (let i = 0; i < 6; i++) {
+      await f.actor(`B${i}`, "Other");
+      if (i) await f.flow(`B${i - 1}`, `B${i}`);
+    }
+  });
+  const [mainAfter, otherAfter] = [await laneOf(main), await laneOf(other)];
+  const grown = Number(otherAfter.width) - Number(otherBefore.width);
+  expect(grown).toBeGreaterThan(0);
+  // The right edge stays; the lane on the left keeps its size and its gap, and its actor goes with it.
+  expect(Number(otherAfter.x) + Number(otherAfter.width)).toBe(Number(otherBefore.x) + Number(otherBefore.width));
+  expect([Number(mainAfter.x), Number(mainAfter.width)]).toEqual([Number(mainBefore.x) - grown, Number(mainBefore.width)]);
+  expect(Number(mainAfter.x) + Number(mainAfter.width) + LANE_GAP).toBe(Number(otherAfter.x));
+  expect(Number((await f.nodeOf("Neighbour")).x)).toBe(neighbourBefore - grown);
 });
 
 test("parallel actors expand height and a later flow moves no node", async () => {
@@ -134,11 +164,11 @@ test("lane growth translates a neighbour's held item, and a reload keeps the pla
   const before = (await f.query("graph.graph_node")).find((n) => n.kind === "item_at_actor");
   await f.chain(0, 6);
   const after = (await f.query("graph.graph_node")).find((n) => n.id === before?.id);
-  expect(Number(after?.x) - Number(before?.x)).toBe(340);
+  expect(Number(after?.x) - Number(before?.x)).toBe(820 - DEFAULT_LANE_WIDTH);
   expect(after?.y).toBe(before?.y);
   const placed = await f.positions();
   const saved = await f.runtime.saveDocument(f.docId);
   await f.runtime.loadDocument(f.docId, saved);
   expect(await f.positions()).toEqual(placed);
-  expect((await f.query("graph.graph_lane")).sort((a, b) => Number(a.x) - Number(b.x)).map((l) => [l.x, l.width])).toEqual([[0, 820], [870, 480]]);
+  expect((await f.query("graph.graph_lane")).sort((a, b) => Number(a.x) - Number(b.x)).map((l) => [l.x, l.width])).toEqual([[0, 820], [870, DEFAULT_LANE_WIDTH]]);
 });

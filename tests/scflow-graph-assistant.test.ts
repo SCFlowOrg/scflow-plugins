@@ -3,6 +3,7 @@
  * of the design (a supply chain with returns, disposal and regulatory flows), and
  * the content, reading and meaning actions around it.
  */
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "../packages/scflow-graph-core/placement";
 import { expect, test } from "bun:test";
 import fs from "node:fs";
 import { readModuleManifest } from "@scfloworg/core";
@@ -138,9 +139,9 @@ test("the pharmaceutical script is covered by the actions an assistant gets", as
   const demand = shown.edges.find((e) => (e.key as Row).flow_type === "Demande de vignettes");
   expect(demand).toMatchObject({ layout_depth: -1 });
   expect(cell("Imprimerie nationale").column).toBeLessThanOrEqual(cell("Laboratoire").column);
-  // Horizontal lanes: one left edge, one length of 1200 at least, the two of the group touching.
+  // Horizontal lanes: one left edge, the default length at least, the two of the group touching.
   expect([bottom!.x, Number(bottom!.y)]).toEqual([top!.x, Number(top!.y) + Number(top!.height)]);
-  expect(Number(top!.width)).toBeGreaterThanOrEqual(1200);
+  expect(Number(top!.width)).toBeGreaterThanOrEqual(HORIZONTAL_LANE_LENGTH);
 
   // The edges carry the key shape_edge takes, the type as label and the look of the type.
   const returns = shown.edges.find((e) => (e.key as Row).flow_type === "Retour" && (e.from as Row).actor === "Répartiteur");
@@ -172,12 +173,12 @@ test("arrange keeps the order of a column, mirrors right to left and follows the
   // Only physical flows give columns: the information flow to D no longer pushes it.
   await f.assistant("graph/set_main_domain", { main_domain: "physical" });
   await f.assistant("graph/set_graph_orientation", { orientation: "right-to-left" });
-  await f.assistant("graph/set_grid", { enabled: true, cell_size: 40 });
+  await f.assistant("graph/set_grid", { enabled: true });
   await f.assistant("graph/arrange", {});
   at = await xy();
   expect(at.D![0]).toBe(at.A![0]);
   expect(at.A![0]).toBeGreaterThan(at.B![0]);
-  for (const [x, y] of Object.values(at)) expect([x % 40, y % 40].map(Math.abs)).toEqual([0, 0]);
+  for (const [x, y] of Object.values(at)) expect([x % 20, y % 20].map(Math.abs)).toEqual([0, 0]);
 
   await expect(f.assistant("graph/arrange", { cells: [{ actor: "A" }] })).rejects.toThrow(/parameters/);
 });
@@ -231,10 +232,13 @@ test("an action creates the record it writes: the lane of a scope, the style of 
   await f.assistant("graph/style_tag", { tag: "critique", element: "node", icon: "flask" });
   expect((await f.query("graph.tag_node_style"))[0]).toMatchObject({ tag: "critique", icon: "flask" });
   await expect(f.assistant("graph/style_tag", { tag: "critique", element: "edge", icon: "flask" })).rejects.toThrow(/no icon/);
+  await f.assistant("graph/style_tag", { tag: "critique", element: "edge", outline_color: "#1e293b" });
+  expect((await f.query("graph.tag_edge_style"))[0]).toMatchObject({ outline_color: "#1e293b", line_style: "dotted" });
+  await expect(f.assistant("graph/style_tag", { tag: "critique", element: "node", outline_color: "#1e293b" })).rejects.toThrow(/no outline_color/);
 
   await f.assistant("scflow/create_route_type", { name: { fr: "Route" }, domain: "physical" });
-  await f.assistant("graph/style_route_type", { type: "Route", color: "teal", width: 3 });
-  expect((await f.query("scflow.route_type"))[0]!.graph).toMatchObject({ color: "teal", width: 3 });
+  await f.assistant("graph/style_route_type", { type: "Route", color: "teal", width: 3, outline_color: "#0f172a" });
+  expect((await f.query("scflow.route_type"))[0]!.graph).toMatchObject({ color: "teal", width: 3, outline_color: "#0f172a" });
 
   await f.assistant("graph/set_edge_labels", { flow_labels: "none", route_labels: "schedule" });
   expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ flow_labels: "none", route_labels: "schedule" });
