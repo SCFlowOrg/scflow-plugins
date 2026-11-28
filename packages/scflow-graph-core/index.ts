@@ -70,8 +70,6 @@ function namesOf(map: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(map as Record<string, unknown>).filter(([, v]) => typeof v === "string" && v)) as Record<string, string>;
 }
 
-/** The cell size of the grid of a new graph. */
-const NEW_GRID_SIZE = 20;
 
 /** The graph shown by default: the first flow_graph, created when none exists. */
 export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string): Promise<string> {
@@ -88,7 +86,7 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
     kind: "create",
     schema: "graph.flow_graph",
     // A new graph has its grid on; the graphs already there keep theirs.
-    input: { name: { en: defaultName }, orientation, grid: true, grid_size: NEW_GRID_SIZE, ...(viewKey ? { view_key: viewKey } : {}) },
+    input: { name: { en: defaultName }, orientation, grid: true, ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   return String(created.id);

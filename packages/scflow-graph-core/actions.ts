@@ -119,12 +119,8 @@ const BODIES: Record<string, Body> = {
   },
   async set_grid(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
-    const input = {
-      ...(params.enabled !== undefined ? { grid: params.enabled } : {}),
-      ...(params.cell_size !== undefined ? { grid_size: params.cell_size } : {}),
-    };
-    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input });
-    return { graph: graphId, ...changes(params, ["enabled", "cell_size"]) };
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { grid: params.enabled } });
+    return { graph: graphId, enabled: params.enabled };
   },
   async fold_actor(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);

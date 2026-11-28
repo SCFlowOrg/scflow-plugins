@@ -1,4 +1,4 @@
-import { NO_GRID } from "./grid";
+import { GRID_CELL } from "./grid";
 /** A flow between two things to level, with the depth the layout gives it (depth.ts); 1 when absent. */
 export interface LevelLink {
   source: string;
@@ -116,7 +116,7 @@ export const SPACING = { column: 180, row: 110, marginX: 100, marginY: 70 };
  * Size of a lane holding `nodes` nodes one `step` apart, with its two margins, rounded up to
  * the grid: its step is always 20, so a lane has the same size whether it is snapped or not.
  */
-const laneSpan = (nodes: number, step: number, margin: number) => Math.ceil((margin * 2 + (nodes - 1) * step) / NO_GRID.cellSize) * NO_GRID.cellSize;
+const laneSpan = (nodes: number, step: number, margin: number) => Math.ceil((margin * 2 + (nodes - 1) * step) / GRID_CELL) * GRID_CELL;
 /** A vertical lane holds 2 nodes across and 2 down. */
 export const DEFAULT_LANE_WIDTH = laneSpan(2, SPACING.column, SPACING.marginX);
 /** Every lane holds 2 nodes down. */

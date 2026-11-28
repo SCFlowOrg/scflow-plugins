@@ -7,6 +7,8 @@ import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_G
 import { expect, test } from "bun:test";
 import { SCFLOW_MODULE, ensureGraph, executeModelAction, nodeLanes, settleLaneGeometry, type GraphDescription } from "scflow-graph-core";
 import { createScflowTestRuntime } from "./helpers/runtime";
+import { GRID_CELL, graphGridOf } from "../packages/scflow-graph-core/grid";
+import { writeRecords } from "./helpers/records";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
 
@@ -210,12 +212,20 @@ test("a lane joining a group goes after it, the lanes it would cover pushed alon
   expect(settleLaneGeometry(over, true, new Map(over.map((entry) => [entry.id, entry])))).toEqual([]);
 });
 
-test("a new graph has its grid on with cells of 20; a graph already there keeps its own", async () => {
+test("a new graph has its grid on; a graph already there keeps its own setting", async () => {
   const f = await setup();
-  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ grid: true, grid_size: 20 });
-  await executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid", { graph: f.graph, enabled: false, cell_size: 40 });
+  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ grid: true });
+  await executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid", { graph: f.graph, enabled: false });
   expect(await ensureGraph(f.runtime.mcl, f.locator)).toBe(f.graph);
-  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ grid: false, grid_size: 40 });
+  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ grid: false });
+  await expect(executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid", { graph: f.graph, enabled: true, cell_size: 40 })).rejects.toThrow();
+});
+
+test("a cell of the grid is always 20, whatever size an older document holds", async () => {
+  const f = await setup();
+  await writeRecords(f.runtime.mcl, f.locator, { kind: "update", schema: "graph.flow_graph", filters: { id: f.graph }, input: { grid_size: 40 } });
+  expect(await graphGridOf(f.runtime.mcl, f.locator, f.graph)).toEqual({ enabled: true, cellSize: GRID_CELL });
+  expect(GRID_CELL).toBe(20);
 });
 
 test("with the grid on, actors created one by one fill the rows without skipping one", async () => {

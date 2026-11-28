@@ -148,6 +148,8 @@ schemas:
       - name: grid
         type: boolean
         default_value: false
+      # Ignored: a cell of the grid is always 20 (GRID_CELL, grid.ts). Kept so that the documents
+      # that hold it still open.
       - name: grid_size
         type: integer
         default_value: 20
@@ -876,7 +878,7 @@ actions:
       additionalProperties: false
   - id: graph/set_grid
     title: Set the grid of a graph
-    description: Turns the grid of a graph on or off, or sets the size of its cells.
+    description: Turns the grid of a graph on or off. A cell of the grid is always 20 graph units.
     kind: action
     writes:
       - flow_graph
@@ -886,14 +888,8 @@ actions:
         graph: *graph
         enabled:
           type: boolean
-        cell_size:
-          type: integer
-          minimum: 4
-          maximum: 400
-          description: Size of a square cell in graph units.
-      anyOf:
-        - required: [enabled]
-        - required: [cell_size]
+      required:
+        - enabled
       additionalProperties: false
   - id: graph/fold_actor
     title: Fold actor

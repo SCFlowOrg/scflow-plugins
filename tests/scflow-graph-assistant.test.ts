@@ -173,12 +173,12 @@ test("arrange keeps the order of a column, mirrors right to left and follows the
   // Only physical flows give columns: the information flow to D no longer pushes it.
   await f.assistant("graph/set_main_domain", { main_domain: "physical" });
   await f.assistant("graph/set_graph_orientation", { orientation: "right-to-left" });
-  await f.assistant("graph/set_grid", { enabled: true, cell_size: 40 });
+  await f.assistant("graph/set_grid", { enabled: true });
   await f.assistant("graph/arrange", {});
   at = await xy();
   expect(at.D![0]).toBe(at.A![0]);
   expect(at.A![0]).toBeGreaterThan(at.B![0]);
-  for (const [x, y] of Object.values(at)) expect([x % 40, y % 40].map(Math.abs)).toEqual([0, 0]);
+  for (const [x, y] of Object.values(at)) expect([x % 20, y % 20].map(Math.abs)).toEqual([0, 0]);
 
   await expect(f.assistant("graph/arrange", { cells: [{ actor: "A" }] })).rejects.toThrow(/parameters/);
 });
