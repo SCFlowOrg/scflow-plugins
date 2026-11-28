@@ -14,6 +14,7 @@ import {
   type DrawnFlow, type GroupKey, type RouteFacts,
 } from "./edgeGroups";
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
+import { defaultRoutings } from "./routing";
 
 type Row = Record<string, unknown>;
 
@@ -178,7 +179,10 @@ export async function ensureEdgeRecord(mcl: MclAccess, locator: string, graphId:
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.graph_edge",
-    input: { graph: graphId, kind: view.kind, ...recordKey(view), routing: view.routing, taxi_turn: view.taxiTurn, curve_distance: view.curveDistance },
+    input: {
+      graph: graphId, kind: view.kind, ...recordKey(view), routing: view.routing, taxi_turn: view.taxiTurn, curve_distance: view.curveDistance,
+      ...(view.taxiDirection ? { taxi_direction: view.taxiDirection } : {}),
+    },
   });
   if (!created) throw new Error("Edge creation returned no record");
   return String(created.id);
@@ -365,5 +369,11 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       ...withTags({ lineStyle: "solid" }, line.tags, tagStyles),
     }));
   }
-  return out;
+
+  // ---- routing of the edges no user has shaped, from the positions (routing.ts) ----
+  const defaults = defaultRoutings(out, nodes, graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right");
+  return out.map((edge) => {
+    const routing = edge.recordId ? undefined : defaults.get(edge.id);
+    return routing ? { ...edge, ...routing } : edge;
+  });
 }
