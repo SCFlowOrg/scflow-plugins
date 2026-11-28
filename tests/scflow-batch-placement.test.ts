@@ -75,7 +75,7 @@ test("an action of a module in the middle of a batch sees what the earlier steps
   const nodes = await f.query("graph.graph_node");
   expect(nodes).toHaveLength(2);
   const a = nodes.find((node) => refId(node.actor) === actors.find((actor) => actor.name === "A")?.id);
-  expect([a?.x, a?.y, a?.auto_position]).toEqual([500, 300, false]);
+  expect([a?.x, a?.y]).toEqual([500, 300]);
 });
 
 test("a rolled back batch leaves nothing to place, and the next transaction starts clean", async () => {

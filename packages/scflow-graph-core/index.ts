@@ -185,7 +185,7 @@ export async function placeActors(
  * that lane; moving it out of every lane detaches the actor from its scope.
  */
 export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, position: { x: number; y: number }, laneId?: string | null) {
-  const input: Row = { x: position.x, y: position.y, auto_position: false };
+  const input: Row = { x: position.x, y: position.y };
   if (laneId !== undefined) input.lane = laneId;
   await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input });
   if (laneId !== undefined) {
@@ -197,13 +197,11 @@ export async function moveNode(mcl: MclAccess, locator: string, nodeId: string, 
 
 /**
  * Sets the body of a node: width/height (0 = automatic) and, as a resize from a
- * corner moves the centre, optionally its position. Presentation only; the
- * node leaves automatic placement like any explicit move.
+ * corner moves the centre, optionally its position. Presentation only.
  */
 export async function resizeNode(mcl: MclAccess, locator: string, nodeId: string, box: { x?: number; y?: number; width?: number; height?: number }) {
   const input: Row = {};
   for (const key of ["x", "y", "width", "height"] as const) if (box[key] !== undefined) input[key] = box[key];
-  if (box.x !== undefined || box.y !== undefined) input.auto_position = false;
   await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input });
 }
 
@@ -1251,10 +1249,11 @@ export async function applyDefaultScopes(mcl: MclAccess, locator: string, before
 }
 
 /**
- * Shows newly created entities in the active graph. Actor bands follow the
- * complete visible flow topology and graph direction, including incremental
- * actions. Only automatically placed actors are rearranged; explicit moves opt
- * out. Lanes grow and move right as necessary; items remain inside actors.
+ * Shows newly created entities in the active graph. The actors created by this
+ * call are placed together, by the levels of the flows and the graph direction.
+ * A node already in the graph keeps its place, whoever set it, and the new ones
+ * avoid it. A lane that receives actors grows as necessary and moves right, with
+ * its content, the lanes it would then cover; items remain inside actors.
  */
 export async function addCreatedToGraph(
   mcl: MclAccess,
@@ -1317,60 +1316,88 @@ export async function addCreatedToGraph(
     const lane = nearestScopeLane(String(a.id), actorById, laneIds);
     const y = freeY;
     freeY += grid.cell;
-    return { graph: graphId, kind: "actor", actor: String(a.id), x: columnX, y, ...(lane ? { lane } : {}), auto_position: true };
+    return { graph: graphId, kind: "actor", actor: String(a.id), x: columnX, y, ...(lane ? { lane } : {}) };
   });
   const createdNodes = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs }) : [];
   const currentNodes = [...nodes, ...createdNodes];
-  // Translating an actor also translates its displayed content, preserving offsets.
-  const translateNode = async (node: Row, x: number, y: number) => {
-    const dx = x - Number(node.x), dy = y - Number(node.y);
-    if (!dx && !dy) return;
-    const actorId = refId(node.actor);
-    const views = actorId ? await projectNodes(mcl, locator, graphId, "en") : [];
-    const descendants = new Set<string>([String(node.id)]);
-    for (let changed = true; changed;) {
-      changed = false;
-      for (const view of views) if (view.parentId && descendants.has(view.parentId) && !descendants.has(view.id)) { descendants.add(view.id); changed = true; }
-    }
-    for (const member of currentNodes.filter((n) => descendants.has(String(n.id)))) {
-      member.x = Number(member.x) + dx; member.y = Number(member.y) + dy;
-      await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: member.id }, input: { x: member.x, y: member.y } });
-    }
+  const freshIds = new Set(createdNodes.map((n) => String(n.id)));
+  const actorOf = (n: Row) => refId(n.actor) ?? "";
+  const links = allFlows.map((f) => ({ source: refId(f.source) ?? "", target: refId(f.destination) ?? "" }));
+  const leftToRight = direction !== "right-to-left";
+  // The lane a node is drawn in: the content of a container follows it.
+  const parentOf = new Map((createdNodes.length ? await projectNodes(mcl, locator, graphId, "en") : []).map((v) => [v.id, v.parentId]));
+  const drawnLane = (node: Row) => {
+    let id = String(node.id);
+    for (let parent = parentOf.get(id); parent; parent = parentOf.get(id)) id = parent;
+    return refId(currentNodes.find((n) => String(n.id) === id)?.lane);
   };
-  for (const lane of lanes) {
-    const members = currentNodes.filter((n) => n.kind === "actor" && refId(n.lane) === String(lane.id));
-    const ids = members.flatMap((n) => { const id = refId(n.actor); return id ? [id] : []; });
-    const levels = actorLevels(ids, allFlows.map((f) => ({ source: refId(f.source) ?? "", target: refId(f.destination) ?? "" })));
-    const maxLevel = Math.max(0, ...levels.values());
-    const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, grid.padding * 2 + (maxLevel + 1) * grid.cell);
-    const occupied = members.filter((n) => !n.auto_position).map((n) => ({ x: Number(n.x), y: Number(n.y) }));
+  /**
+   * Places the new nodes of one region (a lane, or outside every lane) by their levels, beyond the upstream
+   * actors of the region, and below whatever is in the way. Only the new nodes are written.
+   */
+  const placeFresh = async (members: Row[], obstacles: Row[], levels: Map<string, number>, xOfLevel: (level: number) => number, originY: number, minX = -Infinity) => {
+    const levelOf = (n: Row) => levels.get(actorOf(n)) ?? 0;
+    const known = new Map<string, number>(members.filter((n) => !freshIds.has(String(n.id))).map((n) => [actorOf(n), Number(n.x)]));
+    const occupied = obstacles.map((n) => ({ x: Number(n.x), y: Number(n.y) }));
     const counts = new Map<number, number>();
-    for (const node of members.filter((n) => n.auto_position)) {
-      const level = levels.get(refId(node.actor) ?? "") ?? 0;
-      const x = Number(lane.x) + (direction === "right-to-left" ? width - grid.padding - grid.cell - level * grid.cell : grid.padding + level * grid.cell);
+    for (const node of members.filter((n) => freshIds.has(String(n.id))).sort((a, b) => levelOf(a) - levelOf(b))) {
+      const level = levelOf(node);
+      let x = xOfLevel(level);
+      for (const { source, target } of links) {
+        const at = known.get(source);
+        if (target !== actorOf(node) || at === undefined || (levels.get(source) ?? 0) >= level) continue;
+        x = leftToRight ? Math.max(x, at + grid.cell) : Math.min(x, at - grid.cell);
+      }
+      x = Math.max(x, minX);
       let row = counts.get(level) ?? 0;
-      let y = Number(lane.y) + grid.padding + row * grid.cell;
-      while (occupied.some((p) => Math.abs(p.x - x) < grid.cell && Math.abs(p.y - y) < grid.cell)) { row++; y = Number(lane.y) + grid.padding + row * grid.cell; }
+      let y = originY + row * grid.cell;
+      while (occupied.some((p) => Math.abs(p.x - x) < grid.cell && Math.abs(p.y - y) < grid.cell)) { row++; y = originY + row * grid.cell; }
       counts.set(level, row + 1);
       occupied.push({ x, y });
-      await translateNode(node, x, y);
+      known.set(actorOf(node), x);
+      node.x = x;
+      node.y = y;
+      await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: node.id }, input: { x, y } });
     }
+  };
+  // The lanes as they were, to tell which ones this call enlarges or shifts.
+  const lanesBefore = new Map(lanes.map((l) => [String(l.id), { x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height) }]));
+  const changedLanes = new Set<string>();
+  for (const lane of lanes) {
+    const members = currentNodes.filter((n) => n.kind === "actor" && refId(n.lane) === String(lane.id));
+    const fresh = members.filter((n) => freshIds.has(String(n.id)));
+    if (!fresh.length) continue;
+    const levels = actorLevels(members.map(actorOf).filter(Boolean), links);
+    const maxLevel = Math.max(0, ...fresh.map((n) => levels.get(actorOf(n)) ?? 0));
+    const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, grid.padding * 2 + (maxLevel + 1) * grid.cell);
+    // The content of the other lanes is no obstacle: it moves away with its lane.
+    const obstacles = nodes.filter((n) => [undefined, String(lane.id)].includes(drawnLane(n)));
+    await placeFresh(members, obstacles, levels,
+      (level) => Number(lane.x) + (leftToRight ? grid.padding + level * grid.cell : width - grid.padding - grid.cell - level * grid.cell),
+      Number(lane.y) + grid.padding, Number(lane.x) + grid.padding);
     lane.width = Math.max(width, ...members.map((n) => Number(n.x) - Number(lane.x) + grid.cell + grid.padding));
     lane.height = Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - Number(lane.y) + grid.cell + grid.padding));
+    const was = lanesBefore.get(String(lane.id))!;
+    if (lane.width === was.width && lane.height === was.height) continue;
+    changedLanes.add(String(lane.id));
     await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { width: lane.width, height: lane.height } });
   }
-  // Keep existing gaps where possible; only shift lanes that would overlap.
+  // Keep existing gaps where possible; only shift the lanes that a lane enlarged or shifted by this call would newly cover.
   const sorted = [...lanes].sort((a, b) => Number(a.x) - Number(b.x));
   for (let i = 0; i < sorted.length; i++) {
     const lane = sorted[i];
     if (!lane) continue;
     let x = Number(lane.x);
     for (const previous of sorted.slice(0, i)) {
+      if (!changedLanes.has(String(previous.id))) continue;
+      const was = lanesBefore.get(String(lane.id))!, previousWas = lanesBefore.get(String(previous.id))!;
+      if (was.y < previousWas.y + previousWas.height && previousWas.y < was.y + was.height && was.x < previousWas.x + previousWas.width) continue;
       const overlapY = Number(lane.y) < Number(previous.y) + Number(previous.height) && Number(previous.y) < Number(lane.y) + Number(lane.height);
       if (overlapY && x < Number(previous.x) + Number(previous.width) + LANE_GAP) x = Number(previous.x) + Number(previous.width) + LANE_GAP;
     }
     const dx = x - Number(lane.x);
     if (!dx) continue;
+    changedLanes.add(String(lane.id));
     lane.x = x;
     await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x } });
     const moving = new Set(currentNodes.filter((n) => refId(n.lane) === String(lane.id)).map((n) => String(n.id)));
@@ -1386,39 +1413,18 @@ export async function addCreatedToGraph(
   }
   // Actors outside every lane are placed by the levels of their flows, as in a lane, below the lanes.
   const loose = currentNodes.filter((n) => n.kind === "actor" && !refId(n.lane));
-  const looseAuto = loose.filter((n) => n.auto_position);
-  if (looseAuto.length) {
-    const fresh = new Set(createdNodes.map((n) => String(n.id)));
-    const settled = looseAuto.filter((n) => !fresh.has(String(n.id)));
+  const looseFresh = loose.filter((n) => freshIds.has(String(n.id)));
+  if (looseFresh.length) {
+    const settled = loose.filter((n) => !freshIds.has(String(n.id)));
     const belowLanes = lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) + grid.padding : grid.padding;
     const originX = settled.length ? Math.min(...settled.map((n) => Number(n.x))) : grid.padding;
     const originY = Math.max(belowLanes, settled.length ? Math.min(...settled.map((n) => Number(n.y))) : 0);
-    // Nodes moved by hand count in the levels and pull their successors away from them.
-    const actorOf = (n: Row) => refId(n.actor) ?? "";
-    const levels = actorLevels(loose.map(actorOf).filter(Boolean), allFlows.map((f) => ({ source: refId(f.source) ?? "", target: refId(f.destination) ?? "" })));
-    const levelOf = (n: Row) => levels.get(actorOf(n)) ?? 0;
-    const maxLevel = Math.max(0, ...looseAuto.map(levelOf));
-    const occupied = loose.filter((n) => !n.auto_position).map((n) => ({ x: Number(n.x), y: Number(n.y) }));
-    const known = new Map<string, number>(loose.filter((n) => !n.auto_position).map((n) => [actorOf(n), Number(n.x)]));
-    const leftToRight = direction !== "right-to-left";
-    const counts = new Map<number, number>();
-    for (const node of [...looseAuto].sort((a, b) => levelOf(a) - levelOf(b))) {
-      const level = levelOf(node);
-      let x = originX + (leftToRight ? level : maxLevel - level) * grid.cell;
-      for (const f of allFlows) {
-        const from = refId(f.source) ?? "";
-        if (refId(f.destination) !== actorOf(node) || !known.has(from) || (levels.get(from) ?? 0) >= level) continue;
-        const at = known.get(from)!;
-        x = leftToRight ? Math.max(x, at + grid.cell) : Math.min(x, at - grid.cell);
-      }
-      let row = counts.get(level) ?? 0;
-      let y = originY + row * grid.cell;
-      while (occupied.some((p) => Math.abs(p.x - x) < grid.cell && Math.abs(p.y - y) < grid.cell)) { row++; y = originY + row * grid.cell; }
-      counts.set(level, row + 1);
-      occupied.push({ x, y });
-      known.set(actorOf(node), x);
-      await translateNode(node, x, y);
-    }
+    // Nodes already there count in the levels and pull their successors away from them.
+    const levels = actorLevels(loose.map(actorOf).filter(Boolean), links);
+    const maxLevel = Math.max(0, ...looseFresh.map((n) => levels.get(actorOf(n)) ?? 0));
+    // Every node already in the graph, and the new ones just placed in a lane.
+    const obstacles = currentNodes.filter((n) => !freshIds.has(String(n.id)) || refId(n.lane));
+    await placeFresh(loose, obstacles, levels, (level) => originX + (leftToRight ? level : maxLevel - level) * grid.cell, originY);
   }
   const nodeOf = new Map<string, string>();
   for (const n of [...nodes, ...createdNodes]) if (n.kind === "actor" && refId(n.actor)) nodeOf.set(refId(n.actor)!, String(n.id));
