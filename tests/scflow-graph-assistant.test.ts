@@ -6,13 +6,12 @@
 import { expect, test } from "bun:test";
 import fs from "node:fs";
 import { readModuleManifest } from "@scfloworg/core";
-import { nameScopesOf } from "names-core";
-import { SCFLOW_MODULE, describeGraph, ensureGraph, projectEdges, projectNodes, refId } from "scflow-graph-core";
+import { SCFLOW_MODULE, ensureGraph, type GraphDescription, projectEdges, projectNodes, refId } from "scflow-graph-core";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 
 type Row = Record<string, unknown>;
-type Declared = { id: string; exposure?: string };
+type Declared = { id: string; exposure?: string; kind?: string };
 
 const manifest = readModuleManifest(fs.readFileSync("packages/scflow-graph-core/module.yaml", "utf8")) as unknown as { actions: Declared[]; skills: Array<{ id: string; uses: string[] }> };
 const hidden = new Set(manifest.actions.filter((action) => action.exposure === "hidden").map((action) => action.id));
@@ -32,7 +31,7 @@ async function setup() {
   };
   const ui = async <T = Row>(id: string, params: Row): Promise<T> => await runtime.runModelAction(docId, id, params) as T;
   const query = async (schema: string) => (await runtime.mcl.runCommand(locator, { kind: "query", schema } as never)).after as Row[];
-  const describe = () => describeGraph(runtime.mcl, locator, graph, "fr", nameScopesOf([SCFLOW_MODULE as never]));
+  const describe = () => assistant<GraphDescription>("graph/describe_graph", {});
   return { runtime, docId, locator, graph, assistant, ui, query, describe };
 }
 
@@ -40,6 +39,9 @@ test("the geometry actions are hidden from assistants, and no skill uses one", (
   expect([...hidden].sort()).toEqual([
     "graph/ensure_graph", "graph/place_lane", "graph/place_node", "graph/place_note_annotation", "graph/rename_lane_group", "graph/set_lane_group", "graph/shape_edge",
   ]);
+  // Reading a graph is a read action: an assistant runs it without approval.
+  expect(manifest.actions.find((action) => action.id === "graph/describe_graph")).toMatchObject({ kind: "read" });
+  expect(hidden.has("graph/describe_graph")).toBe(false);
   for (const skill of manifest.skills) expect(skill.uses.filter((id) => hidden.has(id))).toEqual([]);
 });
 

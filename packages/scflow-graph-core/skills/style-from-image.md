@@ -28,6 +28,6 @@ only reproduces the visual syntax of the source image in the graph.
 6. Reproduce the layout with `graph/arrange`, only when the image differs from
    what the flows give: give cells (a column along the reading direction, a row
    across it) to the actors whose place matters, and leave the others free.
-   Check the result with `describe_graph`.
+   Check the result with `graph/describe_graph`.
 
 Batch the style calls; one call per type, not per entity.

@@ -65,7 +65,7 @@ test("the model assistant opts into the module skills instead of shipping its ow
   expect(options.useDocs).toBe(true);
   expect(offeredDocs).toEqual([ai]);
   expect(options.skills ?? []).toEqual([]);
-  expect(options.toolNames).toEqual(["describe_model", "describe_dataset", "describe_graph"]);
+  expect(options.toolNames).toEqual(["describe_model", "describe_dataset"]);
   expect(options.useActions).toBe(true);
   expect(options.persist).toBe(false);
   expect(offered).toEqual([ai as never]);

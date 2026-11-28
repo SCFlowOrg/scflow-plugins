@@ -12,11 +12,10 @@
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { buildSystemPrompt, describeDataset, describeModel, nameScopesOf, namedReferences } from "ai-assistant-core";
-import { describeGraph } from "scflow-graph-core";
 import "../../core-plugin/src/api";
 import type { AiApi, AiAssistantApi } from "./ai";
 
-const TOOLS = ["describe_model", "describe_dataset", "describe_graph"];
+const TOOLS = ["describe_model", "describe_dataset"];
 
 const plugin: PluginDefinition = {
   id: "ai-assistant",
@@ -84,28 +83,6 @@ const plugin: PluginDefinition = {
           const model = describeModel(await core.installedManifests() as never);
           const names = Array.isArray(schemas) && schemas.length ? schemas.map(String) : model.schemas.map((s) => s.name);
           return describeDataset(core.mcl, doc.locator, names, 50, nameScopesOf(await core.installedManifests() as never));
-        },
-      },
-      {
-        name: "describe_graph",
-        description: "What a graph of the active document shows, as the user sees it: its reading settings, its lanes, and its visible nodes and edges, each with its label and the business key graph actions take; a node has its position and, outside a container, its cell (column along the reading direction, row across it). Without `graph`, the graph of the active view.",
-        kind: "read",
-        parameters: { type: "object", properties: { graph: { type: "string", description: "Id or name of the graph" } } },
-        execute: async ({ graph }) => {
-          const doc = activeDoc();
-          if (!doc) return noDoc;
-          let graphs: Record<string, unknown>[];
-          try {
-            graphs = (await core.mcl.runCommand(doc.locator, { kind: "query", schema: "graph.flow_graph" })).after as Record<string, unknown>[];
-          } catch (error) {
-            if ((error as { code?: string }).code !== "unknown_schema") throw error;
-            graphs = [];
-          }
-          const viewKey = docs.model.get().activeViewKey?.[doc.id];
-          const named = (row: Record<string, unknown>) => row.id === graph || Object.values((row.name ?? {}) as object).includes(graph);
-          const found = typeof graph === "string" && graph ? graphs.find(named) : graphs.find((row) => row.view_key === viewKey) ?? graphs[0];
-          if (!found) return { error: graphs.length ? `There is no graph "${String(graph)}".` : "The document has no graph yet." };
-          return describeGraph(core.mcl, doc.locator, String(found.id), ctx.i18n.locale, nameScopesOf(await core.installedManifests() as never));
         },
       },
     ]);

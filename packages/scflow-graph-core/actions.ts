@@ -12,7 +12,7 @@ import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
 import {
-  addScopeLanes, arrangeGraph, edgesOfTarget, ensureGraph, ensureNodeRecord, findGraph, hideEntities, hideNote, moveAnnotation, nodeLanes, projectEdges,
+  addScopeLanes, arrangeGraph, describeGraph, edgesOfTarget, ensureGraph, ensureNodeRecord, findGraph, hideEntities, hideNote, moveAnnotation, nodeLanes, projectEdges,
   refId, resetEdges, setGraphContext, setNodeCollapsed, shapeEdge, showEntities, showNote, GEOMETRY_FIELDS,
   type ArrangeCell, type ContentEntities, type EdgeTarget, type FlowDirection, type GeometryInput, type NodeTarget,
 } from "./index";
@@ -138,6 +138,9 @@ const BODIES: Record<string, Body> = {
     if (cells.length) await showEntities(mcl, locator, graphId, { actors: cells.map((cell) => cell.actor) });
     const { nodes } = await arrangeGraph(mcl, locator, graphId, cells);
     return { graph: graphId, arranged: nodes };
+  },
+  async describe_graph(mcl, locator, params) {
+    return describeGraph(mcl, locator, await graphOf(mcl, locator, params.graph));
   },
   async show(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);

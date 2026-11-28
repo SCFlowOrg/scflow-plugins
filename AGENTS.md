@@ -70,7 +70,7 @@ Event → handler → slice → UI. Never mutate state outside a handler.
 - Facet columns map `color` and `icon` to the shared shell pickers; `shape` stays enum.
 - SCFLOW delegates layout to the integrated flow-layout provider contract; orientation belongs to flow_graph and depth to a native flow extension (presentation stays out of synced schemas).
 - Creation placement is graph-local.
-- `ai-assistant` builds on the framework `ai` plugin (LLM, chat, approval): it only adds read tools (describe_model/dataset/graph, the last from the projection of `scflow-graph-core`) and never writes MCL: every change is an action (declared or generated), batched with actions_batch; pure helpers in `packages/ai-assistant-core`. Business plugins send domain guidelines with the `ai-assistant/guidelines.add` event, never a dependency.
+- `ai-assistant` builds on the framework `ai` plugin (LLM, chat, approval): it only adds read tools (describe_model/dataset) and never writes MCL: every change is an action (declared or generated), batched with actions_batch; pure helpers in `packages/ai-assistant-core`. Business plugins send domain guidelines with the `ai-assistant/guidelines.add` event, never a dependency.
 - Background MCL reads (caches, panels, editors) can be refused while a shell transaction is prepared: retry them shortly, never cache the failure as "missing".
 - Mandatory relations enforce delete order: deleting a referenced entity is refused (an actor with flows — flow source/destination mandatory); delete the flows first. Tests encode this.
 - Palette type selection uses the framework panel selection scope, never a work-area tab; clear it on document changes and prune deleted types so properties and highlights stay document-local.

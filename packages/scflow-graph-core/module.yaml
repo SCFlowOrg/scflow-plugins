@@ -941,6 +941,20 @@ actions:
             additionalProperties: false
       additionalProperties: false
 
+  - id: graph/describe_graph
+    title: Describe graph
+    description: >-
+      Returns what a graph shows: its reading settings, its lanes, and its visible nodes and edges,
+      each with its label and the business key the graph actions take; a node has its position and,
+      outside a container, its cell (column along the reading direction, row across it). Without
+      `graph`, it reads the document's graph, whichever view is open, and other_graphs lists the rest.
+    kind: read
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+      additionalProperties: false
+
   # ---- content: what a graph shows --------------------------------------------
   - id: graph/show
     title: Show in graph
@@ -1380,4 +1394,5 @@ skills:
       - graph/set_lane_orientation
       - graph/set_edge_labels
       - graph/arrange
+      - graph/describe_graph
     file: skills/style-from-image.md

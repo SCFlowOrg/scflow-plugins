@@ -46,7 +46,7 @@ const AI_GUIDELINES = [
   "Reading is a setting of one graph: graph/set_graph_orientation, set_lane_orientation, set_edge_labels, set_main_domain, set_grid and fold_actor. Content is what it shows: graph/show, hide, show_note_annotation and hide_note_annotation.",
   "New scopes, actors, flows, transformations and held items join the active graph by themselves, never every graph; a new graph view starts empty, and graph/show adds to it. Graph records are never created or edited otherwise.",
   "To lay a graph out again, run graph/arrange: the columns follow the flows. Give cells only for what the flows and scopes cannot say, such as \"A above B\" (same column, a smaller row for A) or the layout of an image.",
-  "Read a graph with describe_graph before changing how it reads and to check the result. When it lists other_graphs, pass `graph` to the graph actions.",
+  "Read a graph with graph/describe_graph before changing how it reads and to check the result. Without `graph`, it and the graph actions take the document's graph; when it lists other_graphs, pass `graph` to both, and ask which graph the user means if the request does not say.",
   "Write the name of a type or a scope in English and French when you can ({ en, fr }); the other names are plain text.",
 ];
 

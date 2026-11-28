@@ -5,11 +5,12 @@
  * the others given by their id.
  */
 import type { MclAccess } from "@scfloworg/core";
-import { namedReferences, type NameScopes } from "names-core";
+import { namedReferences, nameScopesOf } from "names-core";
 import { projectEdges, type GraphEdgeView } from "./edges";
 import { graphGridOf } from "./grid";
 import { projectLanes, projectNodes, refId, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
+import { SCFLOW_MODULE } from "./scflowModule";
 import { edgeTargetOf, nodeTargetOf } from "./targets";
 
 type Row = Record<string, unknown>;
@@ -34,7 +35,11 @@ function ranks(values: number[], gap: number): (value: number) => number {
 }
 
 /** The nodes and edges a graph draws, as `projectNodes` and `projectEdges` give them. */
-export async function describeGraph(mcl: MclAccess, locator: string, graphId: string, language: string, scopes: NameScopes): Promise<GraphDescription> {
+export async function describeGraph(mcl: MclAccess, locator: string, graphId: string): Promise<GraphDescription> {
+  // Labels are in the first language of the document; a name without it falls back to another.
+  const [dataset] = await run(mcl, locator, { kind: "query", schema: "dataset" });
+  const language = Array.isArray(dataset?.languages) && dataset.languages.length ? String(dataset.languages[0]) : "en";
+  const scopes = nameScopesOf([SCFLOW_MODULE as never]);
   const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
   if (!graph) throw new Error("there is no such graph");
   const nodes = await projectNodes(mcl, locator, graphId, language);
