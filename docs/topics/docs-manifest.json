@@ -194,7 +194,7 @@
   {
     "id": "framework/graphs",
     "title": "Graphs",
-    "summary": "Declare graphs: positioned nodes, directed edges, swimlanes, annotations, legend, guides and orientation.",
+    "summary": "Declare graphs: positioned nodes, directed edges, swimlanes, annotations, legend, grid, guides and orientation.",
     "kind": "reference",
     "audience": "plugin-dev",
     "locale": "en",

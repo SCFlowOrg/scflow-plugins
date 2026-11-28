@@ -1,7 +1,7 @@
 ---
 id: framework/graphs
 title: "Graphs"
-summary: "Declare graphs: positioned nodes, directed edges, swimlanes, annotations, legend, guides and orientation."
+summary: "Declare graphs: positioned nodes, directed edges, swimlanes, annotations, legend, grid, guides and orientation."
 kind: reference
 audience: plugin-dev
 locale: en
@@ -173,9 +173,52 @@ graph-lab draws the legend of the open graph and edits it in a table.
   `selectedId`, `readonly`, `emptyText`, `className`, `moveEvent`,
   `createEdgeEvent`, `edgeRouteEvent` and `selectEvent`. Graph data can come from slice paths or
   from named bindings registered with `ctx.ui.define({ graphNodes, graphEdges,
-  graphLanes })`.
+  graphLanes })`. `grid` is a value source, like `laneOrientation`.
 - Try it: install `/plugins/graph-lab/index.js`, create a graph and add nodes
   and lanes from the graph toolbar; drag from a node to link it to another.
+
+## Grid
+
+A graph shows a business model and is not a drawing tool: instead of alignment
+tools it has a grid. The owning plugin gives it as `GraphGrid`,
+`{ enabled, cellSize }`: the `grid` prop of `Graph`, or a `grid` value source
+on `panel.graph` and graph views (`"grid": { "ref": "graphGrid" }`, registered
+with `ctx.ui.define({ values: { graphGrid } })`). The owner stores the switch
+and the cell size with the graph and offers the control that changes them.
+`cellSize` is the side of a square cell in graph units, rounded and clamped to
+4..400. A missing source, `enabled: false` or a cell size that is not a positive
+number means no grid.
+
+Grid points are the multiples of the cell size from the graph origin, on both
+axes: the cell in column `i` and row `j` is the point
+`(i * cellSize, j * cellSize)`. While the grid is on:
+
+| What | What snaps |
+| --- | --- |
+| Dragged node, on release | Its centre, to the nearest grid point. The drag itself is free |
+| Resized node | It resizes around its centre: the centre stays on its grid line (an off-grid node goes to the nearest one), the dragged edge goes to the grid line nearest the pointer and the opposite edge mirrors it. An axis the handle does not move is left as it is. The outline previews the snapped box. Without a grid, and inside a container, the opposite edge stays fixed |
+| Lane move, group move, Shift-drag | The top-left corner of the lane being dragged; the lanes of its block move by the same amount. A lane snapped beside a neighbour stays against it |
+| Lane resize | The right and bottom edges, never below the minimum lane size |
+| Nodes carried by a lane gesture | Each node that moves; a node that stays is not touched |
+| `ctx.graphs.applyPositions` | Every top-level node given, so the columns and rows of an automatic layout fall on the grid |
+
+- **Top-level nodes only.** A node inside a container keeps its position
+  relative to it: it is never snapped, and a dragged container moves with its
+  content as one block. A node dropped out of its box is top-level and snaps.
+- **Lanes.** A node kept in its lane takes the nearest grid point that leaves it
+  inside the lane, below the header. When no grid point does, the grid wins.
+- **Nothing is stored.** The usual events carry the snapped values and the owner
+  stores them as it always does. A graph keeps only `x` and `y`: it stays valid
+  without the grid or with another cell size, and switching the grid on moves
+  nothing.
+- Not snapped: annotations, edge routes, the `position` of a transfer drop and
+  positions a plugin computes when it creates elements.
+- The grid is drawn as faint dots on the grid points, and left out when they
+  would be less than 8 pixels apart on screen. It replaces the horizontal
+  alignment guide for the nodes it snaps.
+
+graph-lab has a *Snap to grid* button and a cell size button on its graph
+toolbar, kept per document for the session.
 
 **Lane selection.** Declare `laneSelectEvent` to receive
 `{ laneId, context, ...params }` when a lane header is clicked with less than

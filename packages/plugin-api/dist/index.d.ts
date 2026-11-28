@@ -1165,6 +1165,18 @@ export interface GraphAnnotation {
  * header on the left and group one above the other.
  */
 export type GraphLaneOrientation = "vertical" | "horizontal";
+/**
+ * Grid of a graph, given by the plugin that owns it. While `enabled`, dragged
+ * and resized top-level nodes, lane edges and the positions applied through
+ * `ctx.graphs.applyPositions` snap to the multiples of `cellSize`; nodes inside
+ * a container keep positions relative to it. The owner stores only the snapped
+ * positions it receives.
+ */
+export interface GraphGrid {
+	enabled: boolean;
+	/** Side of a square cell, in graph units (clamped to 4..400). */
+	cellSize: number;
+}
 export interface GraphLane {
 	id: string;
 	title: string;
@@ -1240,6 +1252,8 @@ export interface GraphProps {
 	fitRequest?: number | undefined;
 	/** Direction of every lane (default `vertical`). */
 	laneOrientation?: GraphLaneOrientation | undefined;
+	/** Grid that gestures snap to (default none); drawn faintly while on. */
+	grid?: GraphGrid | undefined;
 	/**
 	 * A node was dropped. `laneId` is the lane it now belongs to, or `null` for
 	 * none: without Shift a node stays clamped in its own lane; with Shift it
@@ -1384,6 +1398,8 @@ export interface GraphDefinition {
 	fitRequest?: ValueSource<number> | undefined;
 	/** Direction of every lane; the owner stores it and transposes its lanes when it changes. */
 	laneOrientation?: ValueSource<GraphLaneOrientation> | undefined;
+	/** Grid source; the owner stores its cell size and switch. */
+	grid?: ValueSource<GraphGrid | null | undefined> | undefined;
 	readonly?: boolean | undefined;
 	emptyText?: string | undefined;
 	className?: string | undefined;
@@ -2085,7 +2101,8 @@ export interface GraphViewsApi {
 	formatDump(dump: GraphDump): string;
 	/**
 	 * Send absolute node positions to the view's `positionsEvent`, applied by
-	 * its owner in one transaction. Returns false when the view declares none.
+	 * its owner in one transaction. While the view's grid is on, top-level nodes
+	 * are snapped to it first. Returns false when the view declares no event.
 	 */
 	applyPositions(target: GraphViewTarget, nodePositions: GraphNodePlacement[]): boolean;
 	/** Offer a capability for a graph view type (`viewId`). */
