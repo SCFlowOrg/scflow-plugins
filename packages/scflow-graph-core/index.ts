@@ -17,6 +17,7 @@ import { graphPaletteContext, nearestScopeLane, nodeLanes } from "./context";
 import { conversionViewId, flowViewId, lineViewId } from "./edgeGroups";
 export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
+export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNode } from "./routing";
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";

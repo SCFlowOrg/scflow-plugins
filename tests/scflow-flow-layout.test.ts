@@ -56,7 +56,7 @@ test("the depth of an edge follows its correction in its graph and the main doma
   await shapeEdge(mcl, locator, graph, await here(), { layout_correction: "longer", layout_levels: 2, routing: "straight" });
   expect(await here()).toMatchObject({ depth: 3, routing: "straight" });
   // The correction and the routing are per graph.
-  expect(await there()).toMatchObject({ depth: -1, routing: "taxi" });
+  expect(await there()).toMatchObject({ depth: -1, routing: "straight" });
 });
 
 test("projected actor nodes expose lane membership to the integrated layout", async () => {

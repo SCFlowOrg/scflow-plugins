@@ -90,7 +90,7 @@ test("the geometry of a group is created on its first edit and keyed by the acto
   const [group] = await drawn();
   const id = await shapeEdge(mcl, locator, graph, group!, { taxi_turn: 0.2 });
   const [after] = await drawn();
-  expect(after).toMatchObject({ id: group!.id, recordId: id, taxiTurn: 0.2, routing: "taxi" });
+  expect(after).toMatchObject({ id: group!.id, recordId: id, taxiTurn: 0.2, routing: "straight" });
   const [record] = await records();
   expect(record).toMatchObject({ kind: "flow_group", domain: "physical" });
   expect([record!.actor, record!.other_actor].sort()).toEqual([actors[0]!.id, actors[1]!.id].sort());
@@ -120,7 +120,7 @@ test("a deleted flow type leaves its geometry unused, and its flows join the gro
   await flow("A", "B", "Bolt", { type: delivery.id });
   await shapeEdge(mcl, locator, graph, (await drawn())[0]!, { routing: "curved" });
   await act("scflow/delete_flow_type", { id: delivery.id });
-  expect((await drawn())[0]).toMatchObject({ domain: "physical", routing: "taxi", label: "Bolt" });
+  expect((await drawn())[0]).toMatchObject({ domain: "physical", routing: "straight", label: "Bolt" });
 });
 
 test("a route is drawn as its legs and always hides its flows", async () => {

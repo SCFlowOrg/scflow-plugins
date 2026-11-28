@@ -26,5 +26,5 @@ test("the first edit of an edge is one undo step, which also takes its record aw
   await runtime.history.prepare(docId);
   await runtime.history.commit(docId);
   expect(await records()).toHaveLength(0);
-  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ routing: "taxi", id: view!.id });
+  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ routing: "straight", id: view!.id });
 });

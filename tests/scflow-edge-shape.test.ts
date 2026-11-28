@@ -32,7 +32,8 @@ test("a new edge and node send none of the optional fields, and have no record",
   const { core, locator, graph, view } = await setup();
   const edge = await view();
   for (const key of SHAPE) expect((edge as unknown as Row)[key]).toBeUndefined();
-  expect(edge).toMatchObject({ routing: "taxi", taxiTurn: 0.5, curveDistance: 40, correction: "normal", depth: 1, lineStyle: "solid" });
+  // placeActors stacks the nodes 24 apart: aligned, so the default routing is straight (routing.ts).
+  expect(edge).toMatchObject({ routing: "straight", taxiTurn: 0.5, curveDistance: 40, correction: "normal", depth: 1, lineStyle: "solid" });
   expect(geometryValues(edge)).toMatchObject({ taxi_direction: "auto", parallel_index: "", gap: "", font_size: "", layout_correction: "normal" });
   expect((await projectNodes(core.mcl, locator, graph, "en"))[0]!.fontSize).toBeUndefined();
 });
