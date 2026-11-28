@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
-import { ensureGraph, moveNode, refId, type FlowDirection } from "scflow-graph-core";
+import { ensureGraph, executeModelAction, refId, type FlowDirection } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { createTestDocument } from "./helpers/runtime";
 
@@ -56,7 +56,7 @@ test("a node moved by hand stays and is not stacked on, and a later actor extend
   const nodes = await f.query("graph.graph_node");
   const actors = await f.query("scflow.actor");
   const idOf = (name: string) => String(nodes.find((n) => refId(n.actor) === actors.find((a) => a.name === name)?.id)?.id);
-  await moveNode(f.mcl, f.locator, f.graph, idOf("E"), { x: 500, y: 500 });
+  await executeModelAction(f.mcl, f.locator, "graph/place_node", { graph: f.graph, actor: "E", x: 500, y: 500 });
   await f.batch([f.actor("F"), f.flow("D", "F")]);
   expect(await f.position("E")).toEqual([500, 500]);
   expect(await f.position("F")).toEqual([410, 50]);
@@ -68,7 +68,7 @@ test("an actor downstream of a node placed by hand lands beyond it, on the side 
     const f = await fixture(direction);
     await f.batch([f.actor("Hand")]);
     const nodes = await f.query("graph.graph_node");
-    await moveNode(f.mcl, f.locator, f.graph, String(nodes[0]?.id), { x: 700, y: 300 });
+    await executeModelAction(f.mcl, f.locator, "graph/place_node", { graph: f.graph, actor: refId(nodes[0]?.actor)!, x: 700, y: 300 });
     await f.batch([f.actor("Next"), f.flow("Hand", "Next")]);
     const [x] = await f.position("Next");
     expect(direction === "left-to-right" ? x! >= beyond : x! <= beyond).toBe(true);

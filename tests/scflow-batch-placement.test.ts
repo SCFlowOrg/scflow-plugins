@@ -68,7 +68,7 @@ test("an action of a module in the middle of a batch sees what the earlier steps
   const f = await fixture();
   await f.batch([
     ["scflow/create_actor", { type: "Plant", name: "A", scope: "Main" }],
-    ["graph/move_node", { actor: "A", x: 500, y: 300 }],
+    ["graph/place_node", { actor: "A", x: 500, y: 300 }],
     ["scflow/create_actor", { type: "Plant", name: "B", scope: "Main" }],
   ]);
   const actors = await f.query("scflow.actor");

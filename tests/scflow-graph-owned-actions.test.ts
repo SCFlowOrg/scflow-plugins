@@ -16,7 +16,7 @@ async function document() {
 
 test("the actions of the graph belong to its module and keep to its namespace", () => {
   const ids = (manifest.actions as { id: string }[]).map((action) => action.id);
-  expect(ids).toEqual(expect.arrayContaining(["graph/style_actor_type", "graph/format_edge", "graph/move_node", "graph/ensure_graph"]));
+  expect(ids).toEqual(expect.arrayContaining(["graph/style_actor_type", "graph/shape_edge", "graph/place_node", "graph/arrange", "graph/ensure_graph"]));
   expect(ids.every((id) => id.startsWith("graph/"))).toBe(true);
   expect(Object.keys(GRAPH_MODULE.actions ?? {}).sort()).toEqual(ids.map((id) => id.slice("graph/".length)).sort());
 });

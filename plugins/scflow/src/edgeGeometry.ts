@@ -5,7 +5,7 @@
  */
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { shapeEdge, type GeometryInput, type GraphEdgeView } from "scflow-graph-core";
+import { edgeTargetOf, executeModelAction, type GraphEdgeView } from "scflow-graph-core";
 
 export const EDGE_GEOMETRY_SELECTION = "scflow:edge_geometry";
 
@@ -74,8 +74,9 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
     if (!graphId) return;
     const empty = payload.value === "" || payload.value === null || payload.value === undefined;
     if (empty && !(field in NOT_SET)) return;
-    const input = { [field]: empty ? NOT_SET[field] : payload.value } as GeometryInput;
-    for (const view of views) await shapeEdge(core.mcl, core.locatorOf(docId), graphId, view, input);
+    const value = field === "taxi_turn" && typeof payload.value === "number" ? Math.min(1, Math.max(0, payload.value)) : payload.value;
+    const input = { [field]: empty ? NOT_SET[field] : value };
+    for (const view of views) await executeModelAction(core.mcl, core.locatorOf(docId), "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), ...input });
     await deps.refresh(docId);
   });
 
