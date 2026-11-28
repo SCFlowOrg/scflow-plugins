@@ -394,7 +394,15 @@
       "route_type.color": "Edge color",
       "route_type.line_style": "Edge line style",
       "route_type.variant": "Edge arrow style",
-      "route_type.width": "Edge width"
+      "route_type.width": "Edge width",
+      "document_note.title": "Title",
+      "document_note.content": "Content",
+      "document_note.position": "Position",
+      "document_note.properties": "Document note",
+      "document_note.propertiesEmpty": "Select a row in the document note table.",
+      "document_note.propertiesMany": "Document note (multiple)",
+      "document_note.view": "Document note",
+      "document_note.empty": "No row."
     },
     "fr": {
       "name": "SCFLOW",
@@ -789,7 +797,15 @@
       "route_type.color": "Couleur des liens",
       "route_type.line_style": "Style de trait des liens",
       "route_type.variant": "Style de flèche des liens",
-      "route_type.width": "Épaisseur des liens"
+      "route_type.width": "Épaisseur des liens",
+      "document_note.title": "Title",
+      "document_note.content": "Content",
+      "document_note.position": "Position",
+      "document_note.properties": "Document note",
+      "document_note.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "document_note.propertiesMany": "Document note (plusieurs)",
+      "document_note.view": "Document note",
+      "document_note.empty": "Aucune ligne."
     }
   },
   "views": [
@@ -2883,6 +2899,50 @@
             "title": "route_type.domain",
             "editable": true,
             "order": 40
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "document_note",
+      "title": "document_note.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "document_note.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "title",
+            "type": "core-plugin:localized_string",
+            "title": "document_note.title",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "content",
+            "type": "core-plugin:localized_markdown",
+            "title": "document_note.content",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "position",
+            "type": "number",
+            "title": "document_note.position",
+            "editable": true,
+            "order": 30
           }
         ]
       },
@@ -5864,6 +5924,37 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "document_note",
+      "selection": "core-plugin:document_note",
+      "title": "document_note.properties",
+      "titleMany": "document_note.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "title",
+          "type": "core-plugin:localized_string",
+          "label": "document_note.title",
+          "order": 10
+        },
+        {
+          "key": "content",
+          "type": "core-plugin:localized_markdown",
+          "label": "document_note.content",
+          "order": 20
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": "document_note.position",
+          "order": 30
         }
       ]
     }
