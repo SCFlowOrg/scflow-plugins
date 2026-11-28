@@ -1,15 +1,21 @@
 /**
- * The bodies of the actions of SCFLOW graphs, declared in module.yaml: type
- * looks, edge looks, node positions, orientation and note callouts. Their
- * parameters and the rules of their schemas are declared there, so a body only
- * reads what the current model holds. They act on the given graph, or on the
- * document's graph when omitted.
+ * The bodies of the actions of SCFLOW graphs, declared in module.yaml: the
+ * meaning (looks of types and tags), the reading of a graph, its geometry
+ * (hidden from AI assistants) and its content. Each names its target by the
+ * business model and creates the record it writes when it does not exist. Their
+ * parameters and the rules of their schemas are declared in module.yaml, so a
+ * body only reads what the current model holds. They act on the given graph, or
+ * on the document's graph when omitted.
  */
 import type { MclAccess } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
-import { ensureGraph, findGraph, hideNote, moveAnnotation, moveNode, nodeLanes, projectEdges, resizeNode, placeActors, refId, setGraphContext, shapeEdge, showNote, type FlowDirection, type GeometryInput } from "./index";
+import {
+  addScopeLanes, arrangeGraph, describeGraph, edgesOfTarget, ensureGraph, ensureNodeRecord, findGraph, hideEntities, hideNote, moveAnnotation, nodeLanes, projectEdges,
+  refId, resetEdges, setGraphContext, setNodeCollapsed, shapeEdge, showEntities, showNote, GEOMETRY_FIELDS,
+  type ArrangeCell, type ContentEntities, type EdgeTarget, type FlowDirection, type GeometryInput, type NodeTarget,
+} from "./index";
 import { executeModelAction, runRecords as run } from "./modelActions";
 import { arrangeGroupedLanes, indexInGroup, laneGroupOf } from "./laneGroups";
 
@@ -39,32 +45,38 @@ function changes(params: Row, keys: readonly string[]): Row {
 }
 
 const NODE_LOOK_KEYS = ["color", "icon", "icon_variant", "shape", "label_position"];
+const EDGE_LOOK_KEYS = ["color", "line_style", "variant", "width"];
+const TAG_LOOK_KEYS = { node: NODE_LOOK_KEYS, edge: ["color", "line_style"] } as const;
+const CONTENT_KEYS = ["scopes", "actors", "items", "transformations"] as const;
+const NODE_GEOMETRY_KEYS = ["x", "y", "width", "height", "font_size"];
 
-function styleBody(schema: string): Body {
+function styleBody(schema: string, keys: readonly string[] = NODE_LOOK_KEYS): Body {
   return async (mcl, locator, params) => {
-    const input = changes(params, NODE_LOOK_KEYS);
+    const input = changes(params, keys);
     await run(mcl, locator, { kind: "update", schema, filters: { id: params.type }, input: { graph: input } });
     return { type: params.type, ...input };
   };
-}
-
-/** The lane of a scope in a graph; `""` leaves every lane. A scope is given by its id or its exact name. */
-async function laneOf(mcl: MclAccess, locator: string, graphId: string, lane: unknown): Promise<string | null | undefined> {
-  if (lane === undefined) return undefined;
-  if (lane === "") return null;
-  const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-  const named = (row: Row) => Object.values((row.name ?? {}) as Row).includes(lane);
-  const scope = scopes.find((row) => row.id === lane) ?? scopes.find(named);
-  const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
-  const found = scope && lanes.find((row) => refId(row.scope) === scope.id);
-  if (!found) throw new Error(`scope "${String(lane)}" has no lane in this graph`);
-  return String(found.id);
 }
 
 const BODIES: Record<string, Body> = {
   style_actor_type: styleBody("scflow.actor_type"),
   style_item_type: styleBody("scflow.item_type"),
   style_transformation_type: styleBody("scflow.transformation_type"),
+  style_flow_type: styleBody("scflow.flow_type", EDGE_LOOK_KEYS),
+  style_route_type: styleBody("scflow.route_type", EDGE_LOOK_KEYS),
+  async style_tag(mcl, locator, params) {
+    const element = params.element as "node" | "edge";
+    const allowed: readonly string[] = TAG_LOOK_KEYS[element];
+    const foreign = [...NODE_LOOK_KEYS, ...EDGE_LOOK_KEYS].find((key) => params[key] !== undefined && !allowed.includes(key));
+    if (foreign) throw new Error(`the ${element} look of a tag has no ${foreign}`);
+    const schema = `graph.tag_${element}_style`;
+    const tag = String(params.tag);
+    const input = { ...changes(params, allowed), ...(params.label !== undefined ? { name: { en: params.label } } : {}) };
+    const found = (await run(mcl, locator, { kind: "query", schema })).find((row) => row.tag === tag);
+    if (found) await run(mcl, locator, { kind: "update", schema, filters: { id: String(found.id) }, input });
+    else await run(mcl, locator, { kind: "create", schema, input: { tag, ...input } });
+    return { tag, element, ...changes(params, [...allowed, "label"]) };
+  },
   async style_scope(mcl, locator, params) {
     const input = changes(params, ["color", "group", "group_index"]);
     const scopeId = await scopeIdOf(mcl, locator, params.scope);
@@ -92,16 +104,72 @@ const BODIES: Record<string, Body> = {
     for (const scope of scopes) await executeModelAction(mcl, locator, "scflow/update_scope", { id: String(scope.id), group: params.name });
     return { group: params.name, scopes: scopes.map((scope) => scope.id) };
   },
-  async format_edge(mcl, locator, params) {
+  async set_edge_labels(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
-    const input = changes(params, ["routing", "taxi_turn", "curve_distance"]) as GeometryInput;
-    const flow = String(params.flow);
-    const views = (await projectEdges(mcl, locator, graphId, "en"))
-      .filter((edge) => edge.flowId === flow || edge.flowIds?.includes(flow));
-    if (views.length === 0) throw new Error(`flow "${flow}" is not shown in this graph`);
-    const edges: string[] = [];
-    for (const view of views) edges.push(await shapeEdge(mcl, locator, graphId, view, input));
-    return { flow, graph: graphId, edges, ...input };
+    const input = changes(params, ["flow_labels", "route_labels"]);
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input });
+    return { graph: graphId, ...input };
+  },
+  async set_main_domain(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const main_domain = params.main_domain === "all" ? "" : params.main_domain;
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { main_domain } });
+    return { graph: graphId, main_domain: params.main_domain };
+  },
+  async set_grid(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const input = {
+      ...(params.enabled !== undefined ? { grid: params.enabled } : {}),
+      ...(params.cell_size !== undefined ? { grid_size: params.cell_size } : {}),
+    };
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input });
+    return { graph: graphId, ...changes(params, ["enabled", "cell_size"]) };
+  },
+  async fold_actor(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const node = await ensureNodeRecord(mcl, locator, graphId, { actor: String(params.actor) });
+    await setNodeCollapsed(mcl, locator, String(node.id), params.folded !== false);
+    return { actor: params.actor, folded: params.folded !== false, graph: graphId };
+  },
+  async arrange(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const cells = (params.cells ?? []) as ArrangeCell[];
+    // A cell of an actor the graph does not show yet brings it in.
+    if (cells.length) await showEntities(mcl, locator, graphId, { actors: cells.map((cell) => cell.actor) });
+    const { nodes } = await arrangeGraph(mcl, locator, graphId, cells);
+    return { graph: graphId, arranged: nodes };
+  },
+  async describe_graph(mcl, locator, params) {
+    return describeGraph(mcl, locator, await graphOf(mcl, locator, params.graph));
+  },
+  async show(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const added = await showEntities(mcl, locator, graphId, changes(params, CONTENT_KEYS) as ContentEntities);
+    return { graph: graphId, added: added.length };
+  },
+  async hide(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const removed = await hideEntities(mcl, locator, graphId, changes(params, CONTENT_KEYS) as ContentEntities);
+    return { graph: graphId, removed };
+  },
+  async place_node(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const target = changes(params, ["actor", "item", "occurrence", "transformation"]) as NodeTarget;
+    const node = await ensureNodeRecord(mcl, locator, graphId, target);
+    const input = changes(params, NODE_GEOMETRY_KEYS);
+    await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input });
+    return { ...target, graph: graphId, ...input };
+  },
+  async shape_edge(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const target = changes(params, ["flow", "actor", "other_actor", "flow_type", "domain", "route", "stop", "stop_actor", "conversion", "transformation_line"]) as EdgeTarget;
+    const input = changes(params, GEOMETRY_FIELDS) as GeometryInput;
+    if (params.reset === true && Object.keys(input).length) throw new Error("reset gives the default geometry: give no other geometry with it");
+    if (params.reset !== true && !Object.keys(input).length) throw new Error("give a geometry field, or reset");
+    const views = await edgesOfTarget(mcl, locator, await projectEdges(mcl, locator, graphId, "en"), target);
+    if (params.reset === true) await resetEdges(mcl, locator, views);
+    else for (const view of views) await shapeEdge(mcl, locator, graphId, view, input);
+    return { ...target, graph: graphId, edges: views.length, ...(params.reset === true ? { reset: true } : input) };
   },
   async set_graph_orientation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
@@ -124,29 +192,38 @@ const BODIES: Record<string, Body> = {
   },
   async place_lane(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
-    const laneId = await laneOf(mcl, locator, graphId, params.scope) as string;
-    const [lane] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: laneId } });
-    const [scope] = await run(mcl, locator, { kind: "query", schema: "scflow.scope", filters: { id: refId(lane?.scope) } });
-    const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
+    const scopeId = await scopeIdOf(mcl, locator, params.scope);
+    const lanesOfGraph = () => run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
     const box = changes(params, ["x", "y", "width", "height"]);
+    let lane = (await lanesOfGraph()).find((row) => refId(row.scope) === scopeId);
+    if (!lane) {
+      await addScopeLanes(mcl, locator, graphId, [scopeId], { x: Number(box.x ?? 0), y: Number(box.y ?? 0) });
+      lane = (await lanesOfGraph()).find((row) => refId(row.scope) === scopeId)!;
+    }
+    const laneId = String(lane.id);
+    const write = (filters: Row, input: Row) => run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters, input });
+    // A gesture gives the geometry of every lane and node it moved: nothing else follows.
+    if (params.arrange === false) {
+      await write({ id: laneId }, box);
+      return { scope: params.scope, graph: graphId, ...box };
+    }
+    const [scope] = await run(mcl, locator, { kind: "query", schema: "scflow.scope", filters: { id: scopeId } });
+    const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
     const { group } = laneGroupOf(scope);
     if (group) {
       if (box.x !== undefined || box.y !== undefined) throw new Error(`the lane is in the group "${group}": reorder it with graph/set_lane_group, or ungroup it first`);
       // The group shares one size across its lanes: the height of vertical lanes, the width of horizontal ones.
       const shared = graph?.lane_orientation === "horizontal" ? "width" : "height";
       const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-      const peers = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }))
-        .filter((entry) => laneGroupOf(scopes.find((s) => s.id === refId(entry.scope))).group === group);
-      if (box[shared] !== undefined) {
-        await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { or: peers.map((entry) => ({ id: String(entry.id) })) }, input: { [shared]: box[shared] } });
-      }
+      const peers = (await lanesOfGraph()).filter((entry) => laneGroupOf(scopes.find((s) => s.id === refId(entry.scope))).group === group);
+      if (box[shared] !== undefined) await write({ or: peers.map((entry) => ({ id: String(entry.id) })) }, { [shared]: box[shared] });
       const own = changes(box, shared === "width" ? ["height"] : ["width"]);
-      if (Object.keys(own).length) await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: laneId }, input: own });
+      if (Object.keys(own).length) await write({ id: laneId }, own);
       await arrangeGroupedLanes(mcl, locator);
     } else {
-      await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: laneId }, input: box });
-      const dx = box.x === undefined ? 0 : Number(box.x) - Number(lane?.x ?? 0);
-      const dy = box.y === undefined ? 0 : Number(box.y) - Number(lane?.y ?? 0);
+      await write({ id: laneId }, box);
+      const dx = box.x === undefined ? 0 : Number(box.x) - Number(lane.x ?? 0);
+      const dy = box.y === undefined ? 0 : Number(box.y) - Number(lane.y ?? 0);
       if (dx || dy) {
         const { nodes, laneOf } = await nodeLanes(mcl, locator, graphId);
         for (const node of nodes.filter((entry) => laneOf.get(String(entry.id)) === laneId)) {
@@ -154,24 +231,14 @@ const BODIES: Record<string, Body> = {
         }
       }
     }
-    return { lane: laneId, graph: graphId, ...box };
-  },
-  async move_node(mcl, locator, params) {
-    const position = { x: params.x as number, y: params.y as number };
-    const graphId = await graphOf(mcl, locator, params.graph);
-    const laneId = await laneOf(mcl, locator, graphId, params.lane);
-    const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
-    let nodeId = nodes.find((node) => refId(node.actor) === params.actor)?.id as string | undefined;
-    if (!nodeId) [nodeId] = await placeActors(mcl, locator, graphId, [String(params.actor)], position, laneId);
-    await moveNode(mcl, locator, graphId, nodeId!, position, laneId);
-    return { node: nodeId, graph: graphId, ...position, lane: laneId ?? null };
-  },
-  async resize_node(mcl, locator, params) {
-    const box = changes(params, ["width", "height", "x", "y"]);
-    await resizeNode(mcl, locator, String(params.node), box);
-    return { node: params.node, ...box };
+    return { scope: params.scope, graph: graphId, ...box };
   },
   async show_note_annotation(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    await showNote(mcl, locator, graphId, String(params.note));
+    return { note: params.note, graph: graphId };
+  },
+  async place_note_annotation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
     const id = await showNote(mcl, locator, graphId, String(params.note));
     if (params.x !== undefined || params.y !== undefined) {
@@ -180,7 +247,7 @@ const BODIES: Record<string, Body> = {
     }
     const look = changes(params, ["width", "align"]);
     if (Object.keys(look).length) await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id }, input: look });
-    return { annotation: id, graph: graphId };
+    return { note: params.note, graph: graphId, ...changes(params, ["x", "y", "width", "align"]) };
   },
   async hide_note_annotation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);

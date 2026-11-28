@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, createActorsFromTypes, createTypeFromPalette, ensureGraph, alignNote, hideNote, moveAnnotation, resizeNode, shownNoteAligns, projectAnnotations, projectNodes, showNote } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, createActorsFromTypes, createTypeFromPalette, ensureGraph, hideNote, moveAnnotation, shownNoteAligns, projectAnnotations, projectNodes, showNote } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 import { writeRecords } from "./helpers/records";
 
@@ -117,12 +117,12 @@ test("a note keeps its text alignment; a node keeps its declared size", async ()
     const note = await act<{ id: string }>("scflow/add_note", { annotated: actor, content: "Hello" });
     await showNote(core.mcl, locator, graph, note.id);
     expect((await projectAnnotations(core.mcl, locator, graph, "en"))[0]!.align).toBe("left");
-    await alignNote(core.mcl, locator, graph, note.id, "center");
+    await act("graph/place_note_annotation", { graph, note: note.id, align: "center" });
     expect((await projectAnnotations(core.mcl, locator, graph, "en"))[0]!.align).toBe("center");
     expect((await shownNoteAligns(core.mcl, locator, graph)).get(note.id)).toBe("center");
     const [node] = await projectNodes(core.mcl, locator, graph, "en");
     expect(node!.width).toBeUndefined();
-    await resizeNode(core.mcl, locator, node!.id, { x: 10, y: 20, width: 240, height: 90 });
+    await executeModelAction(core.mcl, locator, "graph/place_node", { graph, actor, x: 10, y: 20, width: 240, height: 90 });
     expect((await projectNodes(core.mcl, locator, graph, "en"))[0]).toMatchObject({ x: 10, y: 20, width: 240, height: 90 });
   } finally { await core.disposeDocument("doc"); }
 });

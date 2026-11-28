@@ -50,7 +50,7 @@ export function nearestScopeLane(actorId: string, actors: Map<string, Row>, lane
  * of the actor of its outermost container, or of that actor's nearest ancestor.
  * The content of a container follows it.
  */
-export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string): Promise<{ nodes: Row[]; laneOf: Map<string, string> }> {
+export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string): Promise<{ nodes: Row[]; laneOf: Map<string, string>; rootOf: Map<string, string> }> {
   const [nodes, lanes, actors, held, transformations] = await Promise.all([
     runRecords(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     runRecords(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
@@ -74,6 +74,8 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     return refId(content?.actor);
   };
   const laneOf = new Map<string, string>();
+  /** The node of the outermost container of each node, itself when it is in none. */
+  const rootOf = new Map<string, string>();
   for (const node of nodes) {
     let root = node;
     const seen = new Set<Row>([node]);
@@ -81,11 +83,12 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
       seen.add(owner);
       root = owner;
     }
+    rootOf.set(String(node.id), String(root.id));
     if ((root.kind ?? "actor") !== "actor") continue;
     const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope);
     if (lane) laneOf.set(String(node.id), lane);
   }
-  return { nodes, laneOf };
+  return { nodes, laneOf, rootOf };
 }
 
 /** Entity and scope palettes use this per-graph mask; type palettes stay unrestricted. */

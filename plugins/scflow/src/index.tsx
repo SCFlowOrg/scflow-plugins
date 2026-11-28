@@ -22,7 +22,10 @@ import { setReact } from "../../_runtime/react";
 
 const DOC_TYPE = "scflow-model";
 /** Graph records edited through graph actions only: their generic CRUD actions are not offered to the AI. */
-const PRESENTATION_SCHEMAS = ["flow_graph", "graph_lane", "graph_node", "graph_edge", "graph_annotation"];
+const PRESENTATION_SCHEMAS = [
+  "flow_graph", "graph_lane", "graph_node", "graph_edge", "graph_annotation", "tag_node_style", "tag_edge_style",
+  "graph_node_style", "graph_item_style", "graph_transformation_style", "graph_flow_style", "graph_route_style", "graph_lane_style",
+];
 let disposeGraph: (() => void) | undefined;
 let disposeNotes: (() => void) | undefined;
 let disposeImport: (() => void) | undefined;
@@ -36,8 +39,14 @@ const AI_GUIDELINES = [
   "When you create an actor and the user gave no scope, scflow_create_actor applies its actor_type's default_scope.",
   "A flow links a source actor to a destination actor, has no domain field and carries at most one optional item. The two actors' types must share a domain; when an item is supplied, its domain must be supported by both. Several distinct flows may link the same actors.",
   "Create one flow per requested connection, not one per shared domain. A flow between a parent actor and a child actor must carry an item, in either direction. Pass item directly to scflow_create_flow; item_on_flow no longer exists.",
-  "Graph schemas (flow_graph, graph_node, graph_edge, graph_lane) are presentation: each new graph view starts empty. New scopes, actors and flows are added to the active graph automatically, never to every graph. New scopes appear as lanes below existing scopes without overlap. Newly held items appear inside their actor when it is displayed in the active graph. Never create graph_lane, graph_node or graph_edge yourself.",
-  "To change how the graph looks, use the graph action tools: graph_style_actor_type / style_item_type / style_transformation_type (node color, icon, shape), graph_style_scope (lane color, group, position in the group, counted from 1) / graph_rename_lane_group, graph_place_lane (lane position and size), graph_set_lane_orientation (vertical lanes are columns, horizontal lanes are rows; read it as lane_orientation of flow_graph with describe_dataset, where graph_lane gives each lane's x, y, width and height), graph_format_edge (routing and bend of the edge drawing a flow; edge colors and line styles belong to flow types, route types and tags), graph_set_graph_orientation (flow direction), graph_move_node, graph_resize_node (node width/height), graph_show_note_annotation (offset, width, text align) / hide_note_annotation. Never edit graph records any other way.",
+  // The principles of graphs, stated here only: each graph action documents what it does.
+  "A graph shows the business model; it is not a drawing tool. You set its meaning, its reading and its content, and place actors in cells, never in coordinates: positions come from the user's hand or from the placement algorithm.",
+  "What has a business meaning goes first into the model: a scope for a lane, a flow type with its direction for what a flow means (a reverse type for returns or disposal, laid out backwards), a tag for what is flagged. A graph action never changes the business model, except graph/style_scope, which writes the lane group of a scope; an actor changes lane only when its scope changes (scflow/update_actor).",
+  "Meaning is the look of types and tags, the same in every graph: graph/style_actor_type, style_item_type, style_transformation_type, style_flow_type, style_route_type, style_tag and style_scope. No single node or edge has a look of its own.",
+  "Reading is a setting of one graph: graph/set_graph_orientation, set_lane_orientation, set_edge_labels, set_main_domain, set_grid and fold_actor. Content is what it shows: graph/show, hide, show_note_annotation and hide_note_annotation.",
+  "New scopes, actors, flows, transformations and held items join the active graph by themselves, never every graph; a new graph view starts empty, and graph/show adds to it. Graph records are never created or edited otherwise.",
+  "To lay a graph out again, run graph/arrange: the columns follow the flows. Give cells only for what the flows and scopes cannot say, such as \"A above B\" (same column, a smaller row for A) or the layout of an image.",
+  "Read a graph with graph/describe_graph before changing how it reads and to check the result. Without `graph`, it and the graph actions take the document's graph; when it lists other_graphs, pass `graph` to both, and ask which graph the user means if the request does not say.",
   "Write the name of a type or a scope in English and French when you can ({ en, fr }); the other names are plain text.",
 ];
 

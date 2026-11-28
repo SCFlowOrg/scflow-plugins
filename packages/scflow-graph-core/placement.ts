@@ -1,10 +1,33 @@
-/** Presentation-only placement: cycles share a band; the condensed graph has finite levels. */
-export function actorLevels(ids: string[], flows: Array<{ source: string; target: string }>): Map<string, number> {
+/** A flow between two things to level, with the depth the layout gives it (depth.ts); 1 when absent. */
+export interface LevelLink {
+  source: string;
+  target: string;
+  depth?: number;
+}
+
+/**
+ * Links pointing the way they push: a negative depth is traversed backwards and
+ * a depth of 0 gives no level. `weight` is the number of levels it spans.
+ */
+export function forwardLinks(links: readonly LevelLink[]): Array<{ source: string; target: string; weight: number }> {
+  return links.flatMap(({ source, target, depth = 1 }) => {
+    if (depth === 0) return [];
+    return [depth < 0 ? { source: target, target: source, weight: -depth } : { source, target, weight: depth }];
+  });
+}
+
+/**
+ * Presentation-only placement: cycles share a band; the condensed graph has
+ * finite levels. A level given in `fixed` is kept: the links into it give it
+ * nothing, and the others are placed around it.
+ */
+export function actorLevels(ids: string[], links: readonly LevelLink[], fixed: ReadonlyMap<string, number> = new Map()): Map<string, number> {
   const allowed = new Set(ids);
+  const pushing = forwardLinks(links).filter(({ source, target }) => allowed.has(source) && allowed.has(target) && source !== target);
+  const flows = pushing.filter(({ target }) => !fixed.has(target));
   const next = new Map(ids.map((id) => [id, new Set<string>()]));
   const previous = new Map(ids.map((id) => [id, new Set<string>()]));
   for (const { source, target } of flows) {
-    if (!allowed.has(source) || !allowed.has(target)) continue;
     next.get(source)?.add(target);
     previous.get(target)?.add(source);
   }
@@ -38,21 +61,37 @@ export function actorLevels(ids: string[], flows: Array<{ source: string; target
     }
     count++;
   }
-  const links = Array.from({ length: count }, () => new Set<number>());
+  const spans = Array.from({ length: count }, () => new Map<number, number>());
   const incoming = Array.from({ length: count }, () => 0);
-  for (const { source, target } of flows) {
+  for (const { source, target, weight } of flows) {
     const a = component.get(source), b = component.get(target);
-    if (a === undefined || b === undefined || a === b || links[a]?.has(b)) continue;
-    links[a]?.add(b);
-    incoming[b] = (incoming[b] ?? 0) + 1;
+    if (a === undefined || b === undefined || a === b) continue;
+    if (!spans[a]!.has(b)) incoming[b] = (incoming[b] ?? 0) + 1;
+    spans[a]!.set(b, Math.max(weight, spans[a]!.get(b) ?? 0));
   }
   const levels = Array.from({ length: count }, () => 0);
+  // A fixed actor has no link into it, so it is a component of its own.
+  const pinned = new Set<number>();
+  for (const [id, level] of fixed) {
+    const own = component.get(id);
+    if (own === undefined) continue;
+    levels[own] = level;
+    pinned.add(own);
+  }
+  const fed = new Set<number>(incoming.flatMap((degree, id) => (degree > 0 ? [id] : [])));
   const queue = incoming.flatMap((degree, id) => degree === 0 ? [id] : []);
   for (let i = 0; i < queue.length; i++) {
-    const id = queue[i];
-    if (id === undefined) continue;
-    for (const child of links[id] ?? []) {
-      levels[child] = Math.max(levels[child] ?? 0, (levels[id] ?? 0) + 1);
+    const id = queue[i]!;
+    if (!fed.has(id) && !pinned.has(id)) {
+      // Fed only by nothing, but feeding a fixed actor: it goes just before it.
+      const before = pushing.flatMap(({ source, target, weight }) => {
+        const at = fixed.get(target);
+        return component.get(source) === id && at !== undefined ? [at - weight] : [];
+      });
+      if (before.length) levels[id] = Math.max(0, Math.min(...before));
+    }
+    for (const [child, weight] of spans[id] ?? []) {
+      levels[child] = Math.max(levels[child] ?? 0, (levels[id] ?? 0) + weight);
       incoming[child] = (incoming[child] ?? 0) - 1;
       if (incoming[child] === 0) queue.push(child);
     }
@@ -64,7 +103,7 @@ export function actorLevels(ids: string[], flows: Array<{ source: string; target
  * Scopes in the order of the flows between them, upstream first: a scope whose actors send to another comes
  * before it. Scopes with no flow between them, and scopes of one cycle, keep the order they were given.
  */
-export function scopesAlongFlow(scopeIds: string[], links: Array<{ source: string; target: string }>): string[] {
+export function scopesAlongFlow(scopeIds: string[], links: readonly LevelLink[]): string[] {
   const levels = actorLevels(scopeIds, links);
   const order = new Map(scopeIds.map((id, index) => [id, index]));
   return [...scopeIds].sort((a, b) => (levels.get(a) ?? 0) - (levels.get(b) ?? 0) || (order.get(a) ?? 0) - (order.get(b) ?? 0));

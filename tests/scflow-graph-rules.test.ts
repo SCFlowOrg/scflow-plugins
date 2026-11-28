@@ -53,7 +53,7 @@ test("the parameters refuse what a body used to check", async () => {
   const { exec } = await setup();
   await expect(exec("graph/style_actor_type", { type: "Plant" })).rejects.toThrow(/parameters/);
   await expect(exec("graph/style_actor_type", { type: "Nope", color: "#000" })).rejects.toThrow(/designates no instance/);
-  await expect(exec("graph/move_node", { actor: "A", x: "left", y: 0 })).rejects.toThrow(/parameters/);
-  await expect(exec("graph/move_node", { actor: "Nope", x: 0, y: 0 })).rejects.toThrow(/designates no instance/);
+  await expect(exec("graph/place_node", { actor: "A", x: "left", y: 0 })).rejects.toThrow(/parameters/);
+  await expect(exec("graph/place_node", { actor: "Nope", x: 0, y: 0 })).rejects.toThrow(/designates no instance/);
   await expect(exec("graph/set_graph_orientation", { orientation: "up" })).rejects.toThrow(/parameters/);
 });

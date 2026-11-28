@@ -21,7 +21,13 @@ export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, ge
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint } from "./grid";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
-import { actorLevels, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, LANE_GAP } from "./placement";
+import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, LANE_GAP } from "./placement";
+import { layoutDepth, type FlowTypeDirection } from "./depth";
+import { actorLinks } from "./arrange";
+export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
+export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
+export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
+export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
 export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, nodeLanes, setGraphContext } from "./context";
 
@@ -107,7 +113,7 @@ export async function laneOrientationOf(mcl: MclAccess, locator: string, graphId
 
 export async function toggleGraphDirection(mcl: MclAccess, locator: string, graphId: string): Promise<FlowDirection> {
   const direction = await graphDirection(mcl, locator, graphId) === "left-to-right" ? "right-to-left" : "left-to-right";
-  await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { orientation: direction } });
+  await executeModelAction(mcl, locator, "graph/set_graph_orientation", { graph: graphId, orientation: direction });
   return direction;
 }
 
@@ -164,29 +170,6 @@ export async function placeActors(
     for (const actorId of actorIds) await syncActorScope(mcl, locator, actorId, laneId);
   }
   return created;
-}
-
-/**
- * Moves a node of a graph. `laneId` (when passed) is the lane the actor of an
- * actor node was dropped in: the actor takes the scope of that lane, and `null`,
- * a drop out of every lane, detaches it from its scope.
- */
-export async function moveNode(mcl: MclAccess, locator: string, graphId: string, nodeId: string, position: { x: number; y: number }, laneId?: string | null) {
-  await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input: { x: position.x, y: position.y } });
-  if (laneId === undefined) return;
-  const [node] = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId, id: nodeId } });
-  const actorId = node?.kind === "actor" ? refId(node.actor) : undefined;
-  if (actorId) await syncActorScope(mcl, locator, actorId, laneId);
-}
-
-/**
- * Sets the body of a node: width/height (0 = automatic) and, as a resize from a
- * corner moves the centre, optionally its position. Presentation only.
- */
-export async function resizeNode(mcl: MclAccess, locator: string, nodeId: string, box: { x?: number; y?: number; width?: number; height?: number }) {
-  const input: Row = {};
-  for (const key of ["x", "y", "width", "height"] as const) if (box[key] !== undefined) input[key] = box[key];
-  await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input });
 }
 
 /** Folds or unfolds an actor node in its graph (presentation only). */
@@ -733,15 +716,15 @@ export interface LaneGeometry {
   height: number;
 }
 
-/** Persists lane geometries coming from the shell's lane move/resize layouts. */
+/** Persists lane geometries coming from the shell's lane move/resize layouts, each by `graph/place_lane`. */
 export async function applyLaneGeometries(mcl: MclAccess, locator: string, lanes: LaneGeometry[]) {
-  for (const l of lanes) {
-    await run(mcl, locator, {
-      kind: "update",
-      schema: "graph.graph_lane",
-      filters: { id: l.id },
-      input: { x: l.x, y: l.y, width: l.width, height: l.height },
-    });
+  if (!lanes.length) return;
+  const records = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane" });
+  for (const lane of lanes) {
+    const record = records.find((entry) => entry.id === lane.id);
+    const scope = refId(record?.scope), graph = refId(record?.graph);
+    if (!scope || !graph) continue;
+    await executeModelAction(mcl, locator, "graph/place_lane", { graph, scope, x: lane.x, y: lane.y, width: lane.width, height: lane.height, arrange: false });
   }
 }
 
@@ -844,36 +827,83 @@ export async function applyDefaultScopes(mcl: MclAccess, locator: string, before
 }
 
 /**
- * Shows newly created entities in the active graph. The actors created by this
- * call are placed together, by the levels of the flows and the graph direction.
- * A node already in the graph keeps its place, whoever set it, and the new ones
- * avoid it. A lane that receives actors grows as necessary and moves right, with
- * its content, the lanes it would then cover; items remain inside actors.
+ * Shows newly created entities in the active graph, with the existing actors at
+ * the ends of the new flows.
  */
 export async function addCreatedToGraph(
   mcl: MclAccess,
   locator: string,
   graphId: string,
   before: ModelSnapshot,
-  grid = { cell: 120, padding: 50 },
 ): Promise<{ nodes: string[] }> {
-  const snapGrid = await graphGridOf(mcl, locator, graphId);
-  const allActors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
+  const query = (schema: string) => run(mcl, locator, { kind: "query", schema: `scflow.${schema}` });
+  const allActors = await query("actor");
   const context = await graphPaletteContext(mcl, locator, graphId);
   const actors = allActors.filter((a) => !before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
-  const allFlows = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
-  const flows = allFlows.filter((f) => !before.flows.has(String(f.id)));
-  const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
-  let lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
-  const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
+  const flows = (await query("flow")).filter((f) => !before.flows.has(String(f.id)));
   // Existing actors at either end of a new flow join this graph too, so a
   // second graph (e.g. information flows) shows the flow between them.
   const endpointIds = new Set(flows.flatMap((f) => [refId(f.source), refId(f.destination)]).filter((id): id is string => !!id));
   const endpoints = allActors.filter((a) => endpointIds.has(String(a.id)) && before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
-  const fresh = [...actors, ...endpoints].filter((a) => !placed.has(String(a.id)));
-  const endpointScopes = new Set(endpoints.filter((a) => !placed.has(String(a.id))).map((a) => refId(a.scope)).filter((id): id is string => !!id));
+  const newScopes = (await query("scope")).filter((s) => !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
+  const nodes = await placeInGraph(mcl, locator, graphId, {
+    actors: [...actors, ...endpoints].map((a) => String(a.id)),
+    joined: endpoints.map((a) => String(a.id)),
+    scopes: newScopes.map((s) => String(s.id)),
+    held: (await query("item_at_actor")).filter((h) => !before.heldItems.has(String(h.id))),
+    transformations: (await query("transformation")).filter((t) => !before.transformations?.has(String(t.id))),
+    conversions: (await query("conversion")).filter((c) => !before.conversions?.has(String(c.id))),
+    flows,
+  });
+  return { nodes };
+}
+
+/** What a placement adds to a graph. */
+export interface Placement {
+  /** Ids of the actors to show; those already in the graph keep their place. */
+  actors?: string[];
+  /** Actors among them that bring the lane of their scope with them; every actor when absent. */
+  joined?: string[];
+  /** Scopes that get a lane. */
+  scopes?: string[];
+  /** Held items, transformations and conversions to draw inside their actor. */
+  held?: Row[];
+  transformations?: Row[];
+  conversions?: Row[];
+  /** New flows: a holding that only they induced stays hidden. */
+  flows?: Row[];
+}
+
+/**
+ * Adds nodes to a graph and places them: the actors of one call are placed
+ * together, by the levels their edges give and the graph direction. A node
+ * already in the graph keeps its place, whoever set it, and the new ones avoid
+ * it. A lane that receives actors grows as necessary and moves right, with its
+ * content, the lanes it would then cover; items remain inside actors. Returns
+ * the ids of the new nodes.
+ */
+export async function placeInGraph(
+  mcl: MclAccess,
+  locator: string,
+  graphId: string,
+  added: Placement,
+  grid = { cell: 120, padding: 50 },
+): Promise<string[]> {
+  const snapGrid = await graphGridOf(mcl, locator, graphId);
+  const allActors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
+  const context = await graphPaletteContext(mcl, locator, graphId);
+  const flows = added.flows ?? [];
+  const allFlows = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
+  let lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
+  const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
+  const wantedActors = new Set(added.actors ?? []);
+  const joined = new Set(added.joined ?? added.actors ?? []);
+  const fresh = allActors.filter((a) => wantedActors.has(String(a.id)) && !placed.has(String(a.id)));
+  const joinedScopes = new Set(fresh.filter((a) => joined.has(String(a.id))).map((a) => refId(a.scope)).filter((id): id is string => !!id));
   const allScopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-  const wanted = allScopes.filter((s) => (!before.scopes.has(String(s.id)) || endpointScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
+  const listed = new Set(added.scopes ?? []);
+  const wanted = allScopes.filter((s) => (listed.has(String(s.id)) || joinedScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
   // New lanes follow the flow between their scopes: upstream first, which is on the side the graph flows from.
   const direction = await graphDirection(mcl, locator, graphId);
   const scopeOfActor = (id: string | undefined): string | undefined => {
@@ -884,9 +914,10 @@ export async function addCreatedToGraph(
     }
     return undefined;
   };
+  const depthOf = await flowDepths(mcl, locator, graphId);
   const scopeLinks = allFlows.flatMap((f) => {
     const source = scopeOfActor(refId(f.source)), target = scopeOfActor(refId(f.destination));
-    return source && target && source !== target ? [{ source, target }] : [];
+    return source && target && source !== target ? [{ source, target, depth: depthOf(f) }] : [];
   });
   const wantedIds = new Set(wanted.map((s) => String(s.id)));
   const alongFlow = scopesAlongFlow(allScopes.map((s) => String(s.id)), scopeLinks).filter((id) => wantedIds.has(id));
@@ -919,7 +950,10 @@ export async function addCreatedToGraph(
   const currentNodes = [...nodes, ...createdNodes];
   const freshIds = new Set(createdNodes.map((n) => String(n.id)));
   const actorOf = (n: Row) => refId(n.actor) ?? "";
-  const links = allFlows.map((f) => ({ source: refId(f.source) ?? "", target: refId(f.destination) ?? "" }));
+  // The levels come from the edges as they are drawn, with the depth the layout gives them.
+  const drawnLinks = createdNodes.length ? await actorLinks(mcl, locator, graphId) : [];
+  /** The same links, pointing the way they push. */
+  const links = forwardLinks(drawnLinks);
   const leftToRight = direction !== "right-to-left";
   const { laneOf: drawnLanes } = await nodeLanes(mcl, locator, graphId);
   const drawnLane = (node: Row) => drawnLanes.get(String(node.id));
@@ -960,7 +994,7 @@ export async function addCreatedToGraph(
     const members = currentNodes.filter((n) => n.kind === "actor" && drawnLane(n) === String(lane.id));
     const fresh = members.filter((n) => freshIds.has(String(n.id)));
     if (!fresh.length) continue;
-    const levels = actorLevels(members.map(actorOf).filter(Boolean), links);
+    const levels = actorLevels(members.map(actorOf).filter(Boolean), drawnLinks);
     const maxLevel = Math.max(0, ...fresh.map((n) => levels.get(actorOf(n)) ?? 0));
     const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, grid.padding * 2 + (maxLevel + 1) * grid.cell);
     // The content of the other lanes is no obstacle: it moves away with its lane.
@@ -1008,13 +1042,13 @@ export async function addCreatedToGraph(
     const originX = settled.length ? Math.min(...settled.map((n) => Number(n.x))) : grid.padding;
     const originY = Math.max(belowLanes, settled.length ? Math.min(...settled.map((n) => Number(n.y))) : 0);
     // Nodes already there count in the levels and pull their successors away from them.
-    const levels = actorLevels(loose.map(actorOf).filter(Boolean), links);
+    const levels = actorLevels(loose.map(actorOf).filter(Boolean), drawnLinks);
     const maxLevel = Math.max(0, ...looseFresh.map((n) => levels.get(actorOf(n)) ?? 0));
     // Every node already in the graph, and the new ones just placed in a lane.
     const obstacles = currentNodes.filter((n) => !freshIds.has(String(n.id)) || laneOfNode(n));
     await placeFresh(loose, obstacles, levels, (level) => originX + (leftToRight ? level : maxLevel - level) * grid.cell, originY);
   }
-  const heldItems = (await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" })).filter((h) => !before.heldItems.has(String(h.id)));
+  const heldItems = added.held ?? [];
   const contentNodes: string[] = [];
   if (heldItems.length) {
     const views = await projectNodes(mcl, locator, graphId, "en");
@@ -1048,13 +1082,15 @@ export async function addCreatedToGraph(
     }
   }
   // New transformations are shown inside their actor, as held items are.
-  const newTransformations = (await run(mcl, locator, { kind: "query", schema: "scflow.transformation" })).filter((t) => !before.transformations?.has(String(t.id)));
+  const newTransformations = added.transformations ?? [];
   if (newTransformations.length) {
     const views = await projectNodes(mcl, locator, graphId, "en");
     const containers = new Map(views.filter((n) => n.kind === "actor" && !n.parentId).map((n) => [n.actorId, n]));
     const occupied = new Map<string, number>();
     for (const view of views) if (view.parentId) occupied.set(view.parentId, (occupied.get(view.parentId) ?? 0) + 1);
+    const drawn = new Set(nodes.map((n) => refId(n.transformation)));
     for (const transformation of newTransformations) {
+      if (drawn.has(String(transformation.id))) continue;
       const container = containers.get(refId(transformation.actor) ?? "");
       if (!container) continue;
       const offset = occupied.get(container.id) ?? 0;
@@ -1067,7 +1103,7 @@ export async function addCreatedToGraph(
     }
   }
   // New conversions are drawn between item boxes of their actor: place the missing ones.
-  const conversions = (await run(mcl, locator, { kind: "query", schema: "scflow.conversion" })).filter((c) => !before.conversions?.has(String(c.id)));
+  const conversions = added.conversions ?? [];
   if (conversions.length) {
     const held = await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" });
     const heldOf = (actor: string, item: string) => held.find((h) => refId(h.actor) === actor && refId(h.item) === item);
@@ -1088,7 +1124,26 @@ export async function addCreatedToGraph(
       }
     }
   }
-  return { nodes: [...createdNodes.map((n) => String(n.id)), ...contentNodes] };
+  return [...createdNodes.map((n) => String(n.id)), ...contentNodes];
+}
+
+/**
+ * The depth the layout of a graph gives to a flow, from the direction of its type
+ * and the main domain of the graph, before any edge draws it.
+ */
+async function flowDepths(mcl: MclAccess, locator: string, graphId: string): Promise<(flow: Row) => number> {
+  const query = (schema: string) => run(mcl, locator, { kind: "query", schema: `scflow.${schema}` });
+  const [[graph], types, items, itemTypes] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
+    query("flow_type"), query("item"), query("item_type"),
+  ]);
+  const byId = (rows: Row[]) => new Map(rows.map((row) => [String(row.id), row]));
+  const typeById = byId(types), itemById = byId(items), itemTypeById = byId(itemTypes);
+  return (flow) => {
+    const type = typeById.get(refId(flow.type) ?? "");
+    const domain = String(type?.domain ?? itemTypeById.get(refId(itemById.get(refId(flow.item) ?? "")?.type) ?? "")?.domain ?? "");
+    return layoutDepth({ domain, mainDomain: String(graph?.main_domain ?? ""), direction: type?.direction as FlowTypeDirection | undefined });
+  };
 }
 
 // ---- containers: drops onto an actor create its content --------------------
@@ -1533,13 +1588,6 @@ export async function shownNoteAligns(mcl: MclAccess, locator: string, graphId: 
   }));
 }
 
-/** Sets the text alignment of the callout of a note in a graph. */
-export async function alignNote(mcl: MclAccess, locator: string, graphId: string, noteId: string, align: "left" | "center" | "right"): Promise<void> {
-  const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { graph: graphId } });
-  const row = rows.find((r) => refId(r.note) === noteId);
-  if (row) await setAnnotationAlign(mcl, locator, String(row.id), align);
-}
-
 /** Displays a note in a graph (once); returns the annotation id. */
 export async function showNote(mcl: MclAccess, locator: string, graphId: string, noteId: string): Promise<string> {
   const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { graph: graphId } });
@@ -1554,10 +1602,6 @@ export async function hideNote(mcl: MclAccess, locator: string, graphId: string,
   const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_annotation", filters: { graph: graphId } });
   const ids = rows.filter((r) => refId(r.note) === noteId).map((r) => String(r.id));
   if (ids.length) await run(mcl, locator, { kind: "delete", schema: "graph.graph_annotation", filters: { or: ids.map((id) => ({ id })) } });
-}
-
-export async function setAnnotationAlign(mcl: MclAccess, locator: string, annotationId: string, align: "left" | "center" | "right"): Promise<void> {
-  await run(mcl, locator, { kind: "update", schema: "graph.graph_annotation", filters: { id: annotationId }, input: { align } });
 }
 
 export async function moveAnnotation(mcl: MclAccess, locator: string, annotationId: string, offset: { x: number; y: number }): Promise<void> {

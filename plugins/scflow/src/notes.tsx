@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import type { AppSelection, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { alignNote, graphTargetOf, hideNote, shownNoteAligns, showNote } from "scflow-graph-core";
+import { graphTargetOf, shownNoteAligns } from "scflow-graph-core";
 import { activeGraph } from "./graphViews";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
 
@@ -57,8 +57,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     const locator = core.locatorOf(payload.docId);
     const graphId = await activeGraph(core, docs, locator, ctx.views);
     if (!graphId) return;
-    if (payload.show) await showNote(core.mcl, locator, graphId, payload.note);
-    else await hideNote(core.mcl, locator, graphId, payload.note);
+    await executeModelAction(core.mcl, locator, payload.show ? "graph/show_note_annotation" : "graph/hide_note_annotation", { graph: graphId, note: payload.note });
     ctx.emit("scflow/graph.refresh", { docId: payload.docId });
     reloadSoon();
   });
@@ -67,7 +66,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     if (!payload?.docId || !payload.note || !payload.align) return;
     const locator = core.locatorOf(payload.docId);
     const graphId = await activeGraph(core, docs, locator, ctx.views);
-    if (graphId) await alignNote(core.mcl, locator, graphId, payload.note, payload.align);
+    if (graphId) await executeModelAction(core.mcl, locator, "graph/place_note_annotation", { graph: graphId, note: payload.note, align: payload.align });
     ctx.emit("scflow/graph.refresh", { docId: payload.docId });
     reloadSoon();
   });
