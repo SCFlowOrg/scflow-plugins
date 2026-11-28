@@ -196,17 +196,21 @@ axes: the cell in column `i` and row `j` is the point
 | What | What snaps |
 | --- | --- |
 | Dragged node, on release | Its centre, to the nearest grid point. The drag itself is free |
-| Resized node | It resizes around its centre: the centre stays on its grid line (an off-grid node goes to the nearest one), the dragged edge goes to the grid line nearest the pointer and the opposite edge mirrors it. An axis the handle does not move is left as it is. The outline previews the snapped box. Without a grid, and inside a container, the opposite edge stays fixed |
+| Dragged container, on release | The centre of every node inside it, each to its nearest grid point |
+| Resized node | It resizes around its centre: the centre stays on its grid line (an off-grid node goes to the nearest one), the dragged edge goes to the grid line nearest the pointer and the opposite edge mirrors it. An axis the handle does not move is left as it is. The outline previews the snapped box. Without a grid, the opposite edge stays fixed |
 | Lane move, group move, Shift-drag | The top-left corner of the lane being dragged; the lanes of its block move by the same amount. A lane snapped beside a neighbour stays against it |
 | Lane resize | The right and bottom edges, never below the minimum lane size |
 | Nodes carried by a lane gesture | Each node that moves; a node that stays is not touched |
-| `ctx.graphs.applyPositions` | Every top-level node given, so the columns and rows of an automatic layout fall on the grid |
+| `ctx.graphs.applyPositions` | Every node given, containers excepted, so the columns and rows of an automatic layout fall on the grid |
 
-- **Top-level nodes only.** A node inside a container keeps its position
-  relative to it: it is never snapped, and a dragged container moves with its
-  content as one block. A node dropped out of its box is top-level and snaps.
-- **Lanes.** A node kept in its lane takes the nearest grid point that leaves it
-  inside the lane, below the header. When no grid point does, the grid wins.
+- **Every node, at any depth.** A container is never snapped itself: its box
+  follows its content, so its centre may fall between grid points. Since each
+  node snaps on its own, moving a container can shift two nodes against each
+  other by less than a cell on each axis. A closed container sent without its
+  children is an ordinary node and snaps.
+- **Lanes.** A node kept in its lane (its own or its container's) takes the
+  nearest grid point that leaves it, with the frames of the boxes around it,
+  inside the lane and below the header. When no grid point does, the grid wins.
 - **Nothing is stored.** The usual events carry the snapped values and the owner
   stores them as it always does. A graph keeps only `x` and `y`: it stays valid
   without the grid or with another cell size, and switching the grid on moves
@@ -215,7 +219,7 @@ axes: the cell in column `i` and row `j` is the point
   positions a plugin computes when it creates elements.
 - The grid is drawn as faint dots on the grid points, and left out when they
   would be less than 8 pixels apart on screen. It replaces the horizontal
-  alignment guide for the nodes it snaps.
+  alignment guide.
 
 graph-lab has a *Snap to grid* button and a cell size button on its graph
 toolbar, kept per document for the session.

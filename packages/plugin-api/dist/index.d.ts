@@ -1167,10 +1167,10 @@ export interface GraphAnnotation {
 export type GraphLaneOrientation = "vertical" | "horizontal";
 /**
  * Grid of a graph, given by the plugin that owns it. While `enabled`, dragged
- * and resized top-level nodes, lane edges and the positions applied through
- * `ctx.graphs.applyPositions` snap to the multiples of `cellSize`; nodes inside
- * a container keep positions relative to it. The owner stores only the snapped
- * positions it receives.
+ * and resized nodes, in a container or not, lane edges and the positions
+ * applied through `ctx.graphs.applyPositions` snap to the multiples of
+ * `cellSize`; a container follows its content. The owner stores only the
+ * snapped positions it receives.
  */
 export interface GraphGrid {
 	enabled: boolean;
@@ -2101,8 +2101,9 @@ export interface GraphViewsApi {
 	formatDump(dump: GraphDump): string;
 	/**
 	 * Send absolute node positions to the view's `positionsEvent`, applied by
-	 * its owner in one transaction. While the view's grid is on, top-level nodes
-	 * are snapped to it first. Returns false when the view declares no event.
+	 * its owner in one transaction. While the view's grid is on, nodes other than
+	 * containers are snapped to it first. Returns false when the view declares no
+	 * event.
 	 */
 	applyPositions(target: GraphViewTarget, nodePositions: GraphNodePlacement[]): boolean;
 	/** Offer a capability for a graph view type (`viewId`). */
