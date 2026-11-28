@@ -70,4 +70,15 @@ disposition, et un nouveau graphe commence vide.
   libellés des liens (par défaut le nom du type), le domaine qui donne les niveaux
   du placement, et une **grille** sur laquelle les nœuds s'alignent.
 
+## Avec l'assistant
+
+- L'assistant IA modifie l'apparence des types et des tags, la lecture d'un
+  graphe (orientations, libellés, domaine principal, grille, acteurs repliés) et
+  ce qu'il montre. Il ne fixe pas de coordonnées et ne courbe pas les liens :
+  cela reste entre vos mains.
+- Demandez-lui de réorganiser un graphe, ou de placer un acteur au-dessus ou à
+  côté d'un autre : il refait la disposition en colonnes et en lignes, chaque
+  acteur dans le couloir de son scope. Les nœuds placés à la main se déplacent ;
+  annuler les remet en place.
+
 Voir [[scflow/concepts]] pour le sens des acteurs, flux, articles et périmètres.

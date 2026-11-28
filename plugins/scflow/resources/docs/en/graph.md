@@ -67,4 +67,13 @@ the same model, each with its own layout, and a new graph starts empty.
   default), the domain that gives the levels of the layout, and a **grid** the
   nodes snap to.
 
+## With the assistant
+
+- The AI assistant changes the looks of types and tags, the reading of a graph
+  (orientations, labels, main domain, grid, folded actors) and what it shows. It
+  does not set coordinates or bend edges: that stays with you.
+- Ask it to rearrange a graph, or to put an actor above or beside another: it
+  lays the graph out again by columns and rows, each actor in the lane of its
+  scope. This moves the nodes you had placed by hand; undo brings them back.
+
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.
