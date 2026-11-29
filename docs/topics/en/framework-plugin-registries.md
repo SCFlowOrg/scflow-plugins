@@ -112,3 +112,12 @@ plugins are never enabled automatically.
   change a published folder, so a version always names the same code; only
   the registry file moves to the new folder.
 - Relative `entry` paths let a registry be mirrored without rewriting it.
+
+## The SCFlow registry
+
+The SCFlow plugins (`core-plugin`, `scflow`, `ai-assistant`) are published at
+`https://plugins.supplychainflow.org/index.json`. Every `plugins-v<version>` tag
+of [scflow-plugins](https://github.com/SCFlowOrg/scflow-plugins) runs its
+*Publish plugins* workflow: it builds the plugins, adds `v<version>/<id>/` to
+the site next to the earlier releases, and rewrites `index.json` so that every
+entry points at the new folder. A published folder is never changed.
