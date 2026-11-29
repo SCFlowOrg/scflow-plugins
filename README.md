@@ -54,3 +54,13 @@ upgrade them in `package.json`.
 `bun run build` produces `public/plugins/<name>/index.js` plus its `ui.json`
 and resources. Serve that folder anywhere over HTTPS: users install the plugin
 by pasting the bundle URL into the application's Plugins panel.
+
+### Releases of the SCFlow plugins
+
+The plugins listed in `registry.yaml` (`core-plugin`, `scflow`, `ai-assistant`)
+are published to `https://plugins.supplychainflow.org`. Every `plugins-v<version>`
+tag runs `.github/workflows/publish-plugins.yml`: it checks, tests and builds the
+plugins, then `scripts/publish-pages.ts` adds `v<version>/<id>/` to the
+`gh-pages` branch next to the earlier releases and rewrites `index.json`, the
+registry that the application reads. A published folder is never changed. The
+version in each plugin's `PluginDefinition` must match the tag.
