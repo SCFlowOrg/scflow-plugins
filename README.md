@@ -62,5 +62,7 @@ are published to `https://plugins.supplychainflow.org`. Every `plugins-v<version
 tag runs `.github/workflows/publish-plugins.yml`: it checks, tests and builds the
 plugins, then `scripts/publish-pages.ts` adds `v<version>/<id>/` to the
 `gh-pages` branch next to the earlier releases and rewrites `index.json`, the
-registry that the application reads. A published folder is never changed. The
+registry that the application reads. Each `v<version>/<id>/` also holds
+`files.json`, the list of its files, which the desktop build of the framework
+uses to copy the plugin. A published folder is never changed. The
 version in each plugin's `PluginDefinition` must match the tag.

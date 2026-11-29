@@ -7,6 +7,9 @@
  * registry.yaml into <site>/v<version>/<id>/, then rewrites <site>/index.json
  * (the registry format of the framework's plugin manager), CNAME and .nojekyll.
  * A published folder is never changed: the run fails if v<version>/ exists.
+ *
+ * Each v<version>/<id>/ also gets files.json, the sorted list of its files
+ * relative to that folder, so a desktop build can copy the whole plugin.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -54,6 +57,17 @@ export function buildRegistry(source: RegistrySource, version: string, minPlugin
   };
 }
 
+export const FILE_LIST = "files.json";
+
+/** Every file under `dir`, as sorted POSIX paths relative to it, files.json excluded. */
+export function listFiles(dir: string): string[] {
+  return (fs.readdirSync(dir, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+    .filter((file) => file !== FILE_LIST)
+    .sort();
+}
+
 function fail(message: string): never {
   console.error(message);
   process.exit(1);
@@ -84,7 +98,9 @@ function main(): void {
   if (fs.existsSync(release)) fail(`v${version}/ is already published and is never changed`);
 
   for (const { id } of source.plugins) {
-    fs.cpSync(path.join(ROOT, "public", "plugins", id), path.join(release, id), { recursive: true });
+    const target = path.join(release, id);
+    fs.cpSync(path.join(ROOT, "public", "plugins", id), target, { recursive: true });
+    fs.writeFileSync(path.join(target, FILE_LIST), JSON.stringify(listFiles(target), null, 2) + "\n");
   }
   const registry = buildRegistry(source, version, minPluginApi);
   fs.writeFileSync(path.join(site, "index.json"), JSON.stringify(registry, null, 2) + "\n");
