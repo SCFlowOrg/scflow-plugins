@@ -120,4 +120,27 @@ The SCFlow plugins (`core-plugin`, `scflow`, `ai-assistant`) are published at
 of [scflow-plugins](https://github.com/SCFlowOrg/scflow-plugins) runs its
 *Publish plugins* workflow: it builds the plugins, adds `v<version>/<id>/` to
 the site next to the earlier releases, and rewrites `index.json` so that every
-entry points at the new folder. A published folder is never changed.
+entry points at the new folder. A published folder is never changed. Each
+release folder also holds `files.json`, the list of the plugin's files.
+
+The published edition embeds one release of these plugins, named in
+`embedded-plugins.json` of the framework:
+
+```json
+{
+  "registry": "https://plugins.supplychainflow.org/",
+  "version": "0.1.3",
+  "plugins": ["core-plugin", "ai-assistant", "scflow"]
+}
+```
+
+- **Web**: the plugins load at startup from `<registry>v<version>/<id>/index.js`,
+  and their `ui.json` and resources from the same folder.
+- **Desktop**: `bun run plugins:fetch`, run by `desktop:build:web`, downloads every
+  file listed in `files.json` into `public/embedded-plugins/<id>/`, so the
+  installer carries its plugins and works offline. The fetch stops on any
+  missing file, and a release published before `files.json` existed cannot be
+  embedded in a desktop build.
+
+Changing `version` is the whole update; no plugin code is committed to the
+framework.
