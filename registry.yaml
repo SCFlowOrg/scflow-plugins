@@ -1,0 +1,31 @@
+# Plugins published to https://plugins.supplychainflow.org/index.json by
+# .github/workflows/publish-plugins.yml on every `plugins-v*` tag.
+#
+# Only the texts shown in the plugin manager live here. The version comes from
+# the tag, minPluginApi from @scfloworg/plugin-api in package.json, and entry
+# from the release folder (see scripts/publish-pages.ts).
+name:
+  en: SCFlow plugins
+  fr: Plugins SCFlow
+plugins:
+  - id: core-plugin
+    name:
+      en: Core (MCL documents)
+      fr: Noyau (documents MCL)
+    description:
+      en: One MCL dataset per document, shared schemas, undo and redo.
+      fr: Un jeu de données MCL par document, schémas partagés, annuler et rétablir.
+  - id: scflow
+    name:
+      en: SCFLOW model
+      fr: Modèle SCFLOW
+    description:
+      en: Model supply chain flows as an MCL document, with tables and a graph.
+      fr: Modéliser les flux d'une chaîne logistique dans un document MCL, avec tables et graphe.
+  - id: ai-assistant
+    name:
+      en: AI model assistant
+      fr: Assistant IA de modélisation
+    description:
+      en: Create and edit model instances in natural language, on top of AI Support.
+      fr: Créer et modifier les instances du modèle en langage naturel, avec le support IA.
