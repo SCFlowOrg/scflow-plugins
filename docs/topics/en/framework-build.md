@@ -23,6 +23,7 @@ Bun is used in every example below; `npm run <script>` works the same way.
 
 ```bash
 bun run dev         # dev server with hot reload, http://localhost:8080
+bun run dev:local   # same on http://localhost:8081, to run beside a Plugin Studio
 bun run build       # production build
 bun run preview     # serve the production build locally
 ```
