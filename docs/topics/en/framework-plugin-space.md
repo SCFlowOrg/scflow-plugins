@@ -32,7 +32,8 @@ A space is described by an `index.json` at its root; entries are relative to it:
 }
 ```
 
-A registry is a single JSON file describing plugins available for import:
+A registry is a single JSON file describing plugins available for import (full
+format, localized names and descriptions, and hosting: [[framework/plugin-registries]]):
 
 ```json
 {

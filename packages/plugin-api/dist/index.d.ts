@@ -898,8 +898,14 @@ export interface ActionBatchProgress {
 	total: number;
 	currentAction?: string;
 }
-/** Cancellation and live reporting of one batch. */
+/** Cancellation, live reporting and shared result names of one batch. */
 export interface ActionBatchOptions {
+	/**
+	 * Result names shared by several batches: the batch can refer to the names
+	 * it holds (a step's `as` may shadow one) and, only once it has succeeded,
+	 * adds its own. The caller decides how long it lives.
+	 */
+	scope?: Map<string, unknown>;
 	signal?: AbortSignal;
 	onProgress?: (progress: ActionBatchProgress) => void;
 }

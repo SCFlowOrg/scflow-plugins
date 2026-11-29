@@ -33,6 +33,7 @@ below (a test fails when it is stale).
 - [Writing UI in plain JavaScript](topics/en/framework-plain-javascript-ui.md) (`framework/plain-javascript-ui`, en): Build plugin UI with ctx.h and no JSX or build step.
 - [Writing a plugin](topics/en/framework-plugin-basics.md) (`framework/plugin-basics`, en): The shape of a plugin: a module with a default export, setup(ctx), and the one-way flow from UI action to event to handler to state.
 - [Dependencies between plugins](topics/en/framework-plugin-dependencies.md) (`framework/plugin-dependencies`, en): Declare dependsOn, expose a public API and use another plugin's API in a typed way.
+- [Plugin registries](topics/en/framework-plugin-registries.md) (`framework/plugin-registries`, en): The registry file format shared by every plugin catalogue, with localized names and descriptions, and how to host one.
 - [The plugin space and registries](topics/en/framework-plugin-space.md) (`framework/plugin-space`, en): How plugins are scanned at startup and where the registries list what they contribute.
 - [Selections and the properties panel](topics/en/framework-property-panels.md) (`framework/property-panels`, en): Publish a selection and contribute forms for a selection kind to the one properties panel of the shell.
 - [Plugin resources](topics/en/framework-resources.md) (`framework/resources`, en): Read JSON, text and binary files bundled with a plugin through ctx.resources.

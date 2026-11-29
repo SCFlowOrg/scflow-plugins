@@ -34,6 +34,11 @@ macros, ui.json commands and buttons, and undo:
   string. A reference to an unknown or later name, or any refused step, stops
   the batch and rolls every step back. Actions should therefore return what
   later steps need (e.g. `{ id }`).
+  `options.scope` is a `Map` of names shared by several batches: a batch can
+  refer to the names it holds (a step's `as` may shadow one) and adds its own
+  once it has succeeded; a refused or interrupted batch leaves it unchanged.
+  The caller decides how long the map lives. Without it, names stop at the end
+  of the batch.
   `options.onProgress({ completed, total, currentAction? })` reports the
   initial step and each completion. `options.signal` requests interruption:
   the next step never starts and the transaction rolls back. The same signal
@@ -125,3 +130,10 @@ ID in a single call), without guessing by replacing underscores. It resolves
 all batch names before running any step, rejects unknown or ambiguous names,
 and never expands the assistant's `useActions` allowlist. Approval remains
 mandatory for mutations. Read actions retain their immediate execution behavior.
+
+Names set with `as` last for one AI request, from the user's message to the
+final answer: a later `actions_batch` of that request can use `"${taskA.id}"`
+from an earlier one that succeeded. A refused batch adds no name. The next
+request starts with none, because the user may have undone or edited items in
+between; there the model uses the actual ids from earlier results. Each
+conversation has its own names, and they are never saved.

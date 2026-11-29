@@ -276,6 +276,18 @@
     "file": "en/framework-plugin-dependencies.md"
   },
   {
+    "id": "framework/plugin-registries",
+    "title": "Plugin registries",
+    "summary": "The registry file format shared by every plugin catalogue, with localized names and descriptions, and how to host one.",
+    "kind": "reference",
+    "audience": "plugin-dev",
+    "locale": "en",
+    "context": [],
+    "uses": [],
+    "generated": false,
+    "file": "en/framework-plugin-registries.md"
+  },
+  {
     "id": "framework/plugin-space",
     "title": "The plugin space and registries",
     "summary": "How plugins are scanned at startup and where the registries list what they contribute.",
