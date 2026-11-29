@@ -1,0 +1,84 @@
+---
+id: scflow-plugin/graph
+title: "The flow graph"
+summary: "Read and edit a supply chain flow on the graph: lanes, actors, flows and the entity palette."
+kind: how-to
+audience: user
+locale: en
+context: ["scflow.graph", "scflow.entity_palette"]
+uses: []
+generated: false
+---
+# The flow graph
+
+The graph shows a SCFLOW model as **lanes** (scopes), **actors** placed in them
+and **flows** drawn between actors. A graph is a view: several graphs can show
+the same model, each with its own layout, and a new graph starts empty.
+
+## Add things
+
+- Drag an entry of the entity palette (left sidebar) onto the graph to add the
+  actor, scope or flow it stands for. Anything you create while a graph is open
+  also joins that graph.
+- Drag from an actor to another to create a flow. A flow between a parent actor
+  and one of its children carries an item.
+- Every change is one undo step.
+
+## Arrange and read
+
+- Move a node to place it; the layout button arranges the lanes for you.
+- Lanes follow the orientation of the graph. A new horizontal lane is 1200 long;
+  horizontal lanes share one left edge and one length, and a lane that grows
+  pushes the lanes below it down. The lanes of one group always touch.
+- A new graph has its grid on, with cells of 20.
+- Collapse an actor to hide what it contains: select it and check **Collapsed**
+  in the right panel. Edges to hidden content attach to the collapsed actor;
+  nothing is deleted.
+- Select a node or an edge to edit its properties in the right panel.
+
+## Flows between two actors, and routes
+
+- The flows without a route of **one flow type** between two actors are drawn as
+  **one edge** (flows without a type are grouped by domain). It has one arrow when
+  they all go one way, two when some go the other way. Select it to see all its
+  flows in the right panel, where a row opens one flow. A flow drawn between two
+  item boxes keeps its own line.
+- A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
+  as its legs, one edge per pair of consecutive stops; selecting a leg selects
+  the route. Its stops, schedule and lead times are edited in the right panel.
+- Create a route by dropping a **route type** from the type palette on an actor:
+  the route starts with a stop there. Select several actors first (Ctrl-click,
+  in order) and drop on one of them to create a round trip through them. Drop
+  a route from the entity palette on an actor to add a stop.
+- Drop an item on an edge to create a flow carrying it between the same
+  actors, on the route for a leg. Drop a route type on a grouped edge to put all
+  its flows on a new route.
+- On a grouped edge, the **Route** section of the panel comes after the
+  properties of the flows: **Turn into a route** (also on right-click) puts all
+  its flows on a new route, and **Put on a route** moves them onto an existing
+  one of the same domain. Deleting a row of the flow table of a route takes the flow off
+  the route and keeps it.
+
+## How edges look
+
+- The color, line style, arrow style and width of an edge come from its **flow
+  type** or **route type**: select the type in the type palette and edit it.
+  Tag styles come on top. The legend lists the types shown, then the tags.
+- An edge is drawn from the model: it leaves a graph only with its nodes. What
+  you change on one edge in one graph is its **geometry**: line, bend, label
+  placement, and the **layout correction** that moves a node to the same level,
+  against the flow, or further away.
+- **Graph settings** (toolbar) choose what edge labels show (the type name by
+  default), the domain that gives the levels of the layout, and a **grid** the
+  nodes snap to.
+
+## With the assistant
+
+- The AI assistant changes the looks of types and tags, the reading of a graph
+  (orientations, labels, main domain, grid, folded actors) and what it shows. It
+  does not set coordinates or bend edges: that stays with you.
+- Ask it to rearrange a graph, or to put an actor above or beside another: it
+  lays the graph out again by columns and rows, each actor in the lane of its
+  scope. This moves the nodes you had placed by hand; undo brings them back.
+
+See [[scflow/concepts]] for what actors, flows, items and scopes mean.

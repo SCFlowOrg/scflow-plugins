@@ -1,0 +1,5984 @@
+{
+  "version": 1,
+  "messages": {
+    "en": {
+      "name": "SCFLOW",
+      "document.model": "Flow model (SCFLOW)",
+      "actor_type.name": "Name",
+      "actor_type.description": "Description",
+      "actor_type.view": "Actor type",
+      "actor_type.empty": "No row.",
+      "item_type.name": "Name",
+      "item_type.description": "Description",
+      "item_type.domain": "Domain",
+      "item_type.view": "Item type",
+      "item_type.empty": "No row.",
+      "flow_domain.physical": "Physical",
+      "flow_domain.information": "Information",
+      "flow_domain.financial": "Financial",
+      "flow_domain.service": "Service",
+      "actor.name": "Name",
+      "actor.description": "Description",
+      "actor.view": "Actor",
+      "actor.empty": "No row.",
+      "flow.description": "Description",
+      "flow.view": "Flow",
+      "flow.empty": "No row.",
+      "item.name": "Name",
+      "item.description": "Description",
+      "item.view": "Item",
+      "item.empty": "No row.",
+      "actor.type": "Type",
+      "actor.scope": "Scope",
+      "flow.type": "Type",
+      "flow.source": "Source",
+      "flow.destination": "Destination",
+      "item.type": "Type",
+      "actor_type.properties": "Actor type",
+      "actor_type.propertiesEmpty": "Select a row in the actor type table.",
+      "item_type.properties": "Item type",
+      "item_type.propertiesEmpty": "Select a row in the item type table.",
+      "actor.properties": "Actor",
+      "actor.propertiesEmpty": "Select a row in the actor table.",
+      "flow.properties": "Flow",
+      "flow.propertiesEmpty": "Select a row in the flow table.",
+      "item.properties": "Item",
+      "item.propertiesEmpty": "Select a row in the item table.",
+      "actor_type.domains": "Domains",
+      "graph.view": "Graph",
+      "legend.title": "Legend",
+      "graph.empty": "Drag actors from the actor table to place them here.",
+      "graph.default": "Graph",
+      "notes.title": "Notes",
+      "notes.empty": "Select an actor, flow, item, transformation, lane or type to see its notes.",
+      "notes.none": "No notes.",
+      "notes.add": "Add note",
+      "notes.placeholder": "Note text (Markdown)",
+      "notes.save": "Save",
+      "notes.cancel": "Cancel",
+      "notes.delete": "Delete",
+      "notes.showInGraph": "Show in graph",
+      "notes.align.left": "Align text left",
+      "notes.align.center": "Center text",
+      "notes.align.right": "Align text right",
+      "notes.notInGraph": "This element is not in the graph.",
+      "graph.fitAll": "Fit all",
+      "graph.layout": "Automatic layout",
+      "actor_type.color": "Color",
+      "actor_type.icon": "Icon",
+      "graph_icon_variant.outline": "Outline",
+      "graph_icon_variant.silhouette": "Silhouette",
+      "actor_type.icon_variant": "Icon variant",
+      "graph_node_shape.none": "None",
+      "graph_node_shape.round-rectangle": "Round-rectangle",
+      "graph_node_shape.rectangle": "Rectangle",
+      "graph_node_shape.ellipse": "Ellipse",
+      "graph_node_shape.diamond": "Diamond",
+      "graph_node_shape.hexagon": "Hexagon",
+      "actor_type.shape": "Shape",
+      "graph_label_position.inside": "Inside",
+      "graph_label_position.above": "Above",
+      "graph_label_position.below": "Below",
+      "actor_type.label_position": "Label position",
+      "typePalette.title": "Types",
+      "typePalette.empty": "No type yet. Create types in the type tables.",
+      "typePalette.actors": "Actor types",
+      "typePalette.items": "Item types",
+      "typePalette.transformations": "Transformation types",
+      "actor_type.propertiesMany": "Actor type (multiple)",
+      "item_type.propertiesMany": "Item type (multiple)",
+      "actor.propertiesMany": "Actor (multiple)",
+      "flow.propertiesMany": "Flow (multiple)",
+      "item.propertiesMany": "Item (multiple)",
+      "flow.domain": "Domain",
+      "actor_type.default_scope": "Default scope",
+      "scope.name": "Name",
+      "scope.description": "Description",
+      "scope.properties": "Scope",
+      "scope.propertiesEmpty": "Select a row in the scope table.",
+      "scope.propertiesMany": "Scope (multiple)",
+      "scope.view": "Scope",
+      "scope.empty": "No row.",
+      "scope.color": "Color",
+      "scope.group": "Group",
+      "scope.group_index": "Position in group",
+      "graph.orientation": "Toggle flow direction",
+      "settings.title": "SCFLOW",
+      "settings.defaultOrientation": "Default flow direction for new graphs",
+      "settings.ltr": "Left to right",
+      "settings.rtl": "Right to left",
+      "item_at_actor.item": "Item",
+      "item_at_actor.actor": "Holding actor",
+      "item_at_actor.properties": "Item at actor",
+      "item_at_actor.propertiesMany": "Item at actor (multiple)",
+      "actor.held_items": "Held items",
+      "item_at_actor.empty": "No row.",
+      "flow.carried_items": "Carried items",
+      "transformation.name": "Name",
+      "transformation.description": "Description",
+      "actor.transformations": "Transformations",
+      "transformation.empty": "No row.",
+      "actor.tags": "Tags",
+      "flow.tags": "Tags",
+      "item.tags": "Tags",
+      "graph_edge.routing": "Line",
+      "graph_edge_line_style.solid": "Solid",
+      "graph_edge_line_style.dashed": "Dashed",
+      "graph_edge_line_style.dotted": "Dotted",
+      "graph_edge.taxi_turn": "Bend position (0–1)",
+      "graph_edge_routing.taxi": "Taxi",
+      "graph_edge_routing.curved": "Curved",
+      "graph_edge_routing.straight": "Straight",
+      "actor.parent_actor": "Parent actor",
+      "transformation_type.name": "Name",
+      "transformation_type.description": "Description",
+      "transformation_type.properties": "Transformation type",
+      "transformation_type.propertiesEmpty": "Select a row in the transformation type table.",
+      "transformation_type.propertiesMany": "Transformation type (multiple)",
+      "transformation_type.view": "Transformation type",
+      "transformation_type.empty": "No row.",
+      "transformation.type": "Type",
+      "item_type.color": "Color",
+      "item_type.icon": "Icon",
+      "item_type.icon_variant": "Icon variant",
+      "item_type.shape": "Shape",
+      "item_type.label_position": "Label position",
+      "transformation_type.color": "Color",
+      "transformation_type.icon": "Icon",
+      "transformation_type.icon_variant": "Icon variant",
+      "transformation_type.shape": "Shape",
+      "transformation_type.label_position": "Label position",
+      "typePalette.add": "New type",
+      "typePalette.unnamed": "(unnamed)",
+      "typePalette.scopes": "Scopes (lanes)",
+      "typePalette.addScope": "New scope",
+      "tag_node_style.view": "Node tag styles",
+      "tag_node_style.properties": "Node tag style",
+      "tag_node_style.propertiesMany": "Node tag styles ({count})",
+      "tag_node_style.empty": "No node tag style yet.",
+      "tag_node_style.tag": "Tag",
+      "tag_node_style.name": "Legend label",
+      "tag_node_style.color": "Color",
+      "tag_node_style.icon": "Icon",
+      "tag_node_style.icon_variant": "Icon variant",
+      "tag_node_style.shape": "Shape",
+      "tag_node_style.label_position": "Label position",
+      "tag_node_style.line_style": "Line style",
+      "tag_edge_style.view": "Edge tag styles",
+      "tag_edge_style.properties": "Edge tag style",
+      "tag_edge_style.propertiesMany": "Edge tag styles ({count})",
+      "tag_edge_style.empty": "No edge tag style yet.",
+      "tag_edge_style.tag": "Tag",
+      "tag_edge_style.name": "Legend label",
+      "tag_edge_style.color": "Color",
+      "tag_edge_style.icon": "Icon",
+      "tag_edge_style.icon_variant": "Icon variant",
+      "tag_edge_style.shape": "Shape",
+      "tag_edge_style.label_position": "Label position",
+      "tag_edge_style.line_style": "Line style",
+      "tag_edge_style.outline_color": "Outline color",
+      "typePalette.tagNodeStyles": "Tag styles (nodes)",
+      "typePalette.tagEdgeStyles": "Tag styles (edges)",
+      "typePalette.addTagStyle": "New tag style",
+      "entityPalette.title": "Entities",
+      "entityPalette.actors": "Actors",
+      "entityPalette.items": "Items",
+      "entityPalette.empty": "No actors or items yet.",
+      "command.delete": "Delete selection",
+      "delete.title": "Delete",
+      "delete.targets": "Delete:",
+      "delete.alsoDeleted": "This also deletes:",
+      "delete.graphOnly": "Remove from this graph only (keep in the model)",
+      "delete.graphOnlyMessage": "Remove the selected elements from this graph?",
+      "delete.confirm": "Delete",
+      "delete.cancel": "Cancel",
+      "delete.impact.actors": "actor(s)",
+      "delete.impact.flows": "flow(s)",
+      "delete.impact.items": "item(s)",
+      "delete.impact.heldItems": "held item(s)",
+      "delete.impact.transformations": "transformation(s)",
+      "delete.impact.transformationLines": "transformation line(s)",
+      "delete.impact.notes": "note(s)",
+      "delete.tagStyleMessage": "Delete the selected tag style? Tagged entities keep their tags.",
+      "tagStyle.override": "Override the type look",
+      "iconDomain.filter": "Icon domain",
+      "iconDomain.all": "All domains",
+      "iconDomain.physical": "Physical",
+      "iconDomain.information": "Information",
+      "iconDomain.financial": "Financial",
+      "iconDomain.service": "Service",
+      "iconDomain.other": "Other",
+      "flow.bidirectional": "Bidirectional",
+      "annotable.properties": "Annotable",
+      "annotable.propertiesEmpty": "Select a row in the annotable table.",
+      "annotable.propertiesMany": "Annotable (multiple)",
+      "annotable.view": "Annotable",
+      "annotable.empty": "No row.",
+      "note.content": "Content",
+      "annotable.notes": "Notes",
+      "note.empty": "No row.",
+      "conversion.description": "Description",
+      "conversion.from_item": "From item",
+      "conversion.to_item": "To item",
+      "actor.conversions": "Conversions",
+      "conversion.empty": "No row.",
+      "conversion.view": "Conversion",
+      "conversion.actor": "Actor",
+      "conversion.properties": "Conversion",
+      "conversion.propertiesMany": "Conversions",
+      "conversion.tags": "Tags",
+      "actor_type.tags": "Tags",
+      "item_type.tags": "Tags",
+      "transformation_type.tags": "Tags",
+      "scope.tags": "Tags",
+      "item_at_actor.tags": "Tags",
+      "transformation.tags": "Tags",
+      "graph_node.properties": "Graph node",
+      "graph_node.propertiesMany": "Graph nodes",
+      "graph_node.collapsed": "Collapsed (hide content)",
+      "flow.item": "Item",
+      "graph.context": "Graph context",
+      "graph.contextActor": "Context actor",
+      "graph.wholeModel": "Whole model",
+      "graph.externalPalette": "Include external flow partners in palettes",
+      "graph.openDetail": "Open actor detail graph",
+      "graph.contextAll": "Context: entire model",
+      "graph.contextOf": "Context: {name}",
+      "graph.detailTitle": "Graph ({name})",
+      "document.converted": "Fields the current model no longer has were left out",
+      "actor.location": "Location",
+      "location.tags": "Tags",
+      "location.name": "Name",
+      "location.description": "Description",
+      "location.latitude": "Latitude",
+      "location.longitude": "Longitude",
+      "location.address": "Address",
+      "location.postal_code": "Postal code",
+      "location.city": "City",
+      "location.country_code": "Country code",
+      "location.un_locode": "Un locode",
+      "location.timezone": "Timezone",
+      "location.properties": "Location",
+      "location.propertiesEmpty": "Select a row in the location table.",
+      "location.propertiesMany": "Location (multiple)",
+      "location.view": "Location",
+      "location.empty": "No row.",
+      "graph.laneOrientation": "Toggle lane orientation (vertical / horizontal)",
+      "flow.route": "Route",
+      "route.tags": "Tags",
+      "route.name": "Name",
+      "route.description": "Description",
+      "route.schedule": "Schedule",
+      "route.bidirectional": "Bidirectional",
+      "route.properties": "Route",
+      "route.propertiesEmpty": "Select a row in the route table.",
+      "route.propertiesMany": "Route (multiple)",
+      "route.view": "Route",
+      "route.empty": "No row.",
+      "route_stop.tags": "Tags",
+      "route_stop.actor": "Actor",
+      "route_stop.sequence": "Sequence",
+      "route_stop.lead_time": "Lead time",
+      "route_stop.reverse_lead_time": "Reverse lead time",
+      "route.stops": "Stops",
+      "route_stop.empty": "No row.",
+      "edgeGroup.properties": "Flows between two actors",
+      "edgeGroup.propertiesMany": "Flows between actors (multiple)",
+      "edgeGroup.ends": "Between",
+      "edgeGroup.domain": "Domain",
+      "edgeGroup.noDomain": "No item",
+      "edgeGroup.count": "Flows",
+      "edgeGroup.route": "Route",
+      "edgeGroup.createRoute": "Turn into a route",
+      "edgeGroup.createRouteHelp": "Creates a route of this type for all these flows, with the two actors as stops.",
+      "edgeGroup.setRoute": "Put on a route",
+      "edgeGroup.setRouteHelp": "Makes all these flows travel on an existing route that serves both actors.",
+      "edgeGroup.flows": "Flows",
+      "edgeGroup.direction": "Direction",
+      "edgeGroup.item": "Item",
+      "edgeGroup.empty": "No flow.",
+      "edgeGroup.refused": "Not possible",
+      "edgeGroup.ok": "OK",
+      "routeView.properties": "Route in this graph",
+      "routeView.propertiesMany": "Routes in this graph (multiple)",
+      "routeView.legs": "Legs shown",
+      "routeView.flows": "Flows on this route",
+      "routeView.flowsHelp": "Click a row to open the flow; deleting a row takes the flow off the route and keeps it.",
+      "routeView.empty": "No flow travels on this route yet.",
+      "delete.impact.routes": "route(s)",
+      "delete.impact.routeStops": "stop(s) of routes",
+      "delete.impact.flowsOffRoute": "flow(s) kept, on no route",
+      "edgeMenu.title": "Edge",
+      "edgeMenu.createRoute": "Turn into a route…",
+      "graph_edge_variant.line": "Line",
+      "graph_edge_variant.block": "Block arrow",
+      "graph_edge.gap": "Gap before nodes",
+      "graph_edge.label_placement": "Label placement (line)",
+      "graph_label_placement.center": "Horizontal, centred",
+      "graph_label_placement.along": "Along the line",
+      "graph_edge.font_size": "Text size",
+      "graph_edge.parallel_index": "Parallel slot (from 0)",
+      "graph_edge.taxi_direction": "Elbow direction",
+      "graph_taxi_direction.auto": "Automatic",
+      "graph_taxi_direction.horizontal": "Horizontal",
+      "graph_taxi_direction.vertical": "Vertical",
+      "graph_node.font_size": "Text size",
+      "placeholder.auto": "auto",
+      "placeholder.edge_font_size": "10 (block arrow: half the width)",
+      "flow_type.tags": "Tags",
+      "flow_type.name": "Name",
+      "flow_type.description": "Description",
+      "flow_type.domain": "Domain",
+      "flow_direction.forward": "Forward",
+      "flow_direction.same-level": "Same-level",
+      "flow_direction.reverse": "Reverse",
+      "flow_type.direction": "Direction",
+      "flow_type.properties": "Flow type",
+      "flow_type.propertiesEmpty": "Select a row in the flow type table.",
+      "flow_type.propertiesMany": "Flow type (multiple)",
+      "flow_type.view": "Flow type",
+      "flow_type.empty": "No row.",
+      "route_type.tags": "Tags",
+      "route_type.name": "Name",
+      "route_type.description": "Description",
+      "route_type.domain": "Domain",
+      "route_type.properties": "Route type",
+      "route_type.propertiesEmpty": "Select a row in the route type table.",
+      "route_type.propertiesMany": "Route type (multiple)",
+      "route_type.view": "Route type",
+      "route_type.empty": "No row.",
+      "route.route_type": "Route type",
+      "typePalette.flowTypes": "Flow types",
+      "typePalette.routeTypes": "Route types",
+      "edgeMenu.noRouteType": "No route type of this domain yet: create one in the type palette.",
+      "legend.actorTypes": "Actors",
+      "legend.itemTypes": "Items",
+      "legend.transformationTypes": "Transformations",
+      "legend.flowTypes": "Flows",
+      "legend.routeTypes": "Routes",
+      "legend.nodeTags": "Tags",
+      "legend.edgeTags": "Link tags",
+      "graph.settings": "Graph settings",
+      "edgeGeometry.properties": "Edge in this graph",
+      "edgeGeometry.propertiesMany": "Edges in this graph ({count})",
+      "graph_edge.layout_correction": "Layout correction",
+      "graph_layout_correction.normal": "Normal",
+      "graph_layout_correction.same-level": "Same level",
+      "graph_layout_correction.against": "Against the flow",
+      "graph_layout_correction.longer": "Longer",
+      "graph_edge.layout_levels": "Extra levels (longer)",
+      "graph_edge.curve_distance": "Curve bend",
+      "flow_graph.properties": "Graph",
+      "flow_graph.propertiesMany": "Graphs ({count})",
+      "flow_graph.name": "Name",
+      "flow_graph.main_domain": "Domain giving the layout levels",
+      "graph_main_domain.all": "Every domain",
+      "graph_main_domain.physical": "Physical",
+      "graph_main_domain.information": "Information",
+      "graph_main_domain.financial": "Financial",
+      "graph_main_domain.service": "Service",
+      "flow_graph.flow_labels": "Flow labels",
+      "graph_flow_label.type": "Flow type",
+      "graph_flow_label.items": "Items",
+      "graph_flow_label.none": "Nothing",
+      "flow_graph.route_labels": "Route labels",
+      "graph_route_label.type": "Route type",
+      "graph_route_label.route": "Route",
+      "graph_route_label.schedule": "Schedule",
+      "graph_route_label.none": "Nothing",
+      "flow_graph.grid": "Grid",
+      "flow_type.color": "Edge color",
+      "flow_type.line_style": "Edge line style",
+      "flow_type.variant": "Edge arrow style",
+      "flow_type.width": "Edge width",
+      "flow_type.outline_color": "Edge outline color",
+      "route_type.color": "Edge color",
+      "route_type.line_style": "Edge line style",
+      "route_type.variant": "Edge arrow style",
+      "route_type.width": "Edge width",
+      "route_type.outline_color": "Edge outline color",
+      "document_note.title": "Title",
+      "document_note.content": "Content",
+      "document_note.position": "Position",
+      "document_note.properties": "Document note",
+      "document_note.propertiesEmpty": "Select a row in the document note table.",
+      "document_note.propertiesMany": "Document note (multiple)",
+      "document_note.view": "Document note",
+      "document_note.empty": "No row."
+    },
+    "fr": {
+      "name": "SCFLOW",
+      "document.model": "Modèle de flux (SCFLOW)",
+      "actor_type.name": "Nom",
+      "actor_type.description": "Description",
+      "actor_type.view": "Actor type",
+      "actor_type.empty": "Aucune ligne.",
+      "item_type.name": "Nom",
+      "item_type.description": "Description",
+      "item_type.domain": "Domain",
+      "item_type.view": "Item type",
+      "item_type.empty": "Aucune ligne.",
+      "flow_domain.physical": "Physical",
+      "flow_domain.information": "Information",
+      "flow_domain.financial": "Financial",
+      "flow_domain.service": "Service",
+      "actor.name": "Nom",
+      "actor.description": "Description",
+      "actor.view": "Actor",
+      "actor.empty": "Aucune ligne.",
+      "flow.description": "Description",
+      "flow.view": "Flow",
+      "flow.empty": "Aucune ligne.",
+      "item.name": "Nom",
+      "item.description": "Description",
+      "item.view": "Item",
+      "item.empty": "Aucune ligne.",
+      "actor.type": "Type",
+      "actor.scope": "Scope",
+      "flow.type": "Type",
+      "flow.source": "Source",
+      "flow.destination": "Destination",
+      "item.type": "Type",
+      "actor_type.properties": "Actor type",
+      "actor_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "item_type.properties": "Item type",
+      "item_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "actor.properties": "Actor",
+      "actor.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "flow.properties": "Flow",
+      "flow.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "item.properties": "Item",
+      "item.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "actor_type.domains": "Domains",
+      "graph.view": "Graphe",
+      "legend.title": "Légende",
+      "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
+      "graph.default": "Graphe",
+      "notes.title": "Notes",
+      "notes.empty": "Sélectionnez un acteur, un flux, un item, une transformation, un couloir ou un type pour voir ses notes.",
+      "notes.none": "Aucune note.",
+      "notes.add": "Ajouter une note",
+      "notes.placeholder": "Texte de la note (Markdown)",
+      "notes.save": "Enregistrer",
+      "notes.cancel": "Annuler",
+      "notes.delete": "Supprimer",
+      "notes.showInGraph": "Afficher dans le graphe",
+      "notes.align.left": "Aligner le texte à gauche",
+      "notes.align.center": "Centrer le texte",
+      "notes.align.right": "Aligner le texte à droite",
+      "notes.notInGraph": "Cet élément n'est pas dans le graphe.",
+      "graph.fitAll": "Tout afficher",
+      "graph.layout": "Disposition automatique",
+      "actor_type.color": "Color",
+      "actor_type.icon": "Icon",
+      "graph_icon_variant.outline": "Outline",
+      "graph_icon_variant.silhouette": "Silhouette",
+      "actor_type.icon_variant": "Icon variant",
+      "graph_node_shape.none": "None",
+      "graph_node_shape.round-rectangle": "Round-rectangle",
+      "graph_node_shape.rectangle": "Rectangle",
+      "graph_node_shape.ellipse": "Ellipse",
+      "graph_node_shape.diamond": "Diamond",
+      "graph_node_shape.hexagon": "Hexagon",
+      "actor_type.shape": "Shape",
+      "graph_label_position.inside": "Inside",
+      "graph_label_position.above": "Above",
+      "graph_label_position.below": "Below",
+      "actor_type.label_position": "Label position",
+      "typePalette.title": "Types",
+      "typePalette.empty": "Aucun type. Créez-en dans les tables de types.",
+      "typePalette.actors": "Types d'acteurs",
+      "typePalette.items": "Types d'items",
+      "typePalette.transformations": "Types de transformations",
+      "actor_type.propertiesMany": "Actor type (plusieurs)",
+      "item_type.propertiesMany": "Item type (plusieurs)",
+      "actor.propertiesMany": "Actor (plusieurs)",
+      "flow.propertiesMany": "Flow (plusieurs)",
+      "item.propertiesMany": "Item (plusieurs)",
+      "flow.domain": "Domain",
+      "actor_type.default_scope": "Default scope",
+      "scope.name": "Nom",
+      "scope.description": "Description",
+      "scope.properties": "Scope",
+      "scope.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "scope.propertiesMany": "Scope (plusieurs)",
+      "scope.view": "Scope",
+      "scope.empty": "Aucune ligne.",
+      "scope.color": "Couleur",
+      "scope.group": "Groupe",
+      "scope.group_index": "Position dans le groupe",
+      "graph.orientation": "Inverser le sens du flot",
+      "settings.title": "SCFLOW",
+      "settings.defaultOrientation": "Sens du flot par défaut des nouveaux graphes",
+      "settings.ltr": "De gauche à droite",
+      "settings.rtl": "De droite à gauche",
+      "item_at_actor.item": "Item",
+      "item_at_actor.actor": "Acteur détenteur",
+      "item_at_actor.properties": "Item chez l'acteur",
+      "item_at_actor.propertiesMany": "Item chez l'acteur (plusieurs)",
+      "actor.held_items": "Held items",
+      "item_at_actor.empty": "Aucune ligne.",
+      "flow.carried_items": "Carried items",
+      "transformation.name": "Nom",
+      "transformation.description": "Description",
+      "actor.transformations": "Transformations",
+      "transformation.empty": "Aucune ligne.",
+      "actor.tags": "Tags",
+      "flow.tags": "Tags",
+      "item.tags": "Tags",
+      "graph_edge.routing": "Tracé",
+      "graph_edge_line_style.solid": "Plein",
+      "graph_edge_line_style.dashed": "Tirets",
+      "graph_edge_line_style.dotted": "Pointillés",
+      "graph_edge.taxi_turn": "Position du coude (0–1)",
+      "graph_edge_routing.taxi": "Taxi",
+      "graph_edge_routing.curved": "Courbe",
+      "graph_edge_routing.straight": "Droit",
+      "actor.parent_actor": "Parent actor",
+      "transformation_type.name": "Nom",
+      "transformation_type.description": "Description",
+      "transformation_type.properties": "Transformation type",
+      "transformation_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "transformation_type.propertiesMany": "Transformation type (plusieurs)",
+      "transformation_type.view": "Transformation type",
+      "transformation_type.empty": "Aucune ligne.",
+      "transformation.type": "Type",
+      "item_type.color": "Color",
+      "item_type.icon": "Icon",
+      "item_type.icon_variant": "Icon variant",
+      "item_type.shape": "Shape",
+      "item_type.label_position": "Label position",
+      "transformation_type.color": "Color",
+      "transformation_type.icon": "Icon",
+      "transformation_type.icon_variant": "Icon variant",
+      "transformation_type.shape": "Shape",
+      "transformation_type.label_position": "Label position",
+      "typePalette.add": "Nouveau type",
+      "typePalette.unnamed": "(sans nom)",
+      "typePalette.scopes": "Couloirs (scopes)",
+      "typePalette.addScope": "Nouveau couloir",
+      "tag_node_style.view": "Styles de tags (nœuds)",
+      "tag_node_style.properties": "Style de tag (nœud)",
+      "tag_node_style.propertiesMany": "Styles de tags ({count})",
+      "tag_node_style.empty": "Aucun style de tag de nœud.",
+      "tag_node_style.tag": "Tag",
+      "tag_node_style.name": "Libellé de légende",
+      "tag_node_style.color": "Couleur",
+      "tag_node_style.icon": "Icône",
+      "tag_node_style.icon_variant": "Variante d'icône",
+      "tag_node_style.shape": "Forme",
+      "tag_node_style.label_position": "Position du libellé",
+      "tag_node_style.line_style": "Style de trait",
+      "tag_edge_style.view": "Styles de tags (arêtes)",
+      "tag_edge_style.properties": "Style de tag (arête)",
+      "tag_edge_style.propertiesMany": "Styles de tags (arêtes) ({count})",
+      "tag_edge_style.empty": "Aucun style de tag d’arête.",
+      "tag_edge_style.tag": "Tag",
+      "tag_edge_style.name": "Libellé de légende",
+      "tag_edge_style.color": "Couleur",
+      "tag_edge_style.icon": "Icône",
+      "tag_edge_style.icon_variant": "Variante d'icône",
+      "tag_edge_style.shape": "Forme",
+      "tag_edge_style.label_position": "Position du libellé",
+      "tag_edge_style.line_style": "Style de trait",
+      "tag_edge_style.outline_color": "Couleur du contour",
+      "typePalette.tagNodeStyles": "Styles de tags (nœuds)",
+      "typePalette.tagEdgeStyles": "Styles de tags (arêtes)",
+      "typePalette.addTagStyle": "Nouveau style de tag",
+      "entityPalette.title": "Entités",
+      "entityPalette.actors": "Acteurs",
+      "entityPalette.items": "Items",
+      "entityPalette.empty": "Aucun acteur ni item pour l'instant.",
+      "command.delete": "Supprimer la sélection",
+      "delete.title": "Supprimer",
+      "delete.targets": "Supprimer :",
+      "delete.alsoDeleted": "Ceci supprime aussi :",
+      "delete.graphOnly": "Retirer de ce graphe seulement (garder dans le modèle)",
+      "delete.graphOnlyMessage": "Retirer les éléments sélectionnés de ce graphe ?",
+      "delete.confirm": "Supprimer",
+      "delete.cancel": "Annuler",
+      "delete.impact.actors": "acteur(s)",
+      "delete.impact.flows": "flux",
+      "delete.impact.items": "item(s)",
+      "delete.impact.heldItems": "item(s) détenu(s)",
+      "delete.impact.transformations": "transformation(s)",
+      "delete.impact.transformationLines": "ligne(s) de transformation",
+      "delete.impact.notes": "note(s)",
+      "delete.tagStyleMessage": "Supprimer le style de tag sélectionné ? Les entités gardent leurs tags.",
+      "tagStyle.override": "Remplacer la valeur du type",
+      "iconDomain.filter": "Domaine d'icône",
+      "iconDomain.all": "Tous les domaines",
+      "iconDomain.physical": "Physique",
+      "iconDomain.information": "Information",
+      "iconDomain.financial": "Financier",
+      "iconDomain.service": "Service",
+      "iconDomain.other": "Autres",
+      "flow.bidirectional": "Bidirectionnel",
+      "annotable.properties": "Annotable",
+      "annotable.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "annotable.propertiesMany": "Annotable (plusieurs)",
+      "annotable.view": "Annotable",
+      "annotable.empty": "Aucune ligne.",
+      "note.content": "Content",
+      "annotable.notes": "Notes",
+      "note.empty": "Aucune ligne.",
+      "conversion.description": "Description",
+      "conversion.from_item": "From item",
+      "conversion.to_item": "To item",
+      "actor.conversions": "Conversions",
+      "conversion.empty": "Aucune ligne.",
+      "conversion.view": "Conversion",
+      "conversion.actor": "Acteur",
+      "conversion.properties": "Conversion",
+      "conversion.propertiesMany": "Conversions",
+      "conversion.tags": "Tags",
+      "actor_type.tags": "Tags",
+      "item_type.tags": "Tags",
+      "transformation_type.tags": "Tags",
+      "scope.tags": "Tags",
+      "item_at_actor.tags": "Tags",
+      "transformation.tags": "Tags",
+      "graph_node.properties": "Nœud du graphe",
+      "graph_node.propertiesMany": "Nœuds du graphe",
+      "graph_node.collapsed": "Replié (masquer le contenu)",
+      "flow.item": "Item",
+      "graph.context": "Contexte du graphe",
+      "graph.contextActor": "Acteur de contexte",
+      "graph.wholeModel": "Modèle complet",
+      "graph.externalPalette": "Inclure les partenaires des flux externes dans les palettes",
+      "graph.openDetail": "Ouvrir le graphe de détail de l’acteur",
+      "graph.contextAll": "Contexte : modèle complet",
+      "graph.contextOf": "Contexte : {name}",
+      "graph.detailTitle": "Graphe ({name})",
+      "document.converted": "Des champs absents du modèle actuel ont été ignorés",
+      "actor.location": "Location",
+      "location.tags": "Tags",
+      "location.name": "Nom",
+      "location.description": "Description",
+      "location.latitude": "Latitude",
+      "location.longitude": "Longitude",
+      "location.address": "Address",
+      "location.postal_code": "Postal code",
+      "location.city": "City",
+      "location.country_code": "Country code",
+      "location.un_locode": "Un locode",
+      "location.timezone": "Timezone",
+      "location.properties": "Location",
+      "location.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "location.propertiesMany": "Location (plusieurs)",
+      "location.view": "Location",
+      "location.empty": "Aucune ligne.",
+      "graph.laneOrientation": "Basculer les couloirs verticaux / horizontaux",
+      "flow.route": "Route",
+      "route.tags": "Tags",
+      "route.name": "Nom",
+      "route.description": "Description",
+      "route.schedule": "Schedule",
+      "route.bidirectional": "Bidirectional",
+      "route.properties": "Route",
+      "route.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "route.propertiesMany": "Route (plusieurs)",
+      "route.view": "Route",
+      "route.empty": "Aucune ligne.",
+      "route_stop.tags": "Tags",
+      "route_stop.actor": "Actor",
+      "route_stop.sequence": "Sequence",
+      "route_stop.lead_time": "Lead time",
+      "route_stop.reverse_lead_time": "Reverse lead time",
+      "route.stops": "Stops",
+      "route_stop.empty": "Aucune ligne.",
+      "edgeGroup.properties": "Flux entre deux acteurs",
+      "edgeGroup.propertiesMany": "Flux entre acteurs (plusieurs)",
+      "edgeGroup.ends": "Entre",
+      "edgeGroup.domain": "Domaine",
+      "edgeGroup.noDomain": "Sans item",
+      "edgeGroup.count": "Flux",
+      "edgeGroup.route": "Route",
+      "edgeGroup.createRoute": "Transformer en route",
+      "edgeGroup.createRouteHelp": "Crée une route de ce type pour tous ces flux, avec les deux acteurs comme arrêts.",
+      "edgeGroup.setRoute": "Mettre sur une route",
+      "edgeGroup.setRouteHelp": "Fait passer tous ces flux par une route existante qui dessert les deux acteurs.",
+      "edgeGroup.flows": "Flux",
+      "edgeGroup.direction": "Sens",
+      "edgeGroup.item": "Item",
+      "edgeGroup.empty": "Aucun flux.",
+      "edgeGroup.refused": "Impossible",
+      "edgeGroup.ok": "OK",
+      "routeView.properties": "Route dans ce graphe",
+      "routeView.propertiesMany": "Routes dans ce graphe (plusieurs)",
+      "routeView.legs": "Tronçons affichés",
+      "routeView.flows": "Flux sur cette route",
+      "routeView.flowsHelp": "Cliquer une ligne ouvre le flux ; supprimer une ligne retire le flux de la route et le conserve.",
+      "routeView.empty": "Aucun flux ne passe encore par cette route.",
+      "delete.impact.routes": "route(s)",
+      "delete.impact.routeStops": "arrêt(s) de routes",
+      "delete.impact.flowsOffRoute": "flux conservé(s), sans route",
+      "edgeMenu.title": "Lien",
+      "edgeMenu.createRoute": "Transformer en route…",
+      "graph_edge_variant.line": "Ligne",
+      "graph_edge_variant.block": "Flèche pleine",
+      "graph_edge.gap": "Espace avant les nœuds",
+      "graph_edge.label_placement": "Position du libellé (ligne)",
+      "graph_label_placement.center": "Horizontal, centré",
+      "graph_label_placement.along": "Le long de la ligne",
+      "graph_edge.font_size": "Taille du texte",
+      "graph_edge.parallel_index": "Rang parallèle (à partir de 0)",
+      "graph_edge.taxi_direction": "Direction du coude",
+      "graph_taxi_direction.auto": "Automatique",
+      "graph_taxi_direction.horizontal": "Horizontale",
+      "graph_taxi_direction.vertical": "Verticale",
+      "graph_node.font_size": "Taille du texte",
+      "placeholder.auto": "auto",
+      "placeholder.edge_font_size": "10 (flèche pleine : moitié de l'épaisseur)",
+      "flow_type.tags": "Tags",
+      "flow_type.name": "Name",
+      "flow_type.description": "Description",
+      "flow_type.domain": "Domain",
+      "flow_direction.forward": "Forward",
+      "flow_direction.same-level": "Same-level",
+      "flow_direction.reverse": "Reverse",
+      "flow_type.direction": "Direction",
+      "flow_type.properties": "Flow type",
+      "flow_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "flow_type.propertiesMany": "Flow type (plusieurs)",
+      "flow_type.view": "Flow type",
+      "flow_type.empty": "Aucune ligne.",
+      "route_type.tags": "Tags",
+      "route_type.name": "Name",
+      "route_type.description": "Description",
+      "route_type.domain": "Domain",
+      "route_type.properties": "Route type",
+      "route_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "route_type.propertiesMany": "Route type (plusieurs)",
+      "route_type.view": "Route type",
+      "route_type.empty": "Aucune ligne.",
+      "route.route_type": "Route type",
+      "typePalette.flowTypes": "Types de flux",
+      "typePalette.routeTypes": "Types de route",
+      "edgeMenu.noRouteType": "Aucun type de route de ce domaine : créez-en un dans la palette des types.",
+      "legend.actorTypes": "Acteurs",
+      "legend.itemTypes": "Items",
+      "legend.transformationTypes": "Transformations",
+      "legend.flowTypes": "Flux",
+      "legend.routeTypes": "Routes",
+      "legend.nodeTags": "Tags",
+      "legend.edgeTags": "Tags des liens",
+      "graph.settings": "Réglages du graphe",
+      "edgeGeometry.properties": "Arête dans ce graphe",
+      "edgeGeometry.propertiesMany": "Arêtes dans ce graphe ({count})",
+      "graph_edge.layout_correction": "Correction du placement",
+      "graph_layout_correction.normal": "Normale",
+      "graph_layout_correction.same-level": "Même niveau",
+      "graph_layout_correction.against": "À contre-sens",
+      "graph_layout_correction.longer": "Plus long",
+      "graph_edge.layout_levels": "Niveaux en plus (plus long)",
+      "graph_edge.curve_distance": "Courbure",
+      "flow_graph.properties": "Graphe",
+      "flow_graph.propertiesMany": "Graphes ({count})",
+      "flow_graph.name": "Nom",
+      "flow_graph.main_domain": "Domaine donnant les niveaux du placement",
+      "graph_main_domain.all": "Tous les domaines",
+      "graph_main_domain.physical": "Physique",
+      "graph_main_domain.information": "Information",
+      "graph_main_domain.financial": "Financier",
+      "graph_main_domain.service": "Service",
+      "flow_graph.flow_labels": "Libellés des flux",
+      "graph_flow_label.type": "Type de flux",
+      "graph_flow_label.items": "Items",
+      "graph_flow_label.none": "Rien",
+      "flow_graph.route_labels": "Libellés des routes",
+      "graph_route_label.type": "Type de route",
+      "graph_route_label.route": "Route",
+      "graph_route_label.schedule": "Horaire",
+      "graph_route_label.none": "Rien",
+      "flow_graph.grid": "Grille",
+      "flow_type.color": "Couleur des liens",
+      "flow_type.line_style": "Style de trait des liens",
+      "flow_type.variant": "Style de flèche des liens",
+      "flow_type.width": "Épaisseur des liens",
+      "flow_type.outline_color": "Couleur du contour des liens",
+      "route_type.color": "Couleur des liens",
+      "route_type.line_style": "Style de trait des liens",
+      "route_type.variant": "Style de flèche des liens",
+      "route_type.width": "Épaisseur des liens",
+      "route_type.outline_color": "Couleur du contour des liens",
+      "document_note.title": "Title",
+      "document_note.content": "Content",
+      "document_note.position": "Position",
+      "document_note.properties": "Document note",
+      "document_note.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "document_note.propertiesMany": "Document note (plusieurs)",
+      "document_note.view": "Document note",
+      "document_note.empty": "Aucune ligne."
+    }
+  },
+  "views": [
+    {
+      "id": "actor_type",
+      "title": "actor_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "actor_type.empty",
+        "transfer": {
+          "export": {
+            "kind": "scflow/actor_type"
+          }
+        },
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "columns": [
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "actor_type.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "actor_type.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "domains",
+            "type": "core-plugin:enum_set",
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            },
+            "title": "actor_type.domains",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "default_scope",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "scope",
+              "optional": true
+            },
+            "title": "actor_type.default_scope",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "actor_type.tags",
+            "editable": true,
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          }
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "item_type",
+      "title": "item_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "item_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "columns": [
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "item_type.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "item_type.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "title": "item_type.domain",
+            "editable": true,
+            "order": 40,
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            }
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "item_type.tags",
+            "editable": true,
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          }
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/item_type"
+          }
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "actor",
+      "title": "actor.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "actor.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "columns": [
+          {
+            "key": "name",
+            "type": "text",
+            "title": "actor.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "actor.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor_type"
+            },
+            "title": "actor.type",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "scope",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "scope",
+              "optional": true
+            },
+            "title": "actor.scope",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "actor.tags",
+            "editable": true,
+            "order": 50,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          },
+          {
+            "key": "parent_actor",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor",
+              "optional": true
+            },
+            "title": "actor.parent_actor",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "location",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "location",
+              "optional": true
+            },
+            "title": "actor.location",
+            "editable": true,
+            "order": 60
+          }
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/actor"
+          }
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "flow",
+      "title": "flow.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "flow.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "columns": [
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "flow.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "source",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor"
+            },
+            "title": "flow.source",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "destination",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor"
+            },
+            "title": "flow.destination",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "flow.tags",
+            "editable": true,
+            "order": 50,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          },
+          {
+            "key": "bidirectional",
+            "type": "boolean",
+            "title": "flow.bidirectional",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "item",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item",
+              "optional": true
+            },
+            "title": "flow.item",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "route",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "route",
+              "optional": true
+            },
+            "title": "flow.route",
+            "editable": true,
+            "order": 80
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "flow_type",
+              "optional": true
+            },
+            "title": "flow.type",
+            "editable": true,
+            "order": 50
+          }
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "item",
+      "title": "item.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "item.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "columns": [
+          {
+            "key": "name",
+            "type": "text",
+            "title": "item.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "item.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item_type"
+            },
+            "title": "item.type",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "item.tags",
+            "editable": true,
+            "order": 40,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          }
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "transfer": {
+          "export": {
+            "kind": "scflow/item"
+          }
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "graph",
+      "type": "graph",
+      "help": "scflow.graph",
+      "document": "scflow-model",
+      "title": "graph.view",
+      "default": true,
+      "config": {
+        "nodes": {
+          "ref": "graphNodes"
+        },
+        "edges": {
+          "ref": "graphEdges"
+        },
+        "lanes": {
+          "ref": "graphLanes"
+        },
+        "legend": {
+          "title": "legend.title",
+          "sections": {
+            "ref": "graphLegend"
+          },
+          "position": "bottom-right"
+        },
+        "emptyText": "graph.empty",
+        "fitRequest": {
+          "ref": "graphFit"
+        },
+        "positionsEvent": "scflow/graph.positions",
+        "moveEvent": "scflow/graph.move",
+        "laneMoveEvent": "scflow/graph.lane.move",
+        "laneResizeEvent": "scflow/graph.lane.resize",
+        "laneGroupMoveEvent": "scflow/graph.lane.groupMove",
+        "laneGroupEvent": "scflow/graph.lane.group",
+        "removeEvent": "scflow/graph.remove",
+        "selectEvent": "scflow/graph.select",
+        "createEdgeEvent": "scflow/graph.edge.create",
+        "edgeSelectEvent": "scflow/graph.edge.select",
+        "edgeRouteEvent": "scflow/graph.edge.route",
+        "nodeResizeEvent": "scflow/graph.node.resize",
+        "selectedIds": {
+          "ref": "graphSelectedIds"
+        },
+        "transfer": {
+          "accept": [
+            "scflow/actor",
+            "scflow/actor_type",
+            "scflow/scope",
+            "scflow/item",
+            "scflow/item_type",
+            "scflow/transformation_type",
+            "scflow/route_type",
+            "scflow/route"
+          ],
+          "dropEvent": "scflow/graph.drop"
+        },
+        "laneSelectEvent": "scflow/graph.lane.select",
+        "annotations": {
+          "ref": "graphAnnotations"
+        },
+        "annotationMoveEvent": "scflow/graph.annotation.move",
+        "nodeTextEvent": "scflow/graph.node.text",
+        "laneTextEvent": "scflow/graph.lane.text",
+        "annotationTextEvent": "scflow/graph.annotation.text",
+        "laneOrientation": {
+          "ref": "graphLaneOrientation"
+        },
+        "edgeContextMenu": "scflow.edge",
+        "grid": {
+          "ref": "graphGrid"
+        }
+      }
+    },
+    {
+      "id": "scope",
+      "title": "scope.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "scope.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "scope.name",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "scope.description",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "scope.tags",
+            "editable": true,
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          },
+          {
+            "key": "group",
+            "type": "text",
+            "title": "scope.group",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "group_index",
+            "type": "number",
+            "title": "scope.group_index",
+            "editable": true,
+            "order": 50
+          }
+        ],
+        "transfer": {
+          "export": {
+            "kind": "scflow/scope"
+          }
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "transformation_type",
+      "title": "transformation_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "transformation_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "transformation_type.name",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "transformation_type.description",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "transformation_type.tags",
+            "editable": true,
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          }
+        ],
+        "transfer": {
+          "export": {
+            "kind": "scflow/transformation_type"
+          }
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "tag_node_style",
+      "title": "tag_node_style.view",
+      "type": "table",
+      "generated": false,
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "tag_node_style.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tag",
+            "type": "core-plugin:tag_set",
+            "title": "tag_node_style.tag",
+            "editable": true,
+            "order": 10,
+            "config": {
+              "single": true,
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
+          },
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "tag_node_style.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "color",
+            "type": "color",
+            "title": "tag_node_style.color",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "icon",
+            "type": "icon",
+            "title": "tag_node_style.icon",
+            "editable": true,
+            "order": 40,
+            "config": {
+              "allowEmpty": true
+            }
+          },
+          {
+            "key": "icon_variant",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ],
+              "allowEmpty": true
+            },
+            "title": "tag_node_style.icon_variant",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "shape",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ],
+              "allowEmpty": true
+            },
+            "title": "tag_node_style.shape",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "label_position",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
+                }
+              ],
+              "allowEmpty": true
+            },
+            "title": "tag_node_style.label_position",
+            "editable": true,
+            "order": 70
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "tag_edge_style",
+      "title": "tag_edge_style.view",
+      "type": "table",
+      "generated": false,
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "tag_edge_style.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tag",
+            "type": "core-plugin:tag_set",
+            "title": "tag_edge_style.tag",
+            "editable": true,
+            "order": 10,
+            "config": {
+              "single": true,
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            }
+          },
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "tag_edge_style.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "color",
+            "type": "color",
+            "title": "tag_edge_style.color",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "line_style",
+            "type": "enum",
+            "config": {
+              "allowEmpty": true,
+              "options": [
+                {
+                  "value": "solid",
+                  "label": "graph_edge_line_style.solid"
+                },
+                {
+                  "value": "dashed",
+                  "label": "graph_edge_line_style.dashed"
+                },
+                {
+                  "value": "dotted",
+                  "label": "graph_edge_line_style.dotted"
+                }
+              ]
+            },
+            "title": "tag_edge_style.line_style",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "outline_color",
+            "type": "color",
+            "title": "tag_edge_style.outline_color",
+            "editable": true,
+            "order": 50
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "conversion",
+      "title": "conversion.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "conversion.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "columns": [
+          {
+            "key": "actor",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor"
+            },
+            "title": "conversion.actor",
+            "editable": true,
+            "order": 5
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "conversion.description",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "from_item",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item"
+            },
+            "title": "conversion.from_item",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "to_item",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "item"
+            },
+            "title": "conversion.to_item",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "conversion.tags",
+            "editable": true,
+            "order": 60
+          }
+        ],
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        }
+      },
+      "document": "scflow-model",
+      "generated": false
+    },
+    {
+      "id": "location",
+      "title": "location.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "location.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "location.tags",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "name",
+            "type": "text",
+            "title": "location.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "location.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "latitude",
+            "type": "number",
+            "title": "location.latitude",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "longitude",
+            "type": "number",
+            "title": "location.longitude",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "address",
+            "type": "text",
+            "title": "location.address",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "postal_code",
+            "type": "text",
+            "title": "location.postal_code",
+            "editable": true,
+            "order": 70
+          },
+          {
+            "key": "city",
+            "type": "text",
+            "title": "location.city",
+            "editable": true,
+            "order": 80
+          },
+          {
+            "key": "country_code",
+            "type": "text",
+            "title": "location.country_code",
+            "editable": true,
+            "order": 90
+          },
+          {
+            "key": "un_locode",
+            "type": "text",
+            "title": "location.un_locode",
+            "editable": true,
+            "order": 100
+          },
+          {
+            "key": "timezone",
+            "type": "text",
+            "title": "location.timezone",
+            "editable": true,
+            "order": 110
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "route",
+      "title": "route.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "route.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "route.tags",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "name",
+            "type": "text",
+            "title": "route.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "route.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "schedule",
+            "type": "core-plugin:localized_string",
+            "title": "route.schedule",
+            "editable": true,
+            "order": 50
+          },
+          {
+            "key": "bidirectional",
+            "type": "boolean",
+            "title": "route.bidirectional",
+            "editable": true,
+            "order": 60
+          },
+          {
+            "key": "route_type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "route_type"
+            },
+            "title": "route.route_type",
+            "editable": true,
+            "order": 40
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "flow_type",
+      "title": "flow_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "flow_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "flow_type.tags",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "flow_type.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "flow_type.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            },
+            "title": "flow_type.domain",
+            "editable": true,
+            "order": 40
+          },
+          {
+            "key": "direction",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "forward",
+                  "label": "flow_direction.forward"
+                },
+                {
+                  "value": "same-level",
+                  "label": "flow_direction.same-level"
+                },
+                {
+                  "value": "reverse",
+                  "label": "flow_direction.reverse"
+                }
+              ]
+            },
+            "title": "flow_type.direction",
+            "editable": true,
+            "order": 50
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "route_type",
+      "title": "route_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "route_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            },
+            "title": "route_type.tags",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "route_type.name",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "route_type.description",
+            "editable": true,
+            "order": 30
+          },
+          {
+            "key": "domain",
+            "type": "enum",
+            "config": {
+              "options": [
+                {
+                  "value": "physical",
+                  "label": "flow_domain.physical"
+                },
+                {
+                  "value": "information",
+                  "label": "flow_domain.information"
+                },
+                {
+                  "value": "financial",
+                  "label": "flow_domain.financial"
+                },
+                {
+                  "value": "service",
+                  "label": "flow_domain.service"
+                }
+              ]
+            },
+            "title": "route_type.domain",
+            "editable": true,
+            "order": 40
+          }
+        ]
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "document_note",
+      "title": "document_note.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "document_note.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "title",
+            "type": "core-plugin:localized_string",
+            "title": "document_note.title",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "content",
+            "type": "core-plugin:localized_markdown",
+            "title": "document_note.content",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "position",
+            "type": "number",
+            "title": "document_note.position",
+            "editable": true,
+            "order": 30
+          }
+        ]
+      },
+      "document": "scflow-model"
+    }
+  ],
+  "commands": [
+    {
+      "id": "graphFitAll",
+      "title": "graph.fitAll",
+      "event": "scflow/graph.fitAll",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "maximize"
+    },
+    {
+      "id": "graphOrientation",
+      "title": "graph.orientation",
+      "event": "scflow/graph.orientation",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "arrowRight",
+      "state": {
+        "ref": "orientationState"
+      }
+    },
+    {
+      "id": "deleteSelection",
+      "title": "command.delete",
+      "event": "scflow/delete",
+      "icon": "trash"
+    },
+    {
+      "id": "deletePaletteSelection",
+      "title": "command.delete",
+      "event": "scflow/palette.delete",
+      "icon": "trash",
+      "hidden": true
+    },
+    {
+      "id": "graphOpenDetail",
+      "title": "graph.openDetail",
+      "event": "scflow/graph.openDetail",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "boxes"
+    },
+    {
+      "id": "graphLaneOrientation",
+      "title": "graph.laneOrientation",
+      "event": "scflow/graph.laneOrientation",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "lanesVertical",
+      "state": {
+        "ref": "laneOrientationState"
+      }
+    },
+    {
+      "id": "edgeCreateRoute",
+      "title": "edgeMenu.createRoute",
+      "event": "scflow/edgeMenu.createRoute",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "state": {
+        "ref": "edgeCreateRouteState"
+      },
+      "hidden": true
+    },
+    {
+      "id": "graphSettings",
+      "title": "graph.settings",
+      "event": "scflow/graph.settings",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "pencil"
+    }
+  ],
+  "placements": [
+    {
+      "commandId": "graphFitAll",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 10
+    },
+    {
+      "commandId": "graphOrientation",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 30
+    },
+    {
+      "commandId": "deleteSelection",
+      "toolbar": "view:scflow:graph",
+      "group": "edit",
+      "order": 40
+    },
+    {
+      "commandId": "deletePaletteSelection",
+      "toolbar": "scflow:type_palette",
+      "group": "edit",
+      "order": 10,
+      "payload": {
+        "scope": "panel:scflow.type_palette"
+      }
+    },
+    {
+      "commandId": "deletePaletteSelection",
+      "toolbar": "scflow:entity_palette",
+      "group": "edit",
+      "order": 10,
+      "payload": {
+        "scope": "panel:scflow.entity_palette"
+      }
+    },
+    {
+      "commandId": "graphOpenDetail",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 36
+    },
+    {
+      "commandId": "graphLaneOrientation",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 35
+    },
+    {
+      "commandId": "edgeCreateRoute",
+      "menu": "edge",
+      "group": "route",
+      "order": 20
+    },
+    {
+      "commandId": "graphSettings",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 37
+    }
+  ],
+  "panels": [
+    {
+      "id": "type_palette",
+      "surface": "leftSidebar",
+      "title": "typePalette.title",
+      "icon": "list",
+      "order": 30,
+      "palette": {
+        "columns": 3,
+        "emptyText": "typePalette.empty",
+        "sections": [
+          {
+            "id": "actor_types",
+            "title": "typePalette.actors",
+            "items": {
+              "ref": "paletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/actor_type"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
+          },
+          {
+            "id": "item_types",
+            "title": "typePalette.items",
+            "items": {
+              "ref": "itemTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/item_type"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
+          },
+          {
+            "id": "transformation_types",
+            "title": "typePalette.transformations",
+            "items": {
+              "ref": "transformationTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/transformation_type"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
+          },
+          {
+            "id": "flow_types",
+            "title": "typePalette.flowTypes",
+            "items": {
+              "ref": "flowTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/flow_type"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
+          },
+          {
+            "id": "route_types",
+            "title": "typePalette.routeTypes",
+            "items": {
+              "ref": "routeTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/route_type"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.add",
+            "translate": false
+          },
+          {
+            "id": "scopes",
+            "title": "typePalette.scopes",
+            "items": {
+              "ref": "scopePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/scope"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.addScope",
+            "translate": false
+          },
+          {
+            "id": "tag_node_styles",
+            "title": "typePalette.tagNodeStyles",
+            "items": {
+              "ref": "tagNodeStylePaletteNodes"
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.addTagStyle",
+            "translate": false,
+            "transfer": {
+              "export": {
+                "kind": "scflow/tag_node_style"
+              }
+            }
+          },
+          {
+            "id": "tag_edge_styles",
+            "title": "typePalette.tagEdgeStyles",
+            "items": {
+              "ref": "tagEdgeStylePaletteNodes"
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.addTagStyle",
+            "translate": false,
+            "transfer": {
+              "export": {
+                "kind": "scflow/tag_edge_style"
+              }
+            }
+          }
+        ],
+        "selectedIds": {
+          "ref": "paletteSelectedIds"
+        },
+        "filters": {
+          "options": {
+            "ref": "paletteDomainOptions"
+          },
+          "selectedIds": {
+            "ref": "paletteDomainFilter"
+          },
+          "changeEvent": "scflow/palette.filter",
+          "mode": "multiple"
+        }
+      },
+      "toolbar": "scflow:type_palette"
+    },
+    {
+      "id": "entity_palette",
+      "surface": "leftSidebar",
+      "help": "scflow.entity_palette",
+      "title": "entityPalette.title",
+      "icon": "boxes",
+      "order": 31,
+      "palette": {
+        "columns": 3,
+        "emptyText": "entityPalette.empty",
+        "sections": {
+          "ref": "entityPaletteSections"
+        },
+        "selectedIds": {
+          "ref": "paletteSelectedIds"
+        },
+        "filters": {
+          "options": {
+            "ref": "paletteDomainOptions"
+          },
+          "selectedIds": {
+            "ref": "paletteDomainFilter"
+          },
+          "changeEvent": "scflow/palette.filter",
+          "mode": "multiple"
+        }
+      },
+      "toolbar": "scflow:entity_palette"
+    }
+  ],
+  "propertyForms": [
+    {
+      "id": "actor_type",
+      "selection": "core-plugin:actor_type",
+      "title": "actor_type.properties",
+      "titleMany": "actor_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "actor_type.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "actor_type.description",
+          "order": 20
+        },
+        {
+          "key": "domains",
+          "type": "core-plugin:enum_set",
+          "label": "actor_type.domains",
+          "order": 30,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
+          }
+        },
+        {
+          "key": "default_scope",
+          "type": "core-plugin:relation",
+          "label": "actor_type.default_scope",
+          "order": 40,
+          "config": {
+            "targetSchema": "scope",
+            "optional": true
+          }
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "actor_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "item_type",
+      "selection": "core-plugin:item_type",
+      "title": "item_type.properties",
+      "titleMany": "item_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "item_type.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "item_type.description",
+          "order": 20
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "item_type.domain",
+          "order": 30,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
+          }
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "item_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "actor",
+      "selection": "core-plugin:actor",
+      "title": "actor.properties",
+      "titleMany": "actor.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "label": "actor.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "actor.description",
+          "order": 20
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "actor.type",
+          "order": 30,
+          "config": {
+            "targetSchema": "actor_type"
+          }
+        },
+        {
+          "key": "scope",
+          "type": "core-plugin:relation",
+          "label": "actor.scope",
+          "order": 40,
+          "config": {
+            "targetSchema": "scope",
+            "optional": true
+          }
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "actor.tags",
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "parent_actor",
+          "type": "core-plugin:relation",
+          "label": "actor.parent_actor",
+          "order": 50,
+          "config": {
+            "targetSchema": "actor",
+            "optional": true
+          }
+        },
+        {
+          "key": "location",
+          "type": "core-plugin:relation",
+          "label": "actor.location",
+          "order": 60,
+          "config": {
+            "targetSchema": "location",
+            "optional": true
+          }
+        },
+        {
+          "key": "held_items",
+          "type": "table",
+          "label": "actor.held_items",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__item_at_actor__actor"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "item_at_actor.empty",
+            "createEvent": "core-plugin/children.item_at_actor.actor.create",
+            "commitEvent": "core-plugin/children.item_at_actor.actor.update",
+            "deleteEvent": "core-plugin/children.item_at_actor.actor.delete",
+            "columns": [
+              {
+                "key": "tags",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_at_actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
+                      "key": "tags"
+                    }
+                  ]
+                },
+                "title": "item_at_actor.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "item_at_actor.item",
+                "editable": true,
+                "order": 20
+              }
+            ]
+          }
+        },
+        {
+          "key": "transformations",
+          "type": "table",
+          "label": "actor.transformations",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__transformation__actor"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "transformation.empty",
+            "createEvent": "core-plugin/children.transformation.actor.create",
+            "commitEvent": "core-plugin/children.transformation.actor.update",
+            "deleteEvent": "core-plugin/children.transformation.actor.delete",
+            "columns": [
+              {
+                "key": "tags",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_at_actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
+                      "key": "tags"
+                    }
+                  ]
+                },
+                "title": "transformation.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "name",
+                "type": "text",
+                "title": "transformation.name",
+                "editable": true,
+                "order": 20
+              },
+              {
+                "key": "description",
+                "type": "core-plugin:localized_markdown",
+                "title": "transformation.description",
+                "editable": true,
+                "order": 30
+              },
+              {
+                "key": "type",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "transformation_type"
+                },
+                "title": "transformation.type",
+                "editable": true,
+                "order": 40
+              }
+            ]
+          }
+        },
+        {
+          "key": "conversions",
+          "type": "table",
+          "label": "actor.conversions",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__conversion__actor"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "conversion.empty",
+            "createEvent": "core-plugin/children.conversion.actor.create",
+            "commitEvent": "core-plugin/children.conversion.actor.update",
+            "deleteEvent": "core-plugin/children.conversion.actor.delete",
+            "columns": [
+              {
+                "key": "tags",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_at_actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
+                      "key": "tags"
+                    }
+                  ]
+                },
+                "title": "conversion.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "description",
+                "type": "core-plugin:localized_markdown",
+                "title": "conversion.description",
+                "editable": true,
+                "order": 20
+              },
+              {
+                "key": "from_item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "conversion.from_item",
+                "editable": true,
+                "order": 30
+              },
+              {
+                "key": "to_item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "conversion.to_item",
+                "editable": true,
+                "order": 40
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "flow",
+      "selection": "core-plugin:flow",
+      "title": "flow.properties",
+      "titleMany": "flow.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "flow.description",
+          "order": 20
+        },
+        {
+          "key": "bidirectional",
+          "type": "boolean",
+          "label": "flow.bidirectional",
+          "order": 30
+        },
+        {
+          "key": "source",
+          "type": "core-plugin:relation",
+          "label": "flow.source",
+          "order": 40,
+          "config": {
+            "targetSchema": "actor"
+          }
+        },
+        {
+          "key": "destination",
+          "type": "core-plugin:relation",
+          "label": "flow.destination",
+          "order": 50,
+          "config": {
+            "targetSchema": "actor"
+          }
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "flow.tags",
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "item",
+          "type": "core-plugin:relation",
+          "label": "flow.item",
+          "order": 60,
+          "config": {
+            "targetSchema": "item",
+            "optional": true
+          }
+        },
+        {
+          "key": "route",
+          "type": "core-plugin:relation",
+          "label": "flow.route",
+          "order": 80,
+          "config": {
+            "targetSchema": "route",
+            "optional": true
+          }
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "flow.type",
+          "order": 10,
+          "config": {
+            "targetSchema": "flow_type",
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "conversion",
+      "selection": "core-plugin:conversion",
+      "title": "conversion.properties",
+      "titleMany": "conversion.propertiesMany",
+      "order": 21,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "actor",
+          "type": "core-plugin:relation",
+          "label": "conversion.actor",
+          "order": 5,
+          "config": {
+            "targetSchema": "actor"
+          }
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "conversion.description",
+          "order": 20
+        },
+        {
+          "key": "from_item",
+          "type": "core-plugin:relation",
+          "label": "conversion.from_item",
+          "order": 30,
+          "config": {
+            "targetSchema": "item"
+          }
+        },
+        {
+          "key": "to_item",
+          "type": "core-plugin:relation",
+          "label": "conversion.to_item",
+          "order": 40,
+          "config": {
+            "targetSchema": "item"
+          }
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          },
+          "label": "conversion.tags",
+          "order": 60
+        }
+      ],
+      "generated": false
+    },
+    {
+      "id": "item",
+      "selection": "core-plugin:item",
+      "title": "item.properties",
+      "titleMany": "item.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "label": "item.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "item.description",
+          "order": 20
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "item.type",
+          "order": 30,
+          "config": {
+            "targetSchema": "item_type"
+          }
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "item.tags",
+          "order": 40,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "item_at_actor",
+      "generated": false,
+      "selection": "core-plugin:item_at_actor",
+      "title": "item_at_actor.properties",
+      "titleMany": "item_at_actor.propertiesMany",
+      "order": 21,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "actor",
+          "type": "core-plugin:relation",
+          "label": "item_at_actor.actor",
+          "order": 10,
+          "config": {
+            "targetSchema": "actor"
+          },
+          "readonly": true
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "selection": "core-plugin:scope",
+      "title": "scope.properties",
+      "titleMany": "scope.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "scope.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "scope.description",
+          "order": 20
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "scope.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "group",
+          "type": "text",
+          "label": "scope.group",
+          "order": 40
+        },
+        {
+          "key": "group_index",
+          "type": "number",
+          "label": "scope.group_index",
+          "order": 50,
+          "placeholder": "1"
+        }
+      ]
+    },
+    {
+      "id": "edge_geometry",
+      "generated": false,
+      "selection": "scflow:edge_geometry",
+      "title": "edgeGeometry.properties",
+      "titleMany": "edgeGeometry.propertiesMany",
+      "order": 25,
+      "values": {
+        "ref": "edgeGeometryValues"
+      },
+      "event": "scflow/edgeGeometry.set",
+      "commitOn": "change",
+      "fields": [
+        {
+          "key": "routing",
+          "type": "enum",
+          "label": "graph_edge.routing",
+          "order": 10,
+          "config": {
+            "options": [
+              {
+                "value": "taxi",
+                "label": "graph_edge_routing.taxi"
+              },
+              {
+                "value": "straight",
+                "label": "graph_edge_routing.straight"
+              },
+              {
+                "value": "curved",
+                "label": "graph_edge_routing.curved"
+              }
+            ]
+          }
+        },
+        {
+          "key": "layout_correction",
+          "type": "enum",
+          "label": "graph_edge.layout_correction",
+          "order": 20,
+          "config": {
+            "options": [
+              {
+                "value": "normal",
+                "label": "graph_layout_correction.normal"
+              },
+              {
+                "value": "same-level",
+                "label": "graph_layout_correction.same-level"
+              },
+              {
+                "value": "against",
+                "label": "graph_layout_correction.against"
+              },
+              {
+                "value": "longer",
+                "label": "graph_layout_correction.longer"
+              }
+            ]
+          }
+        },
+        {
+          "key": "layout_levels",
+          "type": "number",
+          "label": "graph_edge.layout_levels",
+          "order": 25,
+          "placeholder": "1"
+        },
+        {
+          "key": "taxi_turn",
+          "type": "number",
+          "label": "graph_edge.taxi_turn",
+          "order": 30,
+          "placeholder": "0.5"
+        },
+        {
+          "key": "taxi_direction",
+          "type": "enum",
+          "label": "graph_edge.taxi_direction",
+          "order": 40,
+          "config": {
+            "options": [
+              {
+                "value": "auto",
+                "label": "graph_taxi_direction.auto"
+              },
+              {
+                "value": "horizontal",
+                "label": "graph_taxi_direction.horizontal"
+              },
+              {
+                "value": "vertical",
+                "label": "graph_taxi_direction.vertical"
+              }
+            ]
+          }
+        },
+        {
+          "key": "curve_distance",
+          "type": "number",
+          "label": "graph_edge.curve_distance",
+          "order": 50,
+          "placeholder": "40"
+        },
+        {
+          "key": "parallel_index",
+          "type": "number",
+          "label": "graph_edge.parallel_index",
+          "order": 60,
+          "placeholder": "placeholder.auto"
+        },
+        {
+          "key": "gap",
+          "type": "number",
+          "label": "graph_edge.gap",
+          "order": 70,
+          "placeholder": "0"
+        },
+        {
+          "key": "label_placement",
+          "type": "enum",
+          "label": "graph_edge.label_placement",
+          "order": 80,
+          "config": {
+            "options": [
+              {
+                "value": "center",
+                "label": "graph_label_placement.center"
+              },
+              {
+                "value": "along",
+                "label": "graph_label_placement.along"
+              }
+            ]
+          }
+        },
+        {
+          "key": "font_size",
+          "type": "number",
+          "label": "graph_edge.font_size",
+          "order": 90,
+          "placeholder": "placeholder.edge_font_size"
+        }
+      ]
+    },
+    {
+      "id": "graph_settings",
+      "generated": false,
+      "selection": "core-plugin:flow_graph",
+      "title": "flow_graph.properties",
+      "titleMany": "flow_graph.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "flow_graph.name",
+          "order": 10
+        },
+        {
+          "key": "main_domain",
+          "type": "enum",
+          "label": "flow_graph.main_domain",
+          "order": 20,
+          "config": {
+            "options": [
+              {
+                "value": "",
+                "label": "graph_main_domain.all"
+              },
+              {
+                "value": "physical",
+                "label": "graph_main_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "graph_main_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "graph_main_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "graph_main_domain.service"
+              }
+            ]
+          }
+        },
+        {
+          "key": "flow_labels",
+          "type": "enum",
+          "label": "flow_graph.flow_labels",
+          "order": 30,
+          "config": {
+            "options": [
+              {
+                "value": "type",
+                "label": "graph_flow_label.type"
+              },
+              {
+                "value": "items",
+                "label": "graph_flow_label.items"
+              },
+              {
+                "value": "none",
+                "label": "graph_flow_label.none"
+              }
+            ]
+          }
+        },
+        {
+          "key": "route_labels",
+          "type": "enum",
+          "label": "flow_graph.route_labels",
+          "order": 40,
+          "config": {
+            "options": [
+              {
+                "value": "type",
+                "label": "graph_route_label.type"
+              },
+              {
+                "value": "route",
+                "label": "graph_route_label.route"
+              },
+              {
+                "value": "schedule",
+                "label": "graph_route_label.schedule"
+              },
+              {
+                "value": "none",
+                "label": "graph_route_label.none"
+              }
+            ]
+          }
+        },
+        {
+          "key": "grid",
+          "type": "boolean",
+          "label": "flow_graph.grid",
+          "order": 50
+        }
+      ]
+    },
+    {
+      "id": "graph_node",
+      "generated": false,
+      "selection": "core-plugin:graph_node",
+      "title": "graph_node.properties",
+      "titleMany": "graph_node.propertiesMany",
+      "order": 26,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": {
+        "ref": "graphNodeFields"
+      }
+    },
+    {
+      "id": "transformation_type",
+      "selection": "core-plugin:transformation_type",
+      "title": "transformation_type.properties",
+      "titleMany": "transformation_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "transformation_type.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "transformation_type.description",
+          "order": 20
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "transformation_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tag_node_style",
+      "generated": false,
+      "selection": "core-plugin:tag_node_style",
+      "title": "tag_node_style.properties",
+      "titleMany": "tag_node_style.propertiesMany",
+      "order": 90,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tag",
+          "type": "core-plugin:tag_set",
+          "order": 10,
+          "label": "tag_node_style.tag",
+          "config": {
+            "single": true,
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "order": 20,
+          "label": "tag_node_style.name"
+        },
+        {
+          "key": "color",
+          "type": "scflow:override",
+          "order": 30,
+          "label": "tag_node_style.color",
+          "config": {
+            "type": "color",
+            "default": "#64748b"
+          }
+        },
+        {
+          "key": "icon",
+          "type": "scflow:override",
+          "order": 40,
+          "config": {
+            "type": "icon",
+            "default": "tag",
+            "config": {}
+          },
+          "label": "tag_node_style.icon"
+        },
+        {
+          "key": "icon_variant",
+          "type": "scflow:override",
+          "config": {
+            "type": "enum",
+            "default": "outline",
+            "config": {
+              "options": [
+                {
+                  "value": "outline",
+                  "label": "graph_icon_variant.outline"
+                },
+                {
+                  "value": "silhouette",
+                  "label": "graph_icon_variant.silhouette"
+                }
+              ]
+            }
+          },
+          "order": 50,
+          "label": "tag_node_style.icon_variant"
+        },
+        {
+          "key": "shape",
+          "type": "scflow:override",
+          "config": {
+            "type": "enum",
+            "default": "round-rectangle",
+            "config": {
+              "options": [
+                {
+                  "value": "none",
+                  "label": "graph_node_shape.none"
+                },
+                {
+                  "value": "round-rectangle",
+                  "label": "graph_node_shape.round-rectangle"
+                },
+                {
+                  "value": "rectangle",
+                  "label": "graph_node_shape.rectangle"
+                },
+                {
+                  "value": "ellipse",
+                  "label": "graph_node_shape.ellipse"
+                },
+                {
+                  "value": "diamond",
+                  "label": "graph_node_shape.diamond"
+                },
+                {
+                  "value": "hexagon",
+                  "label": "graph_node_shape.hexagon"
+                }
+              ]
+            }
+          },
+          "order": 60,
+          "label": "tag_node_style.shape"
+        },
+        {
+          "key": "label_position",
+          "type": "scflow:override",
+          "config": {
+            "type": "enum",
+            "default": "below",
+            "config": {
+              "options": [
+                {
+                  "value": "inside",
+                  "label": "graph_label_position.inside"
+                },
+                {
+                  "value": "above",
+                  "label": "graph_label_position.above"
+                },
+                {
+                  "value": "below",
+                  "label": "graph_label_position.below"
+                }
+              ]
+            }
+          },
+          "order": 70,
+          "label": "tag_node_style.label_position"
+        }
+      ]
+    },
+    {
+      "id": "tag_edge_style",
+      "generated": false,
+      "selection": "core-plugin:tag_edge_style",
+      "title": "tag_edge_style.properties",
+      "titleMany": "tag_edge_style.propertiesMany",
+      "order": 90,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tag",
+          "type": "core-plugin:tag_set",
+          "order": 10,
+          "label": "tag_edge_style.tag",
+          "config": {
+            "single": true,
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "order": 20,
+          "label": "tag_edge_style.name"
+        },
+        {
+          "key": "color",
+          "type": "scflow:override",
+          "order": 30,
+          "label": "tag_edge_style.color",
+          "config": {
+            "type": "color",
+            "default": "#64748b"
+          }
+        },
+        {
+          "key": "line_style",
+          "type": "scflow:override",
+          "config": {
+            "type": "enum",
+            "default": "dashed",
+            "config": {
+              "options": [
+                {
+                  "value": "solid",
+                  "label": "graph_edge_line_style.solid"
+                },
+                {
+                  "value": "dashed",
+                  "label": "graph_edge_line_style.dashed"
+                },
+                {
+                  "value": "dotted",
+                  "label": "graph_edge_line_style.dotted"
+                }
+              ]
+            }
+          },
+          "order": 40,
+          "label": "tag_edge_style.line_style"
+        },
+        {
+          "key": "outline_color",
+          "type": "scflow:override",
+          "order": 50,
+          "label": "tag_edge_style.outline_color",
+          "config": {
+            "type": "color",
+            "default": "#1e293b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "annotable",
+      "selection": "core-plugin:annotable",
+      "title": "annotable.properties",
+      "titleMany": "annotable.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "notes",
+          "type": "table",
+          "label": "annotable.notes",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__note__annotated"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "note.empty",
+            "createEvent": "core-plugin/children.note.annotated.create",
+            "commitEvent": "core-plugin/children.note.annotated.update",
+            "deleteEvent": "core-plugin/children.note.annotated.delete",
+            "columns": [
+              {
+                "key": "content",
+                "type": "core-plugin:localized_markdown",
+                "title": "note.content",
+                "editable": true,
+                "order": 10
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "location",
+      "selection": "core-plugin:location",
+      "title": "location.properties",
+      "titleMany": "location.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "location.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "label": "location.name",
+          "order": 20
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "location.description",
+          "order": 30
+        },
+        {
+          "key": "latitude",
+          "type": "number",
+          "label": "location.latitude",
+          "order": 40
+        },
+        {
+          "key": "longitude",
+          "type": "number",
+          "label": "location.longitude",
+          "order": 50
+        },
+        {
+          "key": "address",
+          "type": "text",
+          "label": "location.address",
+          "order": 60
+        },
+        {
+          "key": "postal_code",
+          "type": "text",
+          "label": "location.postal_code",
+          "order": 70
+        },
+        {
+          "key": "city",
+          "type": "text",
+          "label": "location.city",
+          "order": 80
+        },
+        {
+          "key": "country_code",
+          "type": "text",
+          "label": "location.country_code",
+          "order": 90
+        },
+        {
+          "key": "un_locode",
+          "type": "text",
+          "label": "location.un_locode",
+          "order": 100
+        },
+        {
+          "key": "timezone",
+          "type": "text",
+          "label": "location.timezone",
+          "order": 110
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "selection": "core-plugin:route",
+      "title": "route.properties",
+      "titleMany": "route.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "route.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "label": "route.name",
+          "order": 20
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "route.description",
+          "order": 30
+        },
+        {
+          "key": "schedule",
+          "type": "core-plugin:localized_string",
+          "label": "route.schedule",
+          "order": 50
+        },
+        {
+          "key": "bidirectional",
+          "type": "boolean",
+          "label": "route.bidirectional",
+          "order": 60
+        },
+        {
+          "key": "route_type",
+          "type": "core-plugin:relation",
+          "label": "route.route_type",
+          "order": 40,
+          "config": {
+            "targetSchema": "route_type"
+          }
+        },
+        {
+          "key": "stops",
+          "type": "table",
+          "label": "route.stops",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__route_stop__route"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "route_stop.empty",
+            "createEvent": "core-plugin/children.route_stop.route.create",
+            "commitEvent": "core-plugin/children.route_stop.route.update",
+            "deleteEvent": "core-plugin/children.route_stop.route.delete",
+            "columns": [
+              {
+                "key": "tags",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_at_actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
+                      "key": "tags"
+                    }
+                  ]
+                },
+                "title": "route_stop.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "actor",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "actor"
+                },
+                "title": "route_stop.actor",
+                "editable": true,
+                "order": 20
+              },
+              {
+                "key": "sequence",
+                "type": "number",
+                "title": "route_stop.sequence",
+                "editable": true,
+                "order": 30
+              },
+              {
+                "key": "lead_time",
+                "type": "text",
+                "title": "route_stop.lead_time",
+                "editable": true,
+                "order": 40
+              },
+              {
+                "key": "reverse_lead_time",
+                "type": "text",
+                "title": "route_stop.reverse_lead_time",
+                "editable": true,
+                "order": 50
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "flow_group",
+      "generated": false,
+      "selection": "scflow:flow_group",
+      "title": "edgeGroup.properties",
+      "titleMany": "edgeGroup.propertiesMany",
+      "order": 15,
+      "values": {
+        "ref": "flowGroupValues"
+      },
+      "fields": {
+        "ref": "flowGroupFields"
+      },
+      "event": "scflow/flowGroup.set",
+      "commitOn": "change"
+    },
+    {
+      "id": "group_route",
+      "generated": false,
+      "selection": "scflow:group_route",
+      "title": "edgeGroup.route",
+      "order": 22,
+      "values": {
+        "ref": "groupRouteValues"
+      },
+      "fields": {
+        "ref": "groupRouteFields"
+      },
+      "event": "scflow/flowGroup.set",
+      "commitOn": "change"
+    },
+    {
+      "id": "route_view",
+      "generated": false,
+      "selection": "scflow:route_view",
+      "title": "routeView.properties",
+      "titleMany": "routeView.propertiesMany",
+      "order": 21,
+      "values": {
+        "ref": "routeViewValues"
+      },
+      "fields": {
+        "ref": "routeViewFields"
+      },
+      "event": "scflow/routeView.set",
+      "commitOn": "change"
+    },
+    {
+      "id": "flow_type",
+      "selection": "core-plugin:flow_type",
+      "title": "flow_type.properties",
+      "titleMany": "flow_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "flow_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "flow_type.name",
+          "order": 20
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "flow_type.description",
+          "order": 30
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "flow_type.domain",
+          "order": 40,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
+          }
+        },
+        {
+          "key": "direction",
+          "type": "enum",
+          "label": "flow_type.direction",
+          "order": 50,
+          "config": {
+            "options": [
+              {
+                "value": "forward",
+                "label": "flow_direction.forward"
+              },
+              {
+                "value": "same-level",
+                "label": "flow_direction.same-level"
+              },
+              {
+                "value": "reverse",
+                "label": "flow_direction.reverse"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "route_type",
+      "selection": "core-plugin:route_type",
+      "title": "route_type.properties",
+      "titleMany": "route_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "route_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        },
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "route_type.name",
+          "order": 20
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "route_type.description",
+          "order": 30
+        },
+        {
+          "key": "domain",
+          "type": "enum",
+          "label": "route_type.domain",
+          "order": 40,
+          "config": {
+            "options": [
+              {
+                "value": "physical",
+                "label": "flow_domain.physical"
+              },
+              {
+                "value": "information",
+                "label": "flow_domain.information"
+              },
+              {
+                "value": "financial",
+                "label": "flow_domain.financial"
+              },
+              {
+                "value": "service",
+                "label": "flow_domain.service"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "document_note",
+      "selection": "core-plugin:document_note",
+      "title": "document_note.properties",
+      "titleMany": "document_note.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "title",
+          "type": "core-plugin:localized_string",
+          "label": "document_note.title",
+          "order": 10
+        },
+        {
+          "key": "content",
+          "type": "core-plugin:localized_markdown",
+          "label": "document_note.content",
+          "order": 20
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": "document_note.position",
+          "order": 30
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "id": "edge",
+      "title": "edgeMenu.title",
+      "order": 90,
+      "standalone": true
+    }
+  ]
+}
