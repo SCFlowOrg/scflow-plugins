@@ -26,6 +26,7 @@ import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 import { containerGrid, containerSlot, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
+import { orderStacks } from "./stackOrder";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
@@ -1074,6 +1075,27 @@ export async function placeInGraph(
   const leftToRight = direction !== "right-to-left";
   const { laneOf: drawnLanes } = await nodeLanes(mcl, locator, graphId);
   const drawnLane = (node: Row) => drawnLanes.get(String(node.id));
+  // The order of the new nodes in their stack (the nodes of a level in a lane), to limit the crossings of the edges.
+  // A stack that already holds a node is left as it is: what is there keeps its place.
+  const stackRank = new Map<string, number>();
+  {
+    const stacks = new Map<string, string[]>();
+    const stackLevel = new Map<string, number>();
+    const held = new Set<string>();
+    for (const region of [...lanes.map((l) => String(l.id)), ""]) {
+      const members = currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && (region ? drawnLane(n) === region : !laneOfNode(n)));
+      if (!members.some((n) => freshIds.has(String(n.id)))) continue;
+      const levels = actorLevels(members.map(actorOf).filter(Boolean), drawnLinks);
+      for (const n of members) {
+        const level = levels.get(actorOf(n)) ?? 0, key = `${region}|${level}`;
+        if (!freshIds.has(String(n.id))) { held.add(key); continue; }
+        stacks.set(key, [...(stacks.get(key) ?? []), actorOf(n)]);
+        stackLevel.set(actorOf(n), level);
+      }
+    }
+    for (const key of held) stacks.delete(key);
+    for (const ids of orderStacks(stacks, stackLevel, links).values()) ids.forEach((id, index) => stackRank.set(id, index));
+  }
   /**
    * Places the new nodes of one region (a lane, or outside every lane) by their levels, beyond the upstream
    * actors of the region, and below whatever is in the way. Only the new nodes are written.
@@ -1083,8 +1105,16 @@ export async function placeInGraph(
     const known = new Map<string, number>(members.filter((n) => !freshIds.has(String(n.id))).map((n) => [actorOf(n), Number(n.x)]));
     const occupied = obstacles.map((n) => ({ x: Number(n.x), y: Number(n.y) }));
     const used = new Map<number, number>();
-    for (const node of members.filter((n) => freshIds.has(String(n.id))).sort((a, b) => levelOf(a) - levelOf(b))) {
+    const added = members.filter((n) => freshIds.has(String(n.id))).sort((a, b) => levelOf(a) - levelOf(b) || (stackRank.get(actorOf(a)) ?? 0) - (stackRank.get(actorOf(b)) ?? 0));
+    // The stacks of a region take the height of the tallest, and spread their nodes over it.
+    const piles = new Map<number, Row[]>();
+    for (const node of added) piles.set(levelOf(node), [...(piles.get(levelOf(node)) ?? []), node]);
+    const heightOf = (nodes: Row[]) => nodes.reduce((total, node) => total + unitOf(actorOf(node)).rowStep, 0);
+    const tallest = Math.max(0, ...[...piles.values()].map(heightOf));
+    const slack = (level: number) => Math.round((tallest - heightOf(piles.get(level) ?? [])) / ((piles.get(level)?.length ?? 0) + 1));
+    for (const node of added) {
       const level = levelOf(node);
+      if (!used.has(level)) used.set(level, slack(level));
       const unit = unitOf(actorOf(node));
       let x = xOfLevel(level, unit.width);
       for (const { source, target } of links) {
@@ -1098,7 +1128,7 @@ export async function placeInGraph(
       const spot = () => snapPoint({ x, y: originY + offset }, snapGrid);
       let at = spot();
       while (occupied.some((p) => Math.abs(p.x - at.x) < stepX && Math.abs(p.y - at.y) < stepY)) { offset += stepY; at = spot(); }
-      used.set(level, offset + unit.rowStep);
+      used.set(level, offset + unit.rowStep + slack(level));
       occupied.push(at);
       known.set(actorOf(node), at.x);
       node.x = at.x;

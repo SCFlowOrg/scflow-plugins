@@ -132,3 +132,56 @@ test("lanes created with their actors in one batch are fitted around them, with 
   const nodes = await query("graph.graph_node");
   expect(nodes.map((n) => [n.x, n.y]).sort()).toEqual([[120, 126], [410, 126]]);
 });
+
+/** Actors of one scope, in a batch: `top` and `bottom` feed the stack of `x`, `y` in the opposite order of their creation. */
+async function crossed() {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  const graph = await ensureGraph(mcl, locator, "Graph", "left-to-right");
+  await executeModelAction(mcl, locator, "graph/set_grid", { graph, enabled: false });
+  runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
+  const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  await exec("scflow/create_scope", { name: "Main" });
+  await runtime.history.begin(docId, "batch");
+  // Created x first, then y: but y is fed by the first source and x by the second.
+  for (const name of ["S1", "S2", "S3", "X", "Y", "Z"]) await exec("scflow/create_actor", { type: "Plant", name, scope: "Main" });
+  for (const [source, destination] of [["S1", "Z"], ["S2", "Y"], ["S3", "X"]]) await exec("scflow/create_flow", { source, destination });
+  await runtime.history.prepare(docId);
+  await runtime.history.commit(docId);
+  const yOf = async (name: string) => {
+    const id = (await query("scflow.actor")).find((a) => a.name === name)?.id;
+    return Number((await query("graph.graph_node")).find((n) => refId(n.actor) === id)!.y);
+  };
+  return { yOf };
+}
+
+test("the nodes of a stack follow the order of their neighbours, so the edges do not cross", async () => {
+  const f = await crossed();
+  // S1 feeds Z, S2 feeds Y, S3 feeds X: the stack of the targets runs the other way round than they were created.
+  expect(await f.yOf("Z")).toBe(await f.yOf("S1"));
+  expect(await f.yOf("Y")).toBe(await f.yOf("S2"));
+  expect(await f.yOf("X")).toBe(await f.yOf("S3"));
+});
+
+test("a stack shorter than the tallest one of its lane is spread over the same height", async () => {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  const graph = await ensureGraph(mcl, locator, "Graph", "left-to-right");
+  await executeModelAction(mcl, locator, "graph/set_grid", { graph, enabled: false });
+  runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
+  const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  await exec("scflow/create_scope", { name: "Main" });
+  await runtime.history.begin(docId, "batch");
+  for (const name of ["A", "B", "C", "D"]) await exec("scflow/create_actor", { type: "Plant", name, scope: "Main" });
+  for (const [source, destination] of [["A", "D"], ["B", "D"], ["C", "D"]]) await exec("scflow/create_flow", { source, destination });
+  await runtime.history.prepare(docId);
+  await runtime.history.commit(docId);
+  const actors = await query("scflow.actor");
+  const y = async (name: string) => Number((await query("graph.graph_node")).find((n) => refId(n.actor) === actors.find((a) => a.name === name)?.id)!.y);
+  const [a, b, c, d] = [await y("A"), await y("B"), await y("C"), await y("D")];
+  expect([b - a, c - b]).toEqual([120, 120]);
+  // D alone, in the middle of the three that feed it.
+  expect(d).toBe(b);
+});
