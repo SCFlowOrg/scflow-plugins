@@ -58,7 +58,8 @@ test("AI scopes appear horizontally after existing scopes without overlap or dup
   expect(first.x).toBeGreaterThan(oldLane.x + oldLane.width);
   expect(second.x).toBeGreaterThan(first.x + first.width);
   expect([first.y, second.y]).toEqual([400, 400]);
-  expect([first.width, second.width]).toEqual([DEFAULT_LANE_WIDTH, DEFAULT_LANE_WIDTH]);
+  // The lane that receives the actors is fitted around their one column; the one with no actor keeps the default.
+  expect([first.width, second.width]).toEqual([260, DEFAULT_LANE_WIDTH]);
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } });
   expect(nodes).toHaveLength(4);
   const { laneOf } = await nodeLanes(mcl, locator, graph);

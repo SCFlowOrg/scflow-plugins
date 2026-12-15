@@ -678,7 +678,7 @@ export async function addScopeLanes(
   graphId: string,
   scopeIds: string[],
   position: { x: number; y: number },
-  { settle = true } = {},
+  { settle = true, sizeOf }: { settle?: boolean; sizeOf?: (scope: string) => { width: number; height: number } | undefined } = {},
 ): Promise<string[]> {
   const lanes = await pruneLanes(mcl, locator, graphId);
   const laned = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
@@ -688,9 +688,15 @@ export async function addScopeLanes(
   const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
   const left = lanes.length ? Math.min(...lanes.map((l) => Number(l.x))) : position.x;
   const length = Math.max(HORIZONTAL_LANE_LENGTH, ...lanes.map((l) => Number(l.x) + Number(l.width) - left));
-  const boxOf = (i: number): LaneBox => horizontal
-    ? { x: left, y: position.y + i * (DEFAULT_LANE_HEIGHT + LANE_GAP), width: length, height: DEFAULT_LANE_HEIGHT }
-    : { x: position.x + i * (DEFAULT_LANE_WIDTH + LANE_GAP), y: position.y, width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT };
+  // A lane takes the size asked for its scope, else the default one; the next one follows it with the gap.
+  let cursor = 0;
+  const boxes = missing.map((scope): LaneBox => {
+    const { width, height } = sizeOf?.(scope) ?? { width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT };
+    const box = horizontal ? { x: left, y: position.y + cursor, width: length, height } : { x: position.x + cursor, y: position.y, width, height };
+    cursor += (horizontal ? height : width) + LANE_GAP;
+    return box;
+  });
+  const boxOf = (i: number): LaneBox => boxes[i]!;
   const before = new Map(lanes.map((l) => [String(l.id), { x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height) }]));
   const created = await run(mcl, locator, {
     kind: "create",
@@ -968,7 +974,10 @@ export async function placeInGraph(
     const along = horizontal ? "y" : "x";
     const end = Math.max(0, ...lanes.map((l) => Number(l[along]) + Number(horizontal ? l.height : l.width) + LANE_GAP), ...nodes.map((n) => Number(n[along]) + (horizontal ? NODE_SIZE.height : NODE_SIZE.width) / 2 + grid.padding));
     const across = lanes.length ? Math.min(...lanes.map((l) => Number(horizontal ? l.x : l.y))) : 0;
-    await addScopeLanes(mcl, locator, graphId, unlaned, horizontal ? { x: across, y: end } : { x: end, y: across });
+    // A lane that receives actors starts as small as one node and its margins, and grows around what it holds.
+    const receiving = new Set(fresh.map((a) => scopeOfActor(String(a.id))).filter((id): id is string => !!id));
+    const tight = { width: snapSize(marginLeft + NODE_SIZE.width + grid.padding, snapGrid), height: snapSize(marginTop + NODE_SIZE.height + grid.padding, snapGrid) };
+    await addScopeLanes(mcl, locator, graphId, unlaned, horizontal ? { x: across, y: end } : { x: end, y: across }, { sizeOf: (scope) => (receiving.has(scope) ? tight : undefined) });
     // A lane joining a group may have moved lanes already there, and their nodes with them.
     lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
     nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
@@ -1156,7 +1165,7 @@ export async function placeInGraph(
     const maxLevel = Math.max(0, ...fresh.map((n) => levels.get(actorOf(n)) ?? 0));
     const spans = levelSpans(members, levels);
     const before = (level: number) => sum(spans.slice(0, level));
-    const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, marginLeft + grid.padding + sum(spans.slice(0, maxLevel + 1)) - NODE_GAP);
+    const width = Math.max(Number(lane.width), marginLeft + grid.padding + sum(spans.slice(0, maxLevel + 1)) - NODE_GAP);
     // The content of the other lanes is no obstacle: it moves away with its lane.
     const obstacles = nodes.filter((n) => [undefined, String(lane.id)].includes(drawnLane(n)));
     if (leftToRight) {
@@ -1187,7 +1196,7 @@ export async function placeInGraph(
       lane.x = left;
       lane.width = right - left;
     }
-    lane.height = snapSize(Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - NODE_SIZE.height / 2 - Number(lane.y) + unitOf(actorOf(n)).height + grid.padding)), snapGrid);
+    lane.height = snapSize(Math.max(Number(lane.height), ...members.map((n) => Number(n.y) - NODE_SIZE.height / 2 - Number(lane.y) + unitOf(actorOf(n)).height + grid.padding)), snapGrid);
     const was = lanesBefore.get(String(lane.id))!;
     if (lane.x === was.x && lane.width === was.width && lane.height === was.height) continue;
     changedLanes = true;

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
-import { ensureGraph, refId } from "scflow-graph-core";
+import { ensureGraph, executeModelAction, refId } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { createTestDocument } from "./helpers/runtime";
 
@@ -109,4 +109,26 @@ test("an existing parent that receives five items shows them clear of its neighb
   const lane = (await f.query("graph.graph_lane")).find((l) => refId(l.scope) === middleScope)!;
   const room = { id: "lane", x: Number(lane.x) + GAP, y: Number(lane.y) + LANE_HEADER + GAP, width: Number(lane.width) - 2 * GAP, height: Number(lane.height) - LANE_HEADER - 2 * GAP };
   for (const node of content) expect(inside(node, room)).toBe(true);
+});
+
+test("lanes created with their actors in one batch are fitted around them, with a margin below the header", async () => {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  const graph = await ensureGraph(mcl, locator, "Graph", "left-to-right");
+  await executeModelAction(mcl, locator, "graph/set_grid", { graph, enabled: false });
+  runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
+  const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  await runtime.history.begin(docId, "batch");
+  for (const scope of ["One", "Two"]) await exec("scflow/create_scope", { name: scope });
+  await exec("scflow/create_actor", { type: "Plant", name: "A", scope: "One" });
+  await exec("scflow/create_actor", { type: "Plant", name: "B", scope: "Two" });
+  await exec("scflow/create_flow", { source: "A", destination: "B" });
+  await runtime.history.prepare(docId);
+  await runtime.history.commit(docId);
+  const lanes = (await query("graph.graph_lane")).sort((a, b) => Number(a.x) - Number(b.x));
+  // One node, a margin of 60 on both sides; and below the header, a margin of 60 above and under the node.
+  expect(lanes.map((l) => [l.x, l.width, l.height])).toEqual([[0, 240, 216], [290, 240, 216]]);
+  const nodes = await query("graph.graph_node");
+  expect(nodes.map((n) => [n.x, n.y]).sort()).toEqual([[120, 126], [410, 126]]);
 });
