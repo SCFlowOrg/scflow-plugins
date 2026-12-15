@@ -27,6 +27,7 @@ import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 import { containerGrid, containerSlot, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
 import { orderStacks } from "./stackOrder";
+import { layoutContainer, type ContainerLayout, type ContainerNode } from "./containerFlow";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
@@ -1013,6 +1014,9 @@ export async function placeInGraph(
   const contentPlan = new Map<string, Content[]>();
   const existingCount = new Map<string, number>();
   const holds = (owner: string) => (existingCount.get(owner) ?? 0) + (contentPlan.get(owner)?.length ?? 0);
+  /** What a container created by this call holds, by the flow: the key of each node in the plan, and where it goes. */
+  const containerLayouts = new Map<string, ContainerLayout>();
+  const keyOf = (entry: Content) => (entry.kind === "actor" ? `a:${entry.nodeId}` : `${entry.kind === "transformation" ? "t" : "i"}:${entry.id}`);
   if (createdNodes.length || (added.held ?? []).length || (added.transformations ?? []).length) {
     const [heldRows, transformationRows] = await Promise.all([
       run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
@@ -1052,9 +1056,52 @@ export async function placeInGraph(
       if (!drawn.has(String(transformation.id)) && container(owner)) planned(owner, { kind: "transformation", id: String(transformation.id) });
     }
   }
+  if (contentPlan.size) {
+    const [conversions, lines] = await Promise.all([
+      run(mcl, locator, { kind: "query", schema: "scflow.conversion" }),
+      run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
+    ]);
+    const heldItem = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" })).map((h) => [String(h.id), refId(h.item) ?? ""]));
+    for (const [owner, plan] of contentPlan) {
+      const rootNode = nodeOfActor.get(owner);
+      if (!rootNode || !freshIds.has(String(rootNode.id)) || (existingCount.get(owner) ?? 0) > 0) continue;
+      const keyOfItem = new Map(plan.flatMap((entry) => (entry.kind === "item_at_actor" ? [[heldItem.get(entry.id) ?? "", keyOf(entry)] as const] : [])));
+      const keyOfHeld = new Map(plan.flatMap((entry) => (entry.kind === "item_at_actor" ? [[entry.id, keyOf(entry)] as const] : [])));
+      const keyOfTransformation = new Map(plan.flatMap((entry) => (entry.kind === "transformation" ? [[entry.id, keyOf(entry)] as const] : [])));
+      const keyOfChild = new Map(plan.flatMap((entry) => {
+        const node = entry.kind === "actor" ? currentNodes.find((n) => String(n.id) === entry.nodeId) : undefined;
+        return node ? [[actorOf(node), keyOf(entry)] as const] : [];
+      }));
+      const inbound = new Set<string>(), outbound = new Set<string>(), internal: Array<{ source: string; target: string }> = [];
+      for (const flow of allFlows) {
+        const [from, to] = [refId(flow.source) ?? "", refId(flow.destination) ?? ""];
+        const item = refId(flow.item);
+        // A flow to or from the container carries its item in or out; one of a child actor is internal when both ends are inside.
+        if (to === owner && item && keyOfItem.has(item)) inbound.add(keyOfItem.get(item)!);
+        if (from === owner && item && keyOfItem.has(item)) outbound.add(keyOfItem.get(item)!);
+        const [a, b] = [keyOfChild.get(from), keyOfChild.get(to)];
+        if (a && b) internal.push({ source: a, target: b });
+        else if (b && from !== owner) inbound.add(b);
+        else if (a && to !== owner) outbound.add(a);
+      }
+      for (const conversion of conversions) {
+        if (refId(conversion.actor) !== owner) continue;
+        const [a, b] = [keyOfItem.get(refId(conversion.from_item) ?? ""), keyOfItem.get(refId(conversion.to_item) ?? "")];
+        if (a && b) internal.push({ source: a, target: b });
+      }
+      for (const line of lines) {
+        const [item, transformation] = [keyOfHeld.get(refId(line.held_item) ?? ""), keyOfTransformation.get(refId(line.transformation) ?? "")];
+        if (item && transformation) internal.push(line.role === "produced" ? { source: transformation, target: item } : { source: item, target: transformation });
+      }
+      const nodes: ContainerNode[] = plan.map((entry) => ({ id: keyOf(entry), inbound: inbound.has(keyOf(entry)), outbound: outbound.has(keyOf(entry)) }));
+      containerLayouts.set(owner, layoutContainer(nodes, internal, direction === "right-to-left"));
+    }
+  }
   /** The room a root actor takes in the levels: one step for a leaf, its container otherwise. */
   const unitOf = (actorId: string) => {
     const count = holds(actorId);
+    const flowLayout = containerLayouts.get(actorId);
+    if (flowLayout) return { width: flowLayout.width, height: flowLayout.height, span: flowLayout.width + NODE_GAP, rowStep: flowLayout.height + NODE_GAP };
     if (!count) return { width: NODE_SIZE.width, height: NODE_SIZE.height, span: stepX, rowStep: stepY };
     const size = containerGrid(count);
     return { width: size.width, height: size.height, span: size.width + NODE_GAP, rowStep: size.height + NODE_GAP };
@@ -1172,7 +1219,7 @@ export async function placeInGraph(
       const exact = freshIds.has(String(root.id));
       const ignored = new Set(plan.flatMap((entry) => (entry.kind === "actor" ? [entry.nodeId] : [])));
       for (const [i, entry] of plan.entries()) {
-        const slot = containerSlot(first + i, first + plan.length);
+        const slot = containerLayouts.get(owner)?.positions.get(keyOf(entry)) ?? containerSlot(first + i, first + plan.length);
         const at = (exact ? undefined : freeCase(root, columns, ignored)) ?? snapPoint({ x: Number(root.x) + slot.x, y: Number(root.y) + slot.y }, snapGrid);
         if (!exact) {
           addedCentres.push(at);
