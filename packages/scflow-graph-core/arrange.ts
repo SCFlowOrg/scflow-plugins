@@ -12,6 +12,7 @@ import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
 import { laneGroupOf } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
+import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
 import { actorLevels, DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, SPACING, type LevelLink } from "./placement";
 
 type Row = Record<string, unknown>;
@@ -115,11 +116,11 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const extent = (node: GraphNodeView, along: "x" | "y", size: "width" | "height") => {
     const record = records.find((entry) => entry.id === node.id);
     const content = records.filter((entry) => entry.id !== node.id && rootOf.get(String(entry.id)) === node.id);
-    const reach = content.map((entry) => 2 * Math.abs(Number(entry[along] ?? 0) - Number(record?.[along] ?? 0)) + (along === "x" ? 120 : 60));
+    const reach = content.map((entry) => 2 * Math.abs(Number(entry[along] ?? 0) - Number(record?.[along] ?? 0)) + (along === "x" ? NODE_SIZE.width : NODE_SIZE.height));
     return Math.max(node[size] ?? 0, ...reach);
   };
-  const stepX = Math.max(SPACING.column, ...roots.map((node) => extent(node, "x", "width") + 60));
-  const stepY = Math.max(SPACING.row, ...roots.map((node) => extent(node, "y", "height") + 50));
+  const stepX = Math.max(SPACING.column, ...roots.map((node) => extent(node, "x", "width") + NODE_GAP));
+  const stepY = Math.max(SPACING.row, ...roots.map((node) => extent(node, "y", "height") + NODE_GAP));
 
   const grid = await graphGridOf(mcl, locator, graphId);
   const snap = (value: number) => (grid.enabled ? Math.round(value / grid.cellSize) * grid.cellSize : value);
@@ -147,17 +148,19 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const left = snap(origin("x", SPACING.marginX));
   const top = snap(origin("y", SPACING.marginY));
   const gap = snapSize(LANE_GAP, grid);
-  const spanX = (low: number, high: number) => SPACING.marginX * 2 + (high - low) * stepX;
-  const spanY = (slot: number) => SPACING.marginY * 2 + slot * stepY;
+  // A node is placed by its centre, and a lane keeps its margin below its header.
+  const spanX = (low: number, high: number) => (horizontal ? LANE_HEADER : 0) + SPACING.marginX * 2 + NODE_SIZE.width + (high - low) * stepX;
+  const spanY = (slot: number) => (horizontal ? 0 : LANE_HEADER) + SPACING.marginY * 2 + NODE_SIZE.height + slot * stepY;
   const maxLevel = Math.max(0, ...placed.map((entry) => entry.level));
   const membersOf = (region: string) => placed.filter((entry) => entry.region === region);
   const highestSlot = (members: Placed[]) => Math.max(0, ...members.map((entry) => entry.slot));
   const positions = new Map<string, { x: number; y: number }>();
   /** The nodes of one region from `x`/`y`, its columns counted from `low` to `high`. */
-  const lay = (members: Placed[], x: number, y: number, low: number, high: number) => {
+  const lay = (members: Placed[], x: number, y: number, low: number, high: number, header = true) => {
+    const headerX = header && horizontal ? LANE_HEADER : 0, headerY = header && !horizontal ? LANE_HEADER : 0;
     for (const entry of members) {
       const column = rightToLeft ? high - entry.level : entry.level - low;
-      positions.set(entry.node.id, snapPoint({ x: x + SPACING.marginX + column * stepX, y: y + SPACING.marginY + entry.slot * stepY }, grid));
+      positions.set(entry.node.id, snapPoint({ x: x + headerX + SPACING.marginX + NODE_SIZE.width / 2 + column * stepX, y: y + headerY + SPACING.marginY + NODE_SIZE.height / 2 + entry.slot * stepY }, grid));
     }
   };
 
@@ -196,7 +199,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     if (ordered.length) bottom = top + height;
   }
   const loose = membersOf("");
-  lay(loose, left, lanes.length ? bottom + gap : top, 0, maxLevel);
+  lay(loose, left, lanes.length ? bottom + gap : top, 0, maxLevel, false);
 
   for (const box of boxes) {
     const { id, ...geometry } = box;

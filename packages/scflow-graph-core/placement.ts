@@ -1,4 +1,5 @@
 import { GRID_CELL } from "./grid";
+import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
 /** A flow between two things to level, with the depth the layout gives it (depth.ts); 1 when absent. */
 export interface LevelLink {
   source: string;
@@ -111,16 +112,16 @@ export function scopesAlongFlow(scopeIds: string[], links: readonly LevelLink[])
 }
 
 /** Space between the nodes the arrangement places: one column, one row, and the margins inside a lane. */
-export const SPACING = { column: 180, row: 110, marginX: 100, marginY: 70 };
+export const SPACING = { column: NODE_SIZE.width + NODE_GAP, row: NODE_SIZE.height + NODE_GAP, marginX: NODE_GAP, marginY: NODE_GAP };
 /**
  * Size of a lane holding `nodes` nodes one `step` apart, with its two margins, rounded up to
  * the grid: its step is always 20, so a lane has the same size whether it is snapped or not.
  */
-const laneSpan = (nodes: number, step: number, margin: number) => Math.ceil((margin * 2 + (nodes - 1) * step) / GRID_CELL) * GRID_CELL;
+const laneSpan = (nodes: number, step: number, margin: number, size: number, header = 0) => Math.ceil((header + margin * 2 + (nodes - 1) * step + size) / GRID_CELL) * GRID_CELL;
 /** A vertical lane holds 2 nodes across and 2 down. */
-export const DEFAULT_LANE_WIDTH = laneSpan(2, SPACING.column, SPACING.marginX);
+export const DEFAULT_LANE_WIDTH = laneSpan(2, SPACING.column, SPACING.marginX, NODE_SIZE.width);
 /** Every lane holds 2 nodes down. */
-export const DEFAULT_LANE_HEIGHT = laneSpan(2, SPACING.row, SPACING.marginY);
+export const DEFAULT_LANE_HEIGHT = laneSpan(2, SPACING.row, SPACING.marginY, NODE_SIZE.height, LANE_HEADER);
 /** The shortest length of a horizontal lane, 3 nodes across: the columns of the graph run along it. */
-export const HORIZONTAL_LANE_LENGTH = laneSpan(3, SPACING.column, SPACING.marginX);
+export const HORIZONTAL_LANE_LENGTH = laneSpan(3, SPACING.column, SPACING.marginX, NODE_SIZE.width, LANE_HEADER);
 export const LANE_GAP = 50;

@@ -1,0 +1,68 @@
+import { expect, test } from "bun:test";
+import { ACTIONS } from "@scfloworg/module-scflow-core";
+import { ensureGraph, refId } from "scflow-graph-core";
+import { withGraphFollowUp } from "../plugins/scflow/src/actions";
+import { createTestDocument } from "./helpers/runtime";
+
+/** Standard size of a node that holds nothing (120 by 60) and the gap between two nodes, until the graph exports them. */
+const NODE = { width: 120, height: 60 };
+const GAP = 60;
+/** Height of the header of a vertical lane. */
+const LANE_HEADER = 36;
+
+type Box = { id: string; x: number; y: number; width: number; height: number };
+/** Two boxes closer than the gap, along both axes at once. */
+const tooClose = (a: Box, b: Box) => a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP;
+const inside = (inner: Box, outer: Box) => inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
+
+/** Three scopes in a chain, a parent actor with one child in the middle one, five items flowing in and out of it, read as an AI batch. */
+async function fixture() {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  await ensureGraph(mcl, locator, "Graph", "left-to-right");
+  runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
+  const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  await exec("scflow/create_item_type", { name: "Goods", domain: "physical" });
+  for (const scope of ["Upstream", "Middle", "Downstream"]) await exec("scflow/create_scope", { name: scope });
+  await runtime.history.begin(docId, "batch");
+  await exec("scflow/create_actor", { type: "Plant", name: "Supplier", scope: "Upstream" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Parent", scope: "Middle" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Child", scope: "Middle", parent_actor: "Parent" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Customer", scope: "Downstream" });
+  for (const name of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/create_item", { type: "Goods", name });
+  for (const item of ["Raw", "Part", "Kit"]) await exec("scflow/create_flow", { source: "Supplier", destination: "Parent", item });
+  for (const item of ["Pack", "Spare"]) await exec("scflow/create_flow", { source: "Parent", destination: "Customer", item });
+  await runtime.history.prepare(docId);
+  await runtime.history.commit(docId);
+  const size = (row: Record<string, unknown>) => ({ width: Number(row.width) > 0 ? Number(row.width) : NODE.width, height: Number(row.height) > 0 ? Number(row.height) : NODE.height });
+  /** A node is placed by its centre. */
+  const box = (row: Record<string, unknown>): Box => { const { width, height } = size(row); return { id: String(row.id), x: Number(row.x) - width / 2, y: Number(row.y) - height / 2, width, height }; };
+  const nodes = async () => await query("graph.graph_node");
+  const lanes = async () => (await query("graph.graph_lane")).map((l) => ({ id: String(l.id), x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height), scope: refId(l.scope) }));
+  const actorNode = async (name: string) => {
+    const id = (await query("scflow.actor")).find((a) => a.name === name)?.id;
+    return (await nodes()).find((n) => n.kind === "actor" && refId(n.actor) === id)!;
+  };
+  return { query, nodes, lanes, actorNode, box };
+}
+
+test("a parent actor holding five items and a child shows them side by side, inside its lane", async () => {
+  const f = await fixture();
+  const items = (await f.nodes()).filter((n) => n.kind === "item_at_actor").map(f.box);
+  const child = f.box(await f.actorNode("Child"));
+  expect(items.length).toBe(5);
+  const content = [...items, child];
+  for (const [i, a] of content.entries()) for (const b of content.slice(i + 1)) expect(tooClose(a, b)).toBe(false);
+  const middleScope = (await f.query("scflow.scope")).find((s) => (s.name as { en: string }).en === "Middle")!.id;
+  const lane = (await f.lanes()).find((l) => l.scope === middleScope)!;
+  // Below the header of the lane, and a gap from its edges.
+  const room = { ...lane, x: lane.x + GAP, y: lane.y + LANE_HEADER + GAP, width: lane.width - 2 * GAP, height: lane.height - LANE_HEADER - 2 * GAP };
+  for (const node of content) expect(inside(node, room)).toBe(true);
+});
+
+test("the actors of two scopes do not share a position along the axis of the lanes", async () => {
+  const f = await fixture();
+  const lanes = await f.lanes();
+  for (const [i, a] of lanes.entries()) for (const b of lanes.slice(i + 1)) expect(a.x < b.x + b.width && b.x < a.x + a.width).toBe(false);
+});
