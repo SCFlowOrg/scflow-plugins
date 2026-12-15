@@ -1099,6 +1099,28 @@ export async function placeInGraph(
   };
   const contentNodes: string[] = [];
   const contentDone = new Set<string>();
+  /** The centres of what this call placed in containers already in the graph, and the lowest edge reached in each lane. */
+  const addedCentres: Array<{ x: number; y: number }> = [];
+  const reached = new Map<string, number>();
+  /**
+   * The first free case of a container already in the graph, from its top left corner, row by row: clear of every
+   * node there (its neighbours stay where they are) and inside the width of its lane. Nothing moves, so the
+   * container grows downward.
+   */
+  const freeCase = (root: Row, columns: number, ignored: Set<string>) => {
+    const lane = lanes.find((l) => String(l.id) === drawnLane(root));
+    const others = [...currentNodes.filter((n) => n.id !== root.id && !ignored.has(String(n.id))).map((n) => ({ x: Number(n.x), y: Number(n.y) })), ...addedCentres];
+    const left = lane ? Number(lane.x) + grid.padding + NODE_SIZE.width / 2 : -Infinity;
+    const right = lane ? Number(lane.x) + Number(lane.width) - grid.padding - NODE_SIZE.width / 2 : Infinity;
+    for (let row = 0; row < 200; row++) {
+      for (let column = 0; column < columns; column++) {
+        const at = snapPoint({ x: Number(root.x) + NODE_GAP + column * stepX, y: Number(root.y) + NODE_GAP + row * stepY }, snapGrid);
+        if (at.x < left || at.x > right) continue;
+        if (!others.some((p) => Math.abs(p.x - at.x) < stepX && Math.abs(p.y - at.y) < stepY)) return at;
+      }
+    }
+    return undefined;
+  };
   /** Places what the containers receive in this call inside them, before the lanes are fitted around it. */
   const placeContentOf = async (roots: Row[]) => {
     for (const root of roots) {
@@ -1107,9 +1129,17 @@ export async function placeInGraph(
       if (!plan || contentDone.has(owner)) continue;
       contentDone.add(owner);
       const first = existingCount.get(owner) ?? 0;
+      const columns = containerGrid(first + plan.length).columns;
+      const exact = freshIds.has(String(root.id));
+      const ignored = new Set(plan.flatMap((entry) => (entry.kind === "actor" ? [entry.nodeId] : [])));
       for (const [i, entry] of plan.entries()) {
         const slot = containerSlot(first + i, first + plan.length);
-        const at = snapPoint({ x: Number(root.x) + slot.x, y: Number(root.y) + slot.y }, snapGrid);
+        const at = (exact ? undefined : freeCase(root, columns, ignored)) ?? snapPoint({ x: Number(root.x) + slot.x, y: Number(root.y) + slot.y }, snapGrid);
+        if (!exact) {
+          addedCentres.push(at);
+          const laneId = drawnLane(root);
+          if (laneId) reached.set(laneId, Math.max(reached.get(laneId) ?? -Infinity, at.y + NODE_SIZE.height / 2 + grid.padding));
+        }
         if (entry.kind === "actor") await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: entry.nodeId }, input: at });
         else contentNodes.push(...await placeContent(mcl, locator, graphId, entry.kind, [entry.id], at, true));
       }
@@ -1162,6 +1192,16 @@ export async function placeInGraph(
     if (lane.x === was.x && lane.width === was.width && lane.height === was.height) continue;
     changedLanes = true;
     await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x: lane.x, width: lane.width, height: lane.height } });
+  }
+  // What a container already in a lane received is placed under it, and its lane grows to hold it.
+  await placeContentOf(currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && drawnLane(n)));
+  for (const [laneId, bottom] of reached) {
+    const lane = lanes.find((l) => String(l.id) === laneId);
+    const height = lane ? snapSize(bottom - Number(lane.y), snapGrid) : 0;
+    if (!lane || height <= Number(lane.height)) continue;
+    lane.height = height;
+    changedLanes = true;
+    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { height } });
   }
   if (changedLanes) {
     // Keeps the groups touching and shifts the lanes a grown one would newly cover, with their nodes.

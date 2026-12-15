@@ -66,3 +66,47 @@ test("the actors of two scopes do not share a position along the axis of the lan
   const lanes = await f.lanes();
   for (const [i, a] of lanes.entries()) for (const b of lanes.slice(i + 1)) expect(a.x < b.x + b.width && b.x < a.x + a.width).toBe(false);
 });
+
+/** A parent actor already in the graph, with a child and a neighbour on its right, that then receives items one flow at a time. */
+async function existingParent() {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  await ensureGraph(mcl, locator, "Graph", "left-to-right");
+  runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
+  const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  await exec("scflow/create_item_type", { name: "Goods", domain: "physical" });
+  for (const scope of ["Upstream", "Middle"]) await exec("scflow/create_scope", { name: scope });
+  await exec("scflow/create_actor", { type: "Plant", name: "Supplier", scope: "Upstream" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Parent", scope: "Middle" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Child", scope: "Middle", parent_actor: "Parent" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Neighbour", scope: "Middle" });
+  await exec("scflow/create_flow", { source: "Parent", destination: "Neighbour" });
+  for (const name of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/create_item", { type: "Goods", name });
+  const size = (row: Record<string, unknown>) => ({ width: Number(row.width) > 0 ? Number(row.width) : NODE.width, height: Number(row.height) > 0 ? Number(row.height) : NODE.height });
+  const box = (row: Record<string, unknown>): Box => { const { width, height } = size(row); return { id: String(row.id), x: Number(row.x) - width / 2, y: Number(row.y) - height / 2, width, height }; };
+  const actorNode = async (name: string) => {
+    const id = (await query("scflow.actor")).find((a) => a.name === name)?.id;
+    return (await query("graph.graph_node")).find((n) => n.kind === "actor" && refId(n.actor) === id)!;
+  };
+  return { exec, query, box, actorNode };
+}
+
+test("an existing parent that receives five items shows them clear of its neighbour, inside its lane", async () => {
+  const f = await existingParent();
+  const [neighbourBefore, childBefore] = [await f.actorNode("Neighbour"), await f.actorNode("Child")];
+  for (const item of ["Raw", "Part", "Kit"]) await f.exec("scflow/create_flow", { source: "Supplier", destination: "Parent", item });
+  for (const item of ["Pack", "Spare"]) await f.exec("scflow/create_flow", { source: "Parent", destination: "Neighbour", item });
+  // Nodes already there stay where they were.
+  const [neighbour, child] = [await f.actorNode("Neighbour"), await f.actorNode("Child")];
+  expect([neighbour.x, neighbour.y]).toEqual([neighbourBefore.x, neighbourBefore.y]);
+  expect([child.x, child.y]).toEqual([childBefore.x, childBefore.y]);
+  const items = (await f.query("graph.graph_node")).filter((n) => n.kind === "item_at_actor").map(f.box);
+  expect(items.length).toBe(5);
+  const content = [...items, f.box(child), f.box(neighbour)];
+  for (const [i, a] of content.entries()) for (const b of content.slice(i + 1)) expect(tooClose(a, b)).toBe(false);
+  const middleScope = (await f.query("scflow.scope")).find((s) => (s.name as { en: string }).en === "Middle")!.id;
+  const lane = (await f.query("graph.graph_lane")).find((l) => refId(l.scope) === middleScope)!;
+  const room = { id: "lane", x: Number(lane.x) + GAP, y: Number(lane.y) + LANE_HEADER + GAP, width: Number(lane.width) - 2 * GAP, height: Number(lane.height) - LANE_HEADER - 2 * GAP };
+  for (const node of content) expect(inside(node, room)).toBe(true);
+});
