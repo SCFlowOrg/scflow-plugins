@@ -39,7 +39,8 @@ test("actors without a scope, created together, follow the levels of their flows
   expect(await f.position("A")).toEqual([120, 90]);
   expect(await f.position("B")).toEqual([300, 90]);
   expect(await f.position("C")).toEqual([300, 210]);
-  expect(await f.position("D")).toEqual([480, 90]);
+  // The stack of D is one node high against two: D is spread, between B and C.
+  expect(await f.position("D")).toEqual([480, 150]);
   expect(await f.position("E")).toEqual([120, 210]);
 });
 
@@ -47,7 +48,7 @@ test("the levels run the other way when the graph flows right to left", async ()
   const f = await fixture("right-to-left");
   await f.batch(diamond(f));
   expect(await f.position("A")).toEqual([480, 90]);
-  expect(await f.position("D")).toEqual([120, 90]);
+  expect(await f.position("D")).toEqual([120, 150]);
 });
 
 test("a node moved by hand stays and is not stacked on, and a later actor extends the levels", async () => {

@@ -26,6 +26,8 @@ import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 import { containerGrid, containerSlot, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
+import { orderStacks } from "./stackOrder";
+import { layoutContainer, type ContainerLayout, type ContainerNode } from "./containerFlow";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
@@ -678,7 +680,7 @@ export async function addScopeLanes(
   graphId: string,
   scopeIds: string[],
   position: { x: number; y: number },
-  { settle = true } = {},
+  { settle = true, sizeOf }: { settle?: boolean; sizeOf?: (scope: string) => { width: number; height: number } | undefined } = {},
 ): Promise<string[]> {
   const lanes = await pruneLanes(mcl, locator, graphId);
   const laned = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
@@ -688,9 +690,15 @@ export async function addScopeLanes(
   const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
   const left = lanes.length ? Math.min(...lanes.map((l) => Number(l.x))) : position.x;
   const length = Math.max(HORIZONTAL_LANE_LENGTH, ...lanes.map((l) => Number(l.x) + Number(l.width) - left));
-  const boxOf = (i: number): LaneBox => horizontal
-    ? { x: left, y: position.y + i * (DEFAULT_LANE_HEIGHT + LANE_GAP), width: length, height: DEFAULT_LANE_HEIGHT }
-    : { x: position.x + i * (DEFAULT_LANE_WIDTH + LANE_GAP), y: position.y, width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT };
+  // A lane takes the size asked for its scope, else the default one; the next one follows it with the gap.
+  let cursor = 0;
+  const boxes = missing.map((scope): LaneBox => {
+    const { width, height } = sizeOf?.(scope) ?? { width: DEFAULT_LANE_WIDTH, height: DEFAULT_LANE_HEIGHT };
+    const box = horizontal ? { x: left, y: position.y + cursor, width: length, height } : { x: position.x + cursor, y: position.y, width, height };
+    cursor += (horizontal ? height : width) + LANE_GAP;
+    return box;
+  });
+  const boxOf = (i: number): LaneBox => boxes[i]!;
   const before = new Map(lanes.map((l) => [String(l.id), { x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height) }]));
   const created = await run(mcl, locator, {
     kind: "create",
@@ -968,7 +976,10 @@ export async function placeInGraph(
     const along = horizontal ? "y" : "x";
     const end = Math.max(0, ...lanes.map((l) => Number(l[along]) + Number(horizontal ? l.height : l.width) + LANE_GAP), ...nodes.map((n) => Number(n[along]) + (horizontal ? NODE_SIZE.height : NODE_SIZE.width) / 2 + grid.padding));
     const across = lanes.length ? Math.min(...lanes.map((l) => Number(horizontal ? l.x : l.y))) : 0;
-    await addScopeLanes(mcl, locator, graphId, unlaned, horizontal ? { x: across, y: end } : { x: end, y: across });
+    // A lane that receives actors starts as small as one node and its margins, and grows around what it holds.
+    const receiving = new Set(fresh.map((a) => scopeOfActor(String(a.id))).filter((id): id is string => !!id));
+    const tight = { width: snapSize(marginLeft + NODE_SIZE.width + grid.padding, snapGrid), height: snapSize(marginTop + NODE_SIZE.height + grid.padding, snapGrid) };
+    await addScopeLanes(mcl, locator, graphId, unlaned, horizontal ? { x: across, y: end } : { x: end, y: across }, { sizeOf: (scope) => (receiving.has(scope) ? tight : undefined) });
     // A lane joining a group may have moved lanes already there, and their nodes with them.
     lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
     nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
@@ -1003,6 +1014,9 @@ export async function placeInGraph(
   const contentPlan = new Map<string, Content[]>();
   const existingCount = new Map<string, number>();
   const holds = (owner: string) => (existingCount.get(owner) ?? 0) + (contentPlan.get(owner)?.length ?? 0);
+  /** What a container created by this call holds, by the flow: the key of each node in the plan, and where it goes. */
+  const containerLayouts = new Map<string, ContainerLayout>();
+  const keyOf = (entry: Content) => (entry.kind === "actor" ? `a:${entry.nodeId}` : `${entry.kind === "transformation" ? "t" : "i"}:${entry.id}`);
   if (createdNodes.length || (added.held ?? []).length || (added.transformations ?? []).length) {
     const [heldRows, transformationRows] = await Promise.all([
       run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
@@ -1042,9 +1056,52 @@ export async function placeInGraph(
       if (!drawn.has(String(transformation.id)) && container(owner)) planned(owner, { kind: "transformation", id: String(transformation.id) });
     }
   }
+  if (contentPlan.size) {
+    const [conversions, lines] = await Promise.all([
+      run(mcl, locator, { kind: "query", schema: "scflow.conversion" }),
+      run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
+    ]);
+    const heldItem = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" })).map((h) => [String(h.id), refId(h.item) ?? ""]));
+    for (const [owner, plan] of contentPlan) {
+      const rootNode = nodeOfActor.get(owner);
+      if (!rootNode || !freshIds.has(String(rootNode.id)) || (existingCount.get(owner) ?? 0) > 0) continue;
+      const keyOfItem = new Map(plan.flatMap((entry) => (entry.kind === "item_at_actor" ? [[heldItem.get(entry.id) ?? "", keyOf(entry)] as const] : [])));
+      const keyOfHeld = new Map(plan.flatMap((entry) => (entry.kind === "item_at_actor" ? [[entry.id, keyOf(entry)] as const] : [])));
+      const keyOfTransformation = new Map(plan.flatMap((entry) => (entry.kind === "transformation" ? [[entry.id, keyOf(entry)] as const] : [])));
+      const keyOfChild = new Map(plan.flatMap((entry) => {
+        const node = entry.kind === "actor" ? currentNodes.find((n) => String(n.id) === entry.nodeId) : undefined;
+        return node ? [[actorOf(node), keyOf(entry)] as const] : [];
+      }));
+      const inbound = new Set<string>(), outbound = new Set<string>(), internal: Array<{ source: string; target: string }> = [];
+      for (const flow of allFlows) {
+        const [from, to] = [refId(flow.source) ?? "", refId(flow.destination) ?? ""];
+        const item = refId(flow.item);
+        // A flow to or from the container carries its item in or out; one of a child actor is internal when both ends are inside.
+        if (to === owner && item && keyOfItem.has(item)) inbound.add(keyOfItem.get(item)!);
+        if (from === owner && item && keyOfItem.has(item)) outbound.add(keyOfItem.get(item)!);
+        const [a, b] = [keyOfChild.get(from), keyOfChild.get(to)];
+        if (a && b) internal.push({ source: a, target: b });
+        else if (b && from !== owner) inbound.add(b);
+        else if (a && to !== owner) outbound.add(a);
+      }
+      for (const conversion of conversions) {
+        if (refId(conversion.actor) !== owner) continue;
+        const [a, b] = [keyOfItem.get(refId(conversion.from_item) ?? ""), keyOfItem.get(refId(conversion.to_item) ?? "")];
+        if (a && b) internal.push({ source: a, target: b });
+      }
+      for (const line of lines) {
+        const [item, transformation] = [keyOfHeld.get(refId(line.held_item) ?? ""), keyOfTransformation.get(refId(line.transformation) ?? "")];
+        if (item && transformation) internal.push(line.role === "produced" ? { source: transformation, target: item } : { source: item, target: transformation });
+      }
+      const nodes: ContainerNode[] = plan.map((entry) => ({ id: keyOf(entry), inbound: inbound.has(keyOf(entry)), outbound: outbound.has(keyOf(entry)) }));
+      containerLayouts.set(owner, layoutContainer(nodes, internal, direction === "right-to-left"));
+    }
+  }
   /** The room a root actor takes in the levels: one step for a leaf, its container otherwise. */
   const unitOf = (actorId: string) => {
     const count = holds(actorId);
+    const flowLayout = containerLayouts.get(actorId);
+    if (flowLayout) return { width: flowLayout.width, height: flowLayout.height, span: flowLayout.width + NODE_GAP, rowStep: flowLayout.height + NODE_GAP };
     if (!count) return { width: NODE_SIZE.width, height: NODE_SIZE.height, span: stepX, rowStep: stepY };
     const size = containerGrid(count);
     return { width: size.width, height: size.height, span: size.width + NODE_GAP, rowStep: size.height + NODE_GAP };
@@ -1065,6 +1122,27 @@ export async function placeInGraph(
   const leftToRight = direction !== "right-to-left";
   const { laneOf: drawnLanes } = await nodeLanes(mcl, locator, graphId);
   const drawnLane = (node: Row) => drawnLanes.get(String(node.id));
+  // The order of the new nodes in their stack (the nodes of a level in a lane), to limit the crossings of the edges.
+  // A stack that already holds a node is left as it is: what is there keeps its place.
+  const stackRank = new Map<string, number>();
+  {
+    const stacks = new Map<string, string[]>();
+    const stackLevel = new Map<string, number>();
+    const held = new Set<string>();
+    for (const region of [...lanes.map((l) => String(l.id)), ""]) {
+      const members = currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && (region ? drawnLane(n) === region : !laneOfNode(n)));
+      if (!members.some((n) => freshIds.has(String(n.id)))) continue;
+      const levels = actorLevels(members.map(actorOf).filter(Boolean), drawnLinks);
+      for (const n of members) {
+        const level = levels.get(actorOf(n)) ?? 0, key = `${region}|${level}`;
+        if (!freshIds.has(String(n.id))) { held.add(key); continue; }
+        stacks.set(key, [...(stacks.get(key) ?? []), actorOf(n)]);
+        stackLevel.set(actorOf(n), level);
+      }
+    }
+    for (const key of held) stacks.delete(key);
+    for (const ids of orderStacks(stacks, stackLevel, links).values()) ids.forEach((id, index) => stackRank.set(id, index));
+  }
   /**
    * Places the new nodes of one region (a lane, or outside every lane) by their levels, beyond the upstream
    * actors of the region, and below whatever is in the way. Only the new nodes are written.
@@ -1074,8 +1152,16 @@ export async function placeInGraph(
     const known = new Map<string, number>(members.filter((n) => !freshIds.has(String(n.id))).map((n) => [actorOf(n), Number(n.x)]));
     const occupied = obstacles.map((n) => ({ x: Number(n.x), y: Number(n.y) }));
     const used = new Map<number, number>();
-    for (const node of members.filter((n) => freshIds.has(String(n.id))).sort((a, b) => levelOf(a) - levelOf(b))) {
+    const added = members.filter((n) => freshIds.has(String(n.id))).sort((a, b) => levelOf(a) - levelOf(b) || (stackRank.get(actorOf(a)) ?? 0) - (stackRank.get(actorOf(b)) ?? 0));
+    // The stacks of a region take the height of the tallest, and spread their nodes over it.
+    const piles = new Map<number, Row[]>();
+    for (const node of added) piles.set(levelOf(node), [...(piles.get(levelOf(node)) ?? []), node]);
+    const heightOf = (nodes: Row[]) => nodes.reduce((total, node) => total + unitOf(actorOf(node)).rowStep, 0);
+    const tallest = Math.max(0, ...[...piles.values()].map(heightOf));
+    const slack = (level: number) => Math.round((tallest - heightOf(piles.get(level) ?? [])) / ((piles.get(level)?.length ?? 0) + 1));
+    for (const node of added) {
       const level = levelOf(node);
+      if (!used.has(level)) used.set(level, slack(level));
       const unit = unitOf(actorOf(node));
       let x = xOfLevel(level, unit.width);
       for (const { source, target } of links) {
@@ -1089,7 +1175,7 @@ export async function placeInGraph(
       const spot = () => snapPoint({ x, y: originY + offset }, snapGrid);
       let at = spot();
       while (occupied.some((p) => Math.abs(p.x - at.x) < stepX && Math.abs(p.y - at.y) < stepY)) { offset += stepY; at = spot(); }
-      used.set(level, offset + unit.rowStep);
+      used.set(level, offset + unit.rowStep + slack(level));
       occupied.push(at);
       known.set(actorOf(node), at.x);
       node.x = at.x;
@@ -1099,6 +1185,28 @@ export async function placeInGraph(
   };
   const contentNodes: string[] = [];
   const contentDone = new Set<string>();
+  /** The centres of what this call placed in containers already in the graph, and the lowest edge reached in each lane. */
+  const addedCentres: Array<{ x: number; y: number }> = [];
+  const reached = new Map<string, number>();
+  /**
+   * The first free case of a container already in the graph, from its top left corner, row by row: clear of every
+   * node there (its neighbours stay where they are) and inside the width of its lane. Nothing moves, so the
+   * container grows downward.
+   */
+  const freeCase = (root: Row, columns: number, ignored: Set<string>) => {
+    const lane = lanes.find((l) => String(l.id) === drawnLane(root));
+    const others = [...currentNodes.filter((n) => n.id !== root.id && !ignored.has(String(n.id))).map((n) => ({ x: Number(n.x), y: Number(n.y) })), ...addedCentres];
+    const left = lane ? Number(lane.x) + grid.padding + NODE_SIZE.width / 2 : -Infinity;
+    const right = lane ? Number(lane.x) + Number(lane.width) - grid.padding - NODE_SIZE.width / 2 : Infinity;
+    for (let row = 0; row < 200; row++) {
+      for (let column = 0; column < columns; column++) {
+        const at = snapPoint({ x: Number(root.x) + NODE_GAP + column * stepX, y: Number(root.y) + NODE_GAP + row * stepY }, snapGrid);
+        if (at.x < left || at.x > right) continue;
+        if (!others.some((p) => Math.abs(p.x - at.x) < stepX && Math.abs(p.y - at.y) < stepY)) return at;
+      }
+    }
+    return undefined;
+  };
   /** Places what the containers receive in this call inside them, before the lanes are fitted around it. */
   const placeContentOf = async (roots: Row[]) => {
     for (const root of roots) {
@@ -1107,9 +1215,17 @@ export async function placeInGraph(
       if (!plan || contentDone.has(owner)) continue;
       contentDone.add(owner);
       const first = existingCount.get(owner) ?? 0;
+      const columns = containerGrid(first + plan.length).columns;
+      const exact = freshIds.has(String(root.id));
+      const ignored = new Set(plan.flatMap((entry) => (entry.kind === "actor" ? [entry.nodeId] : [])));
       for (const [i, entry] of plan.entries()) {
-        const slot = containerSlot(first + i, first + plan.length);
-        const at = snapPoint({ x: Number(root.x) + slot.x, y: Number(root.y) + slot.y }, snapGrid);
+        const slot = containerLayouts.get(owner)?.positions.get(keyOf(entry)) ?? containerSlot(first + i, first + plan.length);
+        const at = (exact ? undefined : freeCase(root, columns, ignored)) ?? snapPoint({ x: Number(root.x) + slot.x, y: Number(root.y) + slot.y }, snapGrid);
+        if (!exact) {
+          addedCentres.push(at);
+          const laneId = drawnLane(root);
+          if (laneId) reached.set(laneId, Math.max(reached.get(laneId) ?? -Infinity, at.y + NODE_SIZE.height / 2 + grid.padding));
+        }
         if (entry.kind === "actor") await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: entry.nodeId }, input: at });
         else contentNodes.push(...await placeContent(mcl, locator, graphId, entry.kind, [entry.id], at, true));
       }
@@ -1126,7 +1242,7 @@ export async function placeInGraph(
     const maxLevel = Math.max(0, ...fresh.map((n) => levels.get(actorOf(n)) ?? 0));
     const spans = levelSpans(members, levels);
     const before = (level: number) => sum(spans.slice(0, level));
-    const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, marginLeft + grid.padding + sum(spans.slice(0, maxLevel + 1)) - NODE_GAP);
+    const width = Math.max(Number(lane.width), marginLeft + grid.padding + sum(spans.slice(0, maxLevel + 1)) - NODE_GAP);
     // The content of the other lanes is no obstacle: it moves away with its lane.
     const obstacles = nodes.filter((n) => [undefined, String(lane.id)].includes(drawnLane(n)));
     if (leftToRight) {
@@ -1157,11 +1273,21 @@ export async function placeInGraph(
       lane.x = left;
       lane.width = right - left;
     }
-    lane.height = snapSize(Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - NODE_SIZE.height / 2 - Number(lane.y) + unitOf(actorOf(n)).height + grid.padding)), snapGrid);
+    lane.height = snapSize(Math.max(Number(lane.height), ...members.map((n) => Number(n.y) - NODE_SIZE.height / 2 - Number(lane.y) + unitOf(actorOf(n)).height + grid.padding)), snapGrid);
     const was = lanesBefore.get(String(lane.id))!;
     if (lane.x === was.x && lane.width === was.width && lane.height === was.height) continue;
     changedLanes = true;
     await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x: lane.x, width: lane.width, height: lane.height } });
+  }
+  // What a container already in a lane received is placed under it, and its lane grows to hold it.
+  await placeContentOf(currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && drawnLane(n)));
+  for (const [laneId, bottom] of reached) {
+    const lane = lanes.find((l) => String(l.id) === laneId);
+    const height = lane ? snapSize(bottom - Number(lane.y), snapGrid) : 0;
+    if (!lane || height <= Number(lane.height)) continue;
+    lane.height = height;
+    changedLanes = true;
+    await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { height } });
   }
   if (changedLanes) {
     // Keeps the groups touching and shifts the lanes a grown one would newly cover, with their nodes.
