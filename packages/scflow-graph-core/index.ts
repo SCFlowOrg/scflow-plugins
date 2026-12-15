@@ -25,7 +25,7 @@ export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
 import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
-import { containerGrid, containerSlot, NODE_GAP } from "./containerLayout";
+import { containerGrid, containerSlot, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
@@ -921,7 +921,7 @@ export async function placeInGraph(
   locator: string,
   graphId: string,
   added: Placement,
-  grid = { cell: 120, padding: 50 },
+  grid = { padding: NODE_GAP },
 ): Promise<string[]> {
   const snapGrid = await graphGridOf(mcl, locator, graphId);
   const allActors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
@@ -931,6 +931,10 @@ export async function placeInGraph(
   let nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   let lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
+  // A node is placed by its centre. A lane keeps its margin around the nodes, below its header.
+  const stepX = NODE_SIZE.width + NODE_GAP, stepY = NODE_SIZE.height + NODE_GAP;
+  const marginLeft = grid.padding + (horizontal ? LANE_HEADER : 0);
+  const marginTop = grid.padding + (horizontal ? 0 : LANE_HEADER);
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const wantedActors = new Set(added.actors ?? []);
   const joined = new Set(added.joined ?? added.actors ?? []);
@@ -962,7 +966,7 @@ export async function placeInGraph(
   if (unlaned.length) {
     // New lanes go after the lanes and the nodes already there: to their right, or below when they are horizontal.
     const along = horizontal ? "y" : "x";
-    const end = Math.max(0, ...lanes.map((l) => Number(l[along]) + Number(horizontal ? l.height : l.width) + LANE_GAP), ...nodes.map((n) => Number(n[along]) + grid.cell + grid.padding));
+    const end = Math.max(0, ...lanes.map((l) => Number(l[along]) + Number(horizontal ? l.height : l.width) + LANE_GAP), ...nodes.map((n) => Number(n[along]) + (horizontal ? NODE_SIZE.height : NODE_SIZE.width) / 2 + grid.padding));
     const across = lanes.length ? Math.min(...lanes.map((l) => Number(horizontal ? l.x : l.y))) : 0;
     await addScopeLanes(mcl, locator, graphId, unlaned, horizontal ? { x: across, y: end } : { x: end, y: across });
     // A lane joining a group may have moved lanes already there, and their nodes with them.
@@ -977,10 +981,10 @@ export async function placeInGraph(
   const laneOfNode = (node: Row) => nearestScopeLane(refId(node.actor) ?? "", actorById, laneIds);
   const bottom = lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) : null;
   let freeY = bottom !== null ? bottom + grid.padding : 0;
-  const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x))) + grid.cell : grid.padding;
+  const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x))) + stepX : grid.padding;
   const inputs = fresh.map((a) => {
     const y = freeY;
-    freeY += grid.cell;
+    freeY += stepY;
     return { graph: graphId, kind: "actor", actor: String(a.id), ...snapPoint({ x: columnX, y }, snapGrid) };
   });
   const createdNodes = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs }) : [];
@@ -1041,13 +1045,13 @@ export async function placeInGraph(
   /** The room a root actor takes in the levels: one step for a leaf, its container otherwise. */
   const unitOf = (actorId: string) => {
     const count = holds(actorId);
-    if (!count) return { width: grid.cell, height: grid.cell, span: grid.cell, rowStep: grid.cell };
+    if (!count) return { width: NODE_SIZE.width, height: NODE_SIZE.height, span: stepX, rowStep: stepY };
     const size = containerGrid(count);
     return { width: size.width, height: size.height, span: size.width + NODE_GAP, rowStep: size.height + NODE_GAP };
   };
   /** The width each level takes along the levels: the widest of its actors. */
   const levelSpans = (roots: Row[], levels: Map<string, number>) => {
-    const spans = Array.from({ length: Math.max(0, ...roots.map((n) => levels.get(actorOf(n)) ?? 0)) + 1 }, () => grid.cell);
+    const spans = Array.from({ length: Math.max(0, ...roots.map((n) => levels.get(actorOf(n)) ?? 0)) + 1 }, () => stepX);
     for (const n of roots) { const level = levels.get(actorOf(n)) ?? 0; spans[level] = Math.max(spans[level]!, unitOf(actorOf(n)).span); }
     return spans;
   };
@@ -1084,7 +1088,7 @@ export async function placeInGraph(
       // The room is looked for where the node will be: on the grid, as the nodes already there are.
       const spot = () => snapPoint({ x, y: originY + offset }, snapGrid);
       let at = spot();
-      while (occupied.some((p) => Math.abs(p.x - at.x) < grid.cell && Math.abs(p.y - at.y) < grid.cell)) { offset += grid.cell; at = spot(); }
+      while (occupied.some((p) => Math.abs(p.x - at.x) < stepX && Math.abs(p.y - at.y) < stepY)) { offset += stepY; at = spot(); }
       used.set(level, offset + unit.rowStep);
       occupied.push(at);
       known.set(actorOf(node), at.x);
@@ -1122,20 +1126,20 @@ export async function placeInGraph(
     const maxLevel = Math.max(0, ...fresh.map((n) => levels.get(actorOf(n)) ?? 0));
     const spans = levelSpans(members, levels);
     const before = (level: number) => sum(spans.slice(0, level));
-    const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, grid.padding * 2 + sum(spans.slice(0, maxLevel + 1)));
+    const width = Math.max(Number(lane.width), DEFAULT_LANE_WIDTH, marginLeft + grid.padding + sum(spans.slice(0, maxLevel + 1)) - NODE_GAP);
     // The content of the other lanes is no obstacle: it moves away with its lane.
     const obstacles = nodes.filter((n) => [undefined, String(lane.id)].includes(drawnLane(n)));
     if (leftToRight) {
       // The levels run from the left edge, which stays; the lane grows to the right.
-      await placeFresh(members, obstacles, levels, (level) => Number(lane.x) + grid.padding + before(level), Number(lane.y) + grid.padding, Number(lane.x) + grid.padding);
+      await placeFresh(members, obstacles, levels, (level) => Number(lane.x) + marginLeft + NODE_SIZE.width / 2 + before(level), Number(lane.y) + marginTop + NODE_SIZE.height / 2, Number(lane.x) + marginLeft + NODE_SIZE.width / 2);
       await placeContentOf(members);
-      lane.width = snapSize(Math.max(width, ...members.map((n) => Number(n.x) - Number(lane.x) + unitOf(actorOf(n)).width + grid.padding)), snapGrid);
+      lane.width = snapSize(Math.max(width, ...members.map((n) => Number(n.x) - NODE_SIZE.width / 2 - Number(lane.x) + unitOf(actorOf(n)).width + grid.padding)), snapGrid);
     } else {
       // The levels run from the right edge, which stays; the lane grows to the left, and the nodes already there keep their place.
       const right = Number(lane.x) + Number(lane.width);
-      await placeFresh(members, obstacles, levels, (level, nodeWidth) => right - grid.padding - nodeWidth - before(level), Number(lane.y) + grid.padding);
+      await placeFresh(members, obstacles, levels, (level, nodeWidth) => right - grid.padding - nodeWidth + NODE_SIZE.width / 2 - before(level), Number(lane.y) + marginTop + NODE_SIZE.height / 2);
       await placeContentOf(members);
-      const reach = Math.min(right - width, ...members.map((n) => Number(n.x) - grid.padding));
+      const reach = Math.min(right - width, ...members.map((n) => Number(n.x) - NODE_SIZE.width / 2 - marginLeft));
       const left = Math.min(Number(lane.x), snapGrid.enabled ? Math.floor(reach / snapGrid.cellSize) * snapGrid.cellSize : reach);
       const grown = Number(lane.x) - left;
       if (grown > 0 && !horizontal) {
@@ -1153,7 +1157,7 @@ export async function placeInGraph(
       lane.x = left;
       lane.width = right - left;
     }
-    lane.height = snapSize(Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - Number(lane.y) + unitOf(actorOf(n)).height + grid.padding)), snapGrid);
+    lane.height = snapSize(Math.max(Number(lane.height), DEFAULT_LANE_HEIGHT, ...members.map((n) => Number(n.y) - NODE_SIZE.height / 2 - Number(lane.y) + unitOf(actorOf(n)).height + grid.padding)), snapGrid);
     const was = lanesBefore.get(String(lane.id))!;
     if (lane.x === was.x && lane.width === was.width && lane.height === was.height) continue;
     changedLanes = true;
@@ -1171,8 +1175,8 @@ export async function placeInGraph(
   const looseFresh = loose.filter((n) => freshIds.has(String(n.id)));
   if (looseFresh.length) {
     const settled = loose.filter((n) => !freshIds.has(String(n.id)));
-    const belowLanes = lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) + grid.padding : grid.padding;
-    const originX = settled.length ? Math.min(...settled.map((n) => Number(n.x))) : grid.padding;
+    const belowLanes = (lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) + grid.padding : grid.padding) + NODE_SIZE.height / 2;
+    const originX = settled.length ? Math.min(...settled.map((n) => Number(n.x))) : grid.padding + NODE_SIZE.width / 2;
     const originY = Math.max(belowLanes, settled.length ? Math.min(...settled.map((n) => Number(n.y))) : 0);
     // Nodes already there count in the levels and pull their successors away from them.
     const levels = actorLevels(loose.map(actorOf).filter(Boolean), drawnLinks);

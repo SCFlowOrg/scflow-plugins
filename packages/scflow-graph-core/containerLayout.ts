@@ -6,6 +6,8 @@
 /** Standard size of a node that holds nothing, and the gap between two nodes (edge to edge, both axes). */
 export const NODE_SIZE = { width: 120, height: 60 };
 export const NODE_GAP = 60;
+/** Height of the header of a lane, which sits on top of a vertical lane and on the left of a horizontal one. */
+export const LANE_HEADER = 36;
 
 export interface ContainerGrid {
   columns: number;

@@ -7,6 +7,8 @@ import { createTestDocument } from "./helpers/runtime";
 /** Standard size of a node that holds nothing (120 by 60) and the gap between two nodes, until the graph exports them. */
 const NODE = { width: 120, height: 60 };
 const GAP = 60;
+/** Height of the header of a vertical lane. */
+const LANE_HEADER = 36;
 
 type Box = { id: string; x: number; y: number; width: number; height: number };
 /** Two boxes closer than the gap, along both axes at once. */
@@ -34,9 +36,10 @@ async function fixture() {
   await runtime.history.prepare(docId);
   await runtime.history.commit(docId);
   const size = (row: Record<string, unknown>) => ({ width: Number(row.width) > 0 ? Number(row.width) : NODE.width, height: Number(row.height) > 0 ? Number(row.height) : NODE.height });
-  const box = (row: Record<string, unknown>): Box => ({ id: String(row.id), x: Number(row.x), y: Number(row.y), ...size(row) });
+  /** A node is placed by its centre. */
+  const box = (row: Record<string, unknown>): Box => { const { width, height } = size(row); return { id: String(row.id), x: Number(row.x) - width / 2, y: Number(row.y) - height / 2, width, height }; };
   const nodes = async () => await query("graph.graph_node");
-  const lanes = async () => (await query("graph.graph_lane")).map((l) => ({ ...box(l), width: Number(l.width), height: Number(l.height), scope: refId(l.scope) }));
+  const lanes = async () => (await query("graph.graph_lane")).map((l) => ({ id: String(l.id), x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height), scope: refId(l.scope) }));
   const actorNode = async (name: string) => {
     const id = (await query("scflow.actor")).find((a) => a.name === name)?.id;
     return (await nodes()).find((n) => n.kind === "actor" && refId(n.actor) === id)!;
@@ -53,7 +56,9 @@ test("a parent actor holding five items and a child shows them side by side, ins
   for (const [i, a] of content.entries()) for (const b of content.slice(i + 1)) expect(tooClose(a, b)).toBe(false);
   const middleScope = (await f.query("scflow.scope")).find((s) => (s.name as { en: string }).en === "Middle")!.id;
   const lane = (await f.lanes()).find((l) => l.scope === middleScope)!;
-  for (const node of content) expect(inside(node, lane)).toBe(true);
+  // Below the header of the lane, and a gap from its edges.
+  const room = { ...lane, x: lane.x + GAP, y: lane.y + LANE_HEADER + GAP, width: lane.width - 2 * GAP, height: lane.height - LANE_HEADER - 2 * GAP };
+  for (const node of content) expect(inside(node, room)).toBe(true);
 });
 
 test("the actors of two scopes do not share a position along the axis of the lanes", async () => {

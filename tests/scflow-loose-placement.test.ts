@@ -36,18 +36,18 @@ const diamond = (f: Awaited<ReturnType<typeof fixture>>) => [
 test("actors without a scope, created together, follow the levels of their flows instead of one column", async () => {
   const f = await fixture();
   await f.batch(diamond(f));
-  expect(await f.position("A")).toEqual([50, 50]);
-  expect(await f.position("B")).toEqual([170, 50]);
-  expect(await f.position("C")).toEqual([170, 170]);
-  expect(await f.position("D")).toEqual([290, 50]);
-  expect(await f.position("E")).toEqual([50, 170]);
+  expect(await f.position("A")).toEqual([120, 90]);
+  expect(await f.position("B")).toEqual([300, 90]);
+  expect(await f.position("C")).toEqual([300, 210]);
+  expect(await f.position("D")).toEqual([480, 90]);
+  expect(await f.position("E")).toEqual([120, 210]);
 });
 
 test("the levels run the other way when the graph flows right to left", async () => {
   const f = await fixture("right-to-left");
   await f.batch(diamond(f));
-  expect(await f.position("A")).toEqual([290, 50]);
-  expect(await f.position("D")).toEqual([50, 50]);
+  expect(await f.position("A")).toEqual([480, 90]);
+  expect(await f.position("D")).toEqual([120, 90]);
 });
 
 test("a node moved by hand stays and is not stacked on, and a later actor extends the levels", async () => {
@@ -59,8 +59,8 @@ test("a node moved by hand stays and is not stacked on, and a later actor extend
   await executeModelAction(f.mcl, f.locator, "graph/place_node", { graph: f.graph, actor: "E", x: 500, y: 500 });
   await f.batch([f.actor("F"), f.flow("D", "F")]);
   expect(await f.position("E")).toEqual([500, 500]);
-  expect(await f.position("F")).toEqual([410, 50]);
-  expect(await f.position("A")).toEqual([50, 50]);
+  expect(await f.position("F")).toEqual([660, 90]);
+  expect(await f.position("A")).toEqual([120, 90]);
 });
 
 test("an actor downstream of a node placed by hand lands beyond it, on the side the flow goes", async () => {
