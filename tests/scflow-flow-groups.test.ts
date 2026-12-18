@@ -51,13 +51,13 @@ test("one flow is a group of one; flows between the same actors share the edge, 
   const nut = await flow("A", "B", "Nut");
   let [group, ...rest] = await drawn();
   expect(rest).toEqual([]);
-  expect(group).toMatchObject({ id: single!.id, label: "Bolt, Nut" });
+  expect(group).toMatchObject({ id: single!.id, label: "Bolt, Nut ×2" });
   expect(group!.flowIds!.sort()).toEqual([bolt, nut].sort());
   // A flow the other way gives the one edge two arrows.
   const back = await flow("B", "A", "Screw");
   [group, ...rest] = await drawn();
   expect(rest).toEqual([]);
-  expect(group).toMatchObject({ bidirectional: true, label: "Bolt, Nut, Screw" });
+  expect(group).toMatchObject({ bidirectional: true, label: "Bolt, Nut, Screw ×3" });
   expect(group!.flowIds).toContain(back);
   // Drawing writes no record.
   expect(await records()).toEqual([]);
@@ -76,8 +76,8 @@ test("untyped flows group by domain, typed flows by flow type", async () => {
   await flow("B", "A", "Box", { type: returns.id });
   const edges = await drawn();
   expect(edges.map((e) => [e.kind, e.label, e.flowIds!.length]).sort()).toEqual([
-    ["flow_group", "Bolt, Nut", 2],
-    ["flow_group", "Delivery", 2],
+    ["flow_group", "Bolt, Nut ×2", 2],
+    ["flow_group", "Delivery ×2", 2],
     ["flow_group", "Order", 1],
     ["flow_group", "Return", 1],
   ]);
@@ -158,5 +158,5 @@ test("the pure grouping makes one group per pair of actors and type or domain, a
     [{ actor: "a", otherActor: "b", flowTypeId: undefined, domain: "physical" }, "na", "nb", true, ["f1", "f2", "f3"]],
     [{ actor: "a", otherActor: "b", flowTypeId: "t", domain: "" }, "na", "nb", false, ["f4"]],
   ]);
-  expect(namesLabel(["d", "a", "c", "b", "a"])).toBe("a, b, c…");
+  expect(namesLabel(["d", "a", "c", "b", "a"])).toBe("a, b, c +1");
 });
