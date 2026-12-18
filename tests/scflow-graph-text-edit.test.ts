@@ -68,7 +68,7 @@ test("a lane renames its scope, unless the lane has a label of its own", async (
   );
   await run("scflow/graph.lane.text", { laneId: "l1", text: "Europe du Nord" });
   await run("scflow/graph.lane.text", { laneId: "l2", text: "Asie" });
-  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s1", key: "name", value: "Europe du Nord" } }]);
+  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s1", key: "name", value: { fr: "Europe du Nord" } } }]);
 });
 
 test("a lane of an actor renames the actor, not its interior, and the marker of the icon is not part of the name", async () => {
@@ -86,7 +86,7 @@ test("a scope node renames its scope", async () => {
     { nodes: () => [{ id: "n1", kind: "scope", scopeId: "s1" } as never] },
   );
   await run("scflow/graph.node.text", { nodeId: "n1", text: "Europe du Nord" });
-  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s1", key: "name", value: "Europe du Nord" } }]);
+  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s1", key: "name", value: { fr: "Europe du Nord" } } }]);
 });
 
 test("a note is updated for the current language only, and never emptied", async () => {
@@ -144,4 +144,56 @@ test("a name already used among its siblings is refused by the model and the old
   const { outcome, query } = await editedModel("Depot", "Plant");
   expect(outcome.map((r) => r.status)).toEqual(["rejected"]);
   expect((await query("Plant"))?.name).toBe("Plant");
+});
+
+// ---- palettes: a type or a scope renamed on its card ----------------------------------------------------------------
+
+test("each section of the type palette renames the row of its schema, with the name as a map for the language shown", async () => {
+  const sections = { actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", flow_types: "flow_type", route_types: "route_type", scopes: "scope" };
+  for (const [sectionId, schema] of Object.entries(sections)) {
+    const { run, emitted } = setup({ [`scflow.${schema}`]: [{ id: "r1", name: "Old" }] }, {});
+    await run("scflow/palette.text", { id: "r1", sectionId, text: "  New  " });
+    expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema, rowId: "r1", key: "name", value: { fr: "New" } } }]);
+  }
+});
+
+test("a name written in a palette keeps the other languages", async () => {
+  const { run, emitted } = setup({ "scflow.flow_type": [{ id: "r1", name: { en: "Delivery", fr: "Livraison" } }] }, {}, ["en", "fr"]);
+  await run("scflow/palette.text", { id: "r1", sectionId: "flow_types", text: "Expédition" });
+  expect((emitted[0]!.payload as { value: unknown }).value).toEqual({ en: "Delivery", fr: "Expédition" });
+});
+
+test("an empty text, a tag style, an entity section and an unknown row are not renamed in a palette", async () => {
+  const { run, emitted } = setup({ "scflow.actor_type": [{ id: "r1", name: "Site" }] }, {});
+  await run("scflow/palette.text", { id: "r1", sectionId: "actor_types", text: "   " });
+  await run("scflow/palette.text", { id: "r1", sectionId: "tag_node_styles", text: "Hot" });
+  await run("scflow/palette.text", { id: "r1", sectionId: "actor_type/t1", text: "Hot" });
+  await run("scflow/palette.text", { id: "r2", sectionId: "actor_types", text: "Hot" });
+  expect(emitted).toEqual([]);
+});
+
+test("a type name already used is refused by the model and the old name stays", async () => {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params) as Promise<Record<string, unknown>>;
+  await exec("scflow/create_actor_type", { name: "Site", domains: ["physical"] });
+  await exec("scflow/create_actor_type", { name: "Depot", domains: ["physical"] });
+  const types = async () => (await mcl.runCommand(locator, { kind: "query", schema: "scflow.actor_type" } as never)).after as Record<string, unknown>[];
+  const site = (await types()).find((t) => (t["name"] as Record<string, string>)["en"] === "Site")!;
+  const writer = createTableWriter(runtime as never);
+  const handlers = new Map<string, Handler>();
+  const pending: Promise<unknown>[] = [];
+  const ctx = {
+    i18n: { locale: "en" },
+    registerHandler: (id: string, handler: Handler) => void handlers.set(id, handler),
+    emit: (event: string, payload: Record<string, string>) => { if (event === "core-plugin/row.update") pending.push(writer.setProperty(payload.docId!, payload.schema!, payload.rowId!, payload.key!, payload.value)); },
+    getServices: () => ({ notifications: { notify() {} } }),
+  } as unknown as PluginContext;
+  const core = { locatorOf: runtime.locatorOf, mcl, languagesOf: () => ["en"] } as unknown as CorePluginApi;
+  registerGraphTextEdit(ctx, core, { docOf: () => docId, nodes: () => [], lanes: () => [], annotations: () => [] });
+  await handlers.get("scflow/palette.text")!({ payload: { id: String(site["id"]), sectionId: "actor_types", text: "Depot" } });
+  expect((await Promise.allSettled(pending)).map((r) => r.status)).toEqual(["rejected"]);
+  expect((await types()).map((t) => (t["name"] as Record<string, string>)["en"]).sort()).toEqual(["Depot", "Site"]);
+  await handlers.get("scflow/palette.text")!({ payload: { id: String(site["id"]), sectionId: "actor_types", text: "Factory" } });
+  expect((await Promise.allSettled(pending.slice(1))).map((r) => r.status)).toEqual(["fulfilled"]);
+  expect((await types()).map((t) => (t["name"] as Record<string, string>)["en"]).sort()).toEqual(["Depot", "Factory"]);
 });
