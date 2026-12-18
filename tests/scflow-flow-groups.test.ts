@@ -136,12 +136,10 @@ test("a route is drawn as its legs and always hides its flows", async () => {
 });
 
 test("a round trip is a chain of legs", async () => {
-  const { mcl, locator, act, actors, drawn, nodes } = await setup();
+  const { act, actors, drawn, nodes } = await setup();
   const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
   const milkRun = await act("scflow/create_route", { name: "Milk run", route_type: road.id });
-  // C is inside A, so that the legs stay in their level: A -> B, B -> A, then A -> C, which enters the interior of A.
-  const interior = await act("scflow/create_scope", { name: "A interior", owner_actor: actors[0]!.id });
-  await act("scflow/update_actor", { id: actors[2]!.id, scope: interior.id });
+  // A -> B, B -> A, then A -> C.
   for (const a of [actors[0], actors[1], actors[0], actors[2]]) await act("scflow/add_route_stop", { route: milkRun.id, actor: a!.id });
   const legs = await drawn();
   expect(legs.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[0]], [nodes[0], nodes[2]]]);

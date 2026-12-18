@@ -1,7 +1,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { readWithEnds, runRecords } from "./modelActions";
 import { refId } from "./index";
-import { containerOf, ownerOfScope } from "./hierarchy";
+import { pageActors, pageLaneScopes, type LaneKind } from "./hierarchy";
 
 type Row = Record<string, unknown>;
 async function rows(mcl: MclAccess, locator: string, schema: string, filters?: Record<string, unknown>): Promise<Row[]> {
@@ -26,6 +26,24 @@ export async function graphScopeOf(mcl: MclAccess, locator: string, graphId: str
 export async function graphContext(mcl: MclAccess, locator: string, graphId: string) {
   const { scopeId, ownerActorId } = await graphScopeOf(mcl, locator, graphId);
   return { scopeId, actorId: ownerActorId };
+}
+
+/**
+ * What the page of a graph draws, read from the model: its scope and the owner of its interior, the lanes (scopes of
+ * the page below its scope, and the interiors of its actors) and the actors drawn as nodes. Never stored.
+ */
+export interface Page {
+  scopeId?: string;
+  ownerActorId?: string;
+  lanes: Map<string, { kind: LaneKind; actorId?: string }>;
+  actors: Set<string>;
+}
+
+export async function pageOf(mcl: MclAccess, locator: string, graphId: string): Promise<Page> {
+  const { scopeId, ownerActorId } = await graphScopeOf(mcl, locator, graphId);
+  const [scopes, actors] = await Promise.all([rows(mcl, locator, "scflow.scope"), rows(mcl, locator, "scflow.actor")]);
+  const lanes = pageLaneScopes(scopeId, scopes, actors);
+  return { scopeId, ownerActorId, lanes, actors: pageActors(scopeId, lanes, actors) };
 }
 
 /** The scopes below `root` at any depth, root included: its lanes, and the interiors of the actors in them. */
@@ -76,20 +94,20 @@ export function nearestScopeLane(actorId: string, actors: Map<string, Row>, lane
   while (id && !seen.has(id)) {
     seen.add(id);
     const actor = actors.get(id);
-    // The lane of its scope, else of the lanes that hold that scope, else of the actor owning the interior.
+    // The lane of its scope, else of the lane that holds that scope. A page stops at the interior of an actor.
     for (let scope = refId(actor?.scope); scope; scope = refId(scopes.get(scope)?.parent_scope)) {
       const lane = lanes.get(scope);
       if (lane) return lane;
     }
-    id = ownerOfScope(refId(actor?.scope), scopes);
+    id = undefined;
   }
   return undefined;
 }
 
 /**
- * The lane each node of a graph is drawn in, never stored: the lane of the scope
- * of the actor of its outermost container, or of that actor's nearest ancestor.
- * The content of a container follows it.
+ * The lane each node of a graph is drawn in, never stored: the lane of the scope of its actor, and of the actor that
+ * holds an item or a transformation. A held item of the owner of the page has no actor node: its lane is the one it
+ * names (`lane`), which is presentation.
  */
 export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string): Promise<{ nodes: Row[]; laneOf: Map<string, string>; rootOf: Map<string, string> }> {
   const [nodes, lanes, actors, scopeRows, held, transformations] = await Promise.all([
@@ -101,7 +119,6 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     rows(mcl, locator, "scflow.transformation"),
   ]);
   const scopeById = new Map(scopeRows.map((s) => [String(s.id), s]));
-  const containers = containerOf(actors, scopeRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   const laneOfScope = new Map(lanes.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
@@ -111,26 +128,25 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     return actor ? [[actor, n] as [string, Row]] : [];
   }));
   const ownerOf = (n: Row): string | undefined => {
-    if ((n.kind ?? "actor") === "actor") return containers.get(refId(n.actor) ?? "");
+    if ((n.kind ?? "actor") === "actor") return undefined;
     const content = n.kind === "item_at_actor"
       ? held.find((h) => h.id === refId(n.item_at_actor))
       : transformations.find((t) => t.id === refId(n.transformation));
     return refId(content?.actor);
   };
   const laneOf = new Map<string, string>();
-  /** The node of the outermost container of each node, itself when it is in none. */
+  /** The node that draws the actor of each node: itself for an actor, the actor node for what it holds. */
   const rootOf = new Map<string, string>();
   for (const node of nodes) {
-    let root = node;
-    const seen = new Set<Row>([node]);
-    for (let owner = nodeOfActor.get(ownerOf(root) ?? ""); owner && !seen.has(owner); owner = nodeOfActor.get(ownerOf(root) ?? "")) {
-      seen.add(owner);
-      root = owner;
-    }
+    const root = nodeOfActor.get(ownerOf(node) ?? "") ?? node;
     rootOf.set(String(node.id), String(root.id));
-    if ((root.kind ?? "actor") !== "actor") continue;
-    const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope, scopeById);
-    if (lane) laneOf.set(String(node.id), lane);
+    if ((root.kind ?? "actor") === "actor") {
+      const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope, scopeById);
+      if (lane) laneOf.set(String(node.id), lane);
+    } else if (root.kind === "item_at_actor" && refId(root.lane)) {
+      const lane = laneOfScope.get(refId(root.lane)!);
+      if (lane) laneOf.set(String(node.id), lane);
+    }
   }
   return { nodes, laneOf, rootOf };
 }

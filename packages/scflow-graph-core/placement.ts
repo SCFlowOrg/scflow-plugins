@@ -1,5 +1,42 @@
 import { GRID_CELL } from "./grid";
-import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
+
+/** Standard size of a node that holds nothing, and the gap between two nodes (edge to edge, both axes). */
+export const NODE_SIZE = { width: 120, height: 60 };
+export const NODE_GAP = 60;
+/** Height of the header of a lane, which sits on top of a vertical lane and on the left of a horizontal one. */
+export const LANE_HEADER = 36;
+
+export interface ContentGrid {
+  columns: number;
+  rows: number;
+  /** Size of the actor node, margins included. */
+  width: number;
+  height: number;
+}
+
+/**
+ * The room an actor node takes from what it holds, its held items and transformations laid out side by side in a grid
+ * of standard nodes, one gap apart and one gap from the border: as square as possible, wider than tall.
+ */
+export function contentGrid(count: number): ContentGrid {
+  const columns = Math.max(1, Math.ceil(Math.sqrt(count)));
+  const rows = Math.max(1, Math.ceil(count / columns));
+  return {
+    columns,
+    rows,
+    width: columns * NODE_SIZE.width + (columns - 1) * NODE_GAP + 2 * NODE_GAP,
+    height: rows * NODE_SIZE.height + (rows - 1) * NODE_GAP + 2 * NODE_GAP,
+  };
+}
+
+/** Where the node number `index` of an actor node holding `count` goes, from the top left corner of the node. */
+export function contentSlot(index: number, count: number): { x: number; y: number } {
+  const { columns } = contentGrid(count);
+  return {
+    x: NODE_GAP + (index % columns) * (NODE_SIZE.width + NODE_GAP),
+    y: NODE_GAP + Math.floor(index / columns) * (NODE_SIZE.height + NODE_GAP),
+  };
+}
 /** A flow between two things to level, with the depth the layout gives it (depth.ts); 1 when absent. */
 export interface LevelLink {
   source: string;

@@ -12,7 +12,7 @@ import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
 import { laneGroupOf } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
-import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
+import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { actorLevels, DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, SPACING, type LevelLink } from "./placement";
 
 type Row = Record<string, unknown>;

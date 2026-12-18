@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, projectActorTypePalette, projectTypePalette, reparentNode, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -796,17 +796,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const container = await resolveContainer(core.mcl, locator, graphId, payload.targetNodeId);
     if (scopeIds.length) await addScopeLanes(core.mcl, locator, graphId, scopeIds, at);
     if (container) {
-      if (actorIds.length) await adoptActors(core.mcl, locator, graphId, actorIds, container, at);
-      if (typeIds.length) await createChildActorsFromTypes(core.mcl, locator, graphId, typeIds, container, at);
+      // An actor is not put inside another: what is dropped on an actor lands beside it, in the scope of the page.
+      if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
+      if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
       if (itemIds.length || itemTypeIds.length) await addItemsToActor(core.mcl, locator, graphId, { itemIds, itemTypeIds }, container, at);
       if (transformationTypeIds.length) await addTransformationsFromTypes(core.mcl, locator, graphId, transformationTypeIds, container, at);
     } else {
       // Items and transformations only exist inside an actor: refused here.
       if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
-      const context = await graphContext(core.mcl, locator, graphId);
-      if (typeIds.length && context.actorId) {
-        await createChildActorsFromTypes(core.mcl, locator, graphId, typeIds, { actorId: context.actorId, nodeId: "" }, at, { laneId: payload.laneId });
-      } else if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
+      if (typeIds.length) await createActorsFromTypes(core.mcl, locator, graphId, typeIds, at, payload.laneId);
     }
     await refresh(docId);
     const nodeIds = (cache.get(keyOf(payload)) ?? []).filter((node) => !previousNodes.has(node.id)).map((node) => node.id);
@@ -881,11 +879,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const dragged = (await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).find((n) => n.id === payload.nodeId);
     if (payload.laneId !== undefined && dragged?.kind === "actor" && dragged.actorId) await syncActorScope(core.mcl, locator, dragged.actorId, payload.laneId);
     await placeNodes(docId, graphId, [{ id: payload.nodeId, position: payload.position }]);
-    // Shift-drag into or out of a box moves the actor into the interior of another.
-    const current = (cache.get(keyOf(payload)) ?? []).find((n) => n.id === payload.nodeId);
-    if (current && payload.parentId !== undefined && (payload.parentId ?? null) !== (current.parentId ?? null)) {
-      await reparentNode(core.mcl, locator, graphId, payload.nodeId, payload.parentId ?? null);
-    }
     await applyNodePositions(docId, payload, payload.nodePositions);
   });
 

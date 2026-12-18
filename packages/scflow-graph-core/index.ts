@@ -13,7 +13,7 @@ import { applyLaneMoves, laneGroupOf, settleLanes, type LaneBox } from "./laneGr
 export { arrangeLaneGroups, settleLaneGeometry, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition, type LaneBox } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
-import { graphPaletteContext, nearestScopeLane, nodeLanes } from "./context";
+import { graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, pageOf, type Page } from "./context";
 import { conversionViewId, flowViewId, lineViewId } from "./edgeGroups";
 export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
@@ -21,14 +21,12 @@ export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNod
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
-import { baseScopeOf, containerOf, interiorOf, isLaneScope, laneScopeOfActor } from "./hierarchy";
+import { baseScopeOf, containerOf, interiorOf, isLaneScope, type LaneKind } from "./hierarchy";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
-import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "./placement";
+import { actorLevels, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
-import { containerGrid, containerSlot, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./containerLayout";
 import { orderStacks } from "./stackOrder";
-import { layoutContainer, type ContainerLayout, type ContainerNode } from "./containerFlow";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
@@ -467,13 +465,13 @@ export interface GraphNodeView {
   kind: "actor" | "item_at_actor" | "transformation";
   /** Actor shown by an actor node. */
   actorId?: string;
-  /** Holder of an item or transformation node; container actor of a nested actor node. */
+  /** Holder of an item or transformation node. */
   ownerActorId?: string;
   itemAtActorId?: string;
   /** Item held by an item_at_actor node. */
   itemId?: string;
   transformationId?: string;
-  /** Containing node: derived from the model owner, one level only. */
+  /** The node of the actor that holds an item or transformation node; none for an actor and for what the owner of the page holds. */
   parentId?: string;
   label: string;
   style: NodeStyle;
@@ -496,11 +494,9 @@ export const FLOW_TYPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", ico
 export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", iconVariant: "outline", shape: "hexagon", labelPosition: "inside" };
 
 /**
- * Nodes of a graph with labels resolved in `language`. An actor is open when
- * the graph shows a node of its content (child actor, held item,
- * transformation); its content nodes get it as `parentId`. One level only: a
- * nested actor shows no content, so nodes that would nest deeper are hidden.
- * Item and transformation nodes are hidden when their actor has no root node.
+ * Nodes of a graph with labels resolved in `language`: the actors of its page, never one inside another. The held
+ * items and transformations of an actor get its node as `parentId`; those of the owner of the page are free nodes.
+ * Item and transformation nodes are hidden when their actor has no node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
   const [nodes, actors, scopeRows, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows] = await Promise.all([
@@ -518,7 +514,6 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   const tagStyles = tagStyleMap(tagStyleRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   const scopeById = new Map(scopeRows.map((s) => [String(s.id), s]));
-  const containers = containerOf(actors, scopeRows);
   const laneRows = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const laneOfScope = new Map(laneRows.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
@@ -532,38 +527,17 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   // Core clears optional references when an actor is deleted. Hide these
   // orphan presentation records without writing during a background read,
   // so undo restores the original node and its position in every graph.
+  const page = await pageOf(mcl, locator, graphId);
+  // A node is drawn when what it shows is on the page: an actor of its scope or of a lane, what such an actor
+  // holds, and the held items of the owner of the page. A closed scope is drawn by its own node.
+  const owned = (n: Row) => refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) === page.ownerActorId;
   const live = nodes.filter((n) =>
-    n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "")
-    : n.kind === "transformation" ? transformationById.has(refId(n.transformation) ?? "")
-    : byId.has(refId(n.actor) ?? ""));
+    n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "") && (page.actors.has(refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) ?? "") || (!!page.ownerActorId && owned(n)))
+    : n.kind === "transformation" ? page.actors.has(refId(transformationById.get(refId(n.transformation) ?? "")?.actor) ?? "")
+    : n.kind === "actor" || !n.kind ? page.actors.has(refId(n.actor) ?? "")
+    : false);
   const nodeOfActor = new Map<string, string>();
   for (const n of live) if ((n.kind ?? "actor") === "actor") nodeOfActor.set(refId(n.actor)!, String(n.id));
-  const parentActorOf = (actorId: string) => containers.get(actorId);
-  /** Actor node shown inside its parent's box. */
-  const nested = (actorId: string) => {
-    const parent = parentActorOf(actorId);
-    return !!parent && nodeOfActor.has(parent);
-  };
-  // Direct content of each actor in this graph (sub-actor, item and transformation nodes).
-  const ownerOfNode = (n: Row): string | undefined => {
-    const kind = n.kind ?? "actor";
-    if (kind === "actor") return parentActorOf(refId(n.actor)!);
-    const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!) : transformationById.get(refId(n.transformation)!);
-    return refId(content?.actor);
-  };
-  const contentCount = new Map<string, number>();
-  const childActors = new Map<string, string[]>();
-  for (const n of live) {
-    const owner = ownerOfNode(n);
-    if (!owner || !nodeOfActor.has(owner)) continue;
-    contentCount.set(owner, (contentCount.get(owner) ?? 0) + 1);
-    if ((n.kind ?? "actor") === "actor") childActors.set(owner, [...(childActors.get(owner) ?? []), refId(n.actor)!]);
-  }
-  const descendants = (actorId: string, seen = new Set<string>()): number => {
-    if (seen.has(actorId)) return 0;
-    seen.add(actorId);
-    return (contentCount.get(actorId) ?? 0) + (childActors.get(actorId) ?? []).reduce((sum, c) => sum + descendants(c, seen), 0);
-  };
   const views: GraphNodeView[] = [];
   for (const n of live) {
     const kind = (n.kind as GraphNodeView["kind"]) ?? "actor";
@@ -574,24 +548,20 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     if (kind === "actor") {
       const actorId = refId(n.actor)!;
       const actor = byId.get(actorId)!;
-      const owner = parentActorOf(actorId);
-      let parentId: string | undefined;
-      if (owner && nodeOfActor.has(owner)) {
-        if (nested(owner)) continue; // second level
-        parentId = nodeOfActor.get(owner);
-      }
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
-      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope, scopeById) });
+      views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: nearestScopeLane(actorId, byId, laneOfScope, scopeById) });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
     const owner = refId(content.actor);
+    // What an actor holds is drawn in its node; what the owner of the page holds is free, in the lane it names.
     const parentId = owner ? nodeOfActor.get(owner) : undefined;
-    if (!owner || !parentId || nested(owner)) continue;
+    if (!owner || (!parentId && !(kind === "item_at_actor" && owner === page.ownerActorId))) continue;
     const item = kind === "item_at_actor" ? itemById.get(refId(content.item) ?? "") : undefined;
-    const label = item ? pick(item.name, language) : kind === "item_at_actor" ? "" : pick(content.name, language);
+    const heldName = kind === "item_at_actor" ? pick(content.name, language) : "";
+    const label = item ? (parentId || !heldName ? pick(item.name, language) : `${pick(item.name, language)} (${heldName})`) : kind === "item_at_actor" ? "" : pick(content.name, language);
     const tagStyle = item ? tagStyleOf(item.tags, tagStyles) : undefined;
     const typeStyle = kind === "item_at_actor"
       ? toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE)
@@ -599,6 +569,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const style = toStyle(tagStyle, typeStyle, true);
     views.push({
       ...base, ownerActorId: owner, parentId, label,
+      ...(!parentId && refId(n.lane) ? { laneId: laneOfScope.get(refId(n.lane)!) } : {}),
       itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
       itemId: item ? String(item.id) : undefined,
       transformationId: kind === "transformation" ? String(content.id) : undefined,
@@ -623,7 +594,7 @@ export async function createActorsFromTypes(
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
     if (!type) continue;
-    const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : undefined;
+    const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : (await graphScopeOf(mcl, locator, graphId)).scopeId;
     const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
     // Names are unique in a level: the global one, or the interior of an actor, lanes included.
     const level = (scopeId ? scopes.find((s) => s.id === scopeId) : scopes.find((s) => !refId(s.parent_scope) && !refId(s.owner_actor)))?.level;
@@ -651,11 +622,30 @@ function toLaneStyle(source: Row | undefined): LaneStyle {
   };
 }
 
+/** The icon of an actor type that has none. */
+export const DEFAULT_ACTOR_ICON = "building";
+
+/** A color lightened toward white, for the body of a lane of an actor. */
+export function tintOf(color: string): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!match) return color;
+  const channel = (at: number) => Math.round(parseInt(match[1]!.slice(at, at + 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, "0");
+  return `#${channel(0)}${channel(2)}${channel(4)}`;
+}
+
 export interface GraphLaneView {
   id: string;
   scopeId?: string;
   title: string;
   color: string;
+  /** A lane of a scope, or the lane of an actor, whose scope is its interior. */
+  kind: LaneKind;
+  /** The actor of a lane of an actor. */
+  actorId?: string;
+  /** The icon of the actor type of a lane of an actor, before its name; none for a lane of a scope. */
+  icon?: string;
+  /** The body of a lane of an actor: its color, lightened. Computed when drawing, never stored. */
+  tint?: string;
   group?: string;
   x: number;
   y: number;
@@ -672,14 +662,14 @@ export async function ensureLanes(mcl: MclAccess, locator: string, graphId: stri
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
   ]);
-  const scopeIds = new Set(scopes.filter(isLaneScope).map((s) => String(s.id)));
+  const scopeIds = await pageLaneSet(mcl, locator, graphId);
   const orphans = lanes.filter((l) => !refId(l.scope) || !scopeIds.has(refId(l.scope)!));
   if (orphans.length) {
     await run(mcl, locator, { kind: "delete", schema: "graph.graph_lane", filters: { or: orphans.map((l) => ({ id: String(l.id) })) } });
   }
   const kept = lanes.filter((l) => !orphans.includes(l));
   const laned = new Set(kept.map((l) => refId(l.scope)).filter(Boolean));
-  const missing = scopes.filter((s) => isLaneScope(s) && !laned.has(String(s.id)));
+  const missing = scopes.filter((s) => scopeIds.has(String(s.id)) && !laned.has(String(s.id)));
   if (!missing.length) return kept;
   const right = kept.length ? Math.max(...kept.map((l) => Number(l.x) + Number(l.width))) + LANE_GAP : 0;
   const created = await run(mcl, locator, {
@@ -690,13 +680,18 @@ export async function ensureLanes(mcl: MclAccess, locator: string, graphId: stri
   return [...kept, ...created];
 }
 
+/** The scopes the page of a graph draws as lanes: the lanes of its scope and the interiors of its actors. */
+async function pageLaneSet(mcl: MclAccess, locator: string, graphId: string): Promise<Set<string>> {
+  return new Set((await pageOf(mcl, locator, graphId)).lanes.keys());
+}
+
 /** The lanes of a graph whose scope exists; drawing them writes nothing. */
 async function liveLanes(mcl: MclAccess, locator: string, graphId: string): Promise<Row[]> {
   const [scopes, lanes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
   ]);
-  const scopeIds = new Set(scopes.filter(isLaneScope).map((s) => String(s.id)));
+  const scopeIds = await pageLaneSet(mcl, locator, graphId);
   return lanes.filter((l) => refId(l.scope) && scopeIds.has(refId(l.scope)!));
 }
 
@@ -729,7 +724,7 @@ export async function addScopeLanes(
 ): Promise<string[]> {
   const lanes = await pruneLanes(mcl, locator, graphId);
   const laned = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
-  const scopes = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter(isLaneScope).map((s) => String(s.id)));
+  const scopes = await pageLaneSet(mcl, locator, graphId);
   const missing = [...new Set(scopeIds)].filter((id) => scopes.has(id) && !laned.has(id));
   if (!missing.length) return [];
   const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
@@ -758,17 +753,33 @@ export async function addScopeLanes(
 /** Lanes of a graph (only the scopes dropped into it), titled and styled from their scope. */
 export async function projectLanes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphLaneView[]> {
   const lanes = await liveLanes(mcl, locator, graphId);
-  const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+  const [scopes, actors, types, tagStyleRows, page] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
+    optionalGraphRows(mcl, locator, "graph.tag_node_style"),
+    pageOf(mcl, locator, graphId),
+  ]);
   const byId = new Map(scopes.map((s) => [String(s.id), s]));
+  const actorById = new Map(actors.map((a) => [String(a.id), a]));
+  const typeById = new Map(types.map((t) => [String(t.id), t]));
+  const tagStyles = tagStyleMap(tagStyleRows);
   return lanes.map((l) => {
     const scopeId = refId(l.scope);
     const scope = scopeId ? byId.get(scopeId) : undefined;
+    const lane = scopeId ? page.lanes.get(scopeId) : undefined;
+    const actor = lane?.kind === "actor" ? actorById.get(lane.actorId ?? "") : undefined;
+    // A lane of an actor takes the look of its actor: the color of the type, then of the first styled tag, and the icon of the type.
+    const actorStyle = actor ? toStyle(tagStyleOf(actor.tags, tagStyles), toStyle(typeById.get(refId(actor.type) ?? "")), true) : undefined;
     const style = toLaneStyle(scope);
+    const color = actorStyle ? actorStyle.color : style.color;
     return {
       id: String(l.id),
       scopeId,
-      title: pick(l.label, language) || (scope ? pick(scope.name, language) : ""),
-      color: style.color,
+      title: pick(l.label, language) || (actor ? pick(actor.name, language) : scope ? pick(scope.name, language) : ""),
+      color,
+      kind: lane?.kind ?? "scope",
+      ...(actor ? { actorId: String(actor.id), icon: actorStyle!.icon || DEFAULT_ACTOR_ICON, tint: tintOf(color) } : {}),
       group: laneGroupOf(l).group || undefined,
       x: Number(l.x ?? 0),
       y: Number(l.y ?? 0),
@@ -896,7 +907,7 @@ export async function addCreatedToGraph(
   // second graph (e.g. information flows) shows the flow between them.
   const endpointIds = new Set(flows.flatMap((f) => [refId(f.source), refId(f.destination)]).filter((id): id is string => !!id));
   const endpoints = allActors.filter((a) => endpointIds.has(String(a.id)) && before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
-  const newScopes = (await query("scope")).filter((s) => isLaneScope(s) && !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
+  const newScopes = (await query("scope")).filter((s) => !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
   const nodes = await placeInGraph(mcl, locator, graphId, {
     actors: [...actors, ...endpoints].map((a) => String(a.id)),
     joined: endpoints.map((a) => String(a.id)),
@@ -943,6 +954,7 @@ export async function placeInGraph(
   const snapGrid = await graphGridOf(mcl, locator, graphId);
   const allActors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
   const context = await graphPaletteContext(mcl, locator, graphId);
+  const page = await pageOf(mcl, locator, graphId);
   const flows = added.flows ?? [];
   const allFlows = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
   let nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
@@ -955,18 +967,25 @@ export async function placeInGraph(
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const wantedActors = new Set(added.actors ?? []);
   const joined = new Set(added.joined ?? added.actors ?? []);
-  const fresh = allActors.filter((a) => wantedActors.has(String(a.id)) && !placed.has(String(a.id)));
+  // The page draws the actors of its scope and of its lanes: an actor of another level has no node here.
+  const fresh = allActors.filter((a) => wantedActors.has(String(a.id)) && !placed.has(String(a.id)) && page.actors.has(String(a.id)));
   const allScopeRows = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
   const scopeById = new Map(allScopeRows.map((s) => [String(s.id), s]));
-  const allScopes = allScopeRows.filter(isLaneScope);
+  const allScopes = allScopeRows.filter((s) => page.lanes.has(String(s.id)));
   const actorsById = new Map(allActors.map((a) => [String(a.id), a]));
-  const containers = containerOf(allActors, allScopeRows);
-  const joinedScopes = new Set(fresh.filter((a) => joined.has(String(a.id))).map((a) => laneScopeOfActor(String(a.id), actorsById, scopeById)).filter((id): id is string => !!id));
+  /** The scope of the lane an actor is drawn in: its own scope when the page has a lane for it. */
+  const laneScopeOfActor = (id: string | undefined): string | undefined => {
+    const scope = refId(actorsById.get(id ?? "")?.scope);
+    return scope && page.lanes.has(scope) ? scope : undefined;
+  };
+  const joinedScopes = new Set(fresh.filter((a) => joined.has(String(a.id))).map((a) => laneScopeOfActor(String(a.id))).filter((id): id is string => !!id));
+  // The interior of an actor of the page is the lane of that actor, which comes with the actor.
+  for (const a of allActors) if (wantedActors.has(String(a.id)) && joined.has(String(a.id))) for (const [scope, lane] of page.lanes) if (lane.actorId === String(a.id)) joinedScopes.add(scope);
   const listed = new Set(added.scopes ?? []);
   const wanted = allScopes.filter((s) => (listed.has(String(s.id)) || joinedScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
   // New lanes follow the flow between their scopes: upstream first, which is on the side the graph flows from.
   const direction = await graphDirection(mcl, locator, graphId);
-  const scopeOfActor = (id: string | undefined): string | undefined => laneScopeOfActor(id, actorsById, scopeById);
+  const scopeOfActor = laneScopeOfActor;
   const depthOf = await flowDepths(mcl, locator, graphId);
   const scopeLinks = allFlows.flatMap((f) => {
     const source = scopeOfActor(refId(f.source)), target = scopeOfActor(refId(f.destination));
@@ -1008,21 +1027,12 @@ export async function placeInGraph(
   const currentNodes = [...nodes, ...createdNodes];
   const freshIds = new Set(createdNodes.map((n) => String(n.id)));
   const actorOf = (n: Row) => refId(n.actor) ?? "";
-  // A child actor with a node is held by the node of its parent: a container, sized on what it holds.
+  // An actor node is sized on what it holds: its held items and transformations, in a grid of standard nodes.
   const nodeOfActor = new Map(currentNodes.filter((n) => n.kind === "actor").map((n) => [actorOf(n), n]));
-  const parentOfActor = (actorId: string) => {
-    const parent = containers.get(actorId);
-    return parent && nodeOfActor.has(parent) ? parent : undefined;
-  };
-  const isChild = (n: Row) => n.kind === "actor" && !!parentOfActor(actorOf(n));
-  const rootActor = (actorId: string) => parentOfActor(actorId) ?? actorId;
-  type Content = { kind: "actor"; nodeId: string } | { kind: "item_at_actor" | "transformation"; id: string };
+  type Content = { kind: "item_at_actor" | "transformation"; id: string };
   const contentPlan = new Map<string, Content[]>();
   const existingCount = new Map<string, number>();
   const holds = (owner: string) => (existingCount.get(owner) ?? 0) + (contentPlan.get(owner)?.length ?? 0);
-  /** What a container created by this call holds, by the flow: the key of each node in the plan, and where it goes. */
-  const containerLayouts = new Map<string, ContainerLayout>();
-  const keyOf = (entry: Content) => (entry.kind === "actor" ? `a:${entry.nodeId}` : `${entry.kind === "transformation" ? "t" : "i"}:${entry.id}`);
   if (createdNodes.length || (added.held ?? []).length || (added.transformations ?? []).length) {
     const [heldRows, transformationRows] = await Promise.all([
       run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
@@ -1032,25 +1042,19 @@ export async function placeInGraph(
     const transformationOwner = new Map(transformationRows.map((t) => [String(t.id), refId(t.actor) ?? ""]));
     const counted = (owner: string | undefined) => owner && existingCount.set(owner, (existingCount.get(owner) ?? 0) + 1);
     for (const node of nodes) {
-      if (node.kind === "actor") counted(parentOfActor(actorOf(node)));
-      else if (node.kind === "item_at_actor") counted(heldOwner.get(refId(node.item_at_actor) ?? ""));
+      if (node.kind === "item_at_actor") counted(heldOwner.get(refId(node.item_at_actor) ?? ""));
       else if (node.kind === "transformation") counted(transformationOwner.get(refId(node.transformation) ?? ""));
     }
     const planned = (owner: string, entry: Content) => contentPlan.set(owner, [...(contentPlan.get(owner) ?? []), entry]);
-    for (const node of createdNodes) if (isChild(node)) planned(parentOfActor(actorOf(node))!, { kind: "actor", nodeId: String(node.id) });
-    const container = (owner: string) => { const node = nodeOfActor.get(owner); return !!node && !isChild(node); };
+    const container = (owner: string) => nodeOfActor.has(owner);
     const shown = new Set(nodes.map((n) => refId(n.item_at_actor)));
     // A holding created only because a new flow carries the item to or from a leaf actor stays hidden: the flow
-    // edge reaches the actor itself. Actors with child actors show it, as do explicit holdings.
-    const hasChildren = new Set([...containers.values()].filter(Boolean));
-    const flowInduced = new Set(flows.flatMap((f) => {
-      const item = refId(f.item);
-      return item ? [`${refId(f.source)}|${item}`, `${refId(f.destination)}|${item}`] : [];
-    }));
+    // edge reaches the actor itself. An explicit holding is shown.
+    const flowInduced = new Set(flows.flatMap((f) => [refId(f.from_held_item), refId(f.to_held_item)].filter((id): id is string => !!id)));
     for (const held of added.held ?? []) {
       const id = String(held.id);
       const owner = refId(held.actor) ?? "";
-      if (!hasChildren.has(owner) && flowInduced.has(`${owner}|${refId(held.item)}`)) continue;
+      if (flowInduced.has(id)) continue;
       if (!container(owner) || shown.has(id)) continue;
       planned(owner, { kind: "item_at_actor", id });
       shown.add(id);
@@ -1062,54 +1066,11 @@ export async function placeInGraph(
       if (!drawn.has(String(transformation.id)) && container(owner)) planned(owner, { kind: "transformation", id: String(transformation.id) });
     }
   }
-  if (contentPlan.size) {
-    const [conversions, lines] = await Promise.all([
-      run(mcl, locator, { kind: "query", schema: "scflow.conversion" }),
-      run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
-    ]);
-    const heldItem = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" })).map((h) => [String(h.id), refId(h.item) ?? ""]));
-    for (const [owner, plan] of contentPlan) {
-      const rootNode = nodeOfActor.get(owner);
-      if (!rootNode || !freshIds.has(String(rootNode.id)) || (existingCount.get(owner) ?? 0) > 0) continue;
-      const keyOfItem = new Map(plan.flatMap((entry) => (entry.kind === "item_at_actor" ? [[heldItem.get(entry.id) ?? "", keyOf(entry)] as const] : [])));
-      const keyOfHeld = new Map(plan.flatMap((entry) => (entry.kind === "item_at_actor" ? [[entry.id, keyOf(entry)] as const] : [])));
-      const keyOfTransformation = new Map(plan.flatMap((entry) => (entry.kind === "transformation" ? [[entry.id, keyOf(entry)] as const] : [])));
-      const keyOfChild = new Map(plan.flatMap((entry) => {
-        const node = entry.kind === "actor" ? currentNodes.find((n) => String(n.id) === entry.nodeId) : undefined;
-        return node ? [[actorOf(node), keyOf(entry)] as const] : [];
-      }));
-      const inbound = new Set<string>(), outbound = new Set<string>(), internal: Array<{ source: string; target: string }> = [];
-      for (const flow of allFlows) {
-        const [from, to] = [refId(flow.source) ?? "", refId(flow.destination) ?? ""];
-        const item = refId(flow.item);
-        // A flow to or from the container carries its item in or out; one of a child actor is internal when both ends are inside.
-        if (to === owner && item && keyOfItem.has(item)) inbound.add(keyOfItem.get(item)!);
-        if (from === owner && item && keyOfItem.has(item)) outbound.add(keyOfItem.get(item)!);
-        const [a, b] = [keyOfChild.get(from), keyOfChild.get(to)];
-        if (a && b) internal.push({ source: a, target: b });
-        else if (b && from !== owner) inbound.add(b);
-        else if (a && to !== owner) outbound.add(a);
-      }
-      for (const conversion of conversions) {
-        if (refId(conversion.actor) !== owner) continue;
-        const [a, b] = [keyOfHeld.get(refId(conversion.from_held_item) ?? ""), keyOfHeld.get(refId(conversion.to_held_item) ?? "")];
-        if (a && b) internal.push({ source: a, target: b });
-      }
-      for (const line of lines) {
-        const [item, transformation] = [keyOfHeld.get(refId(line.held_item) ?? ""), keyOfTransformation.get(refId(line.transformation) ?? "")];
-        if (item && transformation) internal.push(line.role === "produced" ? { source: transformation, target: item } : { source: item, target: transformation });
-      }
-      const nodes: ContainerNode[] = plan.map((entry) => ({ id: keyOf(entry), inbound: inbound.has(keyOf(entry)), outbound: outbound.has(keyOf(entry)) }));
-      containerLayouts.set(owner, layoutContainer(nodes, internal, direction === "right-to-left"));
-    }
-  }
   /** The room a root actor takes in the levels: one step for a leaf, its container otherwise. */
   const unitOf = (actorId: string) => {
     const count = holds(actorId);
-    const flowLayout = containerLayouts.get(actorId);
-    if (flowLayout) return { width: flowLayout.width, height: flowLayout.height, span: flowLayout.width + NODE_GAP, rowStep: flowLayout.height + NODE_GAP };
     if (!count) return { width: NODE_SIZE.width, height: NODE_SIZE.height, span: stepX, rowStep: stepY };
-    const size = containerGrid(count);
+    const size = contentGrid(count);
     return { width: size.width, height: size.height, span: size.width + NODE_GAP, rowStep: size.height + NODE_GAP };
   };
   /** The width each level takes along the levels: the widest of its actors. */
@@ -1121,7 +1082,6 @@ export async function placeInGraph(
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
   // The levels come from the edges as they are drawn, with the depth the layout gives them. A child counts as its container.
   const drawnLinks = (createdNodes.length ? await actorLinks(mcl, locator, graphId) : [])
-    .map((link) => ({ ...link, source: rootActor(link.source), target: rootActor(link.target) }))
     .filter((link) => link.source !== link.target);
   /** The same links, pointing the way they push. */
   const links = forwardLinks(drawnLinks);
@@ -1136,7 +1096,7 @@ export async function placeInGraph(
     const stackLevel = new Map<string, number>();
     const held = new Set<string>();
     for (const region of [...lanes.map((l) => String(l.id)), ""]) {
-      const members = currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && (region ? drawnLane(n) === region : !laneOfNode(n)));
+      const members = currentNodes.filter((n) => n.kind === "actor" && (region ? drawnLane(n) === region : !laneOfNode(n)));
       if (!members.some((n) => freshIds.has(String(n.id)))) continue;
       const levels = actorLevels(members.map(actorOf).filter(Boolean), drawnLinks);
       for (const n of members) {
@@ -1221,19 +1181,18 @@ export async function placeInGraph(
       if (!plan || contentDone.has(owner)) continue;
       contentDone.add(owner);
       const first = existingCount.get(owner) ?? 0;
-      const columns = containerGrid(first + plan.length).columns;
+      const columns = contentGrid(first + plan.length).columns;
       const exact = freshIds.has(String(root.id));
-      const ignored = new Set(plan.flatMap((entry) => (entry.kind === "actor" ? [entry.nodeId] : [])));
+      const ignored = new Set<string>();
       for (const [i, entry] of plan.entries()) {
-        const slot = containerLayouts.get(owner)?.positions.get(keyOf(entry)) ?? containerSlot(first + i, first + plan.length);
+        const slot = contentSlot(first + i, first + plan.length);
         const at = (exact ? undefined : freeCase(root, columns, ignored)) ?? snapPoint({ x: Number(root.x) + slot.x, y: Number(root.y) + slot.y }, snapGrid);
         if (!exact) {
           addedCentres.push(at);
           const laneId = drawnLane(root);
           if (laneId) reached.set(laneId, Math.max(reached.get(laneId) ?? -Infinity, at.y + NODE_SIZE.height / 2 + grid.padding));
         }
-        if (entry.kind === "actor") await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: entry.nodeId }, input: at });
-        else contentNodes.push(...await placeContent(mcl, locator, graphId, entry.kind, [entry.id], at, true));
+        contentNodes.push(...await placeContent(mcl, locator, graphId, entry.kind, [entry.id], at, true));
       }
     }
   };
@@ -1241,7 +1200,7 @@ export async function placeInGraph(
   const lanesBefore = new Map(lanes.map((l) => [String(l.id), { x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height) }]));
   let changedLanes = false;
   for (const lane of lanes) {
-    const members = currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && drawnLane(n) === String(lane.id));
+    const members = currentNodes.filter((n) => n.kind === "actor" && drawnLane(n) === String(lane.id));
     const fresh = members.filter((n) => freshIds.has(String(n.id)));
     if (!fresh.length) continue;
     const levels = actorLevels(members.map(actorOf).filter(Boolean), drawnLinks);
@@ -1286,7 +1245,7 @@ export async function placeInGraph(
     await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: lane.id }, input: { x: lane.x, width: lane.width, height: lane.height } });
   }
   // What a container already in a lane received is placed under it, and its lane grows to hold it.
-  await placeContentOf(currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && drawnLane(n)));
+  await placeContentOf(currentNodes.filter((n) => n.kind === "actor" && drawnLane(n)));
   for (const [laneId, bottom] of reached) {
     const lane = lanes.find((l) => String(l.id) === laneId);
     const height = lane ? snapSize(bottom - Number(lane.y), snapGrid) : 0;
@@ -1303,7 +1262,7 @@ export async function placeInGraph(
     for (const node of currentNodes) Object.assign(node, { x: moved.get(String(node.id))?.x, y: moved.get(String(node.id))?.y });
   }
   // Actors outside every lane are placed by the levels of their flows, as in a lane, below the lanes.
-  const loose = currentNodes.filter((n) => n.kind === "actor" && !isChild(n) && !laneOfNode(n));
+  const loose = currentNodes.filter((n) => n.kind === "actor" && !laneOfNode(n));
   const looseFresh = loose.filter((n) => freshIds.has(String(n.id)));
   if (looseFresh.length) {
     const settled = loose.filter((n) => !freshIds.has(String(n.id)));
@@ -1320,7 +1279,7 @@ export async function placeInGraph(
     await placeContentOf(loose);
   }
   // Containers outside the lanes this call fitted, and the ones that only receive content.
-  await placeContentOf(currentNodes.filter((n) => n.kind === "actor" && !isChild(n)));
+  await placeContentOf(currentNodes.filter((n) => n.kind === "actor"));
   // New conversions are drawn between item boxes of their actor: place the missing ones.
   const conversions = added.conversions ?? [];
   if (conversions.length) {
@@ -1336,12 +1295,55 @@ export async function placeInGraph(
         const container = views.find((v) => v.kind === "actor" && v.actorId === actor && !v.parentId);
         if (node || !container) continue;
         const offset = views.filter((v) => v.parentId === container.id).length;
-        const slot = containerSlot(offset, offset + 1);
+        const slot = contentSlot(offset, offset + 1);
         contentNodes.push(...await placeContent(mcl, locator, graphId, "item_at_actor", [String(h.id)], { x: container.x + slot.x, y: container.y + slot.y }));
       }
     }
   }
-  return [...createdNodes.map((n) => String(n.id)), ...contentNodes];
+  const ownerNodes = page.ownerActorId ? await placeOwnerHeld(mcl, locator, graphId, page, added.held ?? [], currentNodes, lanes, drawnLane, { stepX, stepY, grid: snapGrid }) : [];
+  return [...createdNodes.map((n) => String(n.id)), ...contentNodes, ...ownerNodes];
+}
+
+/**
+ * Draws what the owner of an interior holds as free nodes on its page, placed by the levels of their flows: an item that
+ * only goes out (a source) in the first column, one that only comes in (an end) in the last, the others between their
+ * neighbours. A node goes in a lane when all its neighbours are in the same one. Nothing already placed moves.
+ */
+async function placeOwnerHeld(
+  mcl: MclAccess, locator: string, graphId: string, page: Page, held: Row[], nodes: Row[],
+  lanes: Row[], laneOf: (node: Row) => string | undefined, size: { stepX: number; stepY: number; grid: Parameters<typeof snapPoint>[1] },
+): Promise<string[]> {
+  const owner = page.ownerActorId!;
+  const shown = new Set(nodes.map((n) => refId(n.item_at_actor)).filter(Boolean));
+  const fresh = held.filter((h) => refId(h.actor) === owner && !shown.has(String(h.id)));
+  if (!fresh.length) return [];
+  const [flows, allHeld] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+  ]);
+  const actorOfHeld = new Map(allHeld.map((h) => [String(h.id), refId(h.actor) ?? ""]));
+  const nodeOfActor = new Map(nodes.filter((n) => n.kind === "actor").map((n) => [refId(n.actor) ?? "", n]));
+  const placed = nodes.filter((n) => n.kind === "actor");
+  const xs = placed.map((n) => Number(n.x)), ys = placed.map((n) => Number(n.y));
+  const firstX = xs.length ? Math.min(...xs) - size.stepX : 0, lastX = xs.length ? Math.max(...xs) + size.stepX : size.stepX;
+  const mean = (values: number[], fallback: number) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : fallback);
+  const scopeOfLane = new Map(lanes.map((l) => [String(l.id), refId(l.scope) ?? ""]));
+  const laneIdOfNode = (node: Row | undefined) => (node ? laneOf(node) : undefined);
+  const inputs = fresh.map((h, index) => {
+    const id = String(h.id);
+    // Only the flows the page draws count: the ones that come from the level above, or go to it, are not drawn.
+    const drawn = (other: string | undefined) => nodeOfActor.has(actorOfHeld.get(other ?? "") ?? "");
+    const incoming = flows.filter((f) => refId(f.to_held_item) === id && drawn(refId(f.from_held_item)));
+    const outgoing = flows.filter((f) => refId(f.from_held_item) === id && drawn(refId(f.to_held_item)));
+    const neighbours = [...incoming.map((f) => refId(f.from_held_item)), ...outgoing.map((f) => refId(f.to_held_item))]
+      .map((other) => nodeOfActor.get(actorOfHeld.get(other ?? "") ?? "")).filter((n): n is Row => !!n);
+    const lanes = new Set(neighbours.map(laneIdOfNode));
+    const lane = neighbours.length && lanes.size === 1 ? [...lanes][0] : undefined;
+    const x = !incoming.length && outgoing.length ? firstX : incoming.length && !outgoing.length ? lastX : mean(neighbours.map((n) => Number(n.x)), firstX);
+    const y = mean(neighbours.map((n) => Number(n.y)), (ys.length ? Math.max(...ys) : 0) + size.stepY) + index * size.stepY;
+    return { graph: graphId, kind: "item_at_actor", item_at_actor: id, ...(lane && scopeOfLane ? { lane: scopeOfLane.get(lane) } : {}), ...snapPoint({ x, y }, size.grid) };
+  });
+  return (await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs })).map((n) => String(n.id));
 }
 
 /**
@@ -1383,51 +1385,6 @@ export async function resolveContainer(mcl: MclAccess, locator: string, graphId:
   return node?.kind === "actor" && node.actorId ? { nodeId: node.id, actorId: node.actorId } : null;
 }
 
-async function ancestorsOf(mcl: MclAccess, locator: string, actorId: string): Promise<Set<string>> {
-  const [actors, scopes] = await Promise.all([run(mcl, locator, { kind: "query", schema: "scflow.actor" }), run(mcl, locator, { kind: "query", schema: "scflow.scope" })]);
-  const parent = containerOf(actors, scopes);
-  const seen = new Set<string>();
-  for (let id: string | undefined = actorId; id && !seen.has(id); id = parent.get(id)) seen.add(id);
-  return seen;
-}
-
-/**
- * Makes actors inner actors of `ownerActorId`, which puts them in its interior (created when it has none); null takes
- * them out, to the scope their container is in. Refuses cycles. Returns the changed ids.
- */
-export async function setParentActor(mcl: MclAccess, locator: string, actorIds: string[], ownerActorId: string | null): Promise<string[]> {
-  const ancestors = ownerActorId ? await ancestorsOf(mcl, locator, ownerActorId) : new Set<string>();
-  const changed: string[] = [];
-  for (const id of actorIds) {
-    if (ancestors.has(id)) continue;
-    const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-    const actors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
-    const scope = ownerActorId ? await interiorScopeOf(mcl, locator, ownerActorId) : await outerScopeOf(id, actors, scopes);
-    if (!scope) continue;
-    await executeModelAction(mcl, locator, "scflow/update_actor", { id, scope });
-    changed.push(id);
-  }
-  return changed;
-}
-
-/** The interior of an actor, created with the name of the actor when it has none. */
-async function interiorScopeOf(mcl: MclAccess, locator: string, actorId: string): Promise<string> {
-  const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-  const found = interiorOf(actorId, scopes);
-  if (found) return found;
-  const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
-  const created = await executeModelAction(mcl, locator, "scflow/create_scope", { name: String(actor?.name ?? "Interior"), owner_actor: actorId });
-  return String(created.id);
-}
-
-/** The scope of the container of an actor, where the actor goes when it leaves the container; none at the top. */
-async function outerScopeOf(actorId: string, actors: Row[], scopes: Row[]): Promise<string | undefined> {
-  const byId = new Map(scopes.map((s) => [String(s.id), s]));
-  const container = containerOf(actors, scopes).get(actorId);
-  const outer = container ? refId(actors.find((a) => String(a.id) === container)?.scope) : undefined;
-  return outer ?? baseScopeOf(refId(actors.find((a) => String(a.id) === actorId)?.scope), byId);
-}
-
 /**
  * The type's name for a new entity, suffixed " 2", " 3"... while a sibling of
  * that schema already has it. `sameScope` keeps the rows that share the name
@@ -1445,26 +1402,6 @@ async function uniqueNameOf(mcl: MclAccess, locator: string, schema: string, typ
   return n === 1 ? base : `${base} ${n}`;
 }
 
-/** Drop of actor types on an actor: new child actors, shown in its box. */
-export async function createChildActorsFromTypes(mcl: MclAccess, locator: string, graphId: string, typeIds: string[], container: Container, position: { x: number; y: number }, placement?: { laneId?: string | null }): Promise<string[]> {
-  const actorIds: string[] = [];
-  for (const typeId of typeIds) {
-    const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
-    if (!type) continue;
-    const containers = containerOf(await run(mcl, locator, { kind: "query", schema: "scflow.actor" }), await run(mcl, locator, { kind: "query", schema: "scflow.scope" }));
-    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: await uniqueNameOf(mcl, locator, "scflow.actor", type, "Actor", (row) => containers.get(String(row.id)) === container.actorId), type: typeId, inside: container.actorId });
-    actorIds.push(String(actor.id));
-  }
-  await placeActors(mcl, locator, graphId, actorIds, position, placement ? placement.laneId : null);
-  return actorIds;
-}
-
-/** Drop of existing actors on an actor: they become its children and are shown in its box. */
-export async function adoptActors(mcl: MclAccess, locator: string, graphId: string, actorIds: string[], container: Container, position: { x: number; y: number }): Promise<string[]> {
-  const changed = await setParentActor(mcl, locator, actorIds.filter((id) => id !== container.actorId), container.actorId);
-  await placeActors(mcl, locator, graphId, changed, position, null);
-  return changed;
-}
 
 /**
  * Shows content nodes in an actor box. Held items may be shown several times
@@ -1513,21 +1450,6 @@ export async function addTransformationsFromTypes(mcl: MclAccess, locator: strin
   }
   await placeContent(mcl, locator, graphId, "transformation", ids, position);
   return ids;
-}
-
-/**
- * Shift-drag of an actor node into or out of a box: moves the actor into the interior of another actor
- * (null = out of every interior). Item and transformation nodes stay with their actor.
- */
-export async function reparentNode(mcl: MclAccess, locator: string, graphId: string, nodeId: string, parentNodeId: string | null): Promise<boolean> {
-  const nodes = await projectNodes(mcl, locator, graphId, "en");
-  const node = nodes.find((n) => n.id === nodeId);
-  if (node?.kind !== "actor" || !node.actorId) return false;
-  const container = parentNodeId ? await resolveContainer(mcl, locator, graphId, parentNodeId) : null;
-  if (parentNodeId && !container) return false;
-  const target = container?.actorId ?? null;
-  if ((node.ownerActorId ?? null) === target && node.parentId === container?.nodeId) return false;
-  return (await setParentActor(mcl, locator, [node.actorId], target)).length > 0;
 }
 
 export interface TypePaletteSectionLabels {

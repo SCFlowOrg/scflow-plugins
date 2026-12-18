@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, containerOf, ensureGraph, setGraphScope, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph, createChildActorsFromTypes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, containerOf, ensureGraph, setGraphScope, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph, createActorsFromTypes } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
 async function fixture(area: string) {
@@ -54,24 +54,23 @@ test("a page holds no actor of another level, even when a flow crosses to it", a
   await f.core.disposeDocument("doc");
 });
 
-test("nearest visible ancestor lane wins without changing the actor scope, including later lane drops", async () => {
+test("an actor of the scope of a lane of the page is drawn in that lane", async () => {
   const f = await fixture("context-inherited-lanes");
+  await setGraphScope(f.core.mcl, f.locator, f.graph, f.interior);
   await placeActors(f.core.mcl, f.locator, f.graph, [f.child], { x: 100, y: 100 });
-  const [macroLane] = await addScopeLanes(f.core.mcl, f.locator, f.graph, [f.macro], { x: 0, y: 0 });
-  expect((await projectNodes(f.core.mcl, f.locator, f.graph, "en"))[0]?.laneId).toBe(macroLane);
-  const [microLane] = await addScopeLanes(f.core.mcl, f.locator, f.graph, [f.micro], { x: 0, y: 220 });
+  const [microLane] = await addScopeLanes(f.core.mcl, f.locator, f.graph, [f.micro], { x: 0, y: 0 });
   expect((await projectNodes(f.core.mcl, f.locator, f.graph, "en"))[0]?.laneId).toBe(microLane);
   const [actor] = await f.run({ kind: "query", schema: "scflow.actor", filters: { id: f.child } });
   expect(refId(actor?.scope)).toBe(f.micro);
   await f.core.disposeDocument("doc");
 });
 
-test("context drops create children with the explicitly chosen lane scope", async () => {
+test("a drop in a lane creates the actor in the scope of that lane", async () => {
   const f = await fixture("context-child-drop");
+  await setGraphScope(f.core.mcl, f.locator, f.graph, f.interior);
   const [lane] = await addScopeLanes(f.core.mcl, f.locator, f.graph, [f.micro], { x: 0, y: 0 });
-  const [id] = await createChildActorsFromTypes(f.core.mcl, f.locator, f.graph, [f.type], { actorId: f.parent, nodeId: "" }, { x: 100, y: 100 }, { laneId: lane });
+  const [id] = await createActorsFromTypes(f.core.mcl, f.locator, f.graph, [f.type], { x: 100, y: 100 }, lane);
   const [actor] = await f.run({ kind: "query", schema: "scflow.actor", filters: { id } });
-  expect(containerOf(await f.run({ kind: "query", schema: "scflow.actor" }), await f.run({ kind: "query", schema: "scflow.scope" })).get(String(actor?.id))).toBe(f.parent);
   expect(refId(actor?.scope)).toBe(f.micro);
   expect((await projectNodes(f.core.mcl, f.locator, f.graph, "en"))[0]?.laneId).toBe(lane);
   await f.core.disposeDocument("doc");

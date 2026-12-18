@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
-  GRAPH_SCHEMAS, containerOf, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, createEdge,
-  ensureGraph, placeActors, projectEdges, projectNodes, reparentNode, resolveContainer,
+  GRAPH_SCHEMAS, containerOf, addItemsToActor, addTransformationsFromTypes, createEdge,
+  ensureGraph, placeActors, projectEdges, projectNodes, resolveContainer,
 } from "scflow-graph-core";
 
 const ALL = {
@@ -30,39 +30,6 @@ async function setup() {
 }
 
 describe("graph containers", () => {
-  test("dropping an actor type on an actor creates a child shown in its box", async () => {
-    const s = await setup();
-    const [child] = await createChildActorsFromTypes(s.mcl, s.locator, s.graph, [s.plant], s.container, at);
-    const [row] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor", filters: { id: child } });
-    expect(containerOf(await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor" }), await run(s.mcl, s.locator, { kind: "query", schema: "scflow.scope" })).get(child!)).toBe(s.site);
-    const node = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === child)!;
-    expect(node.parentId).toBe(s.siteNode);
-    expect(node.laneId).toBeUndefined();
-  });
-
-  test("one level only: a grandchild is hidden, drops on a child go to its parent", async () => {
-    const s = await setup();
-    const [child] = await createChildActorsFromTypes(s.mcl, s.locator, s.graph, [s.plant], s.container, at);
-    const childNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === child)!;
-    expect(await resolveContainer(s.mcl, s.locator, s.graph, childNode.id)).toEqual(s.container);
-    const [grand] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { name: "G", type: s.plant, inside: child } });
-    await placeActors(s.mcl, s.locator, s.graph, [String(grand.id)], at, null);
-    expect((await projectNodes(s.mcl, s.locator, s.graph, "en")).some((n) => n.actorId === String(grand.id))).toBe(false);
-  });
-
-  test("adopting an actor sets its parent and refuses cycles", async () => {
-    const s = await setup();
-    const [other] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { name: "O", type: s.plant } });
-    expect(await adoptActors(s.mcl, s.locator, s.graph, [String(other.id)], s.container, at)).toEqual([String(other.id)]);
-    const otherNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === String(other.id))!;
-    // Site cannot become a child of its own child.
-    expect(await adoptActors(s.mcl, s.locator, s.graph, [s.site], { nodeId: otherNode.id, actorId: String(other.id) }, at)).toEqual([]);
-    expect(await reparentNode(s.mcl, s.locator, s.graph, otherNode.id, null)).toBe(true);
-    const [row] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor", filters: { id: other.id } });
-    expect(containerOf(await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor" }), await run(s.mcl, s.locator, { kind: "query", schema: "scflow.scope" })).get(String(other.id))).toBeUndefined();
-    expect(row).toBeDefined();
-  });
-
   test("item types and transformation types dropped on an actor become its content", async () => {
     const s = await setup();
     const [held] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part] }, s.container, at);
@@ -70,14 +37,6 @@ describe("graph containers", () => {
     const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
     expect(nodes.find((n) => n.itemAtActorId === held)).toMatchObject({ kind: "item_at_actor", parentId: s.siteNode, label: "Part" });
     expect(nodes.find((n) => n.transformationId === t)).toMatchObject({ kind: "transformation", parentId: s.siteNode, label: "Assembly" });
-  });
-
-  test("content of a nested actor is hidden (one level)", async () => {
-    const s = await setup();
-    const [child] = await createChildActorsFromTypes(s.mcl, s.locator, s.graph, [s.plant], s.container, at);
-    const childNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === child)!;
-    await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part] }, { nodeId: childNode.id, actorId: child! }, at);
-    expect((await projectNodes(s.mcl, s.locator, s.graph, "en")).some((n) => n.kind === "item_at_actor")).toBe(false);
   });
 
   test("arrows: item -> transformation consumed, transformation -> item produced, item -> item conversion", async () => {
