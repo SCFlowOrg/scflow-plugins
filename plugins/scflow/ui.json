@@ -3236,6 +3236,7 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
+            "textEvent": "scflow/palette.text",
             "translate": false
           },
           {
@@ -3252,6 +3253,7 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
+            "textEvent": "scflow/palette.text",
             "translate": false
           },
           {
@@ -3268,6 +3270,7 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
+            "textEvent": "scflow/palette.text",
             "translate": false
           },
           {
@@ -3284,6 +3287,7 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
+            "textEvent": "scflow/palette.text",
             "translate": false
           },
           {
@@ -3300,6 +3304,7 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
+            "textEvent": "scflow/palette.text",
             "translate": false
           },
           {
@@ -3316,6 +3321,7 @@
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.addScope",
+            "textEvent": "scflow/palette.text",
             "translate": false
           },
           {

@@ -3,10 +3,11 @@
  * nothing: it reports the edited text of a node, a lane, an edge or a note,
  * and these handlers store it in the model.
  *
- * A name is one string, written in the source language of the project (the
- * first of its languages), so a name is edited only while that language is
+ * The name of an actor is one string, written in the source language of the project (the
+ * first of its languages), so it is edited only while that language is
  * shown: in another language the edit is refused with a message, since writing
- * it would replace the name of the source language by a translation. The note
+ * it would replace the name of the source language by a translation. The name of a type or of a scope is a
+ * map by language: the text is merged for the language shown and the others are kept. The note
  * content is a map by language, so it is written for the language shown.
  * Writes go through `core-plugin/row.update`, which routes them to the action
  * of the model, checks that a name stays unique among its siblings and reports
@@ -34,11 +35,34 @@ export interface GraphTextSources {
   annotations(source: unknown): readonly GraphAnnotationView[];
 }
 
+/** The rows whose name is a map by language: the other languages are kept when one is written. */
+const MAP_NAMED = new Set(["actor_type", "item_type", "transformation_type", "flow_type", "route_type", "scope"]);
+
+/** `name` of a localized map with `text` set for `language`; other languages stay. */
+export function withText(current: unknown, language: string, text: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (current && typeof current === "object" && !Array.isArray(current)) {
+    for (const [key, value] of Object.entries(current as Row)) if (typeof value === "string") map[key] = value;
+  } else if (typeof current === "string" && current) map[language] = current;
+  map[language] = text;
+  return map;
+}
+
+/** The sections of the type palette whose cards show the name of a row of the model, with the schema of that row. */
+export const PALETTE_NAME_SCHEMA: Record<string, string> = {
+  actor_types: "actor_type",
+  item_types: "item_type",
+  transformation_types: "transformation_type",
+  flow_types: "flow_type",
+  route_types: "route_type",
+  scopes: "scope",
+};
+
 export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, sources: GraphTextSources): void {
-  /** Renames a row of the model, when the language shown is the source language of the project. */
+  /** Renames a row of the model: a plain name only in the source language of the project, the name of a type or a scope, a map by language, for the language shown. */
   const rename = async (docId: string, schema: string, id: string, text: string): Promise<void> => {
     const source = core.languagesOf(docId)[0];
-    if (source && ctx.i18n.locale !== source) {
+    if (!MAP_NAMED.has(schema) && source && ctx.i18n.locale !== source) {
       const message = `A name is kept in the source language of the project (${source}). Switch to ${source} to rename it.`;
       const services = ctx.getServices();
       void services.notifications.notify("Change refused", message);
@@ -47,7 +71,7 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
     }
     const [row] = (await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: `scflow.${schema}`, filters: { id } } as never)).after as Row[];
     if (!row) return;
-    ctx.emit("core-plugin/row.update", { docId, schema, rowId: id, key: "name", value: text });
+    ctx.emit("core-plugin/row.update", { docId, schema, rowId: id, key: "name", value: MAP_NAMED.has(schema) ? withText(row["name"], ctx.i18n.locale, text) : text });
   };
 
   // A name can never be empty: an empty text is refused, the label comes back.
@@ -79,6 +103,16 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
     const label = row?.["label"];
     const ownLabel = label && typeof label === "object" && Object.values(label as Row).some((value) => typeof value === "string" && value);
     if (!ownLabel) await rename(docId, target.schema, target.id, text);
+  });
+
+  // A type or a scope renamed in a palette: the section names the schema of the row. The tag styles keep a
+  // localized name of the graph module and the entity palette lists derived rows: they are not editable.
+  ctx.registerHandler<TextPayload & { id?: string; sectionId?: string }>("scflow/palette.text", async ({ payload }) => {
+    const docId = sources.docOf(payload);
+    const text = payload?.text?.trim();
+    const schema = payload?.sectionId ? PALETTE_NAME_SCHEMA[payload.sectionId] : undefined;
+    if (!docId || !payload?.id || !text || !schema) return;
+    await rename(docId, schema, payload.id, text);
   });
 
   // The content of a note cannot be empty (the action refuses it): remove the note to delete it.
