@@ -35,6 +35,7 @@ export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type
 export { qualifiedScopeName, viewKeyOfScope, scopeToOpen, createInterior, scopeOfDropTarget, moveActorsIntoScope, holdItemsAtOwner, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL } from "./pages";
 import { SCOPE_NODE_FLOW_REFUSAL } from "./pages";
 export { containerOf, interiorOf, isLaneScope, ownerOfScope } from "./hierarchy";
+export { assistantContext, findScope, readScope, type PageSelection, type ScopeReading } from "./assistantContext";
 export { graphContext, graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, scopesBelow, setGraphScope } from "./context";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
