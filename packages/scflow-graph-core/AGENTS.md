@@ -1,5 +1,6 @@
 # packages/scflow-graph-core
 
+- The specification of the pages of a graph (scope of a graph, lanes, scope nodes, interactions) is in [`docs/spec`](docs/spec/README.md). It takes precedence over the notes below about containers of actors, `parent_actor`, `context_actor` and lanes; a note is rewritten when the code follows the specification.
 - `module.yaml` is the manifest of the module `scflow:graph` (namespace `graph`, version of `package.json`, depends on `scflow:core`); names of `scflow:core` are written qualified, and the style schemas are facets of their type or scope. There is no migration of documents saved with an older major version.
 - `convertLegacyDump` (convert.ts) turns a dump from before modules into the sections `modules`, `model`, `data`: qualified schema names, style instances kept under their key without their relation, and a report of what the current model cannot hold. Tests run it on the real files of `tests/fixtures/legacy`.
 - A graph shows the business model: `graph_node` holds geometry and the folded state, `graph_edge` geometry only. Nothing derived is stored: a lane is the one of the scope of the actor or of its nearest ancestor (`nodeLanes`), the content of a container following it.

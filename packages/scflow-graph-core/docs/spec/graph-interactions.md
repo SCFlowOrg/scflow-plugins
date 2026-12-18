@@ -1,0 +1,55 @@
+# Interactions On The Pages Of A Graph
+
+This specification describes how a user, and an assistant, move between the pages of a graph and change what they show. What a page draws is in [The Page Of A Graph](graph-page.md). The model rules it relies on are in the [flow model](../../../module-scflow-core/docs/spec/flow-model.md).
+
+## Opening A Page
+
+*Feature.*
+
+A page opens as a tab **only on an explicit command**. Nothing opens by itself: creating an interior, by a gesture, an action, an import or an assistant, opens no tab and creates no graph.
+
+- **The command "Open"** is offered on an actor that owns an interior, on the header of a lane (of a scope or of an actor), on a [scope node](graph-page.md#closed-scopes) and, once it exists, in the tree explorer of the model. It replaces the command "Open actor detail graph".
+- **"Create the interior"** is a command of its own, on an actor that has none. It creates the scope of the actor and opens nothing. The menu of an actor with no interior may also offer "Open the interior", which does both when the user asks for it.
+- **First opening.** The graph of the scope, with its view, is created at the first opening and never in advance, so a model with fifty interiors has no fifty graphs. The view key is derived from the scope, so opening a page that is already open gives the focus to its tab and creates nothing.
+- **Another graph of the same scope**, with other domains or another orientation, is made by a separate command. "Open" goes to the first graph of the scope.
+- **The tab** opens under the tab it was opened from, as detail tabs do today, and takes the qualified name of its scope as its title, such as `France / Lyon`, which tells where the page is. The page above stays visible beside it.
+- A graph survives the closing of its tab, as today.
+- When the scope of a graph is deleted, its graph is deleted with it, and an open tab of that graph closes. A tab never shows another scope instead.
+
+## Moving Actors
+
+*Feature.*
+
+A move changes the `scope` of an actor.
+
+- **Between two lanes of one level**, or out of every lane into a lane, is always allowed: no flow leaves the level.
+- **Across levels**, into the interior of an actor or out of one, is refused when it makes a flow of the actor, or a leg of a route, leave its level. The model refuses it at the end of the transaction, with the rule `flow_stays_in_level` and the check of `scflow/update_actor` on the legs, and **the graph does not repeat the rule**.
+- The refusal is shown by the existing mechanism of refusals, which names the flows. A sentence is added that says what to do: hold an item at the owner and link the flows through it, or move the flows first.
+- A page shows one level, so a drag never crosses it. Such a move is made from the properties of the actor (its `scope`), by dropping the actor on an actor with an interior or on a scope node, or by cut and paste between two tabs.
+- **Dropping on a scope node** moves the actor into that scope when the level does not change, and is refused like any move otherwise.
+- A gesture that moves an actor and reconnects its flows through held items of the owner, with the choice of one shared held item or one per flow, is for a later version. An assistant does it today in one `actions_batch`: the rule is checked at the end of the transaction.
+
+## Creating
+
+*Feature.*
+
+- **An actor created in a lane** takes the scope of the lane. In a lane of an actor, its scope is the interior of that actor.
+- **An actor created outside every lane** takes the scope of the graph.
+- **A flow** is created between two held items. The gesture between two actors, or between two held items, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. A gesture from the held item of the owner is the same.
+- **No flow is created on a scope node.** A flow ends at a held item, and a scope node has none: the gesture is refused with the message "Open the scope to link its actors".
+- **A held item of the owner** is created by dropping an item on the page of an interior, outside every actor, which holds it at the owner. The page of the global scope, or of a lane, has no owner, and the drop is refused.
+- **Deleting** a scope node deletes nothing in the model: the gesture is not offered. Deleting a lane of a scope or of an actor asks the impact on the model, as before.
+
+## Selection And Properties
+
+*Feature.*
+
+- Selecting an edge to a scope node selects its flows. Deleting it asks for the impact and gives the number of flows, as for a grouped edge.
+- The properties of such an edge list its flows with their real ends, as [The Page Of A Graph](graph-page.md#edges-to-a-closed-scope) says.
+- The tables, forms and the spreadsheet designate a held item by its actor, its item and its name when it has one. A flow is designated by its two held items.
+
+## The Assistant On The Page
+
+*Feature.*
+
+The assistant works on the page of the graph that is active. The details of its context are in [the context of the assistant](../../../ai-assistant-core/docs/spec/assistant-context.md). A change of the graph changes the default scope of what it reads and creates, and never limits it.
