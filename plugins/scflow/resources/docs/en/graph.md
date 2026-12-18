@@ -32,9 +32,8 @@ the same model, each with its own layout, and a new graph starts empty.
   horizontal lanes share one left edge and one length, and a lane that grows
   pushes the lanes below it down. The lanes of one group always touch.
 - A new graph has its grid on, with cells of 20.
-- Collapse an actor to hide what it contains: select it and check **Collapsed**
-  in the right panel. Edges to hidden content attach to the collapsed actor;
-  nothing is deleted.
+- An actor never contains other actors. What an actor holds inside is its
+  **interior**, shown on a page of its own: see [[scflow-plugin/graph-pages]].
 - Select a node or an edge to edit its properties in the right panel.
 
 ## Flows between two actors, and routes
@@ -82,4 +81,5 @@ the same model, each with its own layout, and a new graph starts empty.
   lays the graph out again by columns and rows, each actor in the lane of its
   scope. This moves the nodes you had placed by hand; undo brings them back.
 
+Pages, scope nodes, interiors and examples are in [[scflow-plugin/graph-pages]].
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.
