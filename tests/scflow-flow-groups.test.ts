@@ -139,12 +139,14 @@ test("a round trip is a chain of legs; a stop at a folded actor falls back to it
   const { mcl, locator, act, actors, drawn, nodes } = await setup();
   const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
   const milkRun = await act("scflow/create_route", { name: "Milk run", route_type: road.id });
-  for (const a of [actors[0], actors[1], actors[2], actors[0]]) await act("scflow/add_route_stop", { route: milkRun.id, actor: a!.id });
+  // C is inside A, so that the legs stay in their level: A -> B, B -> A, then A -> C, which enters the interior of A.
+  const interior = await act("scflow/create_scope", { name: "A interior", owner_actor: actors[0]!.id });
+  await act("scflow/update_actor", { id: actors[2]!.id, scope: interior.id });
+  for (const a of [actors[0], actors[1], actors[0], actors[2]]) await act("scflow/add_route_stop", { route: milkRun.id, actor: a!.id });
   const legs = await drawn();
-  expect(legs.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[2]], [nodes[2], nodes[0]]]);
+  expect(legs.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[0]], [nodes[0], nodes[2]]]);
   expect(legs.every((e) => e.kind === "route_leg" && !e.bidirectional)).toBe(true);
-  // C inside A, A folded: the legs B -> C and C -> A become B -> A; the leg A -> A is dropped.
-  await act("scflow/update_actor", { id: actors[2]!.id, parent_actor: actors[0]!.id });
+  // A folded: the leg A -> C becomes A -> A and is dropped.
   await setNodeCollapsed(mcl, locator, nodes[0]!, true);
   const folded = await drawn();
   expect(folded.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[0]]]);

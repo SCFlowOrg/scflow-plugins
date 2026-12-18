@@ -887,7 +887,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const dragged = (await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).find((n) => n.id === payload.nodeId);
     if (payload.laneId !== undefined && dragged?.kind === "actor" && dragged.actorId) await syncActorScope(core.mcl, locator, dragged.actorId, payload.laneId);
     await placeNodes(docId, graphId, [{ id: payload.nodeId, position: payload.position }]);
-    // Shift-drag into or out of a box changes the parent actor.
+    // Shift-drag into or out of a box moves the actor into the interior of another.
     const current = (cache.get(keyOf(payload)) ?? []).find((n) => n.id === payload.nodeId);
     if (current && payload.parentId !== undefined && (payload.parentId ?? null) !== (current.parentId ?? null)) {
       await reparentNode(core.mcl, locator, graphId, payload.nodeId, payload.parentId ?? null);

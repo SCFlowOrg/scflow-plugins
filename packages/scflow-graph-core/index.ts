@@ -21,6 +21,7 @@ export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNod
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
+import { baseScopeOf, containerOf, interiorOf, isLaneScope, laneScopeOfActor } from "./hierarchy";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
 import { actorLevels, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
@@ -33,6 +34,7 @@ export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, typ
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
+export { containerOf, interiorOf, isLaneScope, ownerOfScope } from "./hierarchy";
 export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, nodeLanes, setGraphContext } from "./context";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
@@ -134,10 +136,14 @@ export async function syncActorScope(
   actorId: string,
   laneId: string | null,
 ): Promise<void> {
-  const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : null;
-  if (laneId && !scopeId) return;
+  const laneScope = laneId ? await scopeOfLane(mcl, locator, laneId) : null;
+  if (laneId && !laneScope) return;
   const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
-  if (!actor || (refId(actor.scope) ?? null) === scopeId) return;
+  if (!actor) return;
+  // Leaving a lane puts the actor in the level of that lane (the global scope or an interior); it never leaves its level.
+  const scopes = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((s) => [String(s.id), s]));
+  const scopeId = laneScope ?? (isLaneScope(scopes.get(refId(actor.scope) ?? "")) ? baseScopeOf(refId(actor.scope), scopes) : undefined);
+  if (!scopeId || refId(actor.scope) === scopeId) return;
   await executeModelAction(mcl, locator, "scflow/update_actor", { id: actorId, scope: scopeId });
 }
 
@@ -200,11 +206,13 @@ export async function removeLanes(mcl: MclAccess, locator: string, laneIds: stri
   const laneSet = new Set(laneIds);
   const lanes = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane" })).filter((l) => laneSet.has(String(l.id)));
   if (!lanes.length) return;
-  const [actors, held, transformations] = await Promise.all([
+  const [actors, scopeRows, held, transformations] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
   ]);
+  const containers = containerOf(actors, scopeRows);
   for (const graphId of new Set(lanes.map((l) => refId(l.graph) ?? "").filter(Boolean))) {
     const own = lanes.filter((l) => refId(l.graph) === graphId);
     const scopes = new Set(own.map((l) => refId(l.scope)).filter(Boolean));
@@ -213,7 +221,7 @@ export async function removeLanes(mcl: MclAccess, locator: string, laneIds: stri
       grew = false;
       for (const a of actors) {
         const id = String(a.id);
-        if (!actorSet.has(id) && actorSet.has(refId(a.parent_actor) ?? "")) { actorSet.add(id); grew = true; }
+        if (!actorSet.has(id) && actorSet.has(containers.get(id) ?? "")) { actorSet.add(id); grew = true; }
       }
     }
     const heldSet = new Set(held.filter((h) => actorSet.has(refId(h.actor) ?? "")).map((h) => String(h.id)));
@@ -252,9 +260,9 @@ function flowActorOf(node: GraphNodeView | undefined): string | undefined {
 
 /** What a gesture from `source` to `target` creates; null when refused. */
 export type EdgeIntent =
-  | { kind: "flow"; source: string; destination: string; item?: string }
+  | { kind: "flow"; source: string; destination: string; item?: string; fromHeld?: string; toHeld?: string }
   | { kind: "transformation_line"; role: "consumed" | "produced"; transformation: string; heldItem: string }
-  | { kind: "conversion"; actor: string; fromItem: string; toItem: string };
+  | { kind: "conversion"; actor: string; fromHeld: string; toHeld: string };
 
 export function classifyEdge(nodes: GraphNodeView[], source: string, target: string): EdgeIntent | null {
   if (!source || !target || source === target) return null;
@@ -269,8 +277,9 @@ export function classifyEdge(nodes: GraphNodeView[], source: string, target: str
     return sameOwner ? { kind: "transformation_line", role: "produced", transformation: from.transformationId!, heldItem: to.itemAtActorId! } : null;
   }
   if (from.kind === "item_at_actor" && to.kind === "item_at_actor" && sameOwner) {
-    if (!from.itemId || !to.itemId) return null;
-    return { kind: "conversion", actor: from.ownerActorId!, fromItem: from.itemId, toItem: to.itemId };
+    // Two held items: the same item is fine under two names, the same held item twice is not.
+    if (!from.itemAtActorId || !to.itemAtActorId || from.itemAtActorId === to.itemAtActorId) return null;
+    return { kind: "conversion", actor: from.ownerActorId!, fromHeld: from.itemAtActorId, toHeld: to.itemAtActorId };
   }
   const a = flowActorOf(from);
   const b = flowActorOf(to);
@@ -278,7 +287,9 @@ export function classifyEdge(nodes: GraphNodeView[], source: string, target: str
   // A flow moves items without changing them: two different items cannot be linked.
   const items = [...new Set([from.itemId, to.itemId].filter((i): i is string => !!i))];
   if (items.length > 1) return null;
-  return items[0] ? { kind: "flow", source: a, destination: b, item: items[0] } : { kind: "flow", source: a, destination: b };
+  const held = from.kind === "item_at_actor" && to.kind === "item_at_actor" && from.itemAtActorId && to.itemAtActorId
+    ? { fromHeld: from.itemAtActorId, toHeld: to.itemAtActorId } : {};
+  return items[0] ? { kind: "flow", source: a, destination: b, item: items[0], ...held } : { kind: "flow", source: a, destination: b };
 }
 
 async function edgeIntent(mcl: MclAccess, locator: string, graphId: string, source: string, target: string) {
@@ -323,7 +334,7 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
   if (intent.kind === "conversion") {
     // scflow/create_conversion refuses items of different domains (nothing is created).
     const conversion = await executeModelAction(mcl, locator, "scflow/create_conversion", {
-      actor: intent.actor, from_item: intent.fromItem, to_item: intent.toItem,
+      from_held_item: intent.fromHeld, to_held_item: intent.toHeld,
     });
     return [conversionViewId(String(conversion.id))];
   }
@@ -334,10 +345,47 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
     const domain = (await itemDomains(mcl, locator, [intent.item])).get(intent.item);
     if (typeof domain !== "string" || !common.includes(domain)) return [];
   }
-  const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", {
-    source: intent.source, destination: intent.destination, ...(intent.item ? { item: intent.item } : {}),
-  });
+  // A flow always carries an item: the one of the gesture, else one the actors share and no flow carries yet.
+  const item = intent.item ?? await itemForFlow(mcl, locator, intent.source, intent.destination, common);
+  if (!item) return [];
+  // Two flows cannot link the same two held items off a route: the gesture is refused when one does.
+  if (await flowExists(mcl, locator, intent, item)) return [];
+  const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", intent.fromHeld && intent.toHeld
+    ? { from_held_item: intent.fromHeld, to_held_item: intent.toHeld }
+    : { source: intent.source, destination: intent.destination, item });
   return [flowViewId(String(flow.id))];
+}
+
+/** Whether a flow off any route already links the held items a gesture would link, with no name. */
+async function flowExists(mcl: MclAccess, locator: string, intent: Extract<EdgeIntent, { kind: "flow" }>, item: string): Promise<boolean> {
+  const [flows, held] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+  ]);
+  const heldOf = (actor: string) => held.find((h) => refId(h.actor) === actor && refId(h.item) === item && !h.name)?.id;
+  const [from, to] = intent.fromHeld && intent.toHeld ? [intent.fromHeld, intent.toHeld] : [heldOf(intent.source), heldOf(intent.destination)];
+  return !!from && !!to && flows.some((f) => refId(f.from_held_item) === from && refId(f.to_held_item) === to && !refId(f.route));
+}
+
+/**
+ * The item a flow between two actors carries when the gesture names none: an item both hold, else one either holds,
+ * else the first one by name, among those whose domain the flow can have and that no flow between them carries yet.
+ * Undefined when there is none.
+ */
+async function itemForFlow(mcl: MclAccess, locator: string, source: string, destination: string, domains: string[]): Promise<string | undefined> {
+  const [items, types, held, flows] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scflow.item" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
+  ]);
+  const carried = new Set(flows.filter((f) => f.source === source && f.destination === destination && !refId(f.route)).map((f) => refId(f.item)));
+  const typeDomain = new Map(types.map((t) => [String(t.id), t.domain]));
+  const holders = (itemId: string) => new Set(held.filter((h) => refId(h.item) === itemId).map((h) => refId(h.actor)));
+  const rank = (item: Row) => { const who = holders(String(item.id)); return (who.has(source) && who.has(destination)) ? 0 : (who.has(source) || who.has(destination)) ? 1 : 2; };
+  return items
+    .filter((item) => domains.includes(String(typeDomain.get(refId(item.type) ?? ""))) && !carried.has(String(item.id)))
+    .sort((x, y) => rank(x) - rank(y) || pick(x.name, "en").localeCompare(pick(y.name, "en")))[0]?.id as string | undefined;
 }
 
 /**
@@ -418,7 +466,7 @@ export interface GraphNodeView {
   kind: "actor" | "item_at_actor" | "transformation";
   /** Actor shown by an actor node. */
   actorId?: string;
-  /** Holder of an item or transformation node; parent actor of a nested actor node. */
+  /** Holder of an item or transformation node; container actor of a nested actor node. */
   ownerActorId?: string;
   itemAtActorId?: string;
   /** Item held by an item_at_actor node. */
@@ -460,9 +508,10 @@ export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", iconVar
  * Item and transformation nodes are hidden when their actor has no root node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
-  const [nodes, actors, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows] = await Promise.all([
+  const [nodes, actors, scopeRows, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
@@ -473,6 +522,8 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   ]);
   const tagStyles = tagStyleMap(tagStyleRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
+  const scopeById = new Map(scopeRows.map((s) => [String(s.id), s]));
+  const containers = containerOf(actors, scopeRows);
   const laneRows = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const laneOfScope = new Map(laneRows.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
@@ -492,7 +543,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     : byId.has(refId(n.actor) ?? ""));
   const nodeOfActor = new Map<string, string>();
   for (const n of live) if ((n.kind ?? "actor") === "actor") nodeOfActor.set(refId(n.actor)!, String(n.id));
-  const parentActorOf = (actorId: string) => refId(byId.get(actorId)?.parent_actor);
+  const parentActorOf = (actorId: string) => containers.get(actorId);
   const collapsedActors = new Set(live.filter((n) => (n.kind ?? "actor") === "actor" && n.collapsed === true).map((n) => refId(n.actor)!));
   /** Actor node shown inside its parent's box. */
   const nested = (actorId: string) => {
@@ -538,7 +589,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
-      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope), collapsed: n.collapsed === true || undefined,
+      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope, scopeById), collapsed: n.collapsed === true || undefined,
         collapsible: contentCount.has(actorId) || undefined,
         hiddenCount: n.collapsed === true && contentCount.has(actorId) ? descendants(actorId) : undefined });
       continue;
@@ -580,12 +631,14 @@ export async function createActorsFromTypes(
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
     if (!type) continue;
-    const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : refId(type.default_scope);
-    const key = scopeId ? `scope:${scopeId}` : "";
-    const name = await uniqueNameOf(mcl, locator, "scflow.actor", type, "Actor", (row) => actorScopeKey(row) === key);
-    // scflow-core applies the type's default_scope; placeActors overrides it
-    // with the lane's scope when the drop targets a lane.
-    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: name, type: typeId });
+    const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : undefined;
+    const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+    // Names are unique in a level: the global one, or the interior of an actor, lanes included.
+    const level = (scopeId ? scopes.find((s) => s.id === scopeId) : scopes.find((s) => !refId(s.parent_scope) && !refId(s.owner_actor)))?.level;
+    const levelOf = new Map(scopes.map((s) => [String(s.id), refId(s.level)]));
+    const name = await uniqueNameOf(mcl, locator, "scflow.actor", type, "Actor", (row) => levelOf.get(refId(row.scope) ?? "") === refId(level));
+    // The scope defaults to the global scope; a drop on a lane gives its scope.
+    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: name, type: typeId, ...(scopeId ? { scope: scopeId } : {}) });
     actorIds.push(String(actor.id));
   }
   await placeActors(mcl, locator, graphId, actorIds, position, laneId);
@@ -627,14 +680,14 @@ export async function ensureLanes(mcl: MclAccess, locator: string, graphId: stri
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
   ]);
-  const scopeIds = new Set(scopes.map((s) => String(s.id)));
+  const scopeIds = new Set(scopes.filter(isLaneScope).map((s) => String(s.id)));
   const orphans = lanes.filter((l) => !refId(l.scope) || !scopeIds.has(refId(l.scope)!));
   if (orphans.length) {
     await run(mcl, locator, { kind: "delete", schema: "graph.graph_lane", filters: { or: orphans.map((l) => ({ id: String(l.id) })) } });
   }
   const kept = lanes.filter((l) => !orphans.includes(l));
   const laned = new Set(kept.map((l) => refId(l.scope)).filter(Boolean));
-  const missing = scopes.filter((s) => !laned.has(String(s.id)));
+  const missing = scopes.filter((s) => isLaneScope(s) && !laned.has(String(s.id)));
   if (!missing.length) return kept;
   const right = kept.length ? Math.max(...kept.map((l) => Number(l.x) + Number(l.width))) + LANE_GAP : 0;
   const created = await run(mcl, locator, {
@@ -651,7 +704,7 @@ async function liveLanes(mcl: MclAccess, locator: string, graphId: string): Prom
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
   ]);
-  const scopeIds = new Set(scopes.map((s) => String(s.id)));
+  const scopeIds = new Set(scopes.filter(isLaneScope).map((s) => String(s.id)));
   return lanes.filter((l) => refId(l.scope) && scopeIds.has(refId(l.scope)!));
 }
 
@@ -684,7 +737,7 @@ export async function addScopeLanes(
 ): Promise<string[]> {
   const lanes = await pruneLanes(mcl, locator, graphId);
   const laned = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
-  const scopes = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((s) => String(s.id)));
+  const scopes = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter(isLaneScope).map((s) => String(s.id)));
   const missing = [...new Set(scopeIds)].filter((id) => scopes.has(id) && !laned.has(id));
   if (!missing.length) return [];
   const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
@@ -798,7 +851,7 @@ export async function projectActorTypePalette(
 
 /** Scopes as palette tiles (lane colour), sorted by label; never domain-filtered. */
 export async function projectScopePalette(mcl: MclAccess, locator: string, language: string): Promise<PaletteNodeView[]> {
-  const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+  const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter(isLaneScope);
   return scopes
     .map((s) => ({
       id: String(s.id),
@@ -850,25 +903,6 @@ export function regroupedSince(before: ModelSnapshot, after: ModelSnapshot): { c
 }
 
 /**
- * Actors created since `before` without a scope get the default_scope of their
- * type (what scflow-core's createActor does), so script-created actors follow
- * the same rule. Returns the ids of the updated actors.
- */
-export async function applyDefaultScopes(mcl: MclAccess, locator: string, before: ModelSnapshot): Promise<string[]> {
-  const fresh = (await run(mcl, locator, { kind: "query", schema: "scflow.actor" })).filter((a) => !before.actors.has(String(a.id)) && !refId(a.scope));
-  if (!fresh.length) return [];
-  const types = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.actor_type" })).map((t) => [String(t.id), refId(t.default_scope)]));
-  const updated: string[] = [];
-  for (const a of fresh) {
-    const scope = types.get(refId(a.type) ?? "");
-    if (!scope) continue;
-    await executeModelAction(mcl, locator, "scflow/update_actor", { id: String(a.id), scope });
-    updated.push(String(a.id));
-  }
-  return updated;
-}
-
-/**
  * Shows newly created entities in the active graph, with the existing actors at
  * the ends of the new flows.
  */
@@ -887,7 +921,7 @@ export async function addCreatedToGraph(
   // second graph (e.g. information flows) shows the flow between them.
   const endpointIds = new Set(flows.flatMap((f) => [refId(f.source), refId(f.destination)]).filter((id): id is string => !!id));
   const endpoints = allActors.filter((a) => endpointIds.has(String(a.id)) && before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
-  const newScopes = (await query("scope")).filter((s) => !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
+  const newScopes = (await query("scope")).filter((s) => isLaneScope(s) && !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
   const nodes = await placeInGraph(mcl, locator, graphId, {
     actors: [...actors, ...endpoints].map((a) => String(a.id)),
     joined: endpoints.map((a) => String(a.id)),
@@ -947,20 +981,17 @@ export async function placeInGraph(
   const wantedActors = new Set(added.actors ?? []);
   const joined = new Set(added.joined ?? added.actors ?? []);
   const fresh = allActors.filter((a) => wantedActors.has(String(a.id)) && !placed.has(String(a.id)));
-  const joinedScopes = new Set(fresh.filter((a) => joined.has(String(a.id))).map((a) => refId(a.scope)).filter((id): id is string => !!id));
-  const allScopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+  const allScopeRows = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+  const scopeById = new Map(allScopeRows.map((s) => [String(s.id), s]));
+  const allScopes = allScopeRows.filter(isLaneScope);
+  const actorsById = new Map(allActors.map((a) => [String(a.id), a]));
+  const containers = containerOf(allActors, allScopeRows);
+  const joinedScopes = new Set(fresh.filter((a) => joined.has(String(a.id))).map((a) => laneScopeOfActor(String(a.id), actorsById, scopeById)).filter((id): id is string => !!id));
   const listed = new Set(added.scopes ?? []);
   const wanted = allScopes.filter((s) => (listed.has(String(s.id)) || joinedScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
   // New lanes follow the flow between their scopes: upstream first, which is on the side the graph flows from.
   const direction = await graphDirection(mcl, locator, graphId);
-  const scopeOfActor = (id: string | undefined): string | undefined => {
-    for (let seen = new Set<string>(); id && !seen.has(id); id = refId(allActors.find((a) => String(a.id) === id)?.parent_actor)) {
-      seen.add(id);
-      const scope = refId(allActors.find((a) => String(a.id) === id)?.scope);
-      if (scope) return scope;
-    }
-    return undefined;
-  };
+  const scopeOfActor = (id: string | undefined): string | undefined => laneScopeOfActor(id, actorsById, scopeById);
   const depthOf = await flowDepths(mcl, locator, graphId);
   const scopeLinks = allFlows.flatMap((f) => {
     const source = scopeOfActor(refId(f.source)), target = scopeOfActor(refId(f.destination));
@@ -984,12 +1015,12 @@ export async function placeInGraph(
     lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
     nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   }
-  const actorById = new Map(allActors.map((a) => [String(a.id), a]));
+  const actorById = actorsById;
   const laneIds = new Map(lanes.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
   }));
   /** The lane the actor of a node is drawn in when it is outside every container. */
-  const laneOfNode = (node: Row) => nearestScopeLane(refId(node.actor) ?? "", actorById, laneIds);
+  const laneOfNode = (node: Row) => nearestScopeLane(refId(node.actor) ?? "", actorById, laneIds, scopeById);
   const bottom = lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) : null;
   let freeY = bottom !== null ? bottom + grid.padding : 0;
   const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x))) + stepX : grid.padding;
@@ -1005,7 +1036,7 @@ export async function placeInGraph(
   // A child actor with a node is held by the node of its parent: a container, sized on what it holds.
   const nodeOfActor = new Map(currentNodes.filter((n) => n.kind === "actor").map((n) => [actorOf(n), n]));
   const parentOfActor = (actorId: string) => {
-    const parent = refId(actorById.get(actorId)?.parent_actor);
+    const parent = containers.get(actorId);
     return parent && nodeOfActor.has(parent) ? parent : undefined;
   };
   const isChild = (n: Row) => n.kind === "actor" && !!parentOfActor(actorOf(n));
@@ -1036,7 +1067,7 @@ export async function placeInGraph(
     const shown = new Set(nodes.map((n) => refId(n.item_at_actor)));
     // A holding created only because a new flow carries the item to or from a leaf actor stays hidden: the flow
     // edge reaches the actor itself. Actors with child actors show it, as do explicit holdings.
-    const hasChildren = new Set(allActors.map((a) => refId(a.parent_actor)).filter(Boolean));
+    const hasChildren = new Set([...containers.values()].filter(Boolean));
     const flowInduced = new Set(flows.flatMap((f) => {
       const item = refId(f.item);
       return item ? [`${refId(f.source)}|${item}`, `${refId(f.destination)}|${item}`] : [];
@@ -1086,7 +1117,7 @@ export async function placeInGraph(
       }
       for (const conversion of conversions) {
         if (refId(conversion.actor) !== owner) continue;
-        const [a, b] = [keyOfItem.get(refId(conversion.from_item) ?? ""), keyOfItem.get(refId(conversion.to_item) ?? "")];
+        const [a, b] = [keyOfHeld.get(refId(conversion.from_held_item) ?? ""), keyOfHeld.get(refId(conversion.to_held_item) ?? "")];
         if (a && b) internal.push({ source: a, target: b });
       }
       for (const line of lines) {
@@ -1378,35 +1409,48 @@ export async function resolveContainer(mcl: MclAccess, locator: string, graphId:
 }
 
 async function ancestorsOf(mcl: MclAccess, locator: string, actorId: string): Promise<Set<string>> {
-  const actors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
-  const parent = new Map(actors.map((a) => [String(a.id), refId(a.parent_actor)]));
+  const [actors, scopes] = await Promise.all([run(mcl, locator, { kind: "query", schema: "scflow.actor" }), run(mcl, locator, { kind: "query", schema: "scflow.scope" })]);
+  const parent = containerOf(actors, scopes);
   const seen = new Set<string>();
   for (let id: string | undefined = actorId; id && !seen.has(id); id = parent.get(id)) seen.add(id);
   return seen;
 }
 
-/** Makes actors children of `parentActorId` (null: top level); refuses cycles. Returns the changed ids. */
-export async function setParentActor(mcl: MclAccess, locator: string, actorIds: string[], parentActorId: string | null): Promise<string[]> {
-  const ancestors = parentActorId ? await ancestorsOf(mcl, locator, parentActorId) : new Set<string>();
+/**
+ * Makes actors inner actors of `ownerActorId`, which puts them in its interior (created when it has none); null takes
+ * them out, to the scope their container is in. Refuses cycles. Returns the changed ids.
+ */
+export async function setParentActor(mcl: MclAccess, locator: string, actorIds: string[], ownerActorId: string | null): Promise<string[]> {
+  const ancestors = ownerActorId ? await ancestorsOf(mcl, locator, ownerActorId) : new Set<string>();
   const changed: string[] = [];
   for (const id of actorIds) {
     if (ancestors.has(id)) continue;
-    await executeModelAction(mcl, locator, "scflow/update_actor", { id: id, parent_actor: parentActorId });
+    const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+    const actors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
+    const scope = ownerActorId ? await interiorScopeOf(mcl, locator, ownerActorId) : await outerScopeOf(id, actors, scopes);
+    if (!scope) continue;
+    await executeModelAction(mcl, locator, "scflow/update_actor", { id, scope });
     changed.push(id);
   }
   return changed;
 }
 
-/**
- * The name of an actor's sibling group (its `name_scope`): the first of its
- * parent actor and its scope that is set, so two actors of one parent, or of
- * one scope when they have no parent, cannot share a name.
- */
-function actorScopeKey(row: { parent_actor?: unknown; scope?: unknown }): string {
-  const parent = refId(row.parent_actor);
-  if (parent) return `parent:${parent}`;
-  const scope = refId(row.scope);
-  return scope ? `scope:${scope}` : "";
+/** The interior of an actor, created with the name of the actor when it has none. */
+async function interiorScopeOf(mcl: MclAccess, locator: string, actorId: string): Promise<string> {
+  const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
+  const found = interiorOf(actorId, scopes);
+  if (found) return found;
+  const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
+  const created = await executeModelAction(mcl, locator, "scflow/create_scope", { name: String(actor?.name ?? "Interior"), owner_actor: actorId });
+  return String(created.id);
+}
+
+/** The scope of the container of an actor, where the actor goes when it leaves the container; none at the top. */
+async function outerScopeOf(actorId: string, actors: Row[], scopes: Row[]): Promise<string | undefined> {
+  const byId = new Map(scopes.map((s) => [String(s.id), s]));
+  const container = containerOf(actors, scopes).get(actorId);
+  const outer = container ? refId(actors.find((a) => String(a.id) === container)?.scope) : undefined;
+  return outer ?? baseScopeOf(refId(actors.find((a) => String(a.id) === actorId)?.scope), byId);
 }
 
 /**
@@ -1432,7 +1476,8 @@ export async function createChildActorsFromTypes(mcl: MclAccess, locator: string
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
     if (!type) continue;
-    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: await uniqueNameOf(mcl, locator, "scflow.actor", type, "Actor", (row) => refId(row.parent_actor) === container.actorId), type: typeId, parent_actor: container.actorId });
+    const containers = containerOf(await run(mcl, locator, { kind: "query", schema: "scflow.actor" }), await run(mcl, locator, { kind: "query", schema: "scflow.scope" }));
+    const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: await uniqueNameOf(mcl, locator, "scflow.actor", type, "Actor", (row) => containers.get(String(row.id)) === container.actorId), type: typeId, inside: container.actorId });
     actorIds.push(String(actor.id));
   }
   await placeActors(mcl, locator, graphId, actorIds, position, placement ? placement.laneId : null);
@@ -1496,8 +1541,8 @@ export async function addTransformationsFromTypes(mcl: MclAccess, locator: strin
 }
 
 /**
- * Shift-drag of an actor node into or out of a box: changes the parent actor
- * (null = top level). Item and transformation nodes stay with their actor.
+ * Shift-drag of an actor node into or out of a box: moves the actor into the interior of another actor
+ * (null = out of every interior). Item and transformation nodes stay with their actor.
  */
 export async function reparentNode(mcl: MclAccess, locator: string, graphId: string, nodeId: string, parentNodeId: string | null): Promise<boolean> {
   const nodes = await projectNodes(mcl, locator, graphId, "en");

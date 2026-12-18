@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
-  GRAPH_SCHEMAS, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, createEdge,
+  GRAPH_SCHEMAS, containerOf, addItemsToActor, addTransformationsFromTypes, adoptActors, createChildActorsFromTypes, createEdge,
   ensureGraph, placeActors, projectEdges, projectNodes, reparentNode, resolveContainer,
 } from "scflow-graph-core";
 
@@ -34,7 +34,7 @@ describe("graph containers", () => {
     const s = await setup();
     const [child] = await createChildActorsFromTypes(s.mcl, s.locator, s.graph, [s.plant], s.container, at);
     const [row] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor", filters: { id: child } });
-    expect(row.parent_actor).toBe(s.site);
+    expect(containerOf(await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor" }), await run(s.mcl, s.locator, { kind: "query", schema: "scflow.scope" })).get(child!)).toBe(s.site);
     const node = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === child)!;
     expect(node.parentId).toBe(s.siteNode);
     expect(node.laneId).toBeUndefined();
@@ -45,7 +45,7 @@ describe("graph containers", () => {
     const [child] = await createChildActorsFromTypes(s.mcl, s.locator, s.graph, [s.plant], s.container, at);
     const childNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((n) => n.actorId === child)!;
     expect(await resolveContainer(s.mcl, s.locator, s.graph, childNode.id)).toEqual(s.container);
-    const [grand] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { name: "G", type: s.plant, parent_actor: child } });
+    const [grand] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.actor", input: { name: "G", type: s.plant, inside: child } });
     await placeActors(s.mcl, s.locator, s.graph, [String(grand.id)], at, null);
     expect((await projectNodes(s.mcl, s.locator, s.graph, "en")).some((n) => n.actorId === String(grand.id))).toBe(false);
   });
@@ -59,7 +59,8 @@ describe("graph containers", () => {
     expect(await adoptActors(s.mcl, s.locator, s.graph, [s.site], { nodeId: otherNode.id, actorId: String(other.id) }, at)).toEqual([]);
     expect(await reparentNode(s.mcl, s.locator, s.graph, otherNode.id, null)).toBe(true);
     const [row] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor", filters: { id: other.id } });
-    expect(row.parent_actor ?? null).toBeNull();
+    expect(containerOf(await run(s.mcl, s.locator, { kind: "query", schema: "scflow.actor" }), await run(s.mcl, s.locator, { kind: "query", schema: "scflow.scope" })).get(String(other.id))).toBeUndefined();
+    expect(row).toBeDefined();
   });
 
   test("item types and transformation types dropped on an actor become its content", async () => {

@@ -32,10 +32,10 @@ test("dragging between two held items makes the new flow carry the item", async 
 
 test("a flow carrying an item is drawn between the visible item boxes, else between the actors", async () => {
   const { mcl, locator, run, graph, a, b, boltA, boltB, bolt } = await setup();
+  // The gesture between the actors carries the item both hold.
   await createEdge(mcl, locator, graph, a, b);
-  expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: a, target: b });
   const [flow] = await run({ kind: "query", schema: "scflow.flow" });
-  await run({ kind: "update", schema: "scflow.flow", filters: { id: flow.id }, input: { item: bolt } });
+  expect(flow.item).toBe(bolt);
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: boltB });
   await removeNodes(mcl, locator, graph, [boltB]);
   expect((await projectEdges(mcl, locator, graph, "en"))[0]).toMatchObject({ source: boltA, target: b });

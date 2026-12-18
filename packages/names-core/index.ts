@@ -18,6 +18,22 @@ export function nameScopesOf(modules: readonly { manifest: { namespace?: unknown
     (manifest.schemas ?? []).filter((s) => Array.isArray(s.name_scope)).map((s) => [`${String(manifest.namespace)}.${String(s.name)}`, (s.name_scope as unknown[]).map(String)] as const)));
 }
 
+/**
+ * The value of a scope relation of a row: a property, or a path of relations such as `scope.level.owner_actor`,
+ * followed through `byId`, the rows of the dataset by id. Undefined when the path leaves the rows.
+ */
+function relationValue(row: Row, relation: string, byId?: ReadonlyMap<string, Row>): unknown {
+  let current: Row | undefined = row;
+  const steps = relation.split(".");
+  for (const [i, step] of steps.entries()) {
+    const value = current?.[step];
+    if (i === steps.length - 1) return value;
+    const id: unknown = value && typeof value === "object" ? (value as Row).id : value;
+    current = typeof id === "string" ? byId?.get(id) : undefined;
+  }
+  return undefined;
+}
+
 export interface ReferenceOf {
   /** The name as short as it stays unambiguous among its schema: `Line 1`, or `Lyon / Line 1`. */
   reference: string;
@@ -55,11 +71,12 @@ const textOf = (name: unknown, languages: NameLanguages): string => {
 export function referencesOf(rowsBySchema: Record<string, Row[]>, scopes: NameScopes, languages: NameLanguages = DEFAULT_LANGUAGES): Map<string, ReferenceOf> {
   const byId = new Map<string, { schema: string; row: Row }>();
   for (const [schema, rows] of Object.entries(rowsBySchema)) for (const row of rows) byId.set(String(row.id), { schema, row });
+  const rowById = new Map([...byId].map(([id, entry]) => [id, entry.row] as const));
   const chainOf = (id: string, seen = new Set<string>()): string[] => {
     const entry = byId.get(id);
     if (!entry || seen.has(id)) return [];
     seen.add(id);
-    const parent = (scopes[entry.schema] ?? []).map((relation) => entry.row[relation]).find((v) => typeof v === "string" && v) as string | undefined;
+    const parent = (scopes[entry.schema] ?? []).map((relation) => relationValue(entry.row, relation, rowById)).find((v) => typeof v === "string" && v) as string | undefined;
     return [...(parent ? chainOf(parent, seen) : []), textOf(entry.row.name, languages)];
   };
   const out = new Map<string, ReferenceOf>();
@@ -104,9 +121,9 @@ function textsOf(name: unknown): string[] {
 }
 
 /** The first relation of a `name_scope` that is set on a row, with its value: the scope the name is unique in. */
-function scopeKeyOf(row: Row, scope: readonly string[]): string {
+function scopeKeyOf(row: Row, scope: readonly string[], byId?: ReadonlyMap<string, Row>): string {
   for (const relation of scope) {
-    const value = row[relation];
+    const value = relationValue(row, relation, byId);
     if (typeof value === "string" && value) return `${relation}:${value}`;
   }
   return "";
@@ -119,13 +136,15 @@ function scopeKeyOf(row: Row, scope: readonly string[]): string {
  * such a name when the transaction ends, with the ids of both instances: asking
  * first lets an interface say it in words.
  */
-export function nameConflict(rows: readonly Row[], scope: readonly string[], candidate: Row): string | undefined {
+export function nameConflict(rows: readonly Row[], scope: readonly string[], candidate: Row, related: readonly Row[] = []): string | undefined {
   const mine = textsOf(candidate.name);
   if (mine.length === 0) return undefined;
-  const key = scopeKeyOf(candidate, scope);
+  // A relation of the scope can be a path, such as `scope.level.owner_actor`: `related` holds the rows it goes through.
+  const byId = new Map([...related, ...rows].map((row) => [String(row.id), row] as const));
+  const key = scopeKeyOf(candidate, scope, byId);
   for (const row of rows) {
     if (candidate.id !== undefined && row.id === candidate.id) continue;
-    if (scopeKeyOf(row, scope) !== key) continue;
+    if (scopeKeyOf(row, scope, byId) !== key) continue;
     const taken = textsOf(row.name);
     const clash = mine.find((text) => taken.includes(text));
     if (clash !== undefined) return clash;

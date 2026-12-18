@@ -6,7 +6,7 @@
 import { expect, test } from "bun:test";
 import { defaultRoutings, type RoutingEdge, type RoutingNode } from "scflow-graph-core";
 import { createEdge, ensureGraph, placeActors, projectEdges, shapeEdge } from "scflow-graph-core";
-import { createScflowTestRuntime } from "./helpers/runtime";
+import { createScflowTestRuntime, ensureDefaultItem } from "./helpers/runtime";
 
 const node = (id: string, x: number, y: number, parentId?: string): RoutingNode => ({ id, x, y, ...(parentId ? { parentId } : {}) });
 const edge = (id: string, source: string, target: string, kind = "flow_group"): RoutingEdge => ({ id, source, target, kind });
@@ -66,6 +66,7 @@ test("a projected edge follows its nodes until it is shaped", async () => {
   const graph = await ensureGraph(core.mcl, locator);
   const [na] = await placeActors(core.mcl, locator, graph, [String(a.id)], { x: 0, y: 0 });
   const [nb] = await placeActors(core.mcl, locator, graph, [String(b.id)], { x: 200, y: 160 });
+  await ensureDefaultItem(core.mcl, locator);
   await createEdge(core.mcl, locator, graph, na!, nb!);
   const view = async () => (await projectEdges(core.mcl, locator, graph, "en"))[0]!;
   expect(await view()).toMatchObject({ routing: "taxi", taxiTurn: 0.5 });

@@ -123,21 +123,3 @@ test("created actors go into their scope lane, in one vertical column", async ()
   const [grown] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: lane.id } });
   expect(grown.height).toBeGreaterThanOrEqual(b.y - 300 + 50);
 });
-
-test("script-created actors without scope get their type's default scope, then join its lane", async () => {
-  const { applyDefaultScopes } = await import("scflow-graph-core");
-  const { mcl, locator } = await createTestDocument(ALL as never);
-  const [s] = await run(mcl, locator, { kind: "create", schema: "scflow.scope", input: { name: { en: "EU" } } });
-  const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"], default_scope: s.id } });
-  const g = await ensureGraph(mcl, locator);
-  const [lane] = await run(mcl, locator, { kind: "create", schema: "graph.graph_lane", input: { graph: g, scope: s.id, x: 0, y: 0, width: 300, height: 200 } });
-  const before = await snapshotModel(mcl, locator);
-  const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "A", type: t.id } });
-  // The default of actor.scope now comes from the type, when the instance is created.
-  expect(await applyDefaultScopes(mcl, locator, before)).toEqual([]);
-  await addCreatedToGraph(mcl, locator, g, before);
-  const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: a.id } });
-  expect(actor.scope?.id ?? actor.scope).toBe(s.id);
-  const [node] = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: g } });
-  expect((await nodeLanes(mcl, locator, g)).laneOf.get(node.id)).toBe(lane.id);
-});

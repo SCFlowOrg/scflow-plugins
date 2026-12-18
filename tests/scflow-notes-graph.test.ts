@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createScflowTestRuntime } from "./helpers/runtime";
+import { createScflowTestRuntime, withDefaultItem } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, createActorsFromTypes, createTypeFromPalette, ensureGraph, hideNote, moveAnnotation, shownNoteAligns, projectAnnotations, projectNodes, showNote } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
@@ -94,7 +94,7 @@ test("an edge is projected with defaults, then its saved geometry", async () => 
     const { addCreatedToGraph, projectEdges, shapeEdge, snapshotModel } = await import("scflow-graph-core");
     const before = await snapshotModel(core.mcl, locator);
     const other = await act<{ id: string }>("scflow/create_actor", { name: "Depot", type: (await query("scflow.actor_type"))[0]!.id });
-    await act("scflow/create_flow", { source: actor, destination: other.id });
+    await act("scflow/create_flow", await withDefaultItem(core.mcl, locator, { source: actor, destination: other.id }));
     await addCreatedToGraph(core.mcl, locator, graph, before);
     const [edge] = await projectEdges(core.mcl, locator, graph, "en");
     expect(edge).toMatchObject({ lineStyle: "solid", bidirectional: false });

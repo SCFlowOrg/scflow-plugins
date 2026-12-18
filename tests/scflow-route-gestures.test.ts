@@ -152,7 +152,11 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
 
 test("a flow created between grouped actors selects that flow and highlights the group", async () => {
   const s = await setup();
-  // Two flows without item: the second joins the first in one group.
+  // Two items held by both actors: each gesture carries one, and the second joins the first in one group.
+  for (const name of ["Bolt", "Nut"]) {
+    const item = await s.act("scflow/create_item", { name, type: s.part.id });
+    for (const a of s.actors) await s.act("scflow/hold_item", { actor: a.id, item: item.id });
+  }
   await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
   await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
   const [group] = s.drawn();
@@ -205,6 +209,12 @@ test("the type palette lists route types by domain and creates one in the checke
   expect(s.selected()).toEqual([expect.objectContaining({ kind: "core-plugin:route_type", ids: [created!.id] })]);
 });
 
+/** The actor and the item of both ends of a flow, read through its held items. */
+async function heldItemsOf(s: Awaited<ReturnType<typeof setup>>, flow: Row) {
+  const held = await s.query({ kind: "query", schema: "scflow.item_at_actor" });
+  return [flow.from_held_item, flow.to_held_item].map((id) => { const h = held.find((r) => r.id === (typeof id === "object" ? (id as Row).id : id))!; return [h.actor, h.item]; });
+}
+
 const itemDrop = (s: Awaited<ReturnType<typeof setup>>, edgeId: string, itemId: string) =>
   s.invoke("scflow/graph.drop", { targetEdgeId: edgeId, items: [{ id: itemId, kind: "scflow/item", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
 
@@ -215,9 +225,11 @@ test("an item dropped on a grouped edge makes a flow between its actors, selecte
   await s.refresh();
   const [group] = s.drawn();
   const screw = await s.act("scflow/create_item", { name: "Screw", type: s.part.id });
+  const before = new Set((await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.id));
   await itemDrop(s, group!.id, String(screw.id));
-  const [flow] = await s.query({ kind: "query", schema: "scflow.flow", filters: { item: screw.id } });
-  expect(flow).toMatchObject({ source: s.actors[0]!.id, destination: s.actors[1]!.id });
+  const [flow] = (await s.query({ kind: "query", schema: "scflow.flow" })).filter((f) => !before.has(f.id));
+  expect(flow).toBeDefined();
+  expect(await heldItemsOf(s, flow!)).toEqual([[s.actors[0]!.id, screw.id], [s.actors[1]!.id, screw.id]]);
   const [after] = s.drawn();
   expect(after).toMatchObject({ kind: "flow_group" });
   // The graph draws no button and no counter on its edges.
@@ -239,9 +251,11 @@ test("an item dropped on a leg makes a flow between its stops, on the route; a r
   const [leg] = s.drawn();
   expect(leg).toMatchObject({ kind: "route_leg", chainId: `route:${route!.id}` });
   const gear = await s.act("scflow/create_item", { name: "Gear", type: s.part.id });
+  const before = new Set((await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.id));
   await itemDrop(s, leg!.id, String(gear.id));
-  const [flow] = await s.query({ kind: "query", schema: "scflow.flow", filters: { item: gear.id } });
-  expect(flow).toMatchObject({ source: s.actors[1]!.id, destination: s.actors[2]!.id, route: route!.id });
+  const [flow] = (await s.query({ kind: "query", schema: "scflow.flow" })).filter((f) => !before.has(f.id));
+  expect(flow).toMatchObject({ route: route!.id });
+  expect(await heldItemsOf(s, flow!)).toEqual([[s.actors[1]!.id, gear.id], [s.actors[2]!.id, gear.id]]);
   expect(s.drawn().map((e) => e.kind)).toEqual(["route_leg"]);
   void bolt; void nut;
 });

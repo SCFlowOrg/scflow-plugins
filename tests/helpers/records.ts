@@ -1,5 +1,6 @@
 /** A command of a test, run as the application runs it: a read directly, a write through the actions of its schema. */
 import { executeModelAction, runRecords } from "../../packages/scflow-graph-core/modelActions";
+import { withDefaultItem } from "./runtime";
 
 type Row = Record<string, any>;
 
@@ -9,6 +10,8 @@ const STYLED = new Set(["scflow.actor_type", "scflow.item_type", "scflow.transfo
 async function create(mcl: any, locator: string, schema: string, input: Row): Promise<Row> {
   // A held item has no generated create: `crud.create` of its schema is scflow/hold_item.
   if (schema === "scflow.item_at_actor") return executeModelAction<Row>(mcl, locator, "scflow/hold_item", input);
+  // A flow always carries an item: a fixture that names none gets the default one.
+  if (schema === "scflow.flow") return (await runRecords(mcl, locator, { kind: "create", schema, input: await withDefaultItem(mcl, locator, input) }))[0] as Row;
   if (!STYLED.has(schema) || !input.graph) return (await runRecords(mcl, locator, { kind: "create", schema, input }))[0] as Row;
   const { graph, ...fields } = input;
   const [row] = await runRecords(mcl, locator, { kind: "create", schema, input: fields });

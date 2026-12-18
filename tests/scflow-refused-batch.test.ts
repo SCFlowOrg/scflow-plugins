@@ -41,17 +41,17 @@ async function setup() {
 test("a rule checked at the end of a batch names the step, the instances and the rule in words", async () => {
   const f = await setup();
   const refusal = await f.batch([
-    ["scflow/create_flow_type", { name: { fr: "Communication réglementaire" }, domain: "information" }],
-    ["scflow/create_flow", { source: "Laboratoire", destination: "ANSM", type: "Communication réglementaire" }],
+    ["scflow/create_item_type", { name: { fr: "Communication réglementaire" }, domain: "information" }],
+    ["scflow/create_item", { name: "Courrier", type: "Communication réglementaire" }],
+    ["scflow/create_flow", { source: "Laboratoire", destination: "ANSM", item: "Courrier" }],
     ["scflow/create_actor", { name: "Imprimerie", type: "Site" }],
   ]);
-  expect(refusal?.message).toStartWith('Step 2 (scflow/create_flow: source "Laboratoire", destination "ANSM", type "Communication réglementaire") is refused: ');
-  expect(refusal?.message).toContain('the flow from "Laboratoire" to "ANSM" (flow type "Communication réglementaire") breaks the rule "flow_type_end_domain": the domain of its flow type must be among the domains of the actor types of both its source and its destination');
+  expect(refusal?.message).toStartWith('The batch is refused when it is checked, after its 4 step(s): the item "Courrier" held by "Laboratoire" breaks the rule "held_item_domain": the domain of the item must be among the domains of the type of the actor that holds it');
   expect(refusal?.message).toEndWith("Nothing was created or changed: the whole batch is undone.");
   expect(refusal?.message).not.toMatch(UUID);
   expect((refusal as Error & { code?: string }).code).toBe("rule_violation");
   expect(await f.all("scflow.flow")).toEqual([]);
-  expect(await f.all("scflow.flow_type")).toEqual([]);
+  expect(await f.all("scflow.item_type")).toEqual([]);
   expect(await f.all("scflow.actor")).toHaveLength(2);
 });
 
@@ -73,9 +73,9 @@ test("a step that fails says which one, and a name taken says so", async () => {
 
 test("a change that breaks a rule on an instance it did not return names that instance", async () => {
   const f = await setup();
-  expect(await f.batch([["scflow/create_flow_type", { name: { fr: "Livraison" }, domain: "physical" }], ["scflow/create_flow", { source: "Laboratoire", destination: "ANSM", type: "Livraison" }]])).toBeUndefined();
+  expect(await f.batch([["scflow/create_item_type", { name: { fr: "Livraison" }, domain: "physical" }], ["scflow/create_item", { name: "Colis", type: "Livraison" }], ["scflow/create_flow", { source: "Laboratoire", destination: "ANSM", item: "Colis" }]])).toBeUndefined();
   const refusal = await f.batch([["scflow/update_actor_type", { id: "Site", domains: ["information"] }]]);
-  expect(refusal?.message).toContain('the flow from "Laboratoire" to "ANSM" (flow type "Livraison") breaks the rule "flow_type_end_domain"');
+  expect(refusal?.message).toContain('the item "Colis" held by "Laboratoire" breaks the rule "held_item_domain"');
   expect(refusal?.message).not.toMatch(UUID);
 });
 

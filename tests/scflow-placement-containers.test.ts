@@ -28,7 +28,7 @@ async function fixture(direction: "left-to-right" | "right-to-left" = "left-to-r
   await runtime.history.begin(docId, "batch");
   await exec("scflow/create_actor", { type: "Plant", name: "Supplier", scope: "Upstream" });
   await exec("scflow/create_actor", { type: "Plant", name: "Parent", scope: "Middle" });
-  await exec("scflow/create_actor", { type: "Plant", name: "Child", scope: "Middle", parent_actor: "Parent" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Child", inside: "Parent" });
   await exec("scflow/create_actor", { type: "Plant", name: "Customer", scope: "Downstream" });
   for (const name of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/create_item", { type: "Goods", name });
   for (const item of ["Raw", "Part", "Kit"]) await exec("scflow/create_flow", { source: "Supplier", destination: "Parent", item });
@@ -85,7 +85,7 @@ async function existingParent() {
   for (const scope of ["Upstream", "Middle"]) await exec("scflow/create_scope", { name: scope });
   await exec("scflow/create_actor", { type: "Plant", name: "Supplier", scope: "Upstream" });
   await exec("scflow/create_actor", { type: "Plant", name: "Parent", scope: "Middle" });
-  await exec("scflow/create_actor", { type: "Plant", name: "Child", scope: "Middle", parent_actor: "Parent" });
+  await exec("scflow/create_actor", { type: "Plant", name: "Child", inside: "Parent" });
   await exec("scflow/create_actor", { type: "Plant", name: "Neighbour", scope: "Middle" });
   await exec("scflow/create_flow", { source: "Parent", destination: "Neighbour" });
   for (const name of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/create_item", { type: "Goods", name });
@@ -108,7 +108,7 @@ test("an existing parent that receives five items shows them clear of its neighb
   expect([neighbour.x, neighbour.y]).toEqual([neighbourBefore.x, neighbourBefore.y]);
   expect([child.x, child.y]).toEqual([childBefore.x, childBefore.y]);
   const items = (await f.query("graph.graph_node")).filter((n) => n.kind === "item_at_actor").map(f.box);
-  expect(items.length).toBe(5);
+  expect(items.length).toBe(6); // the five items and the one the first flow already carries
   const content = [...items, f.box(child), f.box(neighbour)];
   for (const [i, a] of content.entries()) for (const b of content.slice(i + 1)) expect(tooClose(a, b)).toBe(false);
   const middleScope = (await f.query("scflow.scope")).find((s) => (s.name as { en: string }).en === "Middle")!.id;

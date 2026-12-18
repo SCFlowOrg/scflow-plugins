@@ -7,7 +7,7 @@ import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
 import { withoutUnset } from "document-runtime-core/routing";
 import { createEdge, ensureGraph, placeActors, projectEdges, projectNodes, shapeEdge } from "scflow-graph-core";
 import { geometryValues } from "../plugins/scflow/src/edgeGeometry";
-import { createScflowTestRuntime } from "./helpers/runtime";
+import { createScflowTestRuntime, ensureDefaultItem } from "./helpers/runtime";
 
 type Row = Record<string, unknown>;
 
@@ -21,6 +21,7 @@ async function setup() {
   const b = await exec("scflow/create_actor", { type: "Site", name: "B" });
   const graph = await ensureGraph(core.mcl, locator);
   const [na, nb] = await placeActors(core.mcl, locator, graph, [String(a.id), String(b.id)], { x: 0, y: 0 });
+  await ensureDefaultItem(core.mcl, locator);
   await createEdge(core.mcl, locator, graph, na!, nb!);
   const view = async () => (await projectEdges(core.mcl, locator, graph, "en"))[0]!;
   return { core, locator, graph, node: na!, exec, view, query, writer: createTableWriter(core as never) };
@@ -62,10 +63,11 @@ test("emptying a number with a default restores the default", async () => {
   await writer.setProperty("doc", "graph.graph_edge", id, "layout_levels", undefined);
   expect((await query("graph.graph_edge", id)).layout_levels).toBe(1);
 
-  await core.runModelAction("doc", "scflow/create_scope", { name: "North", group_index: 3 });
-  const [scope] = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as Row[];
-  await writer.setProperty("doc", "scope", String(scope!.id), "group_index", undefined);
-  expect((await query("scflow.scope", String(scope!.id))).group_index).toBe(1);
+  await core.runModelAction("doc", "scflow/create_scope", { name: "North" });
+  const scope = ((await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as Row[]).find((row) => row.parent_scope)!;
+  await core.runModelAction("doc", "graph/update_graph_lane_style", { id: String(scope.id), group_index: 3 });
+  await writer.setProperty("doc", "scope", String(scope.id), "graph.group_index", undefined);
+  expect(((await query("scflow.scope", String(scope.id))).graph as Row).group_index).toBe(1);
 });
 
 test("the look of an edge is the look of its flow type, in every graph", async () => {

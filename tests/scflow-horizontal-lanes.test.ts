@@ -68,8 +68,10 @@ const site = (name: string, scope?: string): Step => ["scflow/create_actor", { n
 /** Step 2 of the script: the actors of the chain. */
 const chainActors: Step[] = [siteType, ...["Laboratoire", "Répartiteur", "Pharmacie hospitalière", "Pharmacie de ville", "Destruction des déchets"].map((name) => site(name, CHAIN))];
 const horizontal: Step = ["graph/set_lane_orientation", { lane_orientation: "horizontal" }];
-const scopes = (grouped: boolean): Step[] => [CHAIN, AUTHORITIES].map((name, i): Step =>
-  ["scflow/create_scope", { name: { fr: name }, ...(grouped ? { group: "G", group_index: i + 1 } : {}) }]);
+const scopes = (grouped: boolean): Step[] => [CHAIN, AUTHORITIES].flatMap((name, i): Step[] => [
+  ["scflow/create_scope", { name: { fr: name } }],
+  ...(grouped ? [["graph/style_scope", { scope: name, group: "G", group_index: i + 1 }] as Step] : []),
+]);
 const groupByStyle: Step[] = [CHAIN, AUTHORITIES].map((scope, i): Step => ["graph/style_scope", { scope, group: "G", group_index: i + 1 }]);
 
 /** Each order is a list of assistant calls; the last one is step 2. */
@@ -141,18 +143,18 @@ test("a group or a position changed by a business action keeps its lanes touchin
     lanes.slice(1).forEach((lane, i) => expect(lane.y).toBeGreaterThanOrEqual(lanes[i]!.y + lanes[i]!.height));
     await f.expectNodesInside();
   };
-  // The path of the property panel and of an assistant alike: scflow/update_scope.
-  await f.act("scflow/update_scope", { id: "A", group: "G", group_index: 1 });
-  await f.act("scflow/update_scope", { id: "C", group: "G", group_index: 2 });
+  // The path of the property panel and of an assistant alike: the generated update of the graph facet of a scope.
+  await f.act("graph/update_graph_lane_style", { id: "A", group: "G", group_index: 1 });
+  await f.act("graph/update_graph_lane_style", { id: "C", group: "G", group_index: 2 });
   expect(await names()).toEqual(["A", "C", "B"]);
   await expectTouching("A", "C");
   await expectNoOverlap();
-  await f.act("scflow/update_scope", { id: "C", group_index: 1 });
-  await f.batch([["scflow/update_scope", { id: "A", group_index: 2 }]]);
+  await f.act("graph/update_graph_lane_style", { id: "C", group_index: 1 });
+  await f.batch([["graph/update_graph_lane_style", { id: "A", group_index: 2 }]]);
   await expectTouching("C", "A");
   await expectNoOverlap();
   // Leaving the group: the lanes no longer cover each other.
-  await f.act("scflow/update_scope", { id: "C", group: "" });
+  await f.act("graph/update_graph_lane_style", { id: "C", group: "" });
   await expectNoOverlap();
 });
 
@@ -163,7 +165,7 @@ test("a group typed in the property panel, in the transaction of its event or wi
     for (const name of ["A", "B", "C"]) await f.act("scflow/create_scope", { name: { fr: name } });
     const writer = createTableWriter(f.runtime as never);
     const scopesByName = new Map((await f.query("scflow.scope")).map((scope) => [(scope.name as Row).fr, String(scope.id)]));
-    for (const [name, key, value] of [["A", "group", "G"], ["C", "group", "G"], ["C", "group_index", 2]] as const) {
+    for (const [name, key, value] of [["A", "graph.group", "G"], ["C", "graph.group", "G"], ["C", "graph.group_index", 2]] as const) {
       if (inEvent) await f.runtime.history.begin(f.docId, "property");
       await writer.setProperty(f.docId, "scope", scopesByName.get(name)!, key, value);
       if (inEvent) {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createScflowTestRuntime } from "./helpers/runtime";
+import { createScflowTestRuntime, withDefaultItem } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, addItemsToActor, createEdge, createActorsFromTypes, createTypeFromPalette, ensureGraph, deleteTargets, impactLines, inspectDelete, projectEdges, projectNodes, removeNodes, resolveContainer, targetsFromGraph, targetsFromSelection } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
@@ -13,7 +13,7 @@ async function setup(area: string) {
   const type = await createTypeFromPalette(core.mcl, locator, "actor_type", "en");
   const graph = await ensureGraph(core.mcl, locator);
   const [a, b] = await createActorsFromTypes(core.mcl, locator, graph, [type, type], { x: 0, y: 0 });
-  await executeModelAction(core.mcl, locator, "scflow/create_flow", { source: a, destination: b });
+  await executeModelAction(core.mcl, locator, "scflow/create_flow", await withDefaultItem(core.mcl, locator, { source: a, destination: b }));
   return { core, locator, query, a: a!, b: b! };
 }
 
@@ -21,7 +21,8 @@ test("deleting an actor reports and removes its flow", async () => {
   const { core, locator, query, a } = await setup("delete-actor");
   try {
     const impact = await inspectDelete(core.mcl, locator, [{ schema: "actor", ref: a }]);
-    expect(impactLines(impact)).toEqual([{ key: "delete.impact.flows", count: 1 }]);
+    // The actor holds the item of its flow, which goes with it.
+    expect(impactLines(impact)).toEqual([{ key: "delete.impact.flows", count: 1 }, { key: "delete.impact.heldItems", count: 1 }]);
     await deleteTargets(core.mcl, locator, [{ schema: "flow", ref: String((await query("scflow.flow"))[0]!.id) }, { schema: "actor", ref: a }]);
     expect(await query("scflow.flow")).toHaveLength(0);
     expect((await query("scflow.actor")).map((r) => r.id)).not.toContain(a);
@@ -58,10 +59,11 @@ test("deleting a conversion arrow resolves and deletes its model entity without 
   expect(targetsFromSelection([{ kind: "core-plugin:conversion", ids: [s.conversionId] }])).toEqual(targets);
   const impact = await inspectDelete(s.core.mcl, s.locator, targets);
   expect(impact.targets.map((t) => t.id)).toEqual([s.conversionId]);
+  const before = { items: (await s.query("scflow.item")).length, held: (await s.query("scflow.item_at_actor")).length };
   await deleteTargets(s.core.mcl, s.locator, targets);
   expect(await s.query("scflow.conversion")).toHaveLength(0);
-  expect(await s.query("scflow.item")).toHaveLength(2);
-  expect(await s.query("scflow.item_at_actor")).toHaveLength(2);
+  expect(await s.query("scflow.item")).toHaveLength(before.items);
+  expect(await s.query("scflow.item_at_actor")).toHaveLength(before.held);
   expect(await s.query("scflow.actor")).toHaveLength(2);
   expect((await projectEdges(s.core.mcl, s.locator, s.graph, "en")).filter((e) => e.kind === "conversion")).toHaveLength(0);
 });

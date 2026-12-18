@@ -225,7 +225,7 @@ schemas:
         inverse_name: graph_nodes
         inverse_is_array: true
       # No parent field: the containing node is derived from the model owner
-      # (actor.parent_actor, item_at_actor.actor, transformation.actor).
+      # (the owner of the interior holding an actor, item_at_actor.actor, transformation.actor).
       - name: x
         type: number
         default_value: 0
@@ -500,8 +500,15 @@ schemas:
       - name: color
         type: string
         default_value: "#64748b"
-      # The group of a scope and its position in the group are business attributes of the scope
-      # (scope.group, scope.group_index in scflow:core); this facet keeps the look only.
+      # The group of a lane and its position in the group only draw lanes together: scflow:core 3
+      # keeps neither on the scope, so this facet holds them with the look.
+      - name: group
+        type: string
+        default_value: ""
+      - name: group_index
+        type: integer
+        default_value: 1
+        minimum: 1
 
   # Tag styles: a light semantic look layered over the type look. When an
   # actor or item carries a tag with a style, the style's set fields take
@@ -1348,6 +1355,9 @@ actions:
     kind: action
     exposure: hidden
     writes:
+      - graph_lane_style
+      - graph_lane
+      - graph_node
     parameters:
       type: object
       properties:

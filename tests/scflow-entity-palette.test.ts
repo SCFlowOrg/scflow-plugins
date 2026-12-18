@@ -37,9 +37,9 @@ test("a tile shows the qualified name when two actors share the short one", asyn
   const [site] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Site" }, domains: ["physical"] } });
   const [lyon, paris] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: [{ name: "Lyon", type: site.id }, { name: "Paris", type: site.id }] });
   await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: [
-    { name: "Line 1", type: site.id, parent_actor: lyon.id },
-    { name: "Line 1", type: site.id, parent_actor: paris.id },
-    { name: "Assembly", type: site.id, parent_actor: paris.id },
+    { name: "Line 1", type: site.id, inside: lyon.id },
+    { name: "Line 1", type: site.id, inside: paris.id },
+    { name: "Assembly", type: site.id, inside: paris.id },
   ] });
   const [section] = await projectEntityPaletteSections(mcl, locator, "en");
   expect(section!.items.map((i) => i.label).sort()).toEqual(["Assembly", "Lyon", "Lyon / Line 1", "Paris", "Paris / Line 1"]);

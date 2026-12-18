@@ -53,7 +53,7 @@ test("describeDataset names entities by their shortest unambiguous reference, ne
   const { mcl, locator, model, runtime } = await setup();
   const [type] = (await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Site" }, domains: ["physical"] } })).after as { id: string }[];
   const make = async (name: string, parent?: string) =>
-    ((await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name, type: type!.id, ...(parent ? { parent_actor: parent } : {}) } })).after as { id: string }[])[0]!.id;
+    ((await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name, type: type!.id, ...(parent ? { inside: parent } : {}) } })).after as { id: string }[])[0]!.id;
   const lyon = await make("Lyon");
   const paris = await make("Paris");
   await make("Line 1", lyon);
@@ -63,8 +63,8 @@ test("describeDataset names entities by their shortest unambiguous reference, ne
   const rows = data.instances["scflow.actor"]!;
   expect(rows.map((r) => r.reference).sort()).toEqual(["Assembly", "Lyon", "Lyon / Line 1", "Paris", "Paris / Line 1"]);
   expect(rows.every((r) => r.id === undefined)).toBe(true);
-  expect(rows.find((r) => r.reference === "Lyon / Line 1")).toMatchObject({ name: "Line 1", parent_actor: "Lyon", type: "Site" });
-  expect(model.schemas.find((s) => s.name === "scflow.actor")?.name_scope).toEqual(["parent_actor", "scope"]);
+  expect(rows.find((r) => r.reference === "Lyon / Line 1")).toMatchObject({ name: "Line 1", type: "Site" });
+  expect(model.schemas.find((s) => s.name === "scflow.actor")?.name_scope).toEqual(["scope.level.owner_actor"]);
 });
 
 test("describeDataset gives the document notes in full and in order, apart from the instances", async () => {
