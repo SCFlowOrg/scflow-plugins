@@ -1,0 +1,41 @@
+/**
+ * What the assistant knows about the active graph: the provider the plugin gives `ai-assistant`. It is computed when
+ * the assistant asks, from the model and from the selection of the active graph tab, and names everything.
+ */
+import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
+import type { CorePluginApi } from "document-runtime-core";
+import { assistantContext, graphScopeOf, readScope, type PageSelection } from "scflow-graph-core";
+import { activeGraph, activeGraphViewKey } from "./graphViews";
+import { ACTOR_SELECTION, EDGE_SELECTION, ITEM_AT_ACTOR_SELECTION, ITEM_SELECTION, SCOPE_SELECTION, TRANSFORMATION_SELECTION } from "./graph";
+
+/** The selection of the tab of the active graph, by kind of entity. */
+export function selectionOf(ctx: PluginContext, docs: DocumentsApi | undefined, docId: string | undefined): PageSelection {
+  if (!docId) return {};
+  const key = activeGraphViewKey(docs, docId, ctx.views);
+  let tabId: string | undefined;
+  try {
+    tabId = ctx.views.capture(docId).tabs.find((tab) => tab.params?.viewKey === key)?.id;
+  } catch { tabId = undefined; }
+  if (!tabId) return {};
+  const ids = (kind: string) => ctx.selection.getAll({ tabId }).filter((entry) => entry.kind === kind).flatMap((entry) => entry.ids);
+  return {
+    actors: ids(ACTOR_SELECTION), scopes: ids(SCOPE_SELECTION), flows: ids(EDGE_SELECTION), items: ids(ITEM_SELECTION),
+    heldItems: ids(ITEM_AT_ACTOR_SELECTION), transformations: ids(TRANSFORMATION_SELECTION),
+  };
+}
+
+export function contextProvider(ctx: PluginContext, core: CorePluginApi, docs: DocumentsApi | undefined) {
+  const docOf = (locator: string) => docs?.model.get().documents.find((doc) => core.isOpen(doc.id) && core.locatorOf(doc.id) === locator)?.id;
+  return {
+    async current(locator: string) {
+      const graph = await activeGraph(core, docs, locator, ctx.views);
+      return assistantContext(core.mcl, locator, graph, ctx.i18n.locale, selectionOf(ctx, docs, docOf(locator)));
+    },
+    /** Without a name, the scope of the page of the active graph. */
+    async readScope(locator: string, scope?: string) {
+      const graph = scope ? undefined : await activeGraph(core, docs, locator, ctx.views);
+      const fallback = graph ? (await graphScopeOf(core.mcl, locator, graph)).scopeId : undefined;
+      return readScope(core.mcl, locator, ctx.i18n.locale, scope, fallback);
+    },
+  };
+}

@@ -11,11 +11,11 @@
  * core-plugin's catalogue, offered with `useSkills`.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { buildSystemPrompt, describeDataset, describeModel, nameScopesOf, namedReferences } from "ai-assistant-core";
+import { buildSystemPrompt, currentContext, describeByScope, describeModel, nameScopesOf, namedReferences } from "ai-assistant-core";
 import "../../core-plugin/src/api";
-import type { AiApi, AiAssistantApi } from "./ai";
+import type { AiApi, AiAssistantApi, ContextProvider } from "./ai";
 
-const TOOLS = ["describe_model", "describe_dataset"];
+const TOOLS = ["current_context", "describe_model", "describe_dataset"];
 
 const plugin: PluginDefinition = {
   id: "ai-assistant",
@@ -31,7 +31,12 @@ const plugin: PluginDefinition = {
     await ctx.ui.load("ui.json");
 
     const guidelines = new Map<string, Set<string>>();
+    const providers = new Map<string, ContextProvider>();
     const api: AiAssistantApi = {
+      addContext(docTypeId, provider) {
+        providers.set(docTypeId, provider);
+        return () => { if (providers.get(docTypeId) === provider) providers.delete(docTypeId); };
+      },
       addGuidelines(docTypeId, lines) {
         const set = guidelines.get(docTypeId) ?? new Set<string>();
         lines.forEach((l) => set.add(l));
@@ -40,6 +45,10 @@ const plugin: PluginDefinition = {
       },
     };
     ctx.provideApi(api);
+    // The provider of a business plugin, sent by an event so that it never depends on this plugin.
+    ctx.registerHandler<{ docTypeId: string; provider: ContextProvider }>("ai-assistant/context.add", ({ payload }) => {
+      if (payload?.docTypeId && payload.provider) api.addContext(payload.docTypeId, payload.provider);
+    });
     ctx.registerHandler<{ docTypeId: string; guidelines: string[] }>("ai-assistant/guidelines.add", ({ payload }) => {
       if (payload?.docTypeId && Array.isArray(payload.guidelines)) api.addGuidelines(payload.docTypeId, payload.guidelines);
     });
@@ -58,6 +67,17 @@ const plugin: PluginDefinition = {
 
     const disposeTools = ai.registerTools("ai-assistant", [
       {
+        name: "current_context",
+        description: "Call first in each turn. The page the user is looking at (its scope, its owner, its lanes, a summary of its actors, the held items of its owner and the selection, by name), the notes of the document, the outline of the tree of scopes and the shared vocabulary. The scope of the page is the default for what you read and create, never a limit.",
+        kind: "read",
+        parameters: { type: "object", properties: {} },
+        execute: async () => {
+          const doc = activeDoc();
+          if (!doc) return noDoc;
+          return currentContext(core.mcl, doc.locator, providers.get(doc.typeId));
+        },
+      },
+      {
         name: "describe_model",
         description: "Schemas (properties, types, constraints), enum types and domain guidelines of the active document.",
         kind: "read",
@@ -71,18 +91,21 @@ const plugin: PluginDefinition = {
       },
       {
         name: "describe_dataset",
-        description: "Instances of the active document, at most 50 per schema. An instance that has a name shows its `reference` (the name as short as it stays unambiguous; `qualified_name` when scopes are needed) instead of an id, and relations to it use that reference; the others show their id. `document_notes` gives in full and in order the notes about the whole document: its context.",
+        description: "Instances of the active document, at most 50 per schema. An instance that has a name shows its `reference` (the name as short as it stays unambiguous; `qualified_name` when scopes are needed) instead of an id, and relations to it use that reference; the others show their id. `document_notes` gives in full and in order the notes about the whole document: its context. It describes one level: without `scope` the scope of current_context (the global scope when there is none), else the scope given by name, with its actors, their held items, transformations and flows; the scopes just below are listed in `scopes_below` and read with a new call, so a deeper level is read on demand.",
         kind: "read",
         parameters: {
           type: "object",
-          properties: { schemas: { type: "array", items: { type: "string" }, description: "Only these schemas; omit for all" } },
+          properties: {
+            schemas: { type: "array", items: { type: "string" }, description: "Only these schemas; omit for all" },
+            scope: { type: "string", description: "The scope to describe, by name as short as it stays unambiguous, or with its places and `/`; omit for the scope of the context" },
+          },
         },
-        execute: async ({ schemas }) => {
+        execute: async ({ schemas, scope }) => {
           const doc = activeDoc();
           if (!doc) return noDoc;
           const model = describeModel(await core.installedManifests() as never);
           const names = Array.isArray(schemas) && schemas.length ? schemas.map(String) : model.schemas.map((s) => s.name);
-          return describeDataset(core.mcl, doc.locator, names, 50, nameScopesOf(await core.installedManifests() as never));
+          return describeByScope(core.mcl, doc.locator, names, nameScopesOf(await core.installedManifests() as never), providers.get(doc.typeId), typeof scope === "string" ? scope : undefined);
         },
       },
     ]);

@@ -134,6 +134,8 @@ export async function describeDataset(
   schemaNames: string[],
   limit = 50,
   scopes: NameScopes = {},
+  /** Keeps from the rows of a schema those to describe, such as one level of the model. */
+  select: (schema: string, rows: Row[]) => Row[] = (_schema, rows) => rows,
 ): Promise<DatasetDescription> {
   const references = await namedReferences(mcl, locator, scopes);
   const swap = (v: unknown) => (typeof v === "string" ? references.get(v)?.reference ?? v : v);
@@ -154,6 +156,7 @@ export async function describeDataset(
     } catch {
       continue; // extension schemas are not addressable: their fields come with the target
     }
+    if (schema !== DOCUMENT_NOTE_SCHEMA) rows = select(schema, rows);
     if (rows.length === 0) continue;
     if (schema === DOCUMENT_NOTE_SCHEMA) {
       // Context, read in full and in order: neither cut at 200 characters nor at `limit`.
@@ -166,6 +169,54 @@ export async function describeDataset(
     if (rows.length > limit) truncated[schema] = rows.length;
   }
   return description;
+}
+
+/** One level of the model, as a business plugin reads it. */
+export interface ScopeReading {
+  scope: string;
+  owner?: string;
+  scopes_below: { scope: string; kind: string }[];
+  select(schema: string, rows: Row[]): Row[];
+}
+
+/** What a business plugin tells the assistant about the document the user is looking at. */
+export interface ContextProvider {
+  /** The context of the active document, computed when it is called. */
+  current(locator: string): Promise<Row>;
+  /** One level of the model by scope name; without a name, the scope of the context. Throws when the scope does not exist. */
+  readScope?(locator: string, scope?: string): Promise<ScopeReading>;
+}
+
+/** The result of `current_context`: what the provider says, and the notes of the document, in full. */
+export async function currentContext(mcl: MclAccess, locator: string, provider?: ContextProvider): Promise<Row> {
+  const provided = provider ? await provider.current(locator) : { scope: "global scope" };
+  const notes = (await describeDataset(mcl, locator, [DOCUMENT_NOTE_SCHEMA], 50)).document_notes;
+  return { ...provided, document_notes: notes ?? [] };
+}
+
+/**
+ * `describe_dataset` by scope: one level of the model when the provider reads by scope, else the whole dataset.
+ * A scope that does not exist is refused with the names of the scopes.
+ */
+export async function describeByScope(
+  mcl: MclAccess,
+  locator: string,
+  schemaNames: string[],
+  scopes: NameScopes,
+  provider?: ContextProvider,
+  scope?: string,
+): Promise<DatasetDescription | { error: string }> {
+  if (!provider?.readScope) {
+    return scope ? { error: "This document has no scopes to read by." } : describeDataset(mcl, locator, schemaNames, 50, scopes);
+  }
+  let reading: ScopeReading;
+  try {
+    reading = await provider.readScope(locator, scope || undefined);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+  const data = await describeDataset(mcl, locator, schemaNames, 50, scopes, reading.select);
+  return { scope: reading.scope, ...(reading.owner ? { owner: reading.owner } : {}), scopes_below: reading.scopes_below, ...data } as never;
 }
 
 export type ScriptStep = Row & { kind?: string; schema?: string; as?: string; input?: unknown; filters?: unknown };
@@ -264,7 +315,8 @@ export function summariseScript(commands: ScriptStep[], language = "en"): string
 export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
     "You help the user build and modify a model in natural language.",
-    "Always start by calling describe_model, then describe_dataset, before proposing changes.",
+    "Begin each turn by calling current_context: it gives the page the user is looking at (its scope, its owner, its lanes, the selection), the notes of the document, the outline of the tree of scopes and the shared vocabulary. Then call describe_model, then describe_dataset, before proposing changes.",
+    "The scope of the current page is the default, never a limit: create and read there when the request names no scope, and anywhere else when it does. describe_dataset reads one level at a time; give its `scope` to read another, and read the scopes below on demand.",
     "The document_notes that describe_dataset returns are the context of the document, such as its purpose and its assumptions: read them before answering, and follow them.",
     "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas.",
     "Each action call is one approved, undoable step. Whenever a request needs more than one change, call actions_batch once with all of them, never several action tools in the same answer: the user approves one card and the whole change is one undo step.",

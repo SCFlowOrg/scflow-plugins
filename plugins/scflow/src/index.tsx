@@ -12,6 +12,7 @@ import uiManifest from "../ui.json";
 import { graphImportFollowUp, withGraphFollowUp, type DeclaredAction } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
+import { contextProvider } from "./assistant";
 import { activeGraphViewKey } from "./graphViews";
 import { registerDocs } from "./docs";
 import { registerNotes } from "./notes";
@@ -38,7 +39,7 @@ const AI_GUIDELINES = [
   "Create a route or a route type only when the user explicitly asks for one (a route, a transport leg, a milk run, stops, a schedule): a flow between two actors needs no route, and a mode of transport or a lead time mentioned in passing is no request for one. When a route seems useful but was not asked for, suggest it and wait for the user's answer.",
   "A route (an instance, with ordered stops, a schedule and lead times) belongs to a route type (the category: road, sea, air, rail, EDI...). Create the route type first when it does not exist, then create_route, add_route_stop and set_flow_route.",
   "A flow type says what a flow means (delivery, return, disposal, order...), with a flow domain and a direction: forward (default, from suppliers to customers), same-level (between peers) or reverse (returns, recalls, disposal, empty packaging, and a request, order or forecast that goes upstream to ask for a delivery; the delivery itself stays forward). Create it with create_flow_type, then pass it as the type of scflow_create_flow. The graph draws the flows of one type between two actors as one edge, and lays reverse flows out backwards.",
-  "Scopes form a tree: the global scope exists from the start, a lane is a scope with a parent_scope, and the interior of an actor (its inner actors, such as the lines of a plant) is a scope with an owner_actor. When you create an actor and the user gave no scope, scflow_create_actor puts it in the global scope; give inside to put it in the interior of another actor, which is created when it has none.",
+  "Scopes form a tree: the global scope exists from the start, a lane is a scope with a parent_scope, and the interior of an actor (its inner actors, such as the lines of a plant) is a scope with an owner_actor. When you create an actor and neither the user nor the page of current_context gives a scope, scflow_create_actor puts it in the global scope; give inside to put it in the interior of another actor, which is created when it has none.",
   "A flow links two held items that carry the same item: give source, destination and item, or from_held_item and to_held_item, and a source_name or a destination_name to tell apart two stocks of one item. It has no domain field and always carries an item, whose domain must be supported by both actors. Several distinct flows may link the same actors.",
   "Create one flow per requested connection, not one per shared domain. A flow stays in its level: its two actors are in the same level, or one owns the interior that is the level of the other, and the held item of the owner of an interior is where the two levels meet.",
   // The principles of graphs, stated here only: each graph action documents what it does.
@@ -49,6 +50,9 @@ const AI_GUIDELINES = [
   "New scopes, actors, flows, transformations and held items join the active graph by themselves, never every graph; a new graph view starts empty, and graph/show adds to it. Graph records are never created or edited otherwise.",
   "To lay a graph out again, run graph/arrange: the columns follow the flows. Give cells only for what the flows and scopes cannot say, such as \"A above B\" (same column, a smaller row for A) or the layout of an image.",
   "Read a graph with graph/describe_graph before changing how it reads and to check the result. Without `graph`, it and the graph actions take the document's graph; when it lists other_graphs, pass `graph` to both, and ask which graph the user means if the request does not say.",
+  "Begin each turn with current_context: the scope of the page the user looks at is the default for what you read and create, never a limit. With a graph of an interior active, create an actor in that interior (inside: its owner) unless the request names another scope; a request that names a scope or an actor wins over the page. Read another level with describe_dataset and its scope.",
+  "Say in your answer where you created what you created: its scope and, for an interior, its owner.",
+  "Give an actor an interior when it has parts that flow among themselves (the lines of a plant, the zones of a warehouse), not only because it is large; otherwise it stays a node. A flow between two levels goes through the held item of the owner of the interior.",
   "Write the name of a type or a scope in English and French when you can ({ en, fr }); the other names are plain text.",
 ];
 
@@ -108,6 +112,7 @@ const plugin: PluginDefinition = {
     // An event, not useApi: scflow must not depend on the assistant.
     const addGuidelines = () => {
       ctx.emit("ai-assistant/guidelines.add", { docTypeId: DOC_TYPE, guidelines: AI_GUIDELINES });
+      ctx.emit("ai-assistant/context.add", { docTypeId: DOC_TYPE, provider: contextProvider(ctx, core, docs) });
     };
     addGuidelines();
     ctx.on<{ id?: string }>("plugins/activated", (event) => {
