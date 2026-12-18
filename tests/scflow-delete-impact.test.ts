@@ -15,7 +15,7 @@ test("the delete impact names what it deletes, never by id", async () => {
   const item = await act("scflow/create_item", { name: "Bolt", type: itemType.id });
   const flow = await act("scflow/create_flow", { source: lyon.id, destination: paris.id, item: item.id });
   const impact = await inspectDelete(core.mcl, locator, [{ schema: "flow", ref: String(flow.id) }, { schema: "actor", ref: String(lyon.id) }]);
-  expect(impact.targets.map((t) => t.label)).toEqual(["Lyon → Paris", "Lyon"]);
+  expect(impact.targets.map((t) => t.label)).toEqual(["Lyon → Paris (Bolt)", "Lyon"]);
 
   // A route and a mode are named too: they go through the graph module, not scflow/inspect_delete_impact.
   const mode = await act("scflow/create_route_type", { name: "Road", domain: "physical" });

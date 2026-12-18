@@ -25,7 +25,10 @@ export function createTableWriter(runtime: Runtime) {
     const qualified = Object.keys(scopes).find((name) => name === schema || name.endsWith(`.${schema}`));
     if (!qualified) return;
     const rows = (await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: qualified } as never)).after as Row[];
-    const clash = nameConflict(rows, scopes[qualified]!, candidate);
+    // The rows the scope of a name goes through, such as the scopes of an actor.
+    const related = (await Promise.all(Object.keys(scopes).filter((name) => name !== qualified).map(async (name) =>
+      (await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: name } as never)).after as Row[]))).flat();
+    const clash = nameConflict(rows, scopes[qualified]!, candidate, related);
     if (clash !== undefined) throw new Error(nameTakenMessage(clash, qualified));
   };
   return {
@@ -34,7 +37,7 @@ export function createTableWriter(runtime: Runtime) {
       if (!route) throw refused(`changing ${key}`, schema);
       const scopes = nameScopesOf((await runtime.installedManifests()) as never);
       const qualified = Object.keys(scopes).find((name) => name === schema || name.endsWith(`.${schema}`));
-      if (qualified && (key === "name" || scopes[qualified]!.includes(key))) {
+      if (qualified && (key === "name" || scopes[qualified]!.some((relation) => relation === key || relation.startsWith(`${key}.`)))) {
         const [current] = (await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: qualified, filters: { id } } as never)).after as Row[];
         await checkNameFree(docId, schema, { ...current, id, [key]: value });
       }

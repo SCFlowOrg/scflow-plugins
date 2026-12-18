@@ -8,6 +8,7 @@ import { graphGridOf, snapPoint } from "./grid";
 import { LANE_GAP } from "./placement";
 import { addScopeLanes, laneOrientationOf, placeInGraph, placeActors, projectNodes, refId, removeLanes, removeNodes } from "./index";
 import { runRecords as run } from "./modelActions";
+import { containerOf } from "./hierarchy";
 import type { NodeTarget } from "./targets";
 
 type Row = Record<string, unknown>;
@@ -41,7 +42,7 @@ async function heldIdOf(mcl: MclAccess, locator: string, held: readonly Row[], t
  * is. A held item or a transformation brings its actor. Returns the new nodes.
  */
 export async function showEntities(mcl: MclAccess, locator: string, graphId: string, entities: ContentEntities): Promise<string[]> {
-  const [actors, held, transformations] = await Promise.all(["scflow.actor", "scflow.item_at_actor", "scflow.transformation"].map((schema) => rowsOf(mcl, locator, schema))) as [Row[], Row[], Row[]];
+  const [actors, held, transformations, scopes] = await Promise.all(["scflow.actor", "scflow.item_at_actor", "scflow.transformation", "scflow.scope"].map((schema) => rowsOf(mcl, locator, schema))) as [Row[], Row[], Row[], Row[]];
   const heldIds = await Promise.all((entities.items ?? []).map((target) => heldIdOf(mcl, locator, held, target)));
   const transformationIds = entities.transformations ?? [];
   const owners = [
@@ -51,7 +52,8 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
   const before = await graphNodes(mcl, locator, graphId);
   const shown = new Set(before.flatMap((node) => refId(node.actor) ?? []));
   const wanted = [...new Set([...(entities.actors ?? []), ...owners])].filter((id) => !shown.has(id));
-  const parentOf = (id: string) => refId(actors.find((row) => row.id === id)?.parent_actor);
+  const containers = containerOf(actors, scopes);
+  const parentOf = (id: string) => containers.get(id);
   // An actor whose parent is in the graph goes inside it; the others are placed by their flows.
   const nested = wanted.filter((id) => {
     const parent = parentOf(id);

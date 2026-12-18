@@ -28,10 +28,12 @@ test("the table writer refuses a name taken among siblings before the engine doe
   const type = (await writer.createRow("doc", "actor_type", { name: { en: "Site" }, domains: ["physical"] })) as { id: string };
   const lyon = (await writer.createRow("doc", "actor", { name: "Lyon", type: type.id })) as { id: string };
   const paris = (await writer.createRow("doc", "actor", { name: "Paris", type: type.id })) as { id: string };
-  await writer.createRow("doc", "actor", { name: "Line 1", type: type.id, parent_actor: lyon.id });
-  // The same name under another parent is fine; under the same parent, or at the top, it is not.
-  await writer.createRow("doc", "actor", { name: "Line 1", type: type.id, parent_actor: paris.id });
-  await expect(writer.createRow("doc", "actor", { name: "Line 1", type: type.id, parent_actor: lyon.id })).rejects.toThrow('The name "Line 1" is already used by another actor');
+  const lyonInterior = (await writer.createRow("doc", "scope", { name: { en: "Lyon" }, owner_actor: lyon.id })) as { id: string };
+  const parisInterior = (await writer.createRow("doc", "scope", { name: { en: "Paris" }, owner_actor: paris.id })) as { id: string };
+  await writer.createRow("doc", "actor", { name: "Line 1", type: type.id, scope: lyonInterior.id });
+  // The same name in another interior is fine; in the same interior, or at the top level, it is not.
+  await writer.createRow("doc", "actor", { name: "Line 1", type: type.id, scope: parisInterior.id });
+  await expect(writer.createRow("doc", "actor", { name: "Line 1", type: type.id, scope: lyonInterior.id })).rejects.toThrow('The name "Line 1" is already used by another actor');
   await expect(writer.createRow("doc", "actor", { name: "Lyon", type: type.id })).rejects.toThrow(/already used/);
   await expect(writer.setProperty("doc", "actor", paris.id, "name", "Lyon")).rejects.toThrow(/already used/);
   await writer.setProperty("doc", "actor", paris.id, "name", "Marseille");

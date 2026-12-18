@@ -6,7 +6,7 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import type { DeleteImpactResult } from "@scfloworg/module-scflow-core";
-import { executeModelAction } from "./modelActions";
+import { executeModelAction, readWithEnds } from "./modelActions";
 import type { GraphEdgeView, GraphNodeView } from "./index";
 
 export type DeleteSchema =
@@ -121,7 +121,7 @@ export async function inspectDelete(mcl: MclAccess, locator: string, targets: De
   const empty = (): GraphDeleteImpact => ({ targets: [], counts: { actors: 0, flows: 0, items: 0, heldItems: 0, transformations: 0, transformationLines: 0, notes: 0 } } as unknown as GraphDeleteImpact);
   const impact: GraphDeleteImpact = core.length ? await executeModelAction<GraphDeleteImpact>(mcl, locator, "scflow/inspect_delete_impact", { targets: core }) : empty();
   if (!routeTargets.length) return impact;
-  const query = async (schema: string) => [...(await mcl.runCommand(locator, { kind: "query", schema } as never)).after] as Row[];
+  const query = async (schema: string) => readWithEnds(mcl, locator, { kind: "query", schema }, [...(await mcl.runCommand(locator, { kind: "query", schema } as never)).after] as Row[]);
   const [routes, types, flows, stops] = await Promise.all([query("scflow.route"), query("scflow.route_type"), query("scflow.flow"), query("scflow.route_stop")]);
   const doomed = new Set<string>();
   for (const t of routeTargets) {

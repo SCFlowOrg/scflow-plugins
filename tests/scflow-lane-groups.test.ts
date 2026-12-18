@@ -56,7 +56,7 @@ test("renaming a group changes the group of every scope in it", async () => {
   await core.runModelAction("doc", "graph/set_lane_group", { id: "B", group: "Old", arrange: false });
   await core.runModelAction("doc", "graph/rename_lane_group", { group: "Old", name: "New" });
   const scopes = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as any[];
-  expect(scopes.map((s) => s.group || "").sort()).toEqual(["", "New", "New"]);
+  expect(scopes.map((s) => s.graph?.group || "").sort()).toEqual(["", "", "New", "New"]);
   await expect(core.runModelAction("doc", "graph/rename_lane_group", { group: "Old", name: "Other" })).rejects.toThrow();
 });
 

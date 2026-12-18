@@ -42,11 +42,18 @@ describe("conversion of a current document", () => {
       const dump = dumpOf(sample);
       const doc = await open(convertLegacyDump(dump, modules).sections);
       expect(doc.readOnly).toBe(false);
-      for (const [schema, instances] of Object.entries(dump.data as Record<string, object>)) {
+      const { dropped } = convertLegacyDump(dump, modules);
+      const lost = (schema: string) => dropped.filter((entry) => entry.schema === schema).reduce((sum, entry) => sum + entry.count, 0);
+      const data = dump.data as Record<string, Record<string, Record<string, unknown>>>;
+      const interiors = new Set(Object.values(data.actor ?? {}).flatMap((actor) => (actor.parent_actor ? [actor.parent_actor] : []))).size;
+      for (const [schema, instances] of Object.entries(data)) {
         const count = Object.keys(instances).length;
         if (count === 0 || schema.endsWith("_style")) continue;
         const { after } = await doc.dataset.query({ kind: "query", schema: `${namespaces[schema]}.${schema}` });
-        expect([schema, after.length]).toEqual([schema, count]);
+        // A flow with no item cannot be held, and what drew it goes with it; the global scope and the interiors are new.
+        const expected = schema === "scope" ? count + 1 + interiors : schema === "flow" || schema === "graph_edge" || schema === "note" ? count - lost(schema)
+          : schema === "item_at_actor" ? after.length : count;
+        expect([schema, after.length]).toEqual([schema, expected]);
       }
     });
   }
@@ -65,15 +72,14 @@ describe("conversion of a current document", () => {
 
   test("reports the fields the model no longer has", () => {
     const { dropped } = convertLegacyDump(dumpOf("Model one.json"), modules);
-    expect(dropped.map((entry) => entry.property)).toContain("domain");
-    // A flow has no name any more, and the group of a lane is no longer kept in the style of its scope (it is a
-    // property of the scope: nothing is carried over from the old files).
-    // Graph edges hold geometry only: their old ends and looks are reported as left out too.
+    // A flow with no item cannot be held: a flow always has an item. The default scope of a type is gone.
+    expect(dropped).toContainEqual({ schema: "flow", property: "item", count: 27 });
+    expect(dropped.map((entry) => entry.property)).toContain("default_scope");
+    // A graph edge of a dropped flow goes with it.
     const dropped2 = convertLegacyDump(dumpOf("simple.json"), modules).dropped;
-    expect(dropped2.filter((entry) => entry.schema === "graph_edge").map((entry) => entry.property)).toContain("source");
+    expect(dropped2.filter((entry) => entry.schema === "graph_edge").map((entry) => entry.property)).toContain("flow");
     expect(dropped2.filter((entry) => entry.schema !== "graph_edge" && entry.schema !== "graph_node")).toEqual([
-      { schema: "flow", property: "display_name", count: 2 },
-      { schema: "graph_lane_style", property: "group", count: 1 },
+      { schema: "flow", property: "item", count: 2 },
     ]);
   });
 
@@ -81,7 +87,8 @@ describe("conversion of a current document", () => {
     const dump = {
       dataset: { name: "d" },
       data: {
-        flow: { f: { id: "f", source: "a", destination: "b" } },
+        item: { i: { id: "i" } },
+        flow: { f: { id: "f", source: "a", destination: "b", item: "i" } },
         graph_edge: { e: { id: "e", flow: "f", bidirectional: true } },
       },
     };

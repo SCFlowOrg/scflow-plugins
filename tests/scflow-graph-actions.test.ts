@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createScflowTestRuntime } from "./helpers/runtime";
+import { createScflowTestRuntime, ensureDefaultItem } from "./helpers/runtime";
 import { ACTIONS, SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, createEdge } from "scflow-graph-core";
 
@@ -24,6 +24,7 @@ test("graph actions style types, shape edges, place nodes and orient the graph",
     const b = await exec("scflow/create_actor", { type: "Supplier", name: "B" }) as { id: string };
     const graph = await ensureGraph(core.mcl, locator);
     const [na, nb] = await placeActors(core.mcl, locator, graph, [a.id, b.id], { x: 0, y: 0 });
+    await ensureDefaultItem(core.mcl, locator);
     await createEdge(core.mcl, locator, graph, na!, nb!);
     const flow = String((await query("scflow.flow"))[0]!.id);
 
@@ -35,10 +36,10 @@ test("graph actions style types, shape edges, place nodes and orient the graph",
     const [edge, ...others] = await query("graph.graph_edge");
     expect(others).toEqual([]);
     expect(edge).toMatchObject({ kind: "flow_group", routing: "curved", taxi_turn: 0.2 });
-    // The same edge named by its two actors: no flow type, no item, so no domain.
+    // The same edge named by its two actors: no flow type, so the domain of the item the flows carry.
     await exec("graph/shape_edge", { actor: "A", other_actor: "B", layout_correction: "longer", layout_levels: 2 });
     expect((await query("graph.graph_edge"))[0]).toMatchObject({ layout_correction: "longer", layout_levels: 2, routing: "curved" });
-    await exec("graph/shape_edge", { actor: "B", other_actor: "A", domain: "none", reset: true });
+    await exec("graph/shape_edge", { actor: "B", other_actor: "A", domain: "physical", reset: true });
     expect(await query("graph.graph_edge")).toEqual([]);
     await expect(exec("graph/shape_edge", { flow, line_style: "dashed" })).rejects.toThrow(/parameters/);
     await expect(exec("graph/shape_edge", { flow, taxi_turn: 2 })).rejects.toThrow();

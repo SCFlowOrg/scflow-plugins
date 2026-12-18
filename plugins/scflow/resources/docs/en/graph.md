@@ -20,8 +20,9 @@ the same model, each with its own layout, and a new graph starts empty.
 - Drag an entry of the entity palette (left sidebar) onto the graph to add the
   actor, scope or flow it stands for. Anything you create while a graph is open
   also joins that graph.
-- Drag from an actor to another to create a flow. A flow between a parent actor
-  and one of its children carries an item.
+- Drag from an actor to another to create a flow. A flow links two held items
+  and always carries an item: the gesture uses an item both actors hold, and
+  does nothing when there is none.
 - Every change is one undo step.
 
 ## Arrange and read

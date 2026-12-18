@@ -34,7 +34,7 @@ test("a flow carrying an item to an actor with child actors shows the item there
   const f = await fixture();
   await f.exec("scflow/create_actor", { type: "Plant", name: "A" });
   await f.exec("scflow/create_actor", { type: "Plant", name: "B" });
-  await f.exec("scflow/create_actor", { type: "Plant", name: "B1", parent_actor: "B" });
+  await f.exec("scflow/create_actor", { type: "Plant", name: "B1", inside: "B" });
   await f.exec("scflow/create_flow", { source: "A", destination: "B", item: "Box" });
   expect(await f.heldNodeOwners()).toEqual(["B"]);
 });

@@ -51,9 +51,9 @@ async function showCreated(mcl: MclAccess, locator: string, before: ModelSnapsho
 
 /**
  * The generated actions the graphs follow too: the property panel, the tables and the assistants change the
- * lane group of a scope with this one, which no manifest declares.
+ * lane group of a scope with this one (the group lives in the graph facet of the scope), which no manifest declares.
  */
-const GENERATED_FOLLOWED: readonly DeclaredAction[] = [{ id: "scflow/update_scope", title: "Update scope", followsEdits: true }];
+const GENERATED_FOLLOWED: readonly DeclaredAction[] = [{ id: "graph/update_graph_lane_style", title: "Update lane style", followsEdits: true }];
 
 /**
  * Wrap model actions so scopes, actors, flows, transformations and newly held items also land in the

@@ -1,10 +1,12 @@
 import type { MclAccess } from "@scfloworg/core";
-import { runRecords } from "./modelActions";
+import { readWithEnds, runRecords } from "./modelActions";
 import { refId } from "./index";
+import { containerOf, ownerOfScope, withContainer } from "./hierarchy";
 
 type Row = Record<string, unknown>;
 async function rows(mcl: MclAccess, locator: string, schema: string, filters?: Record<string, unknown>): Promise<Row[]> {
-  return (await mcl.runCommand(locator, { kind: "query", schema, ...(filters ? { filters } : {}) } as never)).after as Row[];
+  const command = { kind: "query", schema, ...(filters ? { filters } : {}) };
+  return readWithEnds(mcl, locator, command, (await mcl.runCommand(locator, command as never)).after as Row[]);
 }
 
 /** Context is presentation only; deleting its actor restores an unrestricted view. */
@@ -16,7 +18,7 @@ export async function graphContext(mcl: MclAccess, locator: string, graphId: str
 export function actorDescendants(actors: Row[], root: string): Set<string> {
   const children = new Map<string, string[]>();
   for (const actor of actors) {
-    const parent = refId(actor.parent_actor);
+    const parent = refId(actor.container);
     if (parent) children.set(parent, [...(children.get(parent) ?? []), String(actor.id)]);
   }
   const result = new Set<string>();
@@ -31,16 +33,18 @@ export function actorDescendants(actors: Row[], root: string): Set<string> {
 }
 
 /** Closest actor/ancestor scope with a lane in this graph; never changes business scope. */
-export function nearestScopeLane(actorId: string, actors: Map<string, Row>, lanes: Map<string, string>): string | undefined {
+export function nearestScopeLane(actorId: string, actors: Map<string, Row>, lanes: Map<string, string>, scopes: ReadonlyMap<string, Row> = new Map()): string | undefined {
   const seen = new Set<string>();
   let id: string | undefined = actorId;
   while (id && !seen.has(id)) {
     seen.add(id);
     const actor = actors.get(id);
-    const scope = refId(actor?.scope);
-    const lane = scope ? lanes.get(scope) : undefined;
-    if (lane) return lane;
-    id = refId(actor?.parent_actor);
+    // The lane of its scope, else of the lanes that hold that scope, else of the actor owning the interior.
+    for (let scope = refId(actor?.scope); scope; scope = refId(scopes.get(scope)?.parent_scope)) {
+      const lane = lanes.get(scope);
+      if (lane) return lane;
+    }
+    id = ownerOfScope(refId(actor?.scope), scopes);
   }
   return undefined;
 }
@@ -51,13 +55,16 @@ export function nearestScopeLane(actorId: string, actors: Map<string, Row>, lane
  * The content of a container follows it.
  */
 export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string): Promise<{ nodes: Row[]; laneOf: Map<string, string>; rootOf: Map<string, string> }> {
-  const [nodes, lanes, actors, held, transformations] = await Promise.all([
+  const [nodes, lanes, actors, scopeRows, held, transformations] = await Promise.all([
     runRecords(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     runRecords(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
     rows(mcl, locator, "scflow.actor"),
+    rows(mcl, locator, "scflow.scope"),
     rows(mcl, locator, "scflow.item_at_actor"),
     rows(mcl, locator, "scflow.transformation"),
   ]);
+  const scopeById = new Map(scopeRows.map((s) => [String(s.id), s]));
+  const containers = containerOf(actors, scopeRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   const laneOfScope = new Map(lanes.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
@@ -67,7 +74,7 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     return actor ? [[actor, n] as [string, Row]] : [];
   }));
   const ownerOf = (n: Row): string | undefined => {
-    if ((n.kind ?? "actor") === "actor") return refId(byId.get(refId(n.actor) ?? "")?.parent_actor);
+    if ((n.kind ?? "actor") === "actor") return containers.get(refId(n.actor) ?? "");
     const content = n.kind === "item_at_actor"
       ? held.find((h) => h.id === refId(n.item_at_actor))
       : transformations.find((t) => t.id === refId(n.transformation));
@@ -85,7 +92,7 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     }
     rootOf.set(String(node.id), String(root.id));
     if ((root.kind ?? "actor") !== "actor") continue;
-    const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope);
+    const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope, scopeById);
     if (lane) laneOf.set(String(node.id), lane);
   }
   return { nodes, laneOf, rootOf };
@@ -94,7 +101,8 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
 /** Entity and scope palettes use this per-graph mask; type palettes stay unrestricted. */
 export async function graphPaletteContext(mcl: MclAccess, locator: string, graphId: string) {
   const context = await graphContext(mcl, locator, graphId);
-  const actors = await rows(mcl, locator, "scflow.actor");
+  const scopeRows = await rows(mcl, locator, "scflow.scope");
+  const actors = withContainer(await rows(mcl, locator, "scflow.actor"), scopeRows);
   if (!context.actorId || !actors.some((actor) => String(actor.id) === context.actorId)) return undefined;
   const internal = actorDescendants(actors, context.actorId);
   const allowed = new Set(internal);
@@ -111,6 +119,7 @@ export async function graphPaletteContext(mcl: MclAccess, locator: string, graph
   }));
   const scopes = new Set<string>();
   const byId = new Map(actors.map((a) => [String(a.id), a]));
+  const scopeById = new Map(scopeRows.map((s) => [String(s.id), s]));
   for (const actorId of allowed) {
     const seen = new Set<string>();
     let id: string | undefined = actorId;
@@ -119,7 +128,7 @@ export async function graphPaletteContext(mcl: MclAccess, locator: string, graph
       const actor = byId.get(id);
       const scope = refId(actor?.scope);
       if (scope) scopes.add(scope);
-      id = refId(actor?.parent_actor);
+      id = ownerOfScope(scope, scopeById);
     }
   }
   allowed.delete(context.actorId);

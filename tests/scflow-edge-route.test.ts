@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createTestDocument } from "./helpers/runtime";
+import { createTestDocument, ensureDefaultItem } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, createEdge, projectEdges, shapeEdge } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
@@ -13,6 +13,7 @@ async function setup() {
   const actors = await run({ kind: "create", schema: "scflow.actor", input: [{ name: "A", type: type.id }, { name: "B", type: type.id }] });
   const graph = await ensureGraph(mcl, locator);
   const [a, b] = await placeActors(mcl, locator, graph, actors.map((x) => String(x.id)), { x: 0, y: 0 });
+  await ensureDefaultItem(mcl, locator);
   await createEdge(mcl, locator, graph, a!, b!);
   const view = async () => (await projectEdges(mcl, locator, graph, "en"))[0]!;
   return { mcl, locator, graph, view };

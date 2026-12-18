@@ -138,9 +138,15 @@ export function settleLaneGeometry(lanes: readonly GroupLane[], horizontal: bool
 const refId = (value: unknown): string | undefined =>
   typeof value === "string" ? value : value && typeof value === "object" && typeof (value as Row).id === "string" ? (value as Row).id as string : undefined;
 
-/** The group and the index a scope holds: business attributes of the scope (`scope.group`, `scope.group_index`). */
+/** The group and the index a scope holds: attributes of the graph facet of the scope, which only draw lanes together. */
 export function laneGroupOf(scope: Row | undefined): { group: string; index: number } {
-  return { group: typeof scope?.group === "string" ? scope.group : "", index: Number(scope?.group_index ?? 1) || 1 };
+  const facet = (scope?.graph && typeof scope.graph === "object" ? scope.graph : scope) as Row | undefined;
+  return { group: typeof facet?.group === "string" ? facet.group : "", index: Number(facet?.group_index ?? 1) || 1 };
+}
+
+/** Writes the group and the index of a scope in its graph facet. */
+export async function writeLaneGroup(mcl: MclAccess, locator: string, scopeId: string, input: Row): Promise<void> {
+  await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: input } });
 }
 
 const boxOf = (lane: Row): LaneBox => ({ x: Number(lane.x ?? 0), y: Number(lane.y ?? 0), width: Number(lane.width ?? 0), height: Number(lane.height ?? 0) });

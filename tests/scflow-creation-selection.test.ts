@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PluginContext } from "@app/kernel/plugin-api";
-import { createScflowTestRuntime } from "./helpers/runtime";
+import { createScflowTestRuntime, ensureDefaultItem } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { GRAPH_SCHEMAS, ensureGraph, placeActors, projectNodes, projectEdges } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
@@ -67,6 +67,9 @@ test("edge creation replaces node selection with the new flow and its edge", asy
     const actors = await s.query({ kind: "create", schema: "scflow.actor", input: [{ name: "A", type: type?.id }, { name: "B", type: type?.id }] });
     const graph = await ensureGraph(s.core.mcl, s.locator);
     const [source, target] = await placeActors(s.core.mcl, s.locator, graph, actors.map((actor) => String(actor.id)), { x: 0, y: 0 });
+    // Each gesture between the same two actors carries another item: two flows cannot link the same held items.
+    await ensureDefaultItem(s.core.mcl, s.locator);
+    await s.query({ kind: "create", schema: "scflow.item", input: { name: "Crate", type: "Default type (physical)" } });
     await s.invoke("scflow/graph.select", { nodeId: source });
     await s.invoke("scflow/graph.edge.create", { source, target });
     const edges = await projectEdges(s.core.mcl, s.locator, graph, "en");

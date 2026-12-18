@@ -15,6 +15,7 @@ import {
 } from "./edgeGroups";
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
 import { defaultRoutings } from "./routing";
+import { containerOf } from "./hierarchy";
 
 type Row = Record<string, unknown>;
 
@@ -218,10 +219,10 @@ function closest(boxes: GraphNodeView[], to: GraphNodeView | undefined): GraphNo
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string, shown?: GraphNodeView[]): Promise<GraphEdgeView[]> {
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
   const nodes = shown ?? await projectNodes(mcl, locator, graphId, language);
-  const [graphs, records, actors, flows, flowTypes, items, itemTypes, routes, routeTypes, routeStops, conversions, lines, held, tagStyleRows] = await Promise.all([
+  const [graphs, records, actors, scopes, flows, flowTypes, items, itemTypes, routes, routeTypes, routeStops, conversions, lines, held, tagStyleRows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } }),
-    query("scflow.actor"), query("scflow.flow"), query("scflow.flow_type"), query("scflow.item"), query("scflow.item_type"),
+    query("scflow.actor"), query("scflow.scope"), query("scflow.flow"), query("scflow.flow_type"), query("scflow.item"), query("scflow.item_type"),
     query("scflow.route"), query("scflow.route_type"), query("scflow.route_stop"), query("scflow.conversion"),
     query("scflow.transformation_line"), query("scflow.item_at_actor"),
     optionalGraphRows(mcl, locator, "graph.tag_edge_style"),
@@ -248,7 +249,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   };
 
   // ---- flows, resolved to the nodes they are drawn between ----
-  const parentOfActor = new Map(actors.map((a) => [String(a.id), refId(a.parent_actor)]));
+  const parentOfActor = containerOf(actors, scopes);
   const actorNodes = new Map(nodes.flatMap((n) => (n.kind === "actor" && n.actorId ? [[n.actorId, n] as const] : [])));
   /** The node of an actor, or of its nearest visible ancestor (a folded actor stands for its content). */
   const actorNode = (actorId: string | undefined) => {
@@ -348,9 +349,9 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   // ---- conversions and transformation lines, between boxes of one actor ----
   const domainOfItem = (itemId: string | undefined) => String(itemTypeById.get(refId(itemById.get(itemId ?? "")?.type) ?? "")?.domain ?? "");
   for (const conversion of conversions) {
-    const actor = refId(conversion.actor) ?? "";
-    const from = itemBoxes(actor, refId(conversion.from_item) ?? "");
-    const to = itemBoxes(actor, refId(conversion.to_item) ?? "");
+    // A conversion links two held items; one held item may be drawn in several boxes.
+    const from = nodes.filter((n) => n.kind === "item_at_actor" && n.itemAtActorId === refId(conversion.from_held_item));
+    const to = nodes.filter((n) => n.kind === "item_at_actor" && n.itemAtActorId === refId(conversion.to_held_item));
     const source = closest(from, to[0]);
     const target = closest(to, source);
     if (!source || !target || source.id === target.id) continue;

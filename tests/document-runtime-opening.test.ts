@@ -22,21 +22,23 @@ async function converted(runtime: ReturnType<typeof runtimeWith>, dump: unknown)
   return convertLegacyDump(dump, await runtime.convertibleManifests()).sections;
 }
 
-test("Model one has flows between a parent and its child with no item: it opens read only", async () => {
+test("Model one has flows with no item: they cannot be held, are reported, and the rest opens editable", async () => {
   const runtime = runtimeWith();
-  await runtime.loadDocument("a", await converted(runtime, sample("Model one")), ENVELOPE);
-  expect(runtime.isReadOnly("a")).toBe(true);
-  const { violations } = runtime.openingReport("a");
-  expect(violations.length).toBe(17);
-  expect(new Set(violations.map((entry) => entry.rule))).toEqual(new Set(["internal_flow_item"]));
+  const dump = sample("Model one");
+  expect(convertLegacyDump(dump, await runtime.convertibleManifests()).dropped).toContainEqual({ schema: "flow", property: "item", count: 27 });
+  await runtime.loadDocument("a", await converted(runtime, dump), ENVELOPE);
+  expect(runtime.isReadOnly("a")).toBe(false);
+  expect(runtime.openingReport("a").violations).toEqual([]);
 });
 
 const violating = () => ({
   dataset: { name: "d" },
   data: {
-    actor_type: { p: { id: "p", name: { en: "P" }, domains: ["physical"], tags: [] }, f: { id: "f", name: { en: "F" }, domains: ["physical"], tags: [] } },
-    actor: { a: { id: "a", name: { en: "A" }, type: "p", scope: null, tags: [] }, b: { id: "b", name: { en: "B" }, type: "f", scope: null, parent_actor: "a", tags: [] } },
-    flow: { x: { id: "x", source: "a", destination: "b", tags: [] } },
+    actor_type: { p: { id: "p", name: { en: "P" }, domains: ["physical"], tags: [] } },
+    item_type: { m: { id: "m", name: { en: "M" }, domain: "information", tags: [] } },
+    item: { i: { id: "i", name: "I", type: "m", tags: [] } },
+    actor: { a: { id: "a", name: { en: "A" }, type: "p", scope: null, tags: [] }, b: { id: "b", name: { en: "B" }, type: "p", scope: null, parent_actor: "a", tags: [] } },
+    flow: { x: { id: "x", source: "a", destination: "b", item: "i", tags: [] } },
   },
 });
 
@@ -53,7 +55,8 @@ test("a converted document that breaks a declared rule opens read only and lists
   const runtime = runtimeWith();
   await runtime.loadDocument("a", await converted(runtime, violating()), ENVELOPE);
   expect(runtime.isReadOnly("a")).toBe(true);
-  expect(runtime.openingReport("a").violations.map((entry) => entry.key)).toContain("x");
+  // The held items of an information item at physical actors break the rule of their domain.
+  expect(runtime.openingReport("a").violations.map((entry) => entry.rule)).toContain("held_item_domain");
   const { after } = await runtime.mcl.runCommand(runtime.locatorOf("a"), { kind: "query", schema: "scflow.flow" } as never);
   expect(after.length).toBe(1);
 });
