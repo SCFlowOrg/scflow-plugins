@@ -130,7 +130,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
   ]);
-  const groupOf = (lane: Row) => laneGroupOf(scopes.find((scope) => scope.id === refId(lane.scope)));
+  const groupOf = (lane: Row) => laneGroupOf(lane);
   // The lanes keep their order across the graph; the lanes of a group stay together, by their position in it.
   const cross = horizontal ? "y" : "x";
   const at = (lane: Row) => Number(lane[cross] ?? 0);

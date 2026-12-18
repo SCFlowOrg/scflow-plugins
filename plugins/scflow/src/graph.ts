@@ -334,16 +334,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return sections.map((section) => section.schema === "route" ? section : ({ ...section, items: section.items.filter((item) => (section.schema === "actor" ? mask.actors : mask.items).has(item.id)) })).filter((section) => section.items.length);
   };
 
-  // Node properties: only actor nodes have content to fold. One reference per
-  // case, or the shell re-renders forever.
+  // Node properties. One reference, or the shell re-renders forever.
   const nodeFields = [{ key: "font_size", type: "number", label: "graph_node.font_size", placeholder: "13", order: 10 }];
-  const actorNodeFields = [...nodeFields, { key: "collapsed", type: "boolean", label: "graph_node.collapsed", order: 20 }];
-  const graphNodeFields = (context: unknown) => {
-    const c = context as { selection?: { ids?: string[] }; context?: { selection?: { ids?: string[] } } } | undefined;
-    const ids = (c?.selection ?? c?.context?.selection)?.ids ?? [];
-    const actors = new Set([...cache.values()].flatMap((nodes) => nodes.flatMap((n) => n.kind === "actor" ? [n.id] : [])));
-    return ids.length && ids.every((id) => actors.has(id)) ? actorNodeFields : nodeFields;
-  };
+  const graphNodeFields = () => nodeFields;
 
   const EMPTY_SECTIONS: unknown[] = [];
   const EMPTY_SHELL: never[] = [];
@@ -618,7 +611,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const locator = core.locatorOf(docId);
     const graphs = (await core.mcl.runCommand(locator, { kind: "query", schema: "graph.flow_graph" })).after as Record<string, unknown>[];
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
-    const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && refId(graph.context_actor) === actorId));
+    const interiors = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope", filters: { owner_actor: actorId } })).after as Record<string, unknown>[];
+    const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && interiors.some((scope) => scope.id === refId(graph.scope))));
     detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
   });
 
@@ -933,15 +927,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   });
 
   // Shift-drag of a lane: the shell computed the new groups; the group of a
-  // lane is stored on its scope, shared by every lane showing that scope.
+  // lane is stored on the lane, in its graph.
   ctx.registerHandler<Payload>("scflow/graph.lane.group", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.layout?.lanes?.length) return;
     const locator = core.locatorOf(docId);
     await applyLaneGeometries(core.mcl, locator, payload.layout.lanes);
-    const names = await nameGroupsOfGesture(core.mcl, locator, payload.layout.lanes.map((lane) => lane.groupId));
-    for (const lane of payload.layout.lanes) await setLaneGroup(core.mcl, locator, lane.id, lane.groupId ? names.get(lane.groupId) ?? null : null);
     const graphId = await graphOf(docId, payload);
+    const names = graphId ? await nameGroupsOfGesture(core.mcl, locator, graphId, payload.layout.lanes.map((lane) => lane.groupId)) : new Map<string, string>();
+    for (const lane of payload.layout.lanes) await setLaneGroup(core.mcl, locator, lane.id, lane.groupId ? names.get(lane.groupId) ?? null : null);
     if (graphId) await reindexGroupsByPosition(core.mcl, locator, graphId);
     await applyNodePositions(docId, payload, payload.layout.nodePositions);
   });

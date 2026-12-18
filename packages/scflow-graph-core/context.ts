@@ -1,7 +1,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { readWithEnds, runRecords } from "./modelActions";
 import { refId } from "./index";
-import { containerOf, ownerOfScope, withContainer } from "./hierarchy";
+import { containerOf, ownerOfScope } from "./hierarchy";
 
 type Row = Record<string, unknown>;
 async function rows(mcl: MclAccess, locator: string, schema: string, filters?: Record<string, unknown>): Promise<Row[]> {
@@ -9,27 +9,64 @@ async function rows(mcl: MclAccess, locator: string, schema: string, filters?: R
   return readWithEnds(mcl, locator, command, (await mcl.runCommand(locator, command as never)).after as Row[]);
 }
 
-/** Context is presentation only; deleting its actor restores an unrestricted view. */
-export async function graphContext(mcl: MclAccess, locator: string, graphId: string) {
+/**
+ * The scope a graph is the page of: the one it names, else the global scope. A graph is deleted with its
+ * scope, so a missing scope only means the global scope was never written. The owner of the page is the actor
+ * whose interior the scope is.
+ */
+export async function graphScopeOf(mcl: MclAccess, locator: string, graphId: string): Promise<{ scopeId?: string; ownerActorId?: string }> {
   const [graph] = await rows(mcl, locator, "graph.flow_graph", { id: graphId });
-  return { actorId: refId(graph?.context_actor), showExternal: graph?.show_external === true };
+  const scopeId = refId(graph?.scope) ?? refId((await rows(mcl, locator, "scflow.global_scope"))[0]);
+  if (!scopeId) return {};
+  const [scope] = await rows(mcl, locator, "scflow.scope", { id: scopeId });
+  return { scopeId, ownerActorId: refId(scope?.owner_actor) };
 }
 
-export function actorDescendants(actors: Row[], root: string): Set<string> {
-  const children = new Map<string, string[]>();
-  for (const actor of actors) {
-    const parent = refId(actor.container);
-    if (parent) children.set(parent, [...(children.get(parent) ?? []), String(actor.id)]);
-  }
+/** The scope of a graph, and the owner of its page when the scope is the interior of an actor. */
+export async function graphContext(mcl: MclAccess, locator: string, graphId: string) {
+  const { scopeId, ownerActorId } = await graphScopeOf(mcl, locator, graphId);
+  return { scopeId, actorId: ownerActorId };
+}
+
+/** The scopes below `root` at any depth, root included: its lanes, and the interiors of the actors in them. */
+export function scopesBelow(scopes: Row[], actors: Row[], root: string): Set<string> {
+  const scopeOfActor = new Map(actors.map((actor) => [String(actor.id), refId(actor.scope)]));
   const result = new Set<string>();
   const pending = [root];
   while (pending.length) {
-    const id = pending.pop();
-    if (!id || result.has(id)) continue;
+    const id = pending.pop()!;
+    if (result.has(id)) continue;
     result.add(id);
-    pending.push(...(children.get(id) ?? []));
+    for (const scope of scopes) {
+      const container = refId(scope.parent_scope) ?? scopeOfActor.get(refId(scope.owner_actor) ?? "");
+      if (container === id) pending.push(String(scope.id));
+    }
   }
   return result;
+}
+
+/** Entity and scope palettes use this per-graph mask; type palettes stay unrestricted. */
+export async function graphPaletteContext(mcl: MclAccess, locator: string, graphId: string) {
+  const { scopeId, ownerActorId } = await graphScopeOf(mcl, locator, graphId);
+  if (!scopeId) return undefined;
+  const scopeRows = await rows(mcl, locator, "scflow.scope");
+  // The global scope shows everything: no mask.
+  const root = scopeRows.find((scope) => scope.id === scopeId);
+  if (!root || (!refId(root.parent_scope) && !refId(root.owner_actor))) return undefined;
+  const actors = await rows(mcl, locator, "scflow.actor");
+  const scopes = scopesBelow(scopeRows, actors, scopeId);
+  const internal = new Set(actors.filter((actor) => scopes.has(refId(actor.scope) ?? "")).map((actor) => String(actor.id)));
+  const held = await rows(mcl, locator, "scflow.item_at_actor");
+  const items = new Set(held.filter((h) => internal.has(refId(h.actor) ?? "") || refId(h.actor) === ownerActorId).flatMap((h) => {
+    const item = refId(h.item); return item ? [item] : [];
+  }));
+  return { actors: new Set(internal), items, scopes, internal };
+}
+
+/** Gives a graph the scope it is the page of (null = the global scope). */
+export async function setGraphScope(mcl: MclAccess, locator: string, graphId: string, scopeId: string | null) {
+  if (scopeId && !(await rows(mcl, locator, "scflow.scope", { id: scopeId })).length) throw new Error("the scope of the graph does not exist");
+  await runRecords(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { scope: scopeId } });
 }
 
 /** Closest actor/ancestor scope with a lane in this graph; never changes business scope. */
@@ -96,46 +133,4 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     if (lane) laneOf.set(String(node.id), lane);
   }
   return { nodes, laneOf, rootOf };
-}
-
-/** Entity and scope palettes use this per-graph mask; type palettes stay unrestricted. */
-export async function graphPaletteContext(mcl: MclAccess, locator: string, graphId: string) {
-  const context = await graphContext(mcl, locator, graphId);
-  const scopeRows = await rows(mcl, locator, "scflow.scope");
-  const actors = withContainer(await rows(mcl, locator, "scflow.actor"), scopeRows);
-  if (!context.actorId || !actors.some((actor) => String(actor.id) === context.actorId)) return undefined;
-  const internal = actorDescendants(actors, context.actorId);
-  const allowed = new Set(internal);
-  const flows = context.showExternal ? await rows(mcl, locator, "scflow.flow") : [];
-  for (const flow of flows) {
-    const source = refId(flow.source), target = refId(flow.destination);
-    if (source && target && internal.has(source) !== internal.has(target)) {
-      allowed.add(source); allowed.add(target);
-    }
-  }
-  const held = await rows(mcl, locator, "scflow.item_at_actor");
-  const items = new Set(held.filter((h) => allowed.has(refId(h.actor) ?? "")).flatMap((h) => {
-    const item = refId(h.item); return item ? [item] : [];
-  }));
-  const scopes = new Set<string>();
-  const byId = new Map(actors.map((a) => [String(a.id), a]));
-  const scopeById = new Map(scopeRows.map((s) => [String(s.id), s]));
-  for (const actorId of allowed) {
-    const seen = new Set<string>();
-    let id: string | undefined = actorId;
-    while (id && !seen.has(id)) {
-      seen.add(id);
-      const actor = byId.get(id);
-      const scope = refId(actor?.scope);
-      if (scope) scopes.add(scope);
-      id = ownerOfScope(scope, scopeById);
-    }
-  }
-  allowed.delete(context.actorId);
-  return { actors: allowed, items, scopes, internal };
-}
-
-export async function setGraphContext(mcl: MclAccess, locator: string, graphId: string, actorId: string | null, showExternal: boolean) {
-  if (actorId && !(await rows(mcl, locator, "scflow.actor", { id: actorId })).length) throw new Error("Graph context actor does not exist");
-  await runRecords(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { context_actor: actorId, show_external: showExternal } });
 }

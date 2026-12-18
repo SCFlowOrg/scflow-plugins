@@ -10,7 +10,6 @@ import { createScflowTestRuntime } from "./helpers/runtime";
 import { GRID_CELL, graphGridOf } from "../packages/scflow-graph-core/grid";
 import { writeRecords } from "./helpers/records";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
-import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
 
 type Row = Record<string, unknown>;
 type Step = [string, Row];
@@ -143,41 +142,19 @@ test("a group or a position changed by a business action keeps its lanes touchin
     lanes.slice(1).forEach((lane, i) => expect(lane.y).toBeGreaterThanOrEqual(lanes[i]!.y + lanes[i]!.height));
     await f.expectNodesInside();
   };
-  // The path of the property panel and of an assistant alike: the generated update of the graph facet of a scope.
-  await f.act("graph/update_graph_lane_style", { id: "A", group: "G", group_index: 1 });
-  await f.act("graph/update_graph_lane_style", { id: "C", group: "G", group_index: 2 });
+  // The group and the order of a lane belong to the lane of its graph, written by the action of the gesture.
+  await f.act("graph/set_lane_group", { id: "A", group: "G", group_index: 1 });
+  await f.act("graph/set_lane_group", { id: "C", group: "G", group_index: 2 });
   expect(await names()).toEqual(["A", "C", "B"]);
   await expectTouching("A", "C");
   await expectNoOverlap();
-  await f.act("graph/update_graph_lane_style", { id: "C", group_index: 1 });
-  await f.batch([["graph/update_graph_lane_style", { id: "A", group_index: 2 }]]);
+  await f.act("graph/set_lane_group", { id: "C", group_index: 1 });
+  await f.batch([["graph/set_lane_group", { id: "A", group_index: 2 }]]);
   await expectTouching("C", "A");
   await expectNoOverlap();
   // Leaving the group: the lanes no longer cover each other.
-  await f.act("graph/update_graph_lane_style", { id: "C", group: "" });
+  await f.act("graph/set_lane_group", { id: "C", group: "" });
   await expectNoOverlap();
-});
-
-test("a group typed in the property panel, in the transaction of its event or without one, brings the lanes together", async () => {
-  for (const inEvent of [true, false]) {
-    const f = await setup();
-    await f.act(...horizontal);
-    for (const name of ["A", "B", "C"]) await f.act("scflow/create_scope", { name: { fr: name } });
-    const writer = createTableWriter(f.runtime as never);
-    const scopesByName = new Map((await f.query("scflow.scope")).map((scope) => [(scope.name as Row).fr, String(scope.id)]));
-    for (const [name, key, value] of [["A", "graph.group", "G"], ["C", "graph.group", "G"], ["C", "graph.group_index", 2]] as const) {
-      if (inEvent) await f.runtime.history.begin(f.docId, "property");
-      await writer.setProperty(f.docId, "scope", scopesByName.get(name)!, key, value);
-      if (inEvent) {
-        await f.runtime.history.prepare(f.docId);
-        await f.runtime.history.commit(f.docId);
-      }
-    }
-    const lanes = await f.lanes();
-    expect(lanes.map((lane) => lane.scope)).toEqual(["A", "C", "B"]);
-    expect(lanes[1]!.y).toBe(lanes[0]!.y + lanes[0]!.height);
-    expect(lanes[2]!.y).toBeGreaterThanOrEqual(lanes[1]!.y + lanes[1]!.height);
-  }
 });
 
 test("arrange keeps horizontal lanes at least their default length, on the grid, and a group touching", async () => {

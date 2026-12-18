@@ -40,13 +40,14 @@ test("the style of a type is written by the action of its facet", async () => {
   expect(type.graph.color).toBe("#112233");
 });
 
-test("drawing lanes writes nothing, and a lane whose scope is gone is not drawn", async () => {
+test("drawing lanes writes nothing", async () => {
   const { core, locator } = await document();
   const graph = await ensureGraph(core.mcl, locator);
-  const [lane] = (await writeRecords(core.mcl, locator, { kind: "create", schema: "graph.graph_lane", input: { graph, x: 0, y: 0 } } as never)).after as { id: string }[];
+  const scope = await core.runModelAction("doc", "scflow/create_scope", { name: "North" }) as { id: string };
+  const [lane] = (await writeRecords(core.mcl, locator, { kind: "create", schema: "graph.graph_lane", input: { graph, scope: scope.id, x: 0, y: 0 } } as never)).after as { id: string }[];
   const spy = spyOn(core.mcl, "runCommand");
   const spyAction = spyOn(core.mcl, "runAction");
-  expect(await projectLanes(core.mcl, locator, graph, "en")).toEqual([]);
+  expect(await projectLanes(core.mcl, locator, graph, "en")).toHaveLength(1);
   expect(spy.mock.calls.filter(([, command]) => isWrite(command))).toEqual([]);
   expect(spyAction).not.toHaveBeenCalled();
   spy.mockRestore();

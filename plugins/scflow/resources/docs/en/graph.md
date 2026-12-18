@@ -76,7 +76,7 @@ the same model, each with its own layout, and a new graph starts empty.
 ## With the assistant
 
 - The AI assistant changes the looks of types and tags, the reading of a graph
-  (orientations, labels, main domain, grid, folded actors) and what it shows. It
+  (orientations, labels, main domain, grid) and what it shows. It
   does not set coordinates or bend edges: that stays with you.
 - Ask it to rearrange a graph, or to put an actor above or beside another: it
   lays the graph out again by columns and rows, each actor in the lane of its

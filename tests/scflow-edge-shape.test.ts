@@ -5,7 +5,7 @@
 import { expect, test } from "bun:test";
 import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
 import { withoutUnset } from "document-runtime-core/routing";
-import { createEdge, ensureGraph, placeActors, projectEdges, projectNodes, shapeEdge } from "scflow-graph-core";
+import { addScopeLanes, createEdge, ensureGraph, placeActors, projectEdges, projectNodes, shapeEdge } from "scflow-graph-core";
 import { geometryValues } from "../plugins/scflow/src/edgeGeometry";
 import { createScflowTestRuntime, ensureDefaultItem } from "./helpers/runtime";
 
@@ -65,9 +65,10 @@ test("emptying a number with a default restores the default", async () => {
 
   await core.runModelAction("doc", "scflow/create_scope", { name: "North" });
   const scope = ((await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as Row[]).find((row) => row.parent_scope)!;
-  await core.runModelAction("doc", "graph/update_graph_lane_style", { id: String(scope.id), group_index: 3 });
-  await writer.setProperty("doc", "scope", String(scope.id), "graph.group_index", undefined);
-  expect(((await query("scflow.scope", String(scope.id))).graph as Row).group_index).toBe(1);
+  const [lane] = await addScopeLanes(core.mcl, locator, graph, [String(scope.id)], { x: 0, y: 0 });
+  await core.runModelAction("doc", "graph/set_lane_group", { graph, id: String(scope.id), group: "G", group_index: 3 });
+  await writer.setProperty("doc", "graph.graph_lane", lane!, "group_index", undefined);
+  expect((await query("graph.graph_lane", lane!)).group_index).toBe(1);
 });
 
 test("the look of an edge is the look of its flow type, in every graph", async () => {

@@ -3,7 +3,7 @@ import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
   GRAPH_SCHEMAS, ensureGraph, executeModelAction, groupFlows, namesLabel, placeActors,
-  projectEdges, resetEdges, setNodeCollapsed, shapeEdge,
+  projectEdges, resetEdges, shapeEdge,
 } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
@@ -135,7 +135,7 @@ test("a route is drawn as its legs and always hides its flows", async () => {
   expect(legs[0]!.flowIds!.sort()).toEqual([bolt, nut].sort());
 });
 
-test("a round trip is a chain of legs; a stop at a folded actor falls back to its parent", async () => {
+test("a round trip is a chain of legs", async () => {
   const { mcl, locator, act, actors, drawn, nodes } = await setup();
   const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
   const milkRun = await act("scflow/create_route", { name: "Milk run", route_type: road.id });
@@ -146,10 +146,6 @@ test("a round trip is a chain of legs; a stop at a folded actor falls back to it
   const legs = await drawn();
   expect(legs.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[0]], [nodes[0], nodes[2]]]);
   expect(legs.every((e) => e.kind === "route_leg" && !e.bidirectional)).toBe(true);
-  // A folded: the leg A -> C becomes A -> A and is dropped.
-  await setNodeCollapsed(mcl, locator, nodes[0]!, true);
-  const folded = await drawn();
-  expect(folded.map((e) => [e.source, e.target])).toEqual([[nodes[0], nodes[1]], [nodes[1], nodes[0]]]);
 });
 
 test("the pure grouping makes one group per pair of actors and type or domain, and labels names shortly", () => {

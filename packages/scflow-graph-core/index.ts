@@ -35,7 +35,7 @@ export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTar
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
 export { containerOf, interiorOf, isLaneScope, ownerOfScope } from "./hierarchy";
-export { actorDescendants, graphContext, graphPaletteContext, nearestScopeLane, nodeLanes, setGraphContext } from "./context";
+export { graphContext, graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, scopesBelow, setGraphScope } from "./context";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
   scalar_types: Record<string, unknown>[];
@@ -77,21 +77,23 @@ function namesOf(map: unknown): Record<string, string> {
 
 
 /** The graph shown by default: the first flow_graph, created when none exists. */
-export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string): Promise<string> {
+export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string, scope?: string): Promise<string> {
   const existing = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" });
   const matching = viewKey ? existing.find((graph) => graph.view_key === viewKey) : existing[0];
   if (matching) return String(matching.id);
   // Adopt an unassigned legacy graph for the first view only; later views start empty.
   const legacy = viewKey?.endsWith(":1") ? existing.find((graph) => !graph.view_key) : undefined;
   if (legacy) {
-    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey } });
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey, ...(scope ? { scope } : {}) } });
     return String(legacy.id);
   }
+  // A graph is the page of one scope: the one given, else the global scope.
+  const pageScope = scope ?? refId((await run(mcl, locator, { kind: "query", schema: "scflow.global_scope" }))[0]);
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.flow_graph",
     // A new graph has its grid on; the graphs already there keep theirs.
-    input: { name: { en: defaultName }, orientation, grid: true, ...(viewKey ? { view_key: viewKey } : {}) },
+    input: { name: { en: defaultName }, orientation, grid: true, ...(pageScope ? { scope: pageScope } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   return String(created.id);
@@ -184,11 +186,6 @@ export async function placeActors(
   return created;
 }
 
-/** Folds or unfolds an actor node in its graph (presentation only). */
-export async function setNodeCollapsed(mcl: MclAccess, locator: string, nodeId: string, collapsed: boolean) {
-  await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: nodeId }, input: { collapsed } });
-}
-
 /** Removes nodes from a graph only; the actors stay. The geometry of their edges is kept. */
 export async function removeNodes(mcl: MclAccess, locator: string, graphId: string, nodeIds: string[]) {
   if (nodeIds.length === 0) return;
@@ -230,6 +227,10 @@ export async function removeLanes(mcl: MclAccess, locator: string, laneIds: stri
     const doomed = nodes.filter((n) => actorSet.has(refId(n.actor) ?? "")
       || heldSet.has(refId(n.item_at_actor) ?? "") || trSet.has(refId(n.transformation) ?? "")).map((n) => String(n.id));
     await removeNodes(mcl, locator, graphId, doomed);
+    // A node that stays no longer names a lane the graph has not.
+    for (const node of nodes.filter((n) => !doomed.includes(String(n.id)) && scopes.has(refId(n.lane)))) {
+      await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input: { lane: null } });
+    }
     await run(mcl, locator, { kind: "delete", schema: "graph.graph_lane", filters: { or: own.map((l) => ({ id: String(l.id) })) } });
   }
 }
@@ -472,12 +473,6 @@ export interface GraphNodeView {
   /** Item held by an item_at_actor node. */
   itemId?: string;
   transformationId?: string;
-  /** Actor node whose content is hidden in this graph. */
-  collapsed?: boolean;
-  /** Actor node with content in this graph: shows the open/close button. */
-  collapsible?: boolean;
-  /** Number of graph nodes hidden by a collapsed actor (all descendants). */
-  hiddenCount?: number;
   /** Containing node: derived from the model owner, one level only. */
   parentId?: string;
   label: string;
@@ -544,7 +539,6 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   const nodeOfActor = new Map<string, string>();
   for (const n of live) if ((n.kind ?? "actor") === "actor") nodeOfActor.set(refId(n.actor)!, String(n.id));
   const parentActorOf = (actorId: string) => containers.get(actorId);
-  const collapsedActors = new Set(live.filter((n) => (n.kind ?? "actor") === "actor" && n.collapsed === true).map((n) => refId(n.actor)!));
   /** Actor node shown inside its parent's box. */
   const nested = (actorId: string) => {
     const parent = parentActorOf(actorId);
@@ -583,21 +577,19 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const owner = parentActorOf(actorId);
       let parentId: string | undefined;
       if (owner && nodeOfActor.has(owner)) {
-        if (nested(owner) || collapsedActors.has(owner)) continue; // second level or collapsed parent
+        if (nested(owner)) continue; // second level
         parentId = nodeOfActor.get(owner);
       }
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
-      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope, scopeById), collapsed: n.collapsed === true || undefined,
-        collapsible: contentCount.has(actorId) || undefined,
-        hiddenCount: n.collapsed === true && contentCount.has(actorId) ? descendants(actorId) : undefined });
+      views.push({ ...base, actorId, ownerActorId: parentId ? owner : undefined, parentId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: parentId ? undefined : nearestScopeLane(actorId, byId, laneOfScope, scopeById) });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
     const owner = refId(content.actor);
     const parentId = owner ? nodeOfActor.get(owner) : undefined;
-    if (!owner || !parentId || nested(owner) || collapsedActors.has(owner)) continue;
+    if (!owner || !parentId || nested(owner)) continue;
     const item = kind === "item_at_actor" ? itemById.get(refId(content.item) ?? "") : undefined;
     const label = item ? pick(item.name, language) : kind === "item_at_actor" ? "" : pick(content.name, language);
     const tagStyle = item ? tagStyleOf(item.tags, tagStyles) : undefined;
@@ -758,8 +750,9 @@ export async function addScopeLanes(
     schema: "graph.graph_lane",
     input: missing.map((scope, i) => ({ graph: graphId, scope, ...boxOf(i) })),
   });
-  if (settle) await settleLanes(mcl, locator, graphId, { before, joined: missing });
-  return created.map((l) => String(l.id));
+  const createdIds = created.map((l) => String(l.id));
+  if (settle) await settleLanes(mcl, locator, graphId, { before, joined: createdIds });
+  return createdIds;
 }
 
 /** Lanes of a graph (only the scopes dropped into it), titled and styled from their scope. */
@@ -776,7 +769,7 @@ export async function projectLanes(mcl: MclAccess, locator: string, graphId: str
       scopeId,
       title: pick(l.label, language) || (scope ? pick(scope.name, language) : ""),
       color: style.color,
-      group: laneGroupOf(scope).group || undefined,
+      group: laneGroupOf(l).group || undefined,
       x: Number(l.x ?? 0),
       y: Number(l.y ?? 0),
       width: Number(l.width ?? DEFAULT_LANE_WIDTH),
@@ -805,13 +798,13 @@ export async function applyLaneGeometries(mcl: MclAccess, locator: string, lanes
   }
 }
 
-/** Writes the group of a lane's scope (shared by every lane of that scope). */
+/** Writes the group of a lane, in its graph. */
 export async function setLaneGroup(mcl: MclAccess, locator: string, laneId: string, groupId: string | null) {
   const [lane] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: laneId } });
-  const scopeId = refId(lane?.scope);
-  if (!scopeId) return;
+  const scopeId = refId(lane?.scope), graph = refId(lane?.graph);
+  if (!scopeId || !graph) return;
   // The group has its own action; the lane geometry is the gesture's, so it is not arranged.
-  await executeModelAction(mcl, locator, "graph/set_lane_group", { id: scopeId, group: groupId ?? "", arrange: false });
+  await executeModelAction(mcl, locator, "graph/set_lane_group", { graph, id: scopeId, group: groupId ?? "", arrange: false });
 }
 
 export interface PaletteNodeView {
@@ -877,29 +870,11 @@ export interface ModelSnapshot {
   heldItems: Set<string>;
   conversions: Set<string>;
   transformations: Set<string>;
-  /** The lane group of each scope and its position there, to tell the scopes that changed. */
-  laneGroups?: Map<string, { group: string; index: number }>;
 }
 
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema: `scflow.${schema}` })).map((r) => String(r.id)));
-  const laneGroups = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((scope) => [String(scope.id), laneGroupOf(scope)]));
-  return { laneGroups, scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion"), transformations: await ids("transformation") };
-}
-
-/**
- * The scopes there before whose lane group or position in it changed, and, among
- * them, those that joined a group.
- */
-export function regroupedSince(before: ModelSnapshot, after: ModelSnapshot): { changed: string[]; joined: string[] } {
-  const changed: string[] = [], joined: string[] = [];
-  for (const [id, was] of before.laneGroups ?? []) {
-    const is = after.laneGroups?.get(id);
-    if (!is || (is.group === was.group && (!is.group || is.index === was.index))) continue;
-    changed.push(id);
-    if (is.group && is.group !== was.group) joined.push(id);
-  }
-  return { changed, joined };
+  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion"), transformations: await ids("transformation") };
 }
 
 /**

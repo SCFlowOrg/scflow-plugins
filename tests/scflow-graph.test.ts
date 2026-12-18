@@ -263,8 +263,8 @@ describe("scflow-graph-core lanes", () => {
     expect(await laneOf(String(b.id))).toBeUndefined();
     const { laneOf: lanes, nodes } = await nodeLanes(mcl, locator, graph);
     expect(nodes.map((n) => lanes.get(String(n.id)))).toEqual([northLane, undefined, northLane]);
-    // Nothing about lanes is stored on a node.
-    for (const node of await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })) expect(node).not.toHaveProperty("lane");
+    // Nothing about lanes is stored on these nodes: the lane of a node is derived from the model.
+    for (const node of await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })) expect(node.lane ?? null).toBeNull();
   });
 
   test("dropping a scope draws the nodes of its actors in the new lane", async () => {
@@ -289,10 +289,12 @@ describe("scflow-graph-core lanes", () => {
     await placeActors(mcl, locator, graph, [String(a.id)], { x: 0, y: 0 });
     await syncActorScope(mcl, locator, String(a.id), lanes[1]!.id);
     expect((await projectNodes(mcl, locator, graph, "en"))[0]!.laneId).toBe(lanes[1]!.id);
-    // Grouping a lane writes the group in the graph facet of its scope, shared by every graph.
+    // Grouping a lane writes the group on the lane of its graph, never on the scope.
     await setLaneGroup(mcl, locator, lanes[1]!.id, "coast");
+    const [grouped] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: lanes[1]!.id } });
+    expect(grouped.group).toBe("coast");
     const [scope] = await run(mcl, locator, { kind: "query", schema: "scflow.scope", filters: { id: scopeIds[1] } });
-    expect(scope.graph.group).toBe("coast");
+    expect(scope.graph?.group).toBeUndefined();
     expect((await projectLanes(mcl, locator, graph, "en"))[1]).toMatchObject({ group: "coast" });
     await setLaneGroup(mcl, locator, lanes[1]!.id, null);
     expect((await projectLanes(mcl, locator, graph, "en"))[1]!.group).toBeUndefined();
