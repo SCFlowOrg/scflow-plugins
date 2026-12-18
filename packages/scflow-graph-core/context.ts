@@ -140,7 +140,11 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
   for (const node of nodes) {
     const root = nodeOfActor.get(ownerOf(node) ?? "") ?? node;
     rootOf.set(String(node.id), String(root.id));
-    if ((root.kind ?? "actor") === "actor") {
+    if (root.kind === "scope") {
+      // A scope node is drawn in the lane of its container.
+      const lane = laneOfScope.get(refId(scopeById.get(refId(root.scope) ?? "")?.parent_scope) ?? "");
+      if (lane) laneOf.set(String(node.id), lane);
+    } else if ((root.kind ?? "actor") === "actor") {
       const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope, scopeById);
       if (lane) laneOf.set(String(node.id), lane);
     } else if (root.kind === "item_at_actor" && refId(root.lane)) {

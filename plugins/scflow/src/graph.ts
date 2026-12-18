@@ -12,7 +12,7 @@ import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { toShellEdge, toShellNode } from "./shellGraph";
-import { graphContext, graphPaletteContext, refId } from "scflow-graph-core";
+import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, moveActorsIntoScope } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
@@ -116,7 +116,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     titledViews.add(id);
     if (!view || view.title) return;
     // Deferred: refresh may run while a shell transaction is being published.
-    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, title: ctx.i18n.t("graph.detailTitle").replace("{name}", label) }, { origin: "ui" }), 0);
+    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, title: label }, { origin: "ui" }), 0);
   };
   const graphContexts = new Map<string, { docId: string; viewKey?: string }>();
   const keyOf = (source: unknown): string => {
@@ -254,9 +254,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     for (const [key, view] of graphContexts) {
       if (view.docId !== docId) continue;
       const graphId = await findGraph(core.mcl, locator, view.viewKey);
-      const actorId = graphId ? (await graphContext(core.mcl, locator, graphId)).actorId : undefined;
+      const { actorId, scopeId } = graphId ? await graphContext(core.mcl, locator, graphId) : { actorId: undefined, scopeId: undefined };
       contextInfo.set(key, actorId ? { actorId, label: actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") } : undefined);
-      if (actorId && view.viewKey) titleDetailView(docId, view.viewKey, actorLabels.get(actorId));
+      // The tab of the page of a scope takes its qualified name, such as `France / Lyon`; the global scope has none.
+      if (scopeId && view.viewKey) titleDetailView(docId, view.viewKey, await qualifiedScopeName(core.mcl, locator, scopeId, ctx.i18n.locale));
     }
     listeners.forEach((l) => l());
     // Direction and edge depths are now fresh: let flow-layout re-check its signature.
@@ -603,17 +604,33 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (target) await graphAction(docId, "graph/place_node", { graph: graphId, ...target, x: move.position.x, y: move.position.y, ...move.size });
     }
   };
-  ctx.registerHandler<Payload>("scflow/graph.openDetail", async ({ payload }) => {
+  /** The scope a command "Open" shows: a scope node or lane header selected, else the interior of the actor selected. */
+  const scopeToOpenOf = async (payload: Payload, docId: string): Promise<string | undefined> => {
+    const locator = core.locatorOf(docId);
+    const entries = ctx.selection.getAll(payload as never);
+    const scope = (payload as { scopeId?: string }).scopeId ?? entries.find((entry) => entry.kind === SCOPE_SELECTION)?.ids[0];
+    const actor = (payload as { actorId?: string }).actorId ?? entries.find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
+    return scopeToOpen(core.mcl, locator, { scope, ...(scope ? {} : { actor }) });
+  };
+  // A tab opens only on this command. The first opening makes the graph of the scope, with its view; the next ones
+  // give the focus to the same tab.
+  ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !docs) return;
-    const actorId = ctx.selection.getAll(payload as never).find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
-    if (!actorId) return;
-    const locator = core.locatorOf(docId);
-    const graphs = (await core.mcl.runCommand(locator, { kind: "query", schema: "graph.flow_graph" })).after as Record<string, unknown>[];
+    const scopeId = await scopeToOpenOf(payload, docId);
+    if (!scopeId) return;
+    const existing = await viewKeyOfScope(core.mcl, core.locatorOf(docId), scopeId);
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
-    const interiors = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope", filters: { owner_actor: actorId } })).after as Record<string, unknown>[];
-    const existing = views.find((view) => graphs.some((graph) => graph.view_key === view.key && interiors.some((scope) => scope.id === refId(graph.scope))));
-    detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, existing?.key);
+    detailGraphs.open(docId, scopeId, payload.context?.tabId ?? payload.tabId, views.some((view) => view.key === existing) ? existing : undefined);
+  });
+  // Creating an interior opens nothing and makes no graph.
+  ctx.registerHandler<Payload>("scflow/graph.createInterior", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || core.isReadOnly(docId)) return;
+    const actorId = (payload as { actorId?: string }).actorId ?? ctx.selection.getAll(payload as never).find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
+    if (!actorId) return;
+    await createInterior(core.mcl, core.locatorOf(docId), actorId);
+    await refresh(docId);
   });
 
   const badgeMemo = new Map<string, { label: string; scoped: boolean }>();
@@ -877,6 +894,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // A drop in a lane changes the model, then places the node: the actor takes the scope of the
     // lane, and `null`, a drop out of every lane, detaches it from its scope.
     const dragged = (await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).find((n) => n.id === payload.nodeId);
+    // A drop on an actor that has an interior, or on a scope node, moves the actor into that scope. The model refuses
+    // a move that takes a flow out of its level, and the refusal reaches the person as it is worded.
+    const dropTarget = (payload as { dropTargetId?: string }).dropTargetId;
+    if (dropTarget && dropTarget !== payload.nodeId && dragged?.kind === "actor" && dragged.actorId) {
+      const scopeId = await scopeOfDropTarget(core.mcl, locator, await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale), dropTarget);
+      if (scopeId) {
+        await moveActorsIntoScope(core.mcl, locator, [dragged.actorId], scopeId);
+        return;
+      }
+    }
     if (payload.laneId !== undefined && dragged?.kind === "actor" && dragged.actorId) await syncActorScope(core.mcl, locator, dragged.actorId, payload.laneId);
     await placeNodes(docId, graphId, [{ id: payload.nodeId, position: payload.position }]);
     await applyNodePositions(docId, payload, payload.nodePositions);
@@ -947,6 +974,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         known: ids.every((id) => byNode.has(id)),
         actorIds: [...new Set(picked.flatMap((n) => n.kind === "actor" && n.actorId ? [n.actorId] : []))],
         nodeIds: picked.map((n) => n.id),
+        scopeIds: [...new Set(picked.flatMap((n) => n.kind === "scope" && n.scopeId ? [n.scopeId] : []))],
         heldIds: [...new Set(picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
@@ -962,6 +990,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // A held item selects the shared item first, then its item_at_actor record.
     const entries = docId ? [
       ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "scflow.actor", graphNodeIds: ids } }] : []),
+      ...(mapped.scopeIds.length ? [{ kind: SCOPE_SELECTION, ids: mapped.scopeIds, context: { docId, schema: "scflow.scope", graphNodeIds: ids } }] : []),
       ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "scflow.item", graphNodeIds: ids } }] : []),
       ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "scflow.item_at_actor", graphNodeIds: ids } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "scflow.transformation", graphNodeIds: ids } }] : []),

@@ -54,7 +54,8 @@ export function contentOfNodes(nodes: readonly GraphNodeView[], ids: readonly st
   const actors = targets.flatMap((target) => (target.actor && !target.item ? [target.actor] : []));
   const items = targets.flatMap((target) => (target.actor && target.item ? [{ actor: target.actor, item: target.item, occurrence: target.occurrence ?? 1 }] : []));
   const transformations = targets.flatMap((target) => target.transformation ?? []);
-  return { ...(actors.length ? { actors } : {}), ...(items.length ? { items } : {}), ...(transformations.length ? { transformations } : {}) };
+  const scopes = targets.flatMap((target) => target.scope ?? []);
+  return { ...(scopes.length ? { scopes } : {}), ...(actors.length ? { actors } : {}), ...(items.length ? { items } : {}), ...(transformations.length ? { transformations } : {}) };
 }
 
 /** The target of an edge of a graph. */
