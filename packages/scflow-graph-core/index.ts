@@ -658,6 +658,24 @@ export function tintOf(color: string): string {
   return `#${channel(0)}${channel(2)}${channel(4)}`;
 }
 
+/** Glyphs standing for the shared icons in a lane title, since the shell draws no icon in a lane header. */
+const LANE_MARKERS: Record<string, string> = {
+  building: "🏢", factory: "🏭", warehouse: "🏬", store: "🏪", truck: "🚚", ship: "🚢", plane: "✈️", airplane: "✈️", train: "🚆",
+  package: "📦", container: "📦", globe: "🌐", handshake: "🤝", banknote: "💶", money: "💶", document: "📄", flask: "🧪", chip: "🔌", cpu: "🔌",
+  shoppingCart: "🛒", "shopping-cart": "🛒",
+};
+
+/** The text marker of a lane icon: its glyph, or a neutral one for an icon without. Empty when there is no icon. */
+export function laneMarker(icon: string | undefined): string {
+  return icon ? LANE_MARKERS[icon] ?? "▪" : "";
+}
+
+/** The title of a lane as the shell draws it: the marker of its icon, then its name. */
+export function laneTitle(lane: Pick<GraphLaneView, "icon" | "title">): string {
+  const marker = laneMarker(lane.icon);
+  return marker ? `${marker} ${lane.title}` : lane.title;
+}
+
 export interface GraphLaneView {
   id: string;
   scopeId?: string;
