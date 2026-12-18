@@ -1,16 +1,21 @@
 /**
  * Text edited in place on the graph (double-click or F2). The graph writes
  * nothing: it reports the edited text of a node, a lane, an edge or a note,
- * and these handlers store it in the model for the current language.
+ * and these handlers store it in the model.
  *
- * Names are localized maps, so a text is merged into the current name for the
- * language shown and the other languages are kept. Writes go through
- * `core-plugin/row.update`, which routes them to the action of the model,
- * checks that a name stays unique among its siblings and reports a refusal;
- * the graph keeps showing the old text until the model changes, so a refused
- * text simply comes back. Only texts that are data are editable: the label of
- * an actor, the title of a lane (the name of its scope) and the content of a
- * note. The labels the plugin derives (edges, items, transformations) are not.
+ * A name is one string, written in the source language of the project (the
+ * first of its languages), so a name is edited only while that language is
+ * shown: in another language the edit is refused with a message, since writing
+ * it would replace the name of the source language by a translation. The note
+ * content is a map by language, so it is written for the language shown.
+ * Writes go through `core-plugin/row.update`, which routes them to the action
+ * of the model, checks that a name stays unique among its siblings and reports
+ * a refusal; the graph keeps showing the old text until the model changes, so a
+ * refused text simply comes back. Only texts that are data are editable: the
+ * label of an actor, the title of a lane (the name of its scope, which the
+ * model offers no action to change: that edit is refused by the model) and the
+ * content of a note. The labels the plugin derives (edges, items,
+ * transformations) are not.
  */
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
@@ -29,22 +34,20 @@ export interface GraphTextSources {
   annotations(source: unknown): readonly GraphAnnotationView[];
 }
 
-/** `name` of a localized map with `text` set for `language`; other languages stay. */
-export function withText(current: unknown, language: string, text: string): Record<string, string> {
-  const map: Record<string, string> = {};
-  if (current && typeof current === "object" && !Array.isArray(current)) {
-    for (const [key, value] of Object.entries(current as Row)) if (typeof value === "string") map[key] = value;
-  } else if (typeof current === "string" && current) map[language] = current;
-  map[language] = text;
-  return map;
-}
-
 export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, sources: GraphTextSources): void {
-  /** Renames a row of the model for the language shown. */
+  /** Renames a row of the model, when the language shown is the source language of the project. */
   const rename = async (docId: string, schema: string, id: string, text: string): Promise<void> => {
+    const source = core.languagesOf(docId)[0];
+    if (source && ctx.i18n.locale !== source) {
+      const message = `A name is kept in the source language of the project (${source}). Switch to ${source} to rename it.`;
+      const services = ctx.getServices();
+      void services.notifications.notify("Change refused", message);
+      void services.dialogs?.choose({ title: "Change refused", message, choices: [{ id: "ok", label: "OK" }] });
+      return;
+    }
     const [row] = (await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: `scflow.${schema}`, filters: { id } } as never)).after as Row[];
     if (!row) return;
-    ctx.emit("core-plugin/row.update", { docId, schema, rowId: id, key: "name", value: withText(row["name"], ctx.i18n.locale, text) });
+    ctx.emit("core-plugin/row.update", { docId, schema, rowId: id, key: "name", value: text });
   };
 
   // A name can never be empty: an empty text is refused, the label comes back.
