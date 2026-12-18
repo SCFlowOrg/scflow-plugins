@@ -2,7 +2,7 @@
 import type { PluginContext } from "@app/kernel/plugin-api";
 import { createPluginDocsSource } from "plugin-docs-core";
 
-export const DOC_FILES = ["docs/en/graph.md", "docs/fr/graph.md"] as const;
+export const DOC_FILES = ["docs/en/graph.md", "docs/fr/graph.md", "docs/en/graph-pages.md", "docs/fr/graph-pages.md"] as const;
 
 /** Adds the topics to the documentation catalogue; returns the removal. */
 export function registerDocs(ctx: PluginContext): () => void {

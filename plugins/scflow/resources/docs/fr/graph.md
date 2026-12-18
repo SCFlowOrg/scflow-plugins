@@ -20,8 +20,9 @@ disposition, et un nouveau graphe commence vide.
 
 - Glissez une entrée de la palette d'entités (barre latérale gauche) sur le
   graphe pour ajouter l'acteur, le périmètre ou le flux qu'elle représente.
-- Glissez d'un acteur vers un autre pour créer un flux. Un flux entre un acteur
-  parent et l'un de ses enfants porte un article.
+- Glissez d'un acteur vers un autre pour créer un flux. Un flux relie deux items
+  détenus et porte toujours un item : le geste utilise un item que les deux
+  acteurs détiennent, et ne fait rien s'il n'y en a pas.
 - Chaque changement est une étape d'annulation.
 
 ## Disposer et lire
@@ -32,8 +33,9 @@ disposition, et un nouveau graphe commence vide.
   même longueur, et un couloir qui grandit pousse ceux du dessous. Les couloirs
   d'un même groupe se touchent toujours.
 - Un nouveau graphe a sa grille activée, avec des cases de 20.
-- Repliez un acteur pour masquer son contenu. Les liens vers le contenu masqué
-  s'attachent à l'acteur replié ; rien n'est supprimé.
+- Un acteur ne contient jamais d'autres acteurs. Ce qu'il détient à l'intérieur
+  est son **intérieur**, montré sur une page à part : voir
+  [[scflow-plugin/graph-pages]].
 - Sélectionnez un nœud ou un lien pour modifier ses propriétés dans le panneau
   de droite.
 
@@ -43,7 +45,7 @@ disposition, et un nouveau graphe commence vide.
   comme **un seul lien** (les flux sans type sont groupés par domaine). Il a une
   flèche quand ils vont tous dans un sens, deux quand certains vont dans l'autre.
   Sélectionnez-le pour voir tous ses flux dans le panneau de droite, où une ligne
-  ouvre un flux. Un flux tracé entre deux boîtes d'articles garde sa propre ligne.
+  ouvre un flux. Un flux tracé entre deux boîtes d'items garde sa propre ligne.
 - Une **route** dit comment les flux circulent (une navette, une tournée
   hebdomadaire). Elle est tracée par ses tronçons, un lien par paire d'arrêts
   consécutifs ; sélectionner un tronçon sélectionne la route. Ses arrêts, son
@@ -53,7 +55,7 @@ disposition, et un nouveau graphe commence vide.
   acteurs (Ctrl-clic, dans l'ordre) et déposez sur l'un d'eux pour créer une
   tournée qui les dessert. Déposez une route de la palette d'entités sur un
   acteur pour lui ajouter un arrêt.
-- Déposez un article sur un lien pour créer un flux qui le porte entre les
+- Déposez un item sur un lien pour créer un flux qui le porte entre les
   mêmes acteurs, sur la route pour un tronçon. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
 - Sur un lien groupé, la section **Route** du panneau suit les propriétés des
@@ -79,12 +81,14 @@ disposition, et un nouveau graphe commence vide.
 ## Avec l'assistant
 
 - L'assistant IA modifie l'apparence des types et des tags, la lecture d'un
-  graphe (orientations, libellés, domaine principal, grille, acteurs repliés) et
+  graphe (orientations, libellés, domaine principal, grille) et
   ce qu'il montre. Il ne fixe pas de coordonnées et ne courbe pas les liens :
   cela reste entre vos mains.
 - Demandez-lui de réorganiser un graphe, ou de placer un acteur au-dessus ou à
   côté d'un autre : il refait la disposition en colonnes et en lignes, chaque
-  acteur dans le couloir de son scope. Les nœuds placés à la main se déplacent ;
+  acteur dans le couloir de son périmètre. Les nœuds placés à la main se déplacent ;
   annuler les remet en place.
 
-Voir [[scflow/concepts]] pour le sens des acteurs, flux, articles et périmètres.
+Les pages, les nœuds de périmètre, les intérieurs et les exemples sont dans
+[[scflow-plugin/graph-pages]].
+Voir [[scflow/concepts]] pour le sens des acteurs, flux, items et périmètres.

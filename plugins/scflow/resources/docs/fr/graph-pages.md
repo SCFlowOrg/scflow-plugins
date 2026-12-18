@@ -1,0 +1,153 @@
+---
+id: scflow-plugin/graph-pages
+title: "Les pages d'un graphe"
+summary: "Périmètres et intérieurs, ouverture d'une page, couloirs, nœuds de périmètre, items détenus du propriétaire, déplacement d'un acteur entre niveaux, et ce que l'assistant sait de la page."
+kind: how-to
+audience: user
+locale: fr
+context: []
+uses: []
+generated: false
+---
+# Les pages d'un graphe
+
+Un modèle est un arbre de **périmètres**, et un graphe montre **un niveau** à la
+fois : c'est sa **page**. Un nouveau graphe montre le périmètre global. Ce sujet
+décrit ce qu'une page dessine, comment en ouvrir une autre et ce qu'on y fait.
+Les gestes généraux (palette, liens, routes) sont dans [[scflow-plugin/graph]].
+
+## Périmètres et intérieurs
+
+- Un **périmètre** regroupe des acteurs. Un périmètre peut être dans un autre,
+  ce qui forme un arbre dont la racine est le **périmètre global**.
+- Un acteur peut posséder un **intérieur** : un périmètre à lui, qui contient les
+  acteurs de l'intérieur, comme les lignes d'une usine. L'acteur en est le
+  **propriétaire**.
+- Un **niveau** est le périmètre global ou un intérieur, avec les périmètres qu'il
+  contient à toute profondeur. Un flux relie toujours deux acteurs d'un même
+  niveau, ou un propriétaire et un acteur de son intérieur.
+- Pour donner un intérieur à un acteur, utilisez la commande **Créer
+  l'intérieur** sur un acteur qui n'en a pas. Elle crée le périmètre et n'ouvre
+  rien.
+
+## Ouvrir une page
+
+Une page s'ouvre dans un onglet **uniquement sur demande**. Créer un intérieur,
+importer un modèle ou demander à l'assistant n'ouvre jamais d'onglet.
+
+1. Choisissez **Ouvrir** sur un acteur qui a un intérieur, sur l'en-tête d'un
+   couloir, sur un nœud de périmètre, ou sur le périmètre dans l'arbre de
+   l'explorateur.
+2. L'onglet s'ouvre à côté de celui d'où vous venez, titré du nom qualifié de son
+   périmètre, comme `France / Lyon`. La page du dessus reste visible.
+3. Ouvrir une page déjà ouverte donne le focus à son onglet.
+
+Le graphe d'un périmètre est créé à la première ouverture, pas avant. Un autre
+graphe du même périmètre, avec d'autres domaines ou une autre orientation, a sa
+propre commande ; **Ouvrir** va au premier. Si vous supprimez un périmètre, son
+graphe est supprimé et son onglet se ferme.
+
+## Couloirs
+
+Une page dessine un **couloir** pour chaque périmètre situé juste en dessous du
+sien, et pour chaque acteur de la page qui possède un intérieur.
+
+- Un **couloir de périmètre** a la couleur de son périmètre et pas d'icône.
+- Un **couloir d'acteur** montre le contenu de son intérieur. Son en-tête porte
+  l'icône du type d'acteur avant le nom, sur la couleur du type ; le fond en est
+  une teinte claire. Il n'a pas de style propre.
+- Les deux couloirs ont les mêmes gestes d'en-tête, dont **Ouvrir**.
+- Les acteurs de la page sans intérieur sont des nœuds, dans le couloir de leur
+  périmètre ou hors de tout couloir.
+
+## Nœuds de périmètre
+
+Un périmètre situé sous le premier niveau de la page est **fermé** : il est
+dessiné comme un **nœud de périmètre** dans le couloir de son contenant, avec son
+nom et le nombre d'acteurs qu'il contient à toute profondeur, comme `MAKE (7)`.
+
+- Les flux des acteurs de l'intérieur sont tracés jusqu'au nœud de périmètre. Les
+  flux entre acteurs d'un même périmètre fermé ne sont pas tracés.
+- Un lien vers un nœud de périmètre indique son nombre de flux, comme
+  `Delivery ×12`. Sélectionnez-le pour lister ses flux dans le panneau de droite,
+  avec leurs vraies extrémités.
+- **Ouvrir** sur le nœud montre l'intérieur.
+- Un nœud de périmètre ne détient aucun item et ne porte aucun flux : y tirer un
+  flux est refusé avec « Open the scope to link its actors ». Le supprimer n'est
+  pas proposé, car cela ne supprime rien du modèle.
+
+## Items détenus du propriétaire
+
+Sur la page d'un intérieur, le propriétaire n'est pas dessiné : la page est son
+intérieur. Les **items détenus du propriétaire** sont dessinés comme des nœuds
+d'item détenu ordinaires, avec l'apparence de leur type d'item et leur nom dans
+le libellé. C'est là que les flux extérieurs rejoignent les flux intérieurs.
+
+- Déposez un item sur la page, hors de tout acteur, pour que le propriétaire le
+  détienne. Le périmètre global et les couloirs n'ont pas de propriétaire : le
+  dépôt y est refusé.
+- Un item détenu du propriétaire peut être dans un couloir. Déposez-le dans un
+  couloir pour le choisir.
+- Les flux du niveau supérieur ne sont pas tracés sur cette page.
+
+## Créer sur une page
+
+- Un acteur créé dans un couloir prend le périmètre du couloir ; dans un couloir
+  d'acteur, il va dans l'intérieur de cet acteur. Hors de tout couloir, il prend
+  le périmètre de la page.
+- Un flux relie deux items détenus. Tirez d'un acteur vers un autre, ou de l'item
+  détenu du propriétaire vers un acteur : les items détenus manquants sont créés.
+
+## Déplacer un acteur entre niveaux
+
+Déplacer un acteur change son périmètre.
+
+- Entre deux couloirs d'un même niveau, ou hors d'un couloir, le glisser est
+  toujours permis.
+- Une page montre un niveau : un glisser ne franchit jamais un niveau. Pour
+  déplacer un acteur **dans un intérieur ou hors de lui**, modifiez son
+  **périmètre** dans le panneau de droite, déposez-le sur un acteur qui a un
+  intérieur ou sur un nœud de périmètre, ou coupez-le et collez-le dans l'autre
+  onglet.
+- Le déplacement est **refusé** quand un flux de l'acteur, ou un tronçon d'une
+  route, quitterait son niveau. Le message nomme les flux. Pour poursuivre,
+  faites détenir un item au propriétaire et reliez les flux par lui, ou déplacez
+  d'abord les flux.
+
+## Ce que l'assistant sait de la page
+
+L'assistant travaille sur la page du graphe actif. Il en connaît le périmètre et
+le propriétaire, les couloirs, les acteurs et les items détenus du propriétaire,
+et votre sélection, par leurs noms. Le périmètre est son défaut, jamais sa
+limite : demandez-lui un autre périmètre, ou de créer ailleurs, et il le fait.
+
+- Il lit un niveau à la fois, et un niveau plus profond au besoin.
+- Il dit où il a créé ce qu'il a créé.
+- Il propose un intérieur pour un acteur fait de parties qui échangent des flux,
+  pas simplement parce qu'il est grand.
+- Il ne fixe jamais de coordonnées.
+
+## Exemples
+
+### Une usine à deux lignes
+
+1. Créez l'acteur `Plant` et choisissez **Créer l'intérieur** sur lui.
+2. Choisissez **Ouvrir** sur `Plant` : la page de son intérieur s'ouvre, titrée
+   `Plant`.
+3. Créez deux périmètres, `Line 1` et `Line 2`, dans l'intérieur : ce sont des
+   couloirs.
+4. Dans chaque couloir, créez des acteurs, comme `Press` et `Assembly`, et reliez-
+   les en tirant de l'un vers l'autre.
+5. Déposez l'item `Part` hors des couloirs : `Plant` le détient, et il apparaît
+   comme item détenu du propriétaire. Reliez-le à `Press` dans chaque ligne.
+6. Revenez à la page du dessus : `Plant` est un couloir d'acteur, dont les deux
+   lignes sont des nœuds de périmètre comme `Line 1 (2)`.
+
+### Un nœud de périmètre
+
+1. Sur la page globale, créez le périmètre `MAKE` et deux acteurs dedans.
+2. Tracez des flux d'un fournisseur extérieur vers les acteurs de `MAKE`.
+3. Réduisez `MAKE` à un seul nœud : placez-le un niveau plus bas, dans `Plant`.
+   La page du dessus montre `MAKE (2)` avec un lien comme `Delivery ×2`.
+4. Sélectionnez le lien pour voir les deux vraies extrémités de ses flux, puis
+   choisissez **Ouvrir** sur `MAKE` pour les voir.
