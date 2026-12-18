@@ -151,3 +151,20 @@ export function nameConflict(rows: readonly Row[], scope: readonly string[], can
   }
   return undefined;
 }
+
+/**
+ * The reference of every held item (`item_at_actor`), by id: its actor, its item and its name when it has one,
+ * joined by ` | `, each part as short as it stays unambiguous (`Lyon | Part A | for Line 1`). It is the text a
+ * spreadsheet writes for a held item and the text a table shows for the end of a flow. `references` holds those of
+ * the actors and the items, as `referencesOf` computes them.
+ */
+export function heldItemReferences(held: readonly Row[], references: ReadonlyMap<string, ReferenceOf>, languages: NameLanguages = DEFAULT_LANGUAGES): Map<string, string> {
+  const part = (value: unknown) => {
+    const id = value && typeof value === "object" ? (value as Row).id : value;
+    return typeof id === "string" ? references.get(id)?.reference ?? "" : "";
+  };
+  return new Map(held.map((row) => {
+    const name = textOf(row.name, languages).trim();
+    return [String(row.id), [part(row.actor), part(row.item), ...(name ? [name] : [])].join(" | ")] as const;
+  }));
+}
