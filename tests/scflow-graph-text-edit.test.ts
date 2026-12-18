@@ -71,6 +71,24 @@ test("a lane renames its scope, unless the lane has a label of its own", async (
   expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s1", key: "name", value: "Europe du Nord" } }]);
 });
 
+test("a lane of an actor renames the actor, not its interior, and the marker of the icon is not part of the name", async () => {
+  const { run, emitted } = setup(
+    { "scflow.actor": [{ id: "a1", name: "Lyon" }], "scflow.scope": [{ id: "s9", name: "Lyon" }], "graph.graph_lane": [{ id: "l1" }] },
+    { lanes: () => [{ id: "l1", kind: "actor", actorId: "a1", scopeId: "s9", icon: "site" }] as never },
+  );
+  await run("scflow/graph.lane.text", { laneId: "l1", text: "▪ Lille" });
+  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "actor", rowId: "a1", key: "name", value: "Lille" } }]);
+});
+
+test("a scope node renames its scope", async () => {
+  const { run, emitted } = setup(
+    { "scflow.scope": [{ id: "s1", name: "Europe" }] },
+    { nodes: () => [{ id: "n1", kind: "scope", scopeId: "s1" } as never] },
+  );
+  await run("scflow/graph.node.text", { nodeId: "n1", text: "Europe du Nord" });
+  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s1", key: "name", value: "Europe du Nord" } }]);
+});
+
 test("a note is updated for the current language only, and never emptied", async () => {
   const { run, emitted } = setup({}, { annotations: () => [{ id: "an1", noteId: "note1" }] as never });
   await run("scflow/graph.annotation.text", { annotationId: "an1", text: "À vérifier" });
