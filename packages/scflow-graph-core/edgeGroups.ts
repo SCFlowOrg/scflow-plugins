@@ -18,9 +18,12 @@ export interface DrawnFlow {
   flowId: string;
   source: string;
   target: string;
-  /** The visible actors at the two ends (the actor, or its nearest visible ancestor). */
+  /** The entities at the two ends: the actor, or the closed scope that holds it. */
   sourceActor: string;
   targetActor: string;
+  /** An end is a scope node: its entity is a scope, not an actor. */
+  sourceIsScope?: boolean;
+  targetIsScope?: boolean;
   /** An end is the box of the carried item. */
   onItem: boolean;
   routeId?: string;
@@ -38,9 +41,12 @@ export interface RouteFacts {
 }
 
 export interface GroupKey {
-  /** The two actors, in the order of their ids. */
+  /** The two ends, actors or scopes, in the order of their ids. */
   actor: string;
   otherActor: string;
+  /** An end is a scope (a scope node), not an actor. */
+  actorIsScope?: boolean;
+  otherIsScope?: boolean;
   flowTypeId?: string;
   /** Domain of untyped flows, `""` when they carry no item either. */
   domain: string;
@@ -83,17 +89,22 @@ export const legViewId = (routeId: string, stopId: string) => `leg~${routeId}~${
 export const conversionViewId = (id: string) => `conversion~${id}`;
 export const lineViewId = (id: string) => `line~${id}`;
 
-/** "A, B, C…": the first names of a list, sorted. */
+/** "A, B, C +n": the first names of a list, sorted, then the number of the others. */
 export function namesLabel(names: string[], shown = 3): string {
   const unique = [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   if (unique.length <= shown) return unique.join(", ");
-  return `${unique.slice(0, shown).join(", ")}…`;
+  return `${unique.slice(0, shown).join(", ")} +${unique.length - shown}`;
+}
+
+/** The label of an edge with its number of flows when there are several: `Delivery ×12`. */
+export function withFlowCount(label: string, count: number): string {
+  return count > 1 ? [label, `×${count}`].filter(Boolean).join(" ") : label;
 }
 
 export function groupFlows(
   flows: readonly DrawnFlow[],
   routes: readonly RouteFacts[],
-  /** Visible node of an actor, or of its nearest visible ancestor. */
+  /** Visible node of an actor: its own, else that of the closed scope that holds it, up the containers. */
   actorNode: (actorId: string) => string | undefined,
 ): EdgeGrouping {
   const legs: RouteLeg[] = [];
@@ -132,8 +143,12 @@ export function groupFlows(
       lines.push(flow);
       continue;
     }
-    const [actor, otherActor] = [flow.sourceActor, flow.targetActor].sort() as [string, string];
-    const key: GroupKey = { actor, otherActor, flowTypeId: flow.flowTypeId, domain: flow.flowTypeId ? "" : flow.domain };
+    const ends = [{ id: flow.sourceActor, scope: !!flow.sourceIsScope }, { id: flow.targetActor, scope: !!flow.targetIsScope }].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const [actor, otherActor] = [ends[0]!.id, ends[1]!.id];
+    const key: GroupKey = {
+      actor, otherActor, flowTypeId: flow.flowTypeId, domain: flow.flowTypeId ? "" : flow.domain,
+      ...(ends[0]!.scope ? { actorIsScope: true } : {}), ...(ends[1]!.scope ? { otherIsScope: true } : {}),
+    };
     const id = groupViewId(key);
     (members.get(id) ?? members.set(id, { key, flows: [] }).get(id)!).flows.push(flow);
   }

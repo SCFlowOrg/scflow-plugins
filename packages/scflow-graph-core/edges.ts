@@ -10,7 +10,7 @@ import type { MclAccess } from "@scfloworg/core";
 import { runRecords as run } from "./modelActions";
 import { layoutDepth, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import {
-  conversionViewId, flowViewId, groupFlows, lineViewId, namesLabel,
+  conversionViewId, flowViewId, groupFlows, lineViewId, namesLabel, withFlowCount,
   type DrawnFlow, type GroupKey, type RouteFacts,
 } from "./edgeGroups";
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
@@ -150,8 +150,10 @@ export function recordOfView(records: readonly Row[], view: KeyedView): Row | un
     const key = view.groupKey;
     if (!key) return undefined;
     return same.find((r) => {
-      const ends = [refId(r.actor) ?? "", refId(r.other_actor) ?? ""].sort();
-      if (ends[0] !== key.actor || ends[1] !== key.otherActor) return false;
+      // An end is an actor, or a scope when the edge reaches a scope node.
+      const ends = [{ id: refId(r.actor) ?? refId(r.scope) ?? "", scope: !refId(r.actor) }, { id: refId(r.other_actor) ?? refId(r.other_scope) ?? "", scope: !refId(r.other_actor) }]
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      if (ends[0]!.id !== key.actor || ends[1]!.id !== key.otherActor || ends[0]!.scope !== !!key.actorIsScope || ends[1]!.scope !== !!key.otherIsScope) return false;
       return key.flowTypeId ? refId(r.flow_type) === key.flowTypeId : !refId(r.flow_type) && r.domain === (key.domain || "none");
     });
   }
@@ -165,7 +167,10 @@ export function recordOfView(records: readonly Row[], view: KeyedView): Row | un
 function recordKey(view: KeyedView): Row {
   if (view.kind === "flow_group") {
     const key = view.groupKey!;
-    return { actor: key.actor, other_actor: key.otherActor, ...(key.flowTypeId ? { flow_type: key.flowTypeId } : { domain: key.domain || "none" }) };
+    return {
+      [key.actorIsScope ? "scope" : "actor"]: key.actor, [key.otherIsScope ? "other_scope" : "other_actor"]: key.otherActor,
+      ...(key.flowTypeId ? { flow_type: key.flowTypeId } : { domain: key.domain || "none" }),
+    };
   }
   if (view.kind === "route_leg") return { route: view.routeId, route_stop: view.routeStopId };
   if (view.kind === "flow") return { flow: view.flowId };
@@ -250,19 +255,43 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
 
   // ---- flows, resolved to the nodes they are drawn between ----
   const actorNodes = new Map(nodes.flatMap((n) => (n.kind === "actor" && n.actorId ? [[n.actorId, n] as const] : [])));
-  /** The node of an actor; an actor that is not on the page has none, and its flows are not drawn. */
-  const actorNode = (actorId: string | undefined) => actorNodes.get(actorId ?? "");
+  const scopeNodes = new Map(nodes.flatMap((n) => (n.kind === "scope" && n.scopeId ? [[n.scopeId, n] as const] : [])));
+  const actorRows = byId(actors), scopeRows = byId(scopes);
+  /**
+   * The node an end falls back to: the node of the actor; else the scope node that holds it, going up through the
+   * containers (a scope in a scope, the actor that owns an interior). An end that reaches no node is not drawn.
+   */
+  const actorNode = (actorId: string | undefined, seen = new Set<string>()): GraphNodeView | undefined => {
+    const id = actorId ?? "";
+    if (actorNodes.has(id)) return actorNodes.get(id);
+    if (!id || seen.has(id)) return undefined;
+    seen.add(id);
+    return scopeNode(refId(actorRows.get(id)?.scope), seen);
+  };
+  const scopeNode = (scopeId: string | undefined, seen: Set<string>): GraphNodeView | undefined => {
+    for (let id = scopeId; id && !seen.has(`scope:${id}`); ) {
+      seen.add(`scope:${id}`);
+      if (scopeNodes.has(id)) return scopeNodes.get(id);
+      const scope = scopeRows.get(id);
+      const owner = refId(scope?.owner_actor);
+      if (owner) return actorNode(owner, seen);
+      id = refId(scope?.parent_scope);
+    }
+    return undefined;
+  };
   /** The boxes of a held item: it may be drawn several times. */
   const heldBoxes = (heldId: string | undefined) => nodes.filter((n) => n.kind === "item_at_actor" && !!heldId && n.itemAtActorId === heldId);
-  const actorOfNode = (node: GraphNodeView) => (node.kind === "actor" ? node.actorId! : node.ownerActorId!);
+  /** The entity at an end of an edge: an actor, or a scope for a scope node. */
+  const entityOfNode = (node: GraphNodeView) => (node.kind === "actor" ? node.actorId! : node.kind === "scope" ? node.scopeId! : node.ownerActorId!);
   const typeOfFlow = (flow: Row) => flowTypeById.get(refId(flow.type) ?? "");
   const drawn = flows.flatMap((flow): DrawnFlow[] => {
     const from = refId(flow.source) ?? "", to = refId(flow.destination) ?? "";
     const itemId = refId(flow.item);
-    // A flow is drawn on the box of its item at either end, else on the actor.
+    // A flow is drawn on the box of its item at either end, else on the node the actor falls back to.
     const sourceBox = closest(heldBoxes(refId(flow.from_held_item)), actorNode(to) ?? heldBoxes(refId(flow.to_held_item))[0]);
     const targetBox = closest(heldBoxes(refId(flow.to_held_item)), actorNode(from) ?? heldBoxes(refId(flow.from_held_item))[0]);
     const source = sourceBox ?? actorNode(from), target = targetBox ?? actorNode(to);
+    // The two ends on one node: the flow is internal to it and is not drawn.
     if (!source || !target || source.id === target.id) return [];
     const type = typeOfFlow(flow);
     const routeId = refId(flow.route);
@@ -270,8 +299,10 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       flowId: String(flow.id),
       source: source.id,
       target: target.id,
-      sourceActor: actorOfNode(source),
-      targetActor: actorOfNode(target),
+      sourceActor: entityOfNode(source),
+      targetActor: entityOfNode(target),
+      ...(source.kind === "scope" ? { sourceIsScope: true } : {}),
+      ...(target.kind === "scope" ? { targetIsScope: true } : {}),
       onItem: !!(sourceBox || targetBox),
       routeId: routeId && routeById.has(routeId) ? routeId : undefined,
       flowTypeId: type ? String(type.id) : undefined,
@@ -317,7 +348,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       id: group.id, kind: "flow_group", source: group.source, target: group.target, groupKey: group.key,
       flowTypeId: typeId, domain: type ? String(type.domain ?? "") : group.key.domain,
       flowIds: group.flowIds, memberIds: group.flowIds.map(flowViewId), memberFlowIds: group.flowIds,
-      label: flowLabel(typeId, group.flowIds, true), bidirectional: group.bidirectional,
+      label: withFlowCount(flowLabel(typeId, group.flowIds, true), group.flowIds.length), bidirectional: group.bidirectional,
       ...withTags(typeLook(type), sharedTags(group.flowIds.map((id) => flowById.get(id)!)), tagStyles),
     }, directionOf(typeId)));
   }

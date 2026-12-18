@@ -30,7 +30,7 @@ scalar_types:
 
   - name: graph_edge_kind
     extends: string
-    # The business entity an edge record is keyed by: flow_group (two actors and a flow type, or a domain
+    # The business entity an edge record is keyed by: flow_group (two actors or scopes and a flow type, or a domain
     # for untyped flows), route_leg (a route and the stop that ends the leg), flow (the line of a flow
     # drawn on an item box), conversion, transformation_line (item <-> transformation node).
     enum: [flow_group, route_leg, flow, conversion, transformation_line]
@@ -292,6 +292,8 @@ schemas:
     unique:
       - name: edge_group_type_unique
         properties: [graph, actor, other_actor, flow_type]
+      - name: edge_scope_group_unique
+        properties: [graph, scope, other_scope, flow_type]
       - name: edge_leg_unique
         properties: [graph, route, route_stop]
       - name: edge_flow_unique
@@ -318,6 +320,17 @@ schemas:
         inverse_is_array: true
       - name: other_actor
         type: scflow.actor
+        on_delete: cascade
+        inverse_name: graph_edges_as_other
+        inverse_is_array: true
+      # An end of the group that is a scope node: the scope stands in the place of the actor.
+      - name: scope
+        type: scflow.scope
+        on_delete: cascade
+        inverse_name: graph_edges
+        inverse_is_array: true
+      - name: other_scope
+        type: scflow.scope
         on_delete: cascade
         inverse_name: graph_edges_as_other
         inverse_is_array: true

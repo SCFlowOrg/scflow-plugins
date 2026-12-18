@@ -18,6 +18,8 @@ export interface NodeTarget {
   /** With `item`: which of the nodes of the held item, from 1, in the order they were added. */
   occurrence?: number;
   transformation?: string;
+  /** A scope node: the closed scope it draws. */
+  scope?: string;
 }
 
 /** The parameters of an action that name one edge. */
@@ -37,6 +39,7 @@ export interface EdgeTarget {
 /** The target of a node of a graph, or undefined when its record names nothing. */
 export function nodeTargetOf(view: GraphNodeView, nodes: readonly GraphNodeView[]): NodeTarget | undefined {
   if (view.kind === "actor") return view.actorId ? { actor: view.actorId } : undefined;
+  if (view.kind === "scope") return view.scopeId ? { scope: view.scopeId } : undefined;
   if (view.kind === "transformation") return view.transformationId ? { transformation: view.transformationId } : undefined;
   if (!view.ownerActorId || !view.itemId) return undefined;
   const same = nodes.filter((node) => node.itemAtActorId === view.itemAtActorId);

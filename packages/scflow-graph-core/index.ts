@@ -13,9 +13,9 @@ import { applyLaneMoves, laneGroupOf, settleLanes, type LaneBox } from "./laneGr
 export { arrangeLaneGroups, settleLaneGeometry, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition, type LaneBox } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
-import { graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, pageOf, type Page } from "./context";
+import { graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, pageOf, scopesBelow, type Page } from "./context";
 import { conversionViewId, flowViewId, lineViewId } from "./edgeGroups";
-export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
+export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, withFlowCount, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
 export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNode } from "./routing";
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
@@ -462,9 +462,12 @@ export interface GraphNodeView {
   /** Label size set on this node; the graph default when absent. */
   fontSize?: number;
   id: string;
-  kind: "actor" | "item_at_actor" | "transformation";
+  kind: "actor" | "item_at_actor" | "transformation" | "scope";
   /** Actor shown by an actor node. */
   actorId?: string;
+  /** Closed scope drawn by a scope node, and the number of actors it holds at any depth. */
+  scopeId?: string;
+  actorCount?: number;
   /** Holder of an item or transformation node. */
   ownerActorId?: string;
   itemAtActorId?: string;
@@ -487,6 +490,8 @@ export interface GraphNodeView {
   laneId?: string;
 }
 
+/** A scope node: the color is the one of the lane style of its scope, the icon a container. */
+export const SCOPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "container", iconVariant: "outline", shape: "round-rectangle", labelPosition: "inside" };
 export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
 export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
 /** Palette tile of a route type or a route without a look of their own. */
@@ -530,11 +535,14 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   const page = await pageOf(mcl, locator, graphId);
   // A node is drawn when what it shows is on the page: an actor of its scope or of a lane, what such an actor
   // holds, and the held items of the owner of the page. A closed scope is drawn by its own node.
+  /** The scopes drawn as scope nodes: those just below a lane of the page, which is the first level that is closed. */
+  const closedScopes = new Set(scopeRows.filter((s) => page.lanes.has(refId(s.parent_scope) ?? "")).map((s) => String(s.id)));
   const owned = (n: Row) => refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) === page.ownerActorId;
   const live = nodes.filter((n) =>
     n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "") && (page.actors.has(refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) ?? "") || (!!page.ownerActorId && owned(n)))
     : n.kind === "transformation" ? page.actors.has(refId(transformationById.get(refId(n.transformation) ?? "")?.actor) ?? "")
     : n.kind === "actor" || !n.kind ? page.actors.has(refId(n.actor) ?? "")
+    : n.kind === "scope" ? closedScopes.has(refId(n.scope) ?? "")
     : false);
   const nodeOfActor = new Map<string, string>();
   for (const n of live) if ((n.kind ?? "actor") === "actor") nodeOfActor.set(refId(n.actor)!, String(n.id));
@@ -545,6 +553,18 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       id: String(n.id), kind, x: Number(n.x ?? 0), y: Number(n.y ?? 0),
       width: Number(n.width) > 0 ? Number(n.width) : undefined, height: Number(n.height) > 0 ? Number(n.height) : undefined, fontSize: Number(n.font_size) > 0 ? Number(n.font_size) : undefined,
     };
+    if (kind === "scope") {
+      const scopeId = refId(n.scope)!;
+      const scope = scopeById.get(scopeId)!;
+      const inside = scopesBelow(scopeRows, actors, scopeId);
+      const actorCount = actors.filter((a) => inside.has(refId(a.scope) ?? "")).length;
+      views.push({
+        ...base, scopeId, actorCount, label: `${pick(scope.name, language)} (${actorCount})`,
+        style: { ...SCOPE_NODE_STYLE, color: toLaneStyle(scope).color },
+        laneId: laneOfScope.get(refId(scope.parent_scope) ?? ""),
+      });
+      continue;
+    }
     if (kind === "actor") {
       const actorId = refId(n.actor)!;
       const actor = byId.get(actorId)!;

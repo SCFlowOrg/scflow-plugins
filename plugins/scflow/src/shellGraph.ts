@@ -19,7 +19,7 @@ export function toShellNode(n: GraphNodeView) {
     fontSize: n.fontSize,
     laneId: n.laneId,
     parentId: n.parentId ?? null,
-    payload: { actorId: n.actorId, itemAtActorId: n.itemAtActorId, transformationId: n.transformationId },
+    payload: { actorId: n.actorId, scopeId: n.scopeId, itemAtActorId: n.itemAtActorId, transformationId: n.transformationId },
   };
 }
 

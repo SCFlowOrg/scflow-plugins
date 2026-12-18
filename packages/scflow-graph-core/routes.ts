@@ -102,7 +102,7 @@ export function inspectRoute(mcl: MclAccess, locator: string, routeId: string): 
 /** One row of the flow table of a grouped edge or a route in the property panel. */
 export interface EdgeFlowRow {
   id: string;
-  /** "A → B", or "A ↔ B" for a bidirectional flow. */
+  /** "A → B", or "A ↔ B" for a bidirectional flow: the real ends, the held items hidden in a scope node included. */
   direction: string;
   item: string;
   lead_time?: string;
@@ -116,11 +116,18 @@ export async function edgeFlowRows(
   leadTimes: Map<string, { lead_time: string | null; reverse_lead_time?: string | null }> = new Map(),
 ): Promise<EdgeFlowRow[]> {
   if (!flowIds.length) return [];
-  const [flows, actors, items] = await Promise.all([
+  const [flows, actors, items, held] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.flow", filters: { or: flowIds.map((id) => ({ id })) } }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
   ]);
+  const heldName = new Map(held.map((h) => [String(h.id), pick(h.name, language)]));
+  /** An end of a flow: its actor, and its held item when that one has a name of its own. */
+  const endName = (actor: unknown, heldId: unknown) => {
+    const name = heldName.get(refOf(heldId));
+    return `${actorName.get(refOf(actor)) ?? ""}${name ? ` (${name})` : ""}`;
+  };
   // The reference of an actor: its name, qualified when two actors share it.
   const references = await namedReferences(mcl, locator, nameScopesOf([SCFLOW_MODULE as never]));
   const actorName = new Map(actors.map((a) => [String(a.id), references.get(String(a.id))?.reference ?? pick(a.name, language)]));
@@ -129,7 +136,7 @@ export async function edgeFlowRows(
     const lead = leadTimes.get(String(f.id));
     return {
       id: String(f.id),
-      direction: `${actorName.get(refOf(f.source)) ?? ""} ${f.bidirectional === true ? "↔" : "→"} ${actorName.get(refOf(f.destination)) ?? ""}`,
+      direction: `${endName(f.source, f.from_held_item)} ${f.bidirectional === true ? "↔" : "→"} ${endName(f.destination, f.to_held_item)}`,
       item: itemName.get(refOf(f.item)) ?? "",
       ...(lead ? { lead_time: lead.lead_time ?? "", reverse_lead_time: lead.reverse_lead_time ?? "" } : {}),
     };
