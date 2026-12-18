@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, addItemsToActor, addTransformationsFromTypes, createActorsFromTypes, createChildActorsFromTypes, ensureGraph } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, addItemsToActor, addTransformationsFromTypes, createActorsFromTypes, ensureGraph } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
 test("entities dropped from a type are named after it, numbered when the name is taken", async () => {
@@ -19,11 +19,11 @@ test("entities dropped from a type are named after it, numbered when the name is
   const [parent] = await createActorsFromTypes(core.mcl, locator, graph, [actorType!.id], at);
   await createActorsFromTypes(core.mcl, locator, graph, [actorType!.id], at);
   const container = { actorId: parent!, nodeId: "" };
-  await createChildActorsFromTypes(core.mcl, locator, graph, [actorType!.id, actorType!.id], container, at);
+  await createActorsFromTypes(core.mcl, locator, graph, [actorType!.id, actorType!.id], at);
   await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [itemType!.id, itemType!.id] }, container, at);
   await addTransformationsFromTypes(core.mcl, locator, graph, [transformationType!.id, transformationType!.id], container, at);
-  // Names are unique among siblings: the same name under another parent is fine.
-  expect(await names("scflow.actor")).toEqual(["Plant", "Plant", "Plant 2", "Plant 2"]);
+  // Names are unique in a level.
+  expect(await names("scflow.actor")).toEqual(["Plant", "Plant 2", "Plant 3", "Plant 4"]);
   expect(await names("scflow.item")).toEqual(["Product", "Product 2"]);
   expect(await names("scflow.transformation")).toEqual(["Assembly", "Assembly 2"]);
 });

@@ -15,10 +15,10 @@ type Box = { id: string; x: number; y: number; width: number; height: number };
 const tooClose = (a: Box, b: Box) => a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP;
 const inside = (inner: Box, outer: Box) => inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 
-/** Three scopes in a chain, a parent actor with one child in the middle one, five items flowing in and out of it, read as an AI batch. */
-async function fixture(direction: "left-to-right" | "right-to-left" = "left-to-right") {
+/** Three scopes in a chain, an actor in the middle one that holds five items, read as an AI batch. */
+async function fixture() {
   const { runtime, mcl, locator, docId } = await createTestDocument();
-  await ensureGraph(mcl, locator, "Graph", direction);
+  await ensureGraph(mcl, locator, "Graph", "left-to-right");
   runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
   const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
@@ -28,11 +28,9 @@ async function fixture(direction: "left-to-right" | "right-to-left" = "left-to-r
   await runtime.history.begin(docId, "batch");
   await exec("scflow/create_actor", { type: "Plant", name: "Supplier", scope: "Upstream" });
   await exec("scflow/create_actor", { type: "Plant", name: "Parent", scope: "Middle" });
-  await exec("scflow/create_actor", { type: "Plant", name: "Child", inside: "Parent" });
   await exec("scflow/create_actor", { type: "Plant", name: "Customer", scope: "Downstream" });
   for (const name of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/create_item", { type: "Goods", name });
-  for (const item of ["Raw", "Part", "Kit"]) await exec("scflow/create_flow", { source: "Supplier", destination: "Parent", item });
-  for (const item of ["Pack", "Spare"]) await exec("scflow/create_flow", { source: "Parent", destination: "Customer", item });
+  for (const item of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/hold_item", { actor: "Parent", item });
   await runtime.history.prepare(docId);
   await runtime.history.commit(docId);
   const size = (row: Record<string, unknown>) => ({ width: Number(row.width) > 0 ? Number(row.width) : NODE.width, height: Number(row.height) > 0 ? Number(row.height) : NODE.height });
@@ -44,21 +42,16 @@ async function fixture(direction: "left-to-right" | "right-to-left" = "left-to-r
     const id = (await query("scflow.actor")).find((a) => a.name === name)?.id;
     return (await nodes()).find((n) => n.kind === "actor" && refId(n.actor) === id)!;
   };
-  /** The x of the box of each held item, by the name of the item. */
-  const itemX = async () => {
-    const held = new Map((await query("scflow.item_at_actor")).map((h) => [String(h.id), refId(h.item)]));
-    const names = new Map((await query("scflow.item")).map((i) => [String(i.id), String(i.name)]));
-    return new Map((await nodes()).filter((n) => n.kind === "item_at_actor").map((n) => [names.get(held.get(refId(n.item_at_actor) ?? "") ?? "") ?? "", Number(n.x)]));
-  };
-  return { query, nodes, lanes, actorNode, box, itemX };
+  return { query, nodes, lanes, actorNode, box };
 }
 
-test("a parent actor holding five items and a child shows them side by side, inside its lane", async () => {
+test("an actor holding five items shows them side by side, inside its lane", async () => {
   const f = await fixture();
   const items = (await f.nodes()).filter((n) => n.kind === "item_at_actor").map(f.box);
-  const child = f.box(await f.actorNode("Child"));
+  const parent = f.box(await f.actorNode("Parent"));
   expect(items.length).toBe(5);
-  const content = [...items, child];
+  // The items sit inside the box of their actor, which the shell sizes around them.
+  const content = items;
   for (const [i, a] of content.entries()) for (const b of content.slice(i + 1)) expect(tooClose(a, b)).toBe(false);
   const middleScope = (await f.query("scflow.scope")).find((s) => (s.name as { en: string }).en === "Middle")!.id;
   const lane = (await f.lanes()).find((l) => l.scope === middleScope)!;
@@ -85,7 +78,6 @@ async function existingParent() {
   for (const scope of ["Upstream", "Middle"]) await exec("scflow/create_scope", { name: scope });
   await exec("scflow/create_actor", { type: "Plant", name: "Supplier", scope: "Upstream" });
   await exec("scflow/create_actor", { type: "Plant", name: "Parent", scope: "Middle" });
-  await exec("scflow/create_actor", { type: "Plant", name: "Child", inside: "Parent" });
   await exec("scflow/create_actor", { type: "Plant", name: "Neighbour", scope: "Middle" });
   await exec("scflow/create_flow", { source: "Parent", destination: "Neighbour" });
   for (const name of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/create_item", { type: "Goods", name });
@@ -98,18 +90,18 @@ async function existingParent() {
   return { exec, query, box, actorNode };
 }
 
-test("an existing parent that receives five items shows them clear of its neighbour, inside its lane", async () => {
+test("an existing actor that receives five items shows them clear of its neighbour, inside its lane", async () => {
   const f = await existingParent();
-  const [neighbourBefore, childBefore] = [await f.actorNode("Neighbour"), await f.actorNode("Child")];
-  for (const item of ["Raw", "Part", "Kit"]) await f.exec("scflow/create_flow", { source: "Supplier", destination: "Parent", item });
-  for (const item of ["Pack", "Spare"]) await f.exec("scflow/create_flow", { source: "Parent", destination: "Neighbour", item });
+  const [neighbourBefore, parentBefore] = [await f.actorNode("Neighbour"), await f.actorNode("Parent")];
+  for (const item of ["Raw", "Part", "Kit", "Pack", "Spare"]) await f.exec("scflow/hold_item", { actor: "Parent", item });
   // Nodes already there stay where they were.
-  const [neighbour, child] = [await f.actorNode("Neighbour"), await f.actorNode("Child")];
+  const [neighbour, parent] = [await f.actorNode("Neighbour"), await f.actorNode("Parent")];
   expect([neighbour.x, neighbour.y]).toEqual([neighbourBefore.x, neighbourBefore.y]);
-  expect([child.x, child.y]).toEqual([childBefore.x, childBefore.y]);
+  expect([parent.x, parent.y]).toEqual([parentBefore.x, parentBefore.y]);
   const items = (await f.query("graph.graph_node")).filter((n) => n.kind === "item_at_actor").map(f.box);
-  expect(items.length).toBe(6); // the five items and the one the first flow already carries
-  const content = [...items, f.box(child), f.box(neighbour)];
+  expect(items.length).toBe(5);
+  // The items sit inside the box of their actor, which the shell sizes around them; the neighbour stays clear of them.
+  const content = [...items, f.box(neighbour)];
   for (const [i, a] of content.entries()) for (const b of content.slice(i + 1)) expect(tooClose(a, b)).toBe(false);
   const middleScope = (await f.query("scflow.scope")).find((s) => (s.name as { en: string }).en === "Middle")!.id;
   const lane = (await f.query("graph.graph_lane")).find((l) => refId(l.scope) === middleScope)!;
@@ -191,15 +183,3 @@ test("a stack shorter than the tallest one of its lane is spread over the same h
   // D alone, in the middle of the three that feed it.
   expect(d).toBe(b);
 });
-
-for (const direction of ["left-to-right", "right-to-left"] as const) {
-  test(`in a parent actor the items that come in are at the entry and the ones that go out at the exit, ${direction}`, async () => {
-    const f = await fixture(direction);
-    const x = await f.itemX();
-    const entering = ["Raw", "Part", "Kit"].map((name) => x.get(name)!), leaving = ["Pack", "Spare"].map((name) => x.get(name)!);
-    expect(new Set(entering).size).toBe(1);
-    expect(new Set(leaving).size).toBe(1);
-    if (direction === "left-to-right") expect(entering[0]!).toBeLessThan(leaving[0]!);
-    else expect(entering[0]!).toBeGreaterThan(leaving[0]!);
-  });
-}

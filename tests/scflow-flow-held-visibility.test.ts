@@ -30,13 +30,14 @@ test("a flow carrying an item between leaf actors adds no item box", async () =>
   expect(await f.heldNodeOwners()).toEqual([]);
 });
 
-test("a flow carrying an item to an actor with child actors shows the item there", async () => {
+test("a flow carrying an item to an actor with an interior draws no item on the page above", async () => {
   const f = await fixture();
   await f.exec("scflow/create_actor", { type: "Plant", name: "A" });
   await f.exec("scflow/create_actor", { type: "Plant", name: "B" });
   await f.exec("scflow/create_actor", { type: "Plant", name: "B1", inside: "B" });
   await f.exec("scflow/create_flow", { source: "A", destination: "B", item: "Box" });
-  expect(await f.heldNodeOwners()).toEqual(["B"]);
+  // B is a lane of an actor here: what it holds is drawn on its own page.
+  expect(await f.heldNodeOwners()).toEqual([]);
 });
 
 test("an explicit holding on a leaf actor still shows the item", async () => {

@@ -249,27 +249,19 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   };
 
   // ---- flows, resolved to the nodes they are drawn between ----
-  const parentOfActor = containerOf(actors, scopes);
   const actorNodes = new Map(nodes.flatMap((n) => (n.kind === "actor" && n.actorId ? [[n.actorId, n] as const] : [])));
-  /** The node of an actor, or of its nearest visible ancestor (a folded actor stands for its content). */
-  const actorNode = (actorId: string | undefined) => {
-    const seen = new Set<string>();
-    for (let a = actorId; a && !seen.has(a); a = parentOfActor.get(a)) {
-      seen.add(a);
-      const node = actorNodes.get(a);
-      if (node) return node;
-    }
-    return undefined;
-  };
-  const itemBoxes = (actorId: string, itemId: string) => nodes.filter((n) => n.kind === "item_at_actor" && n.ownerActorId === actorId && n.itemId === itemId);
+  /** The node of an actor; an actor that is not on the page has none, and its flows are not drawn. */
+  const actorNode = (actorId: string | undefined) => actorNodes.get(actorId ?? "");
+  /** The boxes of a held item: it may be drawn several times. */
+  const heldBoxes = (heldId: string | undefined) => nodes.filter((n) => n.kind === "item_at_actor" && !!heldId && n.itemAtActorId === heldId);
   const actorOfNode = (node: GraphNodeView) => (node.kind === "actor" ? node.actorId! : node.ownerActorId!);
   const typeOfFlow = (flow: Row) => flowTypeById.get(refId(flow.type) ?? "");
   const drawn = flows.flatMap((flow): DrawnFlow[] => {
     const from = refId(flow.source) ?? "", to = refId(flow.destination) ?? "";
     const itemId = refId(flow.item);
     // A flow is drawn on the box of its item at either end, else on the actor.
-    const sourceBox = itemId ? closest(itemBoxes(from, itemId), actorNode(to)) : undefined;
-    const targetBox = itemId ? closest(itemBoxes(to, itemId), actorNode(from)) : undefined;
+    const sourceBox = closest(heldBoxes(refId(flow.from_held_item)), actorNode(to) ?? heldBoxes(refId(flow.to_held_item))[0]);
+    const targetBox = closest(heldBoxes(refId(flow.to_held_item)), actorNode(from) ?? heldBoxes(refId(flow.from_held_item))[0]);
     const source = sourceBox ?? actorNode(from), target = targetBox ?? actorNode(to);
     if (!source || !target || source.id === target.id) return [];
     const type = typeOfFlow(flow);

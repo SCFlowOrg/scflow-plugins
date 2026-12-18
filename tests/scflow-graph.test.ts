@@ -250,7 +250,7 @@ describe("scflow-graph-core lanes", () => {
     expect(lanes.map((l) => l.scopeId)).toEqual([scopeIds[0]]);
   });
 
-  test("a node is drawn in the lane of the scope of its actor or of its nearest ancestor", async () => {
+  test("a node is drawn in the lane of the scope of its actor, and what is inside an actor is not on the page", async () => {
     const { mcl, locator, graph, scopeIds } = await withScopes();
     const [northLane] = await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
@@ -258,11 +258,12 @@ describe("scflow-graph-core lanes", () => {
     const [b] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Nice", type: t.id } });
     const [child] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Line", type: t.id, inside: a.id } });
     await placeActors(mcl, locator, graph, [String(a.id), String(b.id), String(child.id)], { x: 10, y: 10 });
+    expect((await projectNodes(mcl, locator, graph, "en")).map((n) => n.actorId)).toEqual([String(a.id), String(b.id)]);
     const laneOf = async (id: string) => (await projectNodes(mcl, locator, graph, "en")).find((n) => n.actorId === id)?.laneId;
     expect(await laneOf(String(a.id))).toBe(northLane);
     expect(await laneOf(String(b.id))).toBeUndefined();
     const { laneOf: lanes, nodes } = await nodeLanes(mcl, locator, graph);
-    expect(nodes.map((n) => lanes.get(String(n.id)))).toEqual([northLane, undefined, northLane]);
+    expect(nodes.map((n) => lanes.get(String(n.id)))).toEqual([northLane, undefined, undefined]);
     // Nothing about lanes is stored on these nodes: the lane of a node is derived from the model.
     for (const node of await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })) expect(node.lane ?? null).toBeNull();
   });
