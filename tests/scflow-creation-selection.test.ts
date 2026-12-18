@@ -14,6 +14,7 @@ async function setup(area: string) {
   const query = async (command: unknown) => (await writeRecords(core.mcl, locator, command)).after as Record<string, unknown>[];
   const handlers = new Map<string, (event: any) => any>();
   let selections: any[] = [];
+  const emitted: Array<{ event: string; payload: any }> = [];
   let bindings: any;
   const ctx = {
     useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} }, registerExtension: () => () => {} }),
@@ -24,7 +25,7 @@ async function setup(area: string) {
     place: () => () => {},
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
     on: () => {},
-    emit: () => {},
+    emit: (event: string, payload: unknown) => void emitted.push({ event, payload }),
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);
   const context = { tabId: "graph-tab", params: { docId: "doc" } };
@@ -33,7 +34,7 @@ async function setup(area: string) {
     if (!handler) throw new Error(`Missing ${name}`);
     await handler({ payload: { docId: "doc", context, ...payload as object } });
   };
-  return { core, locator, query, invoke, context, selected: () => selections, highlighted: () => bindings.values.graphSelectedIds.get(context) };
+  return { core, locator, query, invoke, emitted, context, selected: () => selections, highlighted: () => bindings.values.graphSelectedIds.get(context) };
 }
 
 test("each repeated item drop selects only the new representation, with item properties first", async () => {
@@ -82,5 +83,35 @@ test("edge creation replaces node selection with the new flow and its edge", asy
     expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:flow"]);
     expect(s.selected()[0].ids).toHaveLength(1);
     expect(s.highlighted()).toEqual(edges.map((edge) => edge.id));
+  } finally { await s.core.disposeDocument("doc"); }
+});
+test("a type created with the \"+\" of a palette opens its editor, and two creations get two names", async () => {
+  const s = await setup("new-type-edit");
+  try {
+    const context = { pluginId: "scflow", panelId: "type_palette", tabId: "graph-tab", params: { docId: "doc" } };
+    await s.invoke("scflow/palette.add", { sectionId: "actor_types", context });
+    await s.invoke("scflow/palette.add", { sectionId: "actor_types", context });
+    const types = await s.query({ kind: "query", schema: "scflow.actor_type" });
+    expect(new Set(types.map((type) => JSON.stringify(type.name))).size).toBe(types.length);
+    const edits = s.emitted.filter((entry) => entry.event === "shell/palette.editText");
+    expect(edits.map((entry) => entry.payload)).toEqual(types.map((type) => ({ pluginId: "scflow", panelId: "type_palette", sectionId: "actor_types", id: type.id })));
+  } finally { await s.core.disposeDocument("doc"); }
+});
+
+test("an actor dropped on a graph opens its editor, with a name that is free", async () => {
+  const s = await setup("new-actor-edit");
+  try {
+    const [type] = await s.query({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
+    const drop = { items: [{ id: String(type?.id), kind: "scflow/actor_type", source: { params: { docId: "doc" } } }], position: { x: 20, y: 30 } };
+    await s.invoke("scflow/graph.drop", drop);
+    await s.invoke("scflow/graph.drop", drop);
+    const graph = await ensureGraph(s.core.mcl, s.locator);
+    const nodes = (await projectNodes(s.core.mcl, s.locator, graph, "en")).filter((node) => node.kind === "actor");
+    expect(nodes).toHaveLength(2);
+    const edits = s.emitted.filter((entry) => entry.event === "shell/graph.editText").map((entry) => entry.payload);
+    expect(edits).toHaveLength(2);
+    expect(edits.map((edit) => edit.id).sort()).toEqual(nodes.map((node) => node.id).sort());
+    expect(edits.every((edit) => edit.tabId === "graph-tab")).toBe(true);
+    expect(new Set(nodes.map((node) => node.label)).size).toBe(2);
   } finally { await s.core.disposeDocument("doc"); }
 });

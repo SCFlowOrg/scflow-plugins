@@ -7,7 +7,7 @@ import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, Plu
 import type { CorePluginApi } from "document-runtime-core";
 import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
-import { registerGraphTextEdit } from "./textEdit";
+import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
@@ -825,8 +825,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     }
     await refresh(docId);
     const nodeIds = (cache.get(keyOf(payload)) ?? []).filter((node) => !previousNodes.has(node.id)).map((node) => node.id);
-    if (nodeIds.length) await selectNodes({ ...payload, nodeIds });
-    else {
+    if (nodeIds.length) {
+      await selectNodes({ ...payload, nodeIds });
+      // The first thing to do with a new actor is to name it. Items and transformations show a derived label: nothing to edit.
+      const created = (cache.get(keyOf(payload)) ?? []).find((node) => nodeIds.includes(node.id) && node.kind === "actor");
+      const tabId = payload.context?.tabId ?? payload.tabId;
+      if (created) ctx.emit("shell/graph.editText", { id: created.id, ...(tabId ? { tabId } : {}) });
+    } else {
       const tabId = payload.context?.tabId ?? payload.tabId;
       if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     }
@@ -883,6 +888,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       : await createTypeFromPalette(core.mcl, locator, schema, ctx.i18n.locale, paletteDomains.length === 1 ? paletteDomains[0] : undefined);
     await refresh(docId).catch(() => undefined);
     selectType(payload, docId, schema, id);
+    // The name of a card is edited in place when its section has a `textEvent`: the new name comes selected.
+    if (payload.sectionId && Object.values(PALETTE_NAME_SCHEMA).includes(schema)) {
+      const context = payload.context as { pluginId?: string; panelId?: string } | undefined;
+      ctx.emit("shell/palette.editText", { pluginId: context?.pluginId ?? "scflow", panelId: context?.panelId ?? "type_palette", sectionId: payload.sectionId, id });
+    }
   });
 
   ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload }) => {
