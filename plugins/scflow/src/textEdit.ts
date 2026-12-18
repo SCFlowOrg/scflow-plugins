@@ -14,7 +14,7 @@
  */
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import type { GraphAnnotationView, GraphLaneView, GraphNodeView } from "scflow-graph-core";
+import { laneMarker, type GraphAnnotationView, type GraphLaneView, type GraphNodeView } from "scflow-graph-core";
 
 type Row = Record<string, unknown>;
 
@@ -60,10 +60,14 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
   // its own, which no action of the model writes: that lane is read-only.
   ctx.registerHandler<TextPayload>("scflow/graph.lane.text", async ({ payload }) => {
     const docId = sources.docOf(payload);
-    const text = payload?.text?.trim();
-    if (!docId || !payload?.laneId || !text) return;
+    const edited = payload?.text?.trim();
+    if (!docId || !payload?.laneId || !edited) return;
     const lane = sources.lanes(payload).find((l) => l.id === payload.laneId);
     if (!lane?.scopeId) return;
+    // The shell edits the title as drawn: the marker of the icon is not part of the name.
+    const marker = laneMarker(lane.icon);
+    const text = (marker && edited.startsWith(`${marker} `) ? edited.slice(marker.length + 1) : edited).trim();
+    if (!text) return;
     const [row] = (await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: "graph.graph_lane", filters: { id: payload.laneId } } as never)).after as Row[];
     const label = row?.["label"];
     const ownLabel = label && typeof label === "object" && Object.values(label as Row).some((value) => typeof value === "string" && value);

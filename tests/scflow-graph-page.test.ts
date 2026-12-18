@@ -2,8 +2,8 @@
  * A graph draws the page of its scope: lanes of scopes and lanes of actors, the held items of the owner of an
  * interior, and the worked example of a plant with two lines.
  */
-import { expect, test } from "bun:test";
-import { addCreatedToGraph, describeGraph, ensureGraph, executeModelAction, projectEdges, projectLanes, projectNodes, refId, snapshotModel } from "scflow-graph-core";
+import { describe, expect, test } from "bun:test";
+import { addCreatedToGraph, describeGraph, ensureGraph, executeModelAction, laneTitle, projectEdges, projectLanes, projectNodes, refId, snapshotModel } from "scflow-graph-core";
 import { createTestDocument } from "./helpers/runtime";
 
 type Row = Record<string, unknown>;
@@ -151,4 +151,14 @@ test("arranging the page of the interior keeps the held items of the plant befor
   const nodes = await projectNodes(f.mcl, f.locator, f.inside, "en");
   const byLabel = (label: string) => nodes.find((node) => node.label === label)!;
   for (const line of ["Line 1", "Line 2"]) expect(byLabel(`Part A (for ${line})`).x).toBeLessThan(byLabel(line).x);
+});
+
+describe("lane marker", () => {
+  test("a lane of an actor shows the glyph of its icon before its name", () => {
+    expect(laneTitle({ title: "Plant", icon: "factory" })).toBe("\u{1F3ED} Plant");
+    expect(laneTitle({ title: "Plant", icon: "unknown" })).toBe("▪ Plant");
+  });
+  test("a lane of a scope keeps its name", () => {
+    expect(laneTitle({ title: "Lyon" })).toBe("Lyon");
+  });
 });
