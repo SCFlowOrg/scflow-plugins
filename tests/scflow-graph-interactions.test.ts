@@ -1,7 +1,7 @@
 /** The interactions that go with the pages of a graph: open, create the interior, move across levels, flows, scope nodes. */
 import { expect, test } from "bun:test";
 import {
-  arrangeGraph, createEdge, createInterior, ensureGraph, hideEntities, holdItemsAtOwner, moveActorsIntoScope, projectNodes, qualifiedScopeName,
+  arrangeGraph, createEdge, createInterior, ensureGraph, hideEntities, holdItemsAtOwner, moveActorsIntoScope, projectLanes, projectNodes, qualifiedScopeName,
   scopeOfDropTarget, scopeToOpen, showEntities, viewKeyOfScope, contentOfNodes, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL,
 } from "scflow-graph-core";
 import { refusalMessage } from "../plugins/core-plugin/src/refusal";
@@ -150,4 +150,28 @@ test("the graph of a scope goes with it", async () => {
   await f.exec("scflow/delete_scope", { id: interior });
   expect(await viewKeyOfScope(f.mcl, f.locator, interior)).toBeUndefined();
   expect((await f.query("graph.flow_graph")).map((g) => g.view_key)).toEqual(["graph:Global"]);
+});
+
+test("creating the interior of a shown actor draws it as a lane on every page that showed it, and on no other", async () => {
+  const f = await plant();
+  const second = await ensureGraph(f.mcl, f.locator, "Second", "left-to-right", "graph:Second");
+  const unrelated = await ensureGraph(f.mcl, f.locator, "Unrelated", "left-to-right", "graph:Unrelated");
+  const france = await f.id("France");
+  await showEntities(f.mcl, f.locator, f.global, { actors: [france] });
+  await showEntities(f.mcl, f.locator, second, { actors: [france] });
+  expect((await projectNodes(f.mcl, f.locator, f.global, "en")).map((n) => n.kind)).toEqual(["actor"]);
+  expect(await projectLanes(f.mcl, f.locator, f.global, "en")).toHaveLength(0);
+  const interior = await createInterior(f.mcl, f.locator, france);
+  for (const graph of [f.global, second]) {
+    expect(await projectNodes(f.mcl, f.locator, graph, "en")).toHaveLength(0);
+    const lanes = await projectLanes(f.mcl, f.locator, graph, "en");
+    expect(lanes).toHaveLength(1);
+    expect(await scopeToOpen(f.mcl, f.locator, { actor: france })).toBe(interior);
+  }
+  expect(await projectNodes(f.mcl, f.locator, unrelated, "en")).toHaveLength(0);
+  expect(await projectLanes(f.mcl, f.locator, unrelated, "en")).toHaveLength(0);
+  // An actor shown nowhere gets its interior and no lane appears.
+  const press = await f.id("Press");
+  await createInterior(f.mcl, f.locator, press);
+  expect(await projectLanes(f.mcl, f.locator, unrelated, "en")).toHaveLength(0);
 });
