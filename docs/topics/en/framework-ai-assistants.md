@@ -99,6 +99,30 @@ stay. Call `assistant.dispose()` on `plugins/deactivated`. Several assistants
 can coexist — one for user help, another for the business data — each with its
 own instructions and its own subset of tools.
 
+### Refusing messages while unavailable
+
+An assistant may need a precondition, for example an open document. Pass
+`available` so a message never reaches the model while it does not hold:
+
+```ts
+ai.createAssistant(ctx, {
+  assistantId: "main",
+  title: "my-plugin.panel.title",
+  available: () => (documentOpen()
+    ? { ok: true }
+    : { ok: false, reason: ctx.i18n.t("needDocument") }),
+  subscribeAvailability: (listener) => documents.subscribe(listener),
+});
+```
+
+While `available` returns `ok: false`, the panel disables the input and the
+Send button and shows `reason` (plain text, so translate it in the function)
+in place of the empty-panel hint. `ai.ask` and script playback are refused with
+the same reason, as a note in the conversation, and nothing is sent to the
+model. `subscribeAvailability` tells the panel when to read `available` again;
+it returns its unsubscribe function. Both are optional: without `available`
+the assistant always accepts messages.
+
 `ai-help` is a small example built on this: it exposes the live commands,
 panels and settings of the running app as read tools plus a `run_command`
 action, creates its own **Help** panel, and adds a command

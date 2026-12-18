@@ -58,8 +58,15 @@ const { Graph } = ctx.ui;
   width (9..20) on a block arrow. A label inside a node wraps at the node's
   own width less 12 px on each side, so a resized node rewraps it; a label
   above or below wraps at the larger of that width and 96 px. Lines break at
-  spaces only. A node without a stored height grows to fit its wrapped label
-  at its font size.
+  spaces only.
+- **Standard node size.** A node with no declared size is 120 by 60 (6 by 3
+  cells of 20), whatever its label, so a placement knows every height in
+  advance. A declared `width` or `height` wins and nothing resets it. A label
+  that does not fit is cut after two lines at the standard height (as many
+  lines as a taller node holds) and ends with an ellipsis; the full text shows
+  in the tooltip and stays in the owner's data. `ctx.graphs.nodeSize` gives
+  `{ width: 120, height: 60, gap: 60 }`: the standard size and the gap a
+  placement keeps between two nodes, edge to edge. `flow-layout` uses them.
 - `variant: "block"` draws a filled arrow as wide as `width` (8..64, default
   24) with its label inside, rotated along the edge, and `outlineColor` adds
   a contour. Block arrows are drawn under the nodes; the edge keeps its
@@ -181,13 +188,17 @@ graph-lab draws the legend of the open graph and edits it in a table.
 
 A graph shows a business model and is not a drawing tool: instead of alignment
 tools it has a grid. The owning plugin gives it as `GraphGrid`,
-`{ enabled, cellSize }`: the `grid` prop of `Graph`, or a `grid` value source
+`{ enabled, cellSize, visible }`: the `grid` prop of `Graph`, or a `grid` value source
 on `panel.graph` and graph views (`"grid": { "ref": "graphGrid" }`, registered
 with `ctx.ui.define({ values: { graphGrid } })`). The owner stores the switch
 and the cell size with the graph and offers the control that changes them.
 `cellSize` is the side of a square cell in graph units, rounded and clamped to
 4..400. A missing source, `enabled: false` or a cell size that is not a positive
 number means no grid.
+
+`visible` is optional and `true` when missing. With `visible: false` the grid
+still snaps everything below with the same cell size, but draws no dots: a
+person gets the alignment without the dots.
 
 Grid points are the multiples of the cell size from the graph origin, on both
 axes: the cell in column `i` and row `j` is the point
@@ -319,6 +330,21 @@ Nothing is reported when the text did not change.
 
 Declarative payloads also carry the tab's `params` and `context`, like the other
 graph events.
+
+**Asking for the editor.** A plugin that has just created an element opens the
+editor on it with the event `shell/graph.editText`, payload `{ id, tabId? }`
+(the active tab when `tabId` is missing); `id` is the id of a node, a lane, a
+note or an edge. The editor opens with the text selected, as after a double-click.
+The request is addressed to a view by its tab, like the other graph gestures.
+- **Not drawn yet.** A request on an element the view does not have yet, such
+  as a node dropped a moment ago, is kept and served when the element appears.
+  It is dropped after three seconds, when a newer request comes or when the
+  person presses anywhere else.
+- **Ignored, without an error**, on a read-only view, on an element whose text
+  has no `nodeTextEvent`, `laneTextEvent`, `edgeTextEvent` or
+  `annotationTextEvent`, and on an id that never appears.
+- Commit and cancel are unchanged: the shell stores nothing and the owner
+  updates its data.
 
 - **Opt in per element kind.** Without the event (or callback) the element is
   not editable, and a `readonly` graph is never editable. A plugin enables only

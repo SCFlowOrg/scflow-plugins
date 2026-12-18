@@ -106,6 +106,15 @@ labels in several languages returns the label of the active language from its
 items and writes the reported text for that language. Only the label is
 editable, not the description. Dragging and selecting are unchanged.
 
+**Asking for the editor.** A plugin that has just added a card, with the "+" of a
+section, opens the editor on it with the event `shell/palette.editText`,
+payload `{ pluginId, panelId, sectionId, id }`: the panel is addressed as in
+the transfer source, and the card by its section and item id. The section
+opens if it is folded and the label is selected. A card that is not in the
+items yet is waited for, for three seconds, until the person presses elsewhere
+or a newer request comes. A section without `textEvent` or without
+`translate: false` ignores the request, without an error.
+
 ## Palettes as selection sources
 
 The palette `context` also carries `selectionScope`

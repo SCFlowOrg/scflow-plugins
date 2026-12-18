@@ -1010,6 +1010,8 @@ export type GraphNodeShape = "none" | "round-rectangle" | "rectangle" | "ellipse
 /**
  * `outline`: small line pictogram inside the node (default).
  * `silhouette`: filled shape; with `shape: "none"` it becomes the whole node body.
+ * With `shape: "none"` and no variant set, a name that has a silhouette defaults
+ * to `silhouette` (and the label to `below`); an explicit value always wins.
  */
 export type GraphNodeIconVariant = "outline" | "silhouette";
 export type GraphNodeIcon = {
@@ -1182,6 +1184,11 @@ export interface GraphGrid {
 	enabled: boolean;
 	/** Side of a square cell, in graph units (clamped to 4..400). */
 	cellSize: number;
+	/**
+	 * Whether the dots are drawn (default `true`). With `false` the grid still
+	 * snaps, with the same cell size, but draws nothing.
+	 */
+	visible?: boolean | undefined;
 }
 export interface GraphLane {
 	id: string;
@@ -2092,6 +2099,16 @@ export interface GraphViewTarget {
 	params?: Record<string, unknown> | undefined;
 }
 export interface GraphViewsApi {
+	/**
+	 * What a node measures when it declares no size, and the gap a placement
+	 * keeps between two nodes, edge to edge, in graph units: the values the
+	 * renderer uses, so a layout can plan without measuring.
+	 */
+	readonly nodeSize: {
+		readonly width: number;
+		readonly height: number;
+		readonly gap: number;
+	};
 	/** What an open graph shows, or null when no graph is mounted for this tab. */
 	snapshot(target: GraphViewTarget): GraphViewSnapshot | null;
 	/**
@@ -2527,7 +2544,27 @@ export interface AssistantOptions {
 	 * right away, widens no tool and bypasses no approval.
 	 */
 	useDocs?: AiDocsOption;
+	/**
+	 * Precondition of the assistant, read before every message. While it returns
+	 * `{ ok: false, reason }` the panel disables the input and the Send button
+	 * and shows `reason` (plain text: translate it in the function) in place of
+	 * the empty-panel hint; `ai.ask` and script playback are refused with the
+	 * same reason and nothing reaches the model. Omit it to always accept.
+	 */
+	available?: () => AssistantAvailability;
+	/**
+	 * Signals that `available` may now answer differently. Called once when the
+	 * assistant is created, it returns its unsubscribe function. Without it the
+	 * panel re-evaluates `available` only when it renders.
+	 */
+	subscribeAvailability?: (listener: () => void) => () => void;
 }
+export type AssistantAvailability = {
+	ok: true;
+} | {
+	ok: false;
+	reason: string;
+};
 export interface Assistant {
 	/** Reusable conversation component, already bound to this assistant. */
 	Conversation: ComponentType;
