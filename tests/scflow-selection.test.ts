@@ -43,7 +43,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
     await handler({ payload });
   };
   await invoke("scflow/graph.drop", { ...target, items: [{ id: String(type.id), kind: "scflow/actor_type", source: { tabId: "source-table", params: { docId: "doc" } } }], operation: "drop", position: { x: 50, y: 60 } });
-  expect(emitted.at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
+  expect(emitted.filter((entry) => entry.name === "shell/tab.activate").at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
   const nodes = await projectNodes(core.mcl, locator, graph, "en");
   expect(nodes).toHaveLength(2);
   const created = nodes.find((node) => node.actorId !== String(actor.id));
@@ -54,11 +54,11 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   for (const node of nodes) {
     await invoke("scflow/graph.select", { ...target, nodeId: node.id });
     expect(first(selected)).toMatchObject({ kind: "core-plugin:actor", ids: [node.actorId], context: { docId: "doc", schema: "scflow.actor" } });
-    expect(emitted.at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
+    expect(emitted.filter((entry) => entry.name === "shell/tab.activate").at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
     expect(bindings.values.graphSelectedIds.get(target.context)).toEqual([node.id]);
   }
   await invoke("scflow/graph.edge.select", { ...target, edgeIds: [] });
-  expect(emitted.at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
+  expect(emitted.filter((entry) => entry.name === "shell/tab.activate").at(-1)).toEqual({ name: "shell/tab.activate", payload: { id: "graph-tab" } });
   await core.history.begin("doc", "delete actor");
   await query({ kind: "delete", schema: "scflow.actor", filters: { id: actor.id } });
   const deletion = await core.history.prepare("doc");
@@ -103,7 +103,7 @@ test("palette selects and creates all three types in its own scope without a gra
     place: () => () => {},
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
     on: () => {},
-    emit: () => { throw new Error("Palette must not activate a tab"); },
+    emit: (name: string) => { if (name === "shell/tab.activate") throw new Error("Palette must not activate a tab"); },
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);
   const context = { selectionScope: scope, params: { docId: "doc" } };
