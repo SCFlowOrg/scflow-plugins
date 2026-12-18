@@ -5,7 +5,7 @@ import { defaultOrientation } from "./settings";
 
 /** Move detail tabs below the source group only after document publication. */
 export function registerDetailGraphs(ctx: PluginContext) {
-  const pending = new Map<string, { sourceTabId: string; actorId: string }>();
+  const pending = new Map<string, { sourceTabId: string; scopeId: string }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let disposed = false;
   const schedule = (docId: string, key: string, sourceTabId: string) => {
@@ -29,13 +29,14 @@ export function registerDetailGraphs(ctx: PluginContext) {
     schedule(payload.docId, payload.key, request.sourceTabId);
   });
   return {
-    open(docId: string, actorId: string, sourceTabId: string | undefined, existingKey?: string) {
+    /** Opens the page of a scope: the tab of its graph when it has one, else a new view whose graph is made at once. */
+    open(docId: string, scopeId: string, sourceTabId: string | undefined, existingKey?: string) {
       if (existingKey) {
         ctx.emit("documents/view.open", { docId, key: existingKey });
         if (sourceTabId) schedule(docId, existingKey, sourceTabId);
       } else {
-        if (sourceTabId) pending.set(docId, { sourceTabId, actorId });
-        ctx.emit("documents/view.create", { docId, typeId: "graph", params: { contextActor: actorId } });
+        if (sourceTabId) pending.set(docId, { sourceTabId, scopeId });
+        ctx.emit("documents/view.create", { docId, typeId: "graph", params: { contextScope: scopeId } });
       }
     },
     dispose() {
@@ -95,10 +96,10 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         if (requested.has(id)) continue;
         requested.add(id);
         // The user did not ask for this change: it stays out of the undo history.
-        const contextActor = view.params?.contextActor;
+        const contextScope = view.params?.contextScope;
         void core.ensureModule(doc.id, "scflow:graph").then(async () => {
-          // The page of an actor is its interior, which the actor gets when it has none yet.
-          const interior = contextActor ? await interiorOf(core, doc.id, String(contextActor)) : undefined;
+          // The page of a view opened on a scope is that scope; a view made otherwise is the page of the global scope.
+          const interior = contextScope ? String(contextScope) : undefined;
           return core.runOutsideHistory(doc.id, "graph/ensure_graph", {
             view_key: view.key,
             name: ctx.i18n.t("graph.default"),
@@ -126,17 +127,4 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
 export async function activeGraph(core: CorePluginApi, docs: DocumentsApi | undefined, locator: string, views?: ViewStateApi): Promise<string | null> {
   const doc = docs?.model.get().documents?.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
   return findGraph(core.mcl, locator, doc ? activeGraphViewKey(docs, doc.id, views) : undefined);
-}
-
-/** The interior of an actor, created with the name of the actor when it has none. */
-async function interiorOf(core: CorePluginApi, docId: string, actorId: string): Promise<string | undefined> {
-  const locator = core.locatorOf(docId);
-  const read = async (schema: string, filters: Record<string, unknown>) => (await core.mcl.runCommand(locator, { kind: "query", schema, filters })).after as Record<string, unknown>[];
-  const [actor] = await read("scflow.actor", { id: actorId });
-  if (!actor) return undefined;
-  const [existing] = await read("scflow.scope", { owner_actor: actorId });
-  if (existing) return String(existing.id);
-  await core.runOutsideHistory(docId, "scflow/create_scope", { name: actor.name, owner_actor: actorId });
-  const [created] = await read("scflow.scope", { owner_actor: actorId });
-  return created ? String(created.id) : undefined;
 }

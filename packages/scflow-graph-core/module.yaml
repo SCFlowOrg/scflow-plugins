@@ -1150,6 +1150,10 @@ actions:
           type: string
           ref: scflow.transformation
           description: Id or name of the transformation.
+        scope:
+          type: string
+          ref: scflow.scope
+          description: Id or name of the closed scope a scope node draws.
         x:
           type: number
         'y':

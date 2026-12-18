@@ -36,7 +36,7 @@ export async function actorLinks(mcl: MclAccess, locator: string, graphId: strin
   const rootActor = (id: string) => {
     let node = byId.get(id);
     while (node?.parentId && byId.has(node.parentId)) node = byId.get(node.parentId);
-    return node?.actorId;
+    return node?.kind === "scope" ? `scope:${node.scopeId}` : node?.actorId;
   };
   return (await projectEdges(mcl, locator, graphId, "en", nodes)).flatMap((edge) => {
     const source = rootActor(edge.source), target = rootActor(edge.target);
@@ -97,8 +97,10 @@ function assignSlots(placed: Placed[], links: readonly LevelLink[], rows: Readon
 /** Places the first-level actors of a graph; `cells` fix the column or the row of some of them. */
 export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: string, cells: readonly ArrangeCell[] = []): Promise<{ nodes: number }> {
   const views = await projectNodes(mcl, locator, graphId, "en");
-  const roots = views.filter((node) => node.kind === "actor" && !node.parentId && node.actorId);
-  const actorIds = roots.map((node) => node.actorId!);
+  // A scope node is placed like an actor, under the key `scope:<id>`, with the edges that reach it.
+  const keyOf = (node: GraphNodeView) => (node.kind === "scope" ? `scope:${node.scopeId}` : node.actorId!);
+  const roots = views.filter((node) => (node.kind === "scope" && node.scopeId) || (node.kind === "actor" && !node.parentId && node.actorId));
+  const actorIds = roots.map(keyOf);
   const columns = new Map<string, number>();
   const rows = new Map<string, number>();
   for (const cell of cells) {
@@ -109,7 +111,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const links = await actorLinks(mcl, locator, graphId, views);
   const levels = actorLevels(actorIds, links, columns);
   const { nodes: records, laneOf, rootOf } = await nodeLanes(mcl, locator, graphId);
-  const placed: Placed[] = roots.map((node) => ({ actor: node.actorId!, node, region: laneOf.get(node.id) ?? "", level: levels.get(node.actorId!) ?? 0, slot: 0 }));
+  const placed: Placed[] = roots.map((node) => ({ actor: keyOf(node), node, region: laneOf.get(node.id) ?? "", level: levels.get(keyOf(node)) ?? 0, slot: 0 }));
   assignSlots(placed, links, rows);
 
   // A container takes the room of its content, so the spacing follows the largest one.

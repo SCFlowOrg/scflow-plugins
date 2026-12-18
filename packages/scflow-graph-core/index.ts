@@ -32,6 +32,8 @@ export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, typ
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
+export { qualifiedScopeName, viewKeyOfScope, scopeToOpen, createInterior, scopeOfDropTarget, moveActorsIntoScope, holdItemsAtOwner, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL } from "./pages";
+import { SCOPE_NODE_FLOW_REFUSAL } from "./pages";
 export { containerOf, interiorOf, isLaneScope, ownerOfScope } from "./hierarchy";
 export { graphContext, graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, scopesBelow, setGraphScope } from "./context";
 
@@ -322,6 +324,9 @@ export async function defaultTransformationType(mcl: MclAccess, locator: string,
  * was created; a flow is named `flow~<id>`, drawn by its own line, a group or a leg.
  */
 export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
+  // A flow ends at a held item, and a scope node has none.
+  const ends = (await projectNodes(mcl, locator, graphId, "en")).filter((n) => n.id === source || n.id === target);
+  if (ends.some((n) => n.kind === "scope")) throw new Error(SCOPE_NODE_FLOW_REFUSAL);
   const intent = await edgeIntent(mcl, locator, graphId, source, target);
   if (!intent) return [];
   if (intent.kind === "transformation_line") {

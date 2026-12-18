@@ -23,8 +23,8 @@ function fixture() {
 
 test("new actor detail opens below its source after the document view is created", async () => {
   const { detail, events, tabs, listeners, drain } = fixture();
-  detail.open("doc", "actor-1", "source-tab");
-  expect(events[0]).toEqual({ name: "documents/view.create", payload: { docId: "doc", typeId: "graph", params: { contextActor: "actor-1" } } });
+  detail.open("doc", "scope-1", "source-tab");
+  expect(events[0]).toEqual({ name: "documents/view.create", payload: { docId: "doc", typeId: "graph", params: { contextScope: "scope-1" } } });
   expect(events.some((event) => event.name === "shell/tab.split")).toBe(false);
   tabs.push({ id: "detail-tab", groupId: "source-group", params: { viewKey: "graph:2" } });
   listeners.get("documents/view.created")?.({ payload: { docId: "doc", key: "graph:2", typeId: "graph" } });
@@ -36,7 +36,7 @@ test("new actor detail opens below its source after the document view is created
 test("existing actor detail is reused and split below the source without creating a view", async () => {
   const { detail, events, tabs, drain } = fixture();
   tabs.push({ id: "detail-tab", groupId: "other-group", params: { viewKey: "graph:2" } });
-  detail.open("doc", "actor-1", "source-tab", "graph:2");
+  detail.open("doc", "scope-1", "source-tab", "graph:2");
   await drain();
   expect(events.some((event) => event.name === "documents/view.create")).toBe(false);
   expect(events[0]).toEqual({ name: "documents/view.open", payload: { docId: "doc", key: "graph:2" } });

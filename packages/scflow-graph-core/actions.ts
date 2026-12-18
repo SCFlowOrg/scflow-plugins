@@ -164,7 +164,7 @@ const BODIES: Record<string, Body> = {
   },
   async place_node(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
-    const target = changes(params, ["actor", "item", "occurrence", "transformation"]) as NodeTarget;
+    const target = changes(params, ["actor", "item", "occurrence", "transformation", "scope"]) as NodeTarget;
     const node = await ensureNodeRecord(mcl, locator, graphId, target);
     const input = changes(params, NODE_GEOMETRY_KEYS);
     await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input });

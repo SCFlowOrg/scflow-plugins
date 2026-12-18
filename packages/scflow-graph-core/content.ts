@@ -5,7 +5,8 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
-import { LANE_GAP } from "./placement";
+import { LANE_GAP, NODE_GAP, NODE_SIZE, LANE_HEADER } from "./placement";
+import { pageOf } from "./context";
 import { addScopeLanes, laneOrientationOf, placeInGraph, placeActors, projectNodes, refId, removeLanes, removeNodes } from "./index";
 import { runRecords as run } from "./modelActions";
 import { containerOf } from "./hierarchy";
@@ -59,7 +60,11 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
     const parent = parentOf(id);
     return !!parent && (shown.has(parent) || wanted.includes(parent));
   });
-  await addScopeLanes(mcl, locator, graphId, entities.scopes ?? [], await freeCorner(mcl, locator, graphId));
+  // A scope just below a lane of the page is closed: it is drawn by a scope node, the others by a lane.
+  const page = await pageOf(mcl, locator, graphId);
+  const closed = (entities.scopes ?? []).filter((id) => page.lanes.has(refId(scopes.find((s) => s.id === id)?.parent_scope) ?? ""));
+  await addScopeLanes(mcl, locator, graphId, (entities.scopes ?? []).filter((id) => !closed.includes(id)), await freeCorner(mcl, locator, graphId));
+  await addScopeNodes(mcl, locator, graphId, closed);
   await placeInGraph(mcl, locator, graphId, { actors: wanted.filter((id) => !nested.includes(id)) });
   for (const id of nested) {
     const container = (await projectNodes(mcl, locator, graphId, "en")).find((node) => node.actorId === parentOf(id));
@@ -73,6 +78,36 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
   });
   const old = new Set(before.map((node) => String(node.id)));
   return (await graphNodes(mcl, locator, graphId)).map((node) => String(node.id)).filter((id) => !old.has(id));
+}
+
+/**
+ * Creates the node of each closed scope that has none in the graph, in the lane of its container, below the nodes
+ * already there; `arrange` places them with the others. A scope that is not closed on this page has no node.
+ */
+async function addScopeNodes(mcl: MclAccess, locator: string, graphId: string, scopeIds: readonly string[]): Promise<void> {
+  if (!scopeIds.length) return;
+  const [scopes, lanes, nodes, page] = await Promise.all([
+    rowsOf(mcl, locator, "scflow.scope"),
+    run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
+    graphNodes(mcl, locator, graphId),
+    pageOf(mcl, locator, graphId),
+  ]);
+  const drawn = new Set(nodes.filter((node) => node.kind === "scope").map((node) => refId(node.scope)));
+  const snapGrid = await graphGridOf(mcl, locator, graphId);
+  const laneOfContainer = new Map(lanes.map((lane) => [refId(lane.scope) ?? "", lane]));
+  const added = new Map<string, number>();
+  const inputs = [...new Set(scopeIds)].flatMap((id) => {
+    const container = refId(scopes.find((s) => s.id === id)?.parent_scope);
+    if (!container || !page.lanes.has(container) || drawn.has(id)) return [];
+    const lane = laneOfContainer.get(container);
+    const k = added.get(container) ?? 0;
+    added.set(container, k + 1);
+    const at = lane
+      ? { x: Number(lane.x) + Number(lane.width) / 2, y: Number(lane.y) + LANE_HEADER + NODE_SIZE.height / 2 + NODE_GAP + k * (NODE_SIZE.height + NODE_GAP) }
+      : { x: k * (NODE_SIZE.width + NODE_GAP), y: 0 };
+    return [{ graph: graphId, kind: "scope", scope: id, ...snapPoint(at, snapGrid) }];
+  });
+  if (inputs.length) await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs });
 }
 
 /** Where a new lane goes: right of the lanes of a graph, or below them when they are horizontal. */
@@ -105,7 +140,9 @@ export async function hideEntities(mcl: MclAccess, locator: string, graphId: str
   const transformations = await rowsOf(mcl, locator, "scflow.transformation");
   const contentOf = (node: Row) => refId(held.find((row) => row.id === refId(node.item_at_actor))?.actor)
     ?? refId(transformations.find((row) => row.id === refId(node.transformation))?.actor);
-  const doomed = before.filter((node) => actorIds.has(refId(node.actor) ?? "")
+  const scopeIds = new Set(entities.scopes ?? []);
+  const doomed = before.filter((node) => (node.kind === "scope" && scopeIds.has(refId(node.scope) ?? ""))
+    || actorIds.has(refId(node.actor) ?? "")
     || heldIds.has(refId(node.item_at_actor) ?? "")
     || occurrences.has(String(node.id))
     || transformationIds.has(refId(node.transformation) ?? "")
@@ -120,12 +157,13 @@ export async function hideEntities(mcl: MclAccess, locator: string, graphId: str
 
 /** The node record a target names in a graph, shown first when it is not there. */
 export async function ensureNodeRecord(mcl: MclAccess, locator: string, graphId: string, target: NodeTarget): Promise<Row> {
-  const forms = [target.actor && !target.item, target.actor && target.item, target.transformation && !target.actor && !target.item].filter(Boolean);
+  const forms = [target.actor && !target.item, target.actor && target.item, target.transformation && !target.actor && !target.item, target.scope && !target.actor && !target.item && !target.transformation].filter(Boolean);
   if (forms.length !== 1 || (target.item && !target.actor) || (target.transformation && target.actor)) {
-    throw new Error("name the node by one of: actor; actor and item (a held item); transformation");
+    throw new Error("name the node by one of: actor; actor and item (a held item); transformation; scope (a scope node)");
   }
   const find = async (): Promise<Row[]> => {
     const nodes = await graphNodes(mcl, locator, graphId);
+    if (target.scope) return nodes.filter((node) => node.kind === "scope" && refId(node.scope) === target.scope);
     if (target.transformation) return nodes.filter((node) => refId(node.transformation) === target.transformation);
     if (!target.item) return nodes.filter((node) => refId(node.actor) === target.actor);
     const heldId = await heldIdOf(mcl, locator, await rowsOf(mcl, locator, "scflow.item_at_actor"), { actor: target.actor!, item: target.item });
@@ -133,7 +171,7 @@ export async function ensureNodeRecord(mcl: MclAccess, locator: string, graphId:
   };
   let found = await find();
   if (!found.length) {
-    await showEntities(mcl, locator, graphId, target.transformation ? { transformations: [target.transformation] }
+    await showEntities(mcl, locator, graphId, target.scope ? { scopes: [target.scope] } : target.transformation ? { transformations: [target.transformation] }
       : target.item ? { items: [{ actor: target.actor!, item: target.item }] } : { actors: [target.actor!] });
     found = await find();
   }
