@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, containerOf, ensureGraph, setGraphContext, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph, createChildActorsFromTypes } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, containerOf, ensureGraph, setGraphScope, graphContext, graphPaletteContext, placeActors, addScopeLanes, projectNodes, refId, snapshotModel, addCreatedToGraph, createChildActorsFromTypes } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
 async function fixture(area: string) {
@@ -25,19 +25,20 @@ async function fixture(area: string) {
   const grandchild = await create("scflow.actor", { name: "Machine", type, inside: child });
   const outside = await create("scflow.actor", { name: "Supplier", type });
   const graph = await ensureGraph(core.mcl, locator, "Detail", "left-to-right", "graph:2");
-  return { core, locator, run, create, type, macro, micro, parent, child, grandchild, outside, graph };
+  return { core, locator, run, create, type, macro, micro, interior, parent, child, grandchild, outside, graph };
 }
 
-test("context palettes include descendants and held items, not unrelated actors, and persist independently", async () => {
+test("the palettes of the page of an actor hold what its interior holds, not unrelated actors, and persist independently", async () => {
   const f = await fixture("context-palettes");
   const itemType = await f.create("scflow.item_type", { name: { en: "Material" }, domain: "physical" });
   const item = await f.create("scflow.item", { name: "Steel", type: itemType });
   await f.create("scflow.item_at_actor", { actor: f.child, item });
-  await setGraphContext(f.core.mcl, f.locator, f.graph, f.parent, false);
+  await setGraphScope(f.core.mcl, f.locator, f.graph, f.interior);
   const mask = await graphPaletteContext(f.core.mcl, f.locator, f.graph);
   expect(mask?.actors).toEqual(new Set([f.child, f.grandchild]));
   expect(mask?.items).toEqual(new Set([item]));
-  expect(mask?.scopes.has(f.macro)).toBe(true);
+  expect(mask?.scopes.has(f.micro)).toBe(true);
+  expect(mask?.scopes.has(f.macro)).toBe(false);
   const first = await ensureGraph(f.core.mcl, f.locator, "Macro", "left-to-right", "graph:1");
   expect(await graphPaletteContext(f.core.mcl, f.locator, first)).toBeUndefined();
   await f.core.loadDocument("doc", await f.core.saveDocument("doc"));
@@ -45,13 +46,10 @@ test("context palettes include descendants and held items, not unrelated actors,
   await f.core.disposeDocument("doc");
 });
 
-test("external partners are optional and only crossing flows add them to palettes", async () => {
+test("a page holds no actor of another level, even when a flow crosses to it", async () => {
   const f = await fixture("context-external");
-  await f.create("scflow.flow", { source: f.outside, destination: f.parent });
-  await setGraphContext(f.core.mcl, f.locator, f.graph, f.parent, false);
+  await setGraphScope(f.core.mcl, f.locator, f.graph, f.interior);
   expect((await graphPaletteContext(f.core.mcl, f.locator, f.graph))?.actors.has(f.outside)).toBe(false);
-  await setGraphContext(f.core.mcl, f.locator, f.graph, f.parent, true);
-  expect((await graphPaletteContext(f.core.mcl, f.locator, f.graph))?.actors.has(f.outside)).toBe(true);
   expect(await projectNodes(f.core.mcl, f.locator, f.graph, "en")).toHaveLength(0);
   await f.core.disposeDocument("doc");
 });
@@ -79,16 +77,16 @@ test("context drops create children with the explicitly chosen lane scope", asyn
   await f.core.disposeDocument("doc");
 });
 
-test("AI follow-up places only actors belonging to the context in inherited lanes", async () => {
+test("AI follow-up places only the actors of the page of an actor, outside the lanes it does not hold", async () => {
   const f = await fixture("context-ai-followup");
-  await setGraphContext(f.core.mcl, f.locator, f.graph, f.parent, false);
-  const [lane] = await addScopeLanes(f.core.mcl, f.locator, f.graph, [f.macro], { x: 0, y: 0 });
+  await setGraphScope(f.core.mcl, f.locator, f.graph, f.interior);
+  await addScopeLanes(f.core.mcl, f.locator, f.graph, [f.micro], { x: 0, y: 0 });
   const before = await snapshotModel(f.core.mcl, f.locator);
   const inside = await f.create("scflow.actor", { name: "New workshop", type: f.type, inside: f.parent });
   await f.create("scflow.actor", { name: "Other factory", type: f.type });
   await addCreatedToGraph(f.core.mcl, f.locator, f.graph, before);
   const nodes = await projectNodes(f.core.mcl, f.locator, f.graph, "en");
   expect(nodes.map((node) => node.actorId)).toEqual([inside]);
-  expect(nodes[0]?.laneId).toBe(lane);
+  expect(nodes[0]?.laneId).toBeUndefined();
   await f.core.disposeDocument("doc");
 });

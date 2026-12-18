@@ -214,6 +214,30 @@ function toScopeTree(data: Legacy, drop: (schema: string, property?: string, cou
     conversion["to_held_item"] = heldAt(conversion["actor"], conversion["to_item"]);
     delete conversion["actor"]; delete conversion["from_item"]; delete conversion["to_item"];
   }
+  // A graph is the page of a scope: the interior of its context actor, else the global scope. Showing the
+  // actors of another level, and folding an actor, are gone.
+  for (const graph of Object.values(data["flow_graph"] ?? {})) {
+    const context = graph["context_actor"];
+    graph["scope"] = typeof context === "string" && byId.has(context) ? interiorOf(context) : globalScope;
+    delete graph["context_actor"];
+    if (graph["show_external"]) drop("flow_graph", "show_external");
+    delete graph["show_external"];
+  }
+  for (const node of Object.values(data["graph_node"] ?? {})) {
+    if (node["collapsed"]) drop("graph_node", "collapsed");
+    delete node["collapsed"];
+    // The lane a node once named was a record of the graph; the lane of a node is now derived from its scope.
+    delete node["lane"];
+  }
+  // The group of a lane and its order were held by the style of its scope: they are now on each lane.
+  for (const style of Object.values(data["graph_lane_style"] ?? {})) {
+    const { group, group_index } = style;
+    delete style["group"]; delete style["group_index"];
+    if (typeof group !== "string" || !group) continue;
+    for (const lane of Object.values(data["graph_lane"] ?? {})) {
+      if (lane["scope"] === style["scope"]) { lane["group"] = group; if (group_index !== undefined) lane["group_index"] = group_index; }
+    }
+  }
   // What was drawn on, or said about, a dropped flow goes with it.
   for (const [schema, property] of [["graph_edge", "flow"], ["note", "annotated"]] as const) {
     for (const [key, instance] of Object.entries(data[schema] ?? {})) {

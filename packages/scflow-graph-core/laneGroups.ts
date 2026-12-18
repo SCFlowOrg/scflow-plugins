@@ -1,6 +1,6 @@
 /**
  * Lane groups and the stacking of lanes: a group is the name shared by the scopes
- * of its lanes, and `group_index` orders the lanes inside it. A group is a block of
+ * of its lanes, written on each lane of a graph, and `group_index` orders the lanes inside it. A group is a block of
  * lanes that touch, side by side (stacked when the lanes are horizontal), so
  * ordering them means giving each lane its position in every graph.
  */
@@ -138,15 +138,14 @@ export function settleLaneGeometry(lanes: readonly GroupLane[], horizontal: bool
 const refId = (value: unknown): string | undefined =>
   typeof value === "string" ? value : value && typeof value === "object" && typeof (value as Row).id === "string" ? (value as Row).id as string : undefined;
 
-/** The group and the index a scope holds: attributes of the graph facet of the scope, which only draw lanes together. */
-export function laneGroupOf(scope: Row | undefined): { group: string; index: number } {
-  const facet = (scope?.graph && typeof scope.graph === "object" ? scope.graph : scope) as Row | undefined;
-  return { group: typeof facet?.group === "string" ? facet.group : "", index: Number(facet?.group_index ?? 1) || 1 };
+/** The group and the index a lane holds: they only draw lanes together, and belong to the lane of its graph. */
+export function laneGroupOf(lane: Row | undefined): { group: string; index: number } {
+  return { group: typeof lane?.group === "string" ? lane.group : "", index: Number(lane?.group_index ?? 1) || 1 };
 }
 
-/** Writes the group and the index of a scope in its graph facet. */
-export async function writeLaneGroup(mcl: MclAccess, locator: string, scopeId: string, input: Row): Promise<void> {
-  await run(mcl, locator, { kind: "update", schema: "scflow.scope", filters: { id: scopeId }, input: { graph: input } });
+/** Writes the group and the index of a lane. */
+export async function writeLaneGroup(mcl: MclAccess, locator: string, laneId: string, input: Row): Promise<void> {
+  await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: laneId }, input });
 }
 
 const boxOf = (lane: Row): LaneBox => ({ x: Number(lane.x ?? 0), y: Number(lane.y ?? 0), width: Number(lane.width ?? 0), height: Number(lane.height ?? 0) });
@@ -160,22 +159,17 @@ export async function laneBoxes(mcl: MclAccess, locator: string, graphId: string
 export interface SettleOptions {
   /** The geometry before the change; the current one when absent. */
   before?: ReadonlyMap<string, LaneBox>;
-  /** Scopes whose lane just joined its group. */
+  /** Lanes that just joined their group. */
   joined?: readonly string[];
 }
 
 /** Settles the lanes of one graph (`settleLaneGeometry`), moving the nodes of a lane with it. */
 export async function settleLanes(mcl: MclAccess, locator: string, graphId: string, options: SettleOptions = {}): Promise<void> {
-  const [scopes, lanes, [graph]] = await Promise.all([
-    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
+  const [lanes, [graph]] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
   ]);
-  const scopeById = new Map(scopes.map((scope) => [String(scope.id), scope]));
-  const members = lanes.flatMap((lane): GroupLane[] => {
-    const scope = scopeById.get(refId(lane.scope) ?? "");
-    return scope ? [{ id: String(lane.id), ...laneGroupOf(scope), joining: options.joined?.includes(String(scope.id)) ?? false, ...boxOf(lane) }] : [];
-  });
+  const members = lanes.map((lane): GroupLane => ({ id: String(lane.id), ...laneGroupOf(lane), joining: options.joined?.includes(String(lane.id)) ?? false, ...boxOf(lane) }));
   const before = options.before ?? new Map(lanes.map((lane) => [String(lane.id), boxOf(lane)]));
   const moves = settleLaneGeometry(members, graph?.lane_orientation === "horizontal", before);
   if (moves.length) await applyLaneMoves(mcl, locator, graphId, moves);
@@ -194,27 +188,28 @@ export async function applyLaneMoves(mcl: MclAccess, locator: string, graphId: s
 }
 
 /**
- * Lays the grouped lanes of every graph in order, moving the nodes of a lane
+ * Lays the grouped lanes of the given graphs, or of every graph, in order, moving the nodes of a lane
  * with it. Run when a group or an index changes; a gesture that already computed
  * the geometry does not.
  */
-export async function arrangeGroupedLanes(mcl: MclAccess, locator: string, joined: readonly string[] = []): Promise<void> {
+export async function arrangeGroupedLanes(mcl: MclAccess, locator: string, joined: readonly string[] = [], graphs?: readonly string[]): Promise<void> {
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane" });
-  for (const graphId of new Set(lanes.flatMap((lane) => refId(lane.graph) ?? []))) await settleLanes(mcl, locator, graphId, { joined });
+  for (const graphId of new Set(graphs ?? lanes.flatMap((lane) => refId(lane.graph) ?? []))) await settleLanes(mcl, locator, graphId, { joined });
 }
 
 /**
- * The index a scope takes when it is put in `group`: the one asked for, or the
- * next after the lanes already there, so it goes at the end of the block. A
- * scope already in the group keeps its own.
+ * The index a lane takes when it is put in `group`: the one asked for, or the
+ * next after the lanes of its graph already there, so it goes at the end of the
+ * block. A lane already in the group keeps its own.
  */
-export async function indexInGroup(mcl: MclAccess, locator: string, scopeId: string, group: string, asked?: number): Promise<{ index?: number; joins: boolean }> {
+export async function indexInGroup(mcl: MclAccess, locator: string, laneId: string, group: string, asked?: number): Promise<{ index?: number; joins: boolean }> {
   if (!group) return { index: asked, joins: false };
-  const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-  const own = laneGroupOf(scopes.find((scope) => scope.id === scopeId));
+  const [lane] = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { id: laneId } });
+  const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: refId(lane?.graph) } });
+  const own = laneGroupOf(lane);
   const joins = own.group !== group;
   if (asked !== undefined || !joins) return { index: asked, joins };
-  const others = scopes.filter((scope) => scope.id !== scopeId && laneGroupOf(scope).group === group).map((scope) => laneGroupOf(scope).index);
+  const others = lanes.filter((entry) => entry.id !== laneId && laneGroupOf(entry).group === group).map((entry) => laneGroupOf(entry).index);
   return { index: Math.max(0, ...others) + 1, joins };
 }
 
@@ -224,22 +219,20 @@ export async function indexInGroup(mcl: MclAccess, locator: string, scopeId: str
  * arrangement keeps them where the gesture put them.
  */
 export async function reindexGroupsByPosition(mcl: MclAccess, locator: string, graphId: string): Promise<void> {
-  const [scopes, lanes, [graph]] = await Promise.all([
-    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
+  const [lanes, [graph]] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
   ]);
   const along = graph?.lane_orientation === "horizontal" ? "y" : "x";
-  const groups = new Map<string, { scope: string; at: number }[]>();
+  const groups = new Map<string, { lane: Row; at: number }[]>();
   for (const lane of lanes) {
-    const scope = scopes.find((entry) => entry.id === refId(lane.scope));
-    const { group } = laneGroupOf(scope);
-    if (scope && group) groups.set(group, [...(groups.get(group) ?? []), { scope: String(scope.id), at: Number(lane[along] ?? 0) }]);
+    const { group } = laneGroupOf(lane);
+    if (group) groups.set(group, [...(groups.get(group) ?? []), { lane, at: Number(lane[along] ?? 0) }]);
   }
   for (const members of groups.values()) {
     for (const [i, member] of members.sort((a, b) => a.at - b.at).entries()) {
-      if (laneGroupOf(scopes.find((scope) => scope.id === member.scope)).index !== i + 1) {
-        await executeModelAction(mcl, locator, "graph/set_lane_group", { id: member.scope, group_index: i + 1, arrange: false });
+      if (laneGroupOf(member.lane).index !== i + 1) {
+        await executeModelAction(mcl, locator, "graph/set_lane_group", { graph: graphId, id: refId(member.lane.scope), group_index: i + 1, arrange: false });
       }
     }
   }
@@ -249,10 +242,10 @@ export async function reindexGroupsByPosition(mcl: MclAccess, locator: string, g
  * The names of the groups a shift-drag creates. The shell hands each group an id of
  * its own; the one of a group that already exists is its name, any other id is a new
  * group. The user never types the name of a new group, so it is `G1`, `G2`, ...: the
- * first not already the group of a scope. Returns the name to write for each id.
+ * first not already the group of a lane of the graph. Returns the name to write for each id.
  */
-export async function nameGroupsOfGesture(mcl: MclAccess, locator: string, groupIds: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
-  const used = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((scope) => laneGroupOf(scope).group).filter(Boolean));
+export async function nameGroupsOfGesture(mcl: MclAccess, locator: string, graphId: string, groupIds: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
+  const used = new Set((await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } })).map((lane) => laneGroupOf(lane).group).filter(Boolean));
   const names = new Map<string, string>();
   for (const id of groupIds) {
     if (!id || names.has(id)) continue;

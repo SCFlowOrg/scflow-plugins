@@ -183,7 +183,7 @@ test("arrange keeps the order of a column, mirrors right to left and follows the
   await expect(f.assistant("graph/arrange", { cells: [{ actor: "A" }] })).rejects.toThrow(/parameters/);
 });
 
-test("show, hide and fold change what a graph draws and never the model", async () => {
+test("show and hide change what a graph draws and never the model", async () => {
   const f = await setup();
   await f.assistant("scflow/create_actor_type", { name: { fr: "T" }, domains: ["physical"] });
   await f.assistant("scflow/create_item_type", { name: { fr: "P" }, domain: "physical" });
@@ -199,9 +199,7 @@ test("show, hide and fold change what a graph draws and never the model", async 
   expect(await f.query("scflow.flow")).toHaveLength(1);
   await f.assistant("graph/show", { items: [{ actor: "A", item: "Vis" }] });
   expect(await labels()).toEqual(["A", "B", "Vis"]);
-  await f.assistant("graph/fold_actor", { actor: "A" });
-  expect(await labels()).toEqual(["A", "B"]);
-  await f.assistant("graph/fold_actor", { actor: "A", folded: false });
+  await expect(f.assistant("graph/fold_actor", { actor: "A" })).rejects.toThrow();
   // Showing again adds nothing; a held item the actor does not hold is not shown.
   expect(await f.assistant("graph/show", { actors: ["A", "B"] })).toMatchObject({ added: 0 });
   await expect(f.assistant("graph/show", { items: [{ actor: "B", item: "Vis" }] })).rejects.toThrow(/does not hold/);

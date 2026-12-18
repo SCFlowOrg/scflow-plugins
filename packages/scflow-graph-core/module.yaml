@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 4.1.0
+version: 5.0.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -26,7 +26,7 @@ scalar_types:
 
   - name: graph_node_kind
     extends: string
-    enum: [actor, item_at_actor, transformation]
+    enum: [actor, item_at_actor, transformation, scope]
 
   - name: graph_edge_kind
     extends: string
@@ -157,11 +157,13 @@ schemas:
         maximum: 400
       - name: view_key
         type: string
-      - name: context_actor
-        type: scflow.actor
-      - name: show_external
-        type: boolean
-        default_value: false
+      # The scope the graph is the page of: the global scope when empty (graph/ensure_graph writes it), a
+      # lane of another scope, or the interior of an actor. The graph goes with its scope.
+      - name: scope
+        type: scflow.scope
+        on_delete: cascade
+        inverse_name: graphs
+        inverse_is_array: true
 
   - name: graph_lane
     description: A lane of a graph, usually showing one scope
@@ -176,10 +178,21 @@ schemas:
         inverse_is_array: true
       - name: scope
         type: scflow.scope
+        mandatory: true
+        on_delete: cascade
         inverse_name: graph_lanes
         inverse_is_array: true
       - name: label
         type: localized_string
+      # The group of a lane and its position in the group only draw lanes together: they belong to the
+      # graph, not to the business model. An empty group = ungrouped.
+      - name: group
+        type: string
+        default_value: ""
+      - name: group_index
+        type: integer
+        default_value: 1
+        minimum: 1
       - name: x
         type: number
         default_value: 0
@@ -195,14 +208,22 @@ schemas:
 
   - name: graph_node
     description: >-
-      A node of a graph, showing an actor, an item held at an actor or a transformation. It holds geometry
-      and the folded state only; its lane is derived from the scope of the actor or of its nearest ancestor.
+      A node of a graph, showing an actor, an item held at an actor, a transformation or a closed scope. It
+      holds geometry only; its lane is derived from the scope of its actor, except for the held items of the
+      owner of the page, whose optional `lane` is presentation.
     # A held item may have several nodes in one graph, so it has no group here.
     unique:
       - name: actor_node_unique
         properties: [graph, actor]
       - name: transformation_node_unique
         properties: [graph, transformation]
+      - name: scope_node_unique
+        properties: [graph, scope]
+    checks:
+      - name: node_lane_in_graph
+        message: the lane of a node must be a lane of its graph
+        when: { lane: { exists: true } }
+        exists: { schema: graph_lane, with: { graph: "${this.graph}", scope: "${this.lane}" } }
     properties:
       - name: graph
         type: flow_graph
@@ -214,18 +235,32 @@ schemas:
         default_value: actor
       - name: actor
         type: scflow.actor
+        on_delete: cascade
         inverse_name: graph_nodes
         inverse_is_array: true
       - name: item_at_actor
         type: scflow.item_at_actor
+        on_delete: cascade
         inverse_name: graph_nodes
         inverse_is_array: true
       - name: transformation
         type: scflow.transformation
+        on_delete: cascade
         inverse_name: graph_nodes
         inverse_is_array: true
-      # No parent field: the containing node is derived from the model owner
-      # (the owner of the interior holding an actor, item_at_actor.actor, transformation.actor).
+      # scope nodes: the closed scope the node draws, one node per scope and per graph.
+      - name: scope
+        type: scflow.scope
+        on_delete: cascade
+        inverse_name: graph_nodes
+        inverse_is_array: true
+      # The lane of a held item of the owner of the page: presentation, read for those nodes only and
+      # ignored for every other, whose lane is derived from the model. Empty = outside every lane.
+      - name: lane
+        type: scflow.scope
+        inverse_name: graph_nodes_in_lane
+        inverse_is_array: true
+      # No parent field: an actor is never inside another node.
       - name: x
         type: number
         default_value: 0
@@ -249,10 +284,6 @@ schemas:
         null_value: 0
         minimum: 0
         maximum: 32
-      # Actor nodes only: hide the actor's content in this graph (leaf look).
-      - name: collapsed
-        type: boolean
-        default_value: false
 
   - name: graph_edge
     description: >-
@@ -282,10 +313,12 @@ schemas:
       # type, their domain ("none" for flows with neither type nor item).
       - name: actor
         type: scflow.actor
+        on_delete: cascade
         inverse_name: graph_edges
         inverse_is_array: true
       - name: other_actor
         type: scflow.actor
+        on_delete: cascade
         inverse_name: graph_edges_as_other
         inverse_is_array: true
       - name: flow_type
@@ -297,23 +330,28 @@ schemas:
       # route_leg: the route, and the stop that ends the leg.
       - name: route
         type: scflow.route
+        on_delete: cascade
         inverse_name: graph_edges
         inverse_is_array: true
       - name: route_stop
         type: scflow.route_stop
+        on_delete: cascade
         inverse_name: graph_edges
         inverse_is_array: true
       # flow: a flow drawn on an item box (it carries at most one item, so the flow is the whole key).
       - name: flow
         type: scflow.flow
+        on_delete: cascade
         inverse_name: graph_edges
         inverse_is_array: true
       - name: conversion
         type: scflow.conversion
+        on_delete: cascade
         inverse_name: graph_edges
         inverse_is_array: true
       - name: transformation_line
         type: scflow.transformation_line
+        on_delete: cascade
         inverse_name: graph_edges
         inverse_is_array: true
       - name: routing
@@ -500,15 +538,6 @@ schemas:
       - name: color
         type: string
         default_value: "#64748b"
-      # The group of a lane and its position in the group only draw lanes together: scflow:core 3
-      # keeps neither on the scope, so this facet holds them with the look.
-      - name: group
-        type: string
-        default_value: ""
-      - name: group_index
-        type: integer
-        default_value: 1
-        minimum: 1
 
   # Tag styles: a light semantic look layered over the type look. When an
   # actor or item carries a tag with a style, the style's set fields take
@@ -767,9 +796,9 @@ actions:
   - id: graph/style_scope
     title: Style scope lane
     description: >-
-      Sets the color of the lanes of one scope, or the lane group of the scope and its position in
-      the group (both written on the scope). The lanes of a group touch, in the order of their
-      positions.
+      Sets the color of the lanes of one scope, or the lane group of the scope in a graph and its
+      position in the group (both written on the lane of the graph). The lanes of a group touch, in
+      the order of their positions.
     kind: action
     writes:
       - graph_lane_style
@@ -778,6 +807,10 @@ actions:
     parameters:
       type: object
       properties:
+        graph: &graph
+          type: string
+          ref: flow_graph
+          description: Id or name of the graph; the document's graph when omitted.
         scope:
           type: string
           ref: scflow.scope
@@ -808,10 +841,7 @@ actions:
     parameters:
       type: object
       properties:
-        graph: &graph
-          type: string
-          ref: flow_graph
-          description: Id or name of the graph; the document's graph when omitted.
+        graph: *graph
         orientation:
           type: string
           enum: [left-to-right, right-to-left]
@@ -897,28 +927,6 @@ actions:
           type: boolean
       required:
         - enabled
-      additionalProperties: false
-  - id: graph/fold_actor
-    title: Fold actor
-    description: Folds an actor in a graph, hiding its content, or unfolds it.
-    kind: action
-    writes:
-      - graph_node
-      - graph_lane
-    parameters:
-      type: object
-      properties:
-        actor:
-          type: string
-          ref: scflow.actor
-          description: Id or name of the actor.
-        folded:
-          type: boolean
-          default: true
-          description: false to unfold.
-        graph: *graph
-      required:
-        - actor
       additionalProperties: false
   - id: graph/arrange
     title: Arrange graph
@@ -1317,17 +1325,17 @@ actions:
   - id: graph/set_lane_group
     title: Set the group of a lane
     description: >-
-      Sets the group of the scope of a lane, or its position in the group, and lays the lanes of the
-      groups side by side in every graph.
+      Sets the group of the lane of a scope in a graph, or its position in the group, and lays the
+      lanes of the groups side by side.
     kind: action
     exposure: hidden
     writes:
-      - graph_lane_style
       - graph_lane
       - graph_node
     parameters:
       type: object
       properties:
+        graph: *graph
         id:
           type: string
           ref: scflow.scope
@@ -1351,16 +1359,16 @@ actions:
       additionalProperties: false
   - id: graph/rename_lane_group
     title: Rename a lane group
-    description: Gives a new name to a group of lanes, written on every scope of the group.
+    description: Gives a new name to a group of lanes of a graph, written on every lane of the group.
     kind: action
     exposure: hidden
     writes:
-      - graph_lane_style
       - graph_lane
       - graph_node
     parameters:
       type: object
       properties:
+        graph: *graph
         group:
           type: string
           minLength: 1
@@ -1390,8 +1398,10 @@ actions:
         orientation:
           type: string
           enum: [left-to-right, right-to-left]
-        context_actor:
+        scope:
           type: string
+          ref: scflow.scope
+          description: Id or name of the scope the graph is the page of; the global scope when omitted.
       required:
         - view_key
         - name

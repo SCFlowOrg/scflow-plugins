@@ -1,6 +1,6 @@
 import type { DocumentsApi, PluginContext, ViewStateApi } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { ensureGraph, findGraph, setGraphContext } from "scflow-graph-core";
+import { findGraph } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 
 /** Move detail tabs below the source group only after document publication. */
@@ -96,12 +96,16 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         requested.add(id);
         // The user did not ask for this change: it stays out of the undo history.
         const contextActor = view.params?.contextActor;
-        void core.ensureModule(doc.id, "scflow:graph").then(() => core.runOutsideHistory(doc.id, "graph/ensure_graph", {
-          view_key: view.key,
-          name: ctx.i18n.t("graph.default"),
-          orientation: defaultOrientation(),
-          ...(contextActor ? { context_actor: contextActor } : {}),
-        })).catch((error) => {
+        void core.ensureModule(doc.id, "scflow:graph").then(async () => {
+          // The page of an actor is its interior, which the actor gets when it has none yet.
+          const interior = contextActor ? await interiorOf(core, doc.id, String(contextActor)) : undefined;
+          return core.runOutsideHistory(doc.id, "graph/ensure_graph", {
+            view_key: view.key,
+            name: ctx.i18n.t("graph.default"),
+            orientation: defaultOrientation(),
+            ...(interior ? { scope: interior } : {}),
+          });
+        }).catch((error) => {
           console.error("[scflow] the graph of a view could not be prepared", error);
           requested.delete(id);
         });
@@ -122,4 +126,17 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
 export async function activeGraph(core: CorePluginApi, docs: DocumentsApi | undefined, locator: string, views?: ViewStateApi): Promise<string | null> {
   const doc = docs?.model.get().documents?.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
   return findGraph(core.mcl, locator, doc ? activeGraphViewKey(docs, doc.id, views) : undefined);
+}
+
+/** The interior of an actor, created with the name of the actor when it has none. */
+async function interiorOf(core: CorePluginApi, docId: string, actorId: string): Promise<string | undefined> {
+  const locator = core.locatorOf(docId);
+  const read = async (schema: string, filters: Record<string, unknown>) => (await core.mcl.runCommand(locator, { kind: "query", schema, filters })).after as Record<string, unknown>[];
+  const [actor] = await read("scflow.actor", { id: actorId });
+  if (!actor) return undefined;
+  const [existing] = await read("scflow.scope", { owner_actor: actorId });
+  if (existing) return String(existing.id);
+  await core.runOutsideHistory(docId, "scflow/create_scope", { name: actor.name, owner_actor: actorId });
+  const [created] = await read("scflow.scope", { owner_actor: actorId });
+  return created ? String(created.id) : undefined;
 }
