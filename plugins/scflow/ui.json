@@ -382,6 +382,7 @@
       "graph_route_label.schedule": "Schedule",
       "graph_route_label.none": "Nothing",
       "flow_graph.grid": "Grid",
+      "flow_graph.grid_visible": "Show the grid",
       "flow_type.color": "Edge color",
       "flow_type.line_style": "Edge line style",
       "flow_type.variant": "Edge arrow style",
@@ -799,6 +800,7 @@
       "graph_route_label.schedule": "Horaire",
       "graph_route_label.none": "Rien",
       "flow_graph.grid": "Grille",
+      "flow_graph.grid_visible": "Afficher la grille",
       "flow_type.color": "Couleur des liens",
       "flow_type.line_style": "Style de trait des liens",
       "flow_type.variant": "Style de flèche des liens",
@@ -5072,6 +5074,12 @@
           "type": "boolean",
           "label": "flow_graph.grid",
           "order": 50
+        },
+        {
+          "key": "grid_visible",
+          "type": "boolean",
+          "label": "flow_graph.grid_visible",
+          "order": 51
         }
       ]
     },

@@ -191,19 +191,35 @@ test("a lane joining a group goes after it, the lanes it would cover pushed alon
   expect(settleLaneGeometry(over, true, new Map(over.map((entry) => [entry.id, entry])))).toEqual([]);
 });
 
-test("a new graph has its grid on; a graph already there keeps its own setting", async () => {
+test("a new graph has its grid on and hidden; a graph already there keeps its own setting", async () => {
   const f = await setup();
-  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ grid: true });
+  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ grid: true, grid_visible: false });
+  expect(await graphGridOf(f.runtime.mcl, f.locator, f.graph)).toEqual({ enabled: true, cellSize: GRID_CELL, visible: false });
   await executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid", { graph: f.graph, enabled: false });
   expect(await ensureGraph(f.runtime.mcl, f.locator)).toBe(f.graph);
   expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ grid: false });
   await expect(executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid", { graph: f.graph, enabled: true, cell_size: 40 })).rejects.toThrow();
 });
 
+test("the action sets and clears the visibility of the grid, which keeps snapping", async () => {
+  const f = await setup();
+  await executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid_visible", { graph: f.graph, visible: true });
+  expect(await graphGridOf(f.runtime.mcl, f.locator, f.graph)).toEqual({ enabled: true, cellSize: GRID_CELL, visible: true });
+  await executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid_visible", { graph: f.graph, visible: false });
+  expect(await graphGridOf(f.runtime.mcl, f.locator, f.graph)).toEqual({ enabled: true, cellSize: GRID_CELL, visible: false });
+  await expect(executeModelAction(f.runtime.mcl, f.locator, "graph/set_grid_visible", { graph: f.graph })).rejects.toThrow();
+});
+
+test("a graph without a value of grid_visible shows its grid", async () => {
+  const f = await setup();
+  await writeRecords(f.runtime.mcl, f.locator, { kind: "update", schema: "graph.flow_graph", filters: { id: f.graph }, input: { grid_visible: null } });
+  expect(await graphGridOf(f.runtime.mcl, f.locator, f.graph)).toMatchObject({ enabled: true, visible: true });
+});
+
 test("a cell of the grid is always 20, whatever size an older document holds", async () => {
   const f = await setup();
   await writeRecords(f.runtime.mcl, f.locator, { kind: "update", schema: "graph.flow_graph", filters: { id: f.graph }, input: { grid_size: 40 } });
-  expect(await graphGridOf(f.runtime.mcl, f.locator, f.graph)).toEqual({ enabled: true, cellSize: GRID_CELL });
+  expect(await graphGridOf(f.runtime.mcl, f.locator, f.graph)).toMatchObject({ enabled: true, cellSize: GRID_CELL });
   expect(GRID_CELL).toBe(20);
 });
 

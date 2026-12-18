@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 5.0.0
+version: 5.1.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -148,6 +148,10 @@ schemas:
       - name: grid
         type: boolean
         default_value: false
+      # Whether the grid is drawn; it snaps whenever grid is on. A graph without a value shows its grid.
+      - name: grid_visible
+        type: boolean
+        default_value: true
       # Ignored: a cell of the grid is always 20 (GRID_CELL, grid.ts). Kept so that the documents
       # that hold it still open.
       - name: grid_size
@@ -940,6 +944,21 @@ actions:
           type: boolean
       required:
         - enabled
+      additionalProperties: false
+  - id: graph/set_grid_visible
+    title: Show or hide the grid of a graph
+    description: Shows or hides the dots of the grid of a graph; the grid keeps snapping while it is on.
+    kind: action
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+        visible:
+          type: boolean
+      required:
+        - visible
       additionalProperties: false
   - id: graph/arrange
     title: Arrange graph

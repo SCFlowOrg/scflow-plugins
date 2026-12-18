@@ -141,6 +141,11 @@ const BODIES: Record<string, Body> = {
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { grid: params.enabled } });
     return { graph: graphId, enabled: params.enabled };
   },
+  async set_grid_visible(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { grid_visible: params.visible } });
+    return { graph: graphId, visible: params.visible };
+  },
   async arrange(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
     const cells = (params.cells ?? []) as ArrangeCell[];

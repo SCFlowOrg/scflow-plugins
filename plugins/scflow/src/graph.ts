@@ -227,7 +227,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       shellEdges.set(key, edges.map(toShellEdge));
       legendCache.set(key, legend);
       const previousGrid = grids.get(key);
-      if (!previousGrid || previousGrid.enabled !== grid.enabled || previousGrid.cellSize !== grid.cellSize) grids.set(key, grid);
+      if (!previousGrid || previousGrid.enabled !== grid.enabled || previousGrid.visible !== grid.visible || previousGrid.cellSize !== grid.cellSize) grids.set(key, grid);
       laneCache.set(key, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
       annotationCache.set(key, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale, { nodes, edges }) : []);
       paletteContexts.set(key, graphId ? await graphPaletteContext(core.mcl, locator, graphId) : undefined);
