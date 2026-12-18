@@ -3,7 +3,8 @@
  *
  * The stored value is the key of the target instance: its `id`, a technical
  * key no one sees. Display and editor show its reference: its name, as short
- * as it stays unambiguous (`Line 1`, or `Lyon / Line 1` when two share it); the
+ * as it stays unambiguous (`Line 1`, or `Lyon / Line 1` when two share it), and a held item shows its actor, its
+ * item and its name when it has one (`Lyon | Part A | for Line 1`); the
  * editor lists the target schema's instances of the active document. A
  * localized name is read in the order of the localized editors
  * (`displayLanguages`): the interface language when the document declares it,
@@ -12,7 +13,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { PluginContext, ValueDisplayProps, ValueEditorProps } from "@app/kernel/plugin-api";
 import type { DocumentRuntime } from "document-runtime-core";
-import { namedReferences, nameScopesOf } from "names-core";
+import { heldItemReferences, namedReferences, nameScopesOf, type ReferenceOf } from "names-core";
 import { displayLanguages, resolveIn } from "./localizedValue";
 
 export interface RelationConfig {
@@ -46,10 +47,13 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
     // A schema with a name scope shows the qualified name when the short one is shared.
     const scopes = nameScopesOf((await runtime.installedManifests()) as never);
     const named = Object.keys(scopes).some((schema) => schema === config.targetSchema || schema.endsWith(`.${config.targetSchema}`));
-    const references = named ? await namedReferences(runtime.mcl, locator, scopes, order) : new Map<string, { reference: string }>();
+    const isHeld = /(^|\.)item_at_actor$/.test(config.targetSchema);
+    const references = named || isHeld ? await namedReferences(runtime.mcl, locator, scopes, order) : new Map<string, ReferenceOf>();
+    // A held item has no name of its own to tell it apart: its actor, its item and its name when it has one do.
+    const held = isHeld ? heldItemReferences(result.after as Record<string, unknown>[], references, order) : undefined;
     return [...(result.after as Record<string, unknown>[])].map((row) => {
       const key = String(row[config.keyField ?? "id"] ?? row.id ?? "");
-      return { key, label: references.get(String(row.id))?.reference ?? row.name };
+      return { key, label: held?.get(String(row.id)) ?? references.get(String(row.id))?.reference ?? row.name };
     });
   };
 

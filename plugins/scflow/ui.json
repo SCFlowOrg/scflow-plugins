@@ -106,8 +106,8 @@
       "settings.rtl": "Right to left",
       "item_at_actor.item": "Item",
       "item_at_actor.actor": "Holding actor",
-      "item_at_actor.properties": "Item at actor",
-      "item_at_actor.propertiesMany": "Item at actor (multiple)",
+      "item_at_actor.properties": "Held item",
+      "item_at_actor.propertiesMany": "Held item (multiple)",
       "actor.held_items": "Held items",
       "item_at_actor.empty": "No row.",
       "flow.carried_items": "Carried items",
@@ -413,7 +413,10 @@
       "demand.tags": "Tags",
       "demand.description": "Description",
       "item_at_actor.demands": "Demands",
-      "demand.empty": "No row."
+      "demand.empty": "No row.",
+      "scope.parent_scope": "Lane of",
+      "scope.owner_actor": "Interior of",
+      "actor.interior": "Interior"
     },
     "fr": {
       "name": "SCFLOW",
@@ -443,7 +446,7 @@
       "item.view": "Item",
       "item.empty": "Aucune ligne.",
       "actor.type": "Type",
-      "actor.scope": "Scope",
+      "actor.scope": "Périmètre",
       "flow.type": "Type",
       "flow.source": "Source",
       "flow.destination": "Destination",
@@ -507,10 +510,10 @@
       "flow.domain": "Domain",
       "scope.name": "Nom",
       "scope.description": "Description",
-      "scope.properties": "Scope",
+      "scope.properties": "Périmètre",
       "scope.propertiesEmpty": "Sélectionnez une ligne dans la table.",
-      "scope.propertiesMany": "Scope (plusieurs)",
-      "scope.view": "Scope",
+      "scope.propertiesMany": "Périmètre (plusieurs)",
+      "scope.view": "Périmètre",
       "scope.empty": "Aucune ligne.",
       "scope.color": "Couleur",
       "graph.orientation": "Inverser le sens du flot",
@@ -520,9 +523,9 @@
       "settings.rtl": "De droite à gauche",
       "item_at_actor.item": "Item",
       "item_at_actor.actor": "Acteur détenteur",
-      "item_at_actor.properties": "Item chez l'acteur",
-      "item_at_actor.propertiesMany": "Item chez l'acteur (plusieurs)",
-      "actor.held_items": "Held items",
+      "item_at_actor.properties": "Item détenu",
+      "item_at_actor.propertiesMany": "Item détenu (plusieurs)",
+      "actor.held_items": "Items détenus",
       "item_at_actor.empty": "Aucune ligne.",
       "flow.carried_items": "Carried items",
       "transformation.name": "Nom",
@@ -814,12 +817,12 @@
       "document_note.propertiesMany": "Document note (plusieurs)",
       "document_note.view": "Document note",
       "document_note.empty": "Aucune ligne.",
-      "flow.from_held_item": "From held item",
-      "flow.to_held_item": "To held item",
-      "conversion.from_held_item": "From held item",
-      "conversion.to_held_item": "To held item",
+      "flow.from_held_item": "Item détenu de départ",
+      "flow.to_held_item": "Item détenu d'arrivée",
+      "conversion.from_held_item": "Item détenu consommé",
+      "conversion.to_held_item": "Item détenu produit",
       "conversion.propertiesEmpty": "Sélectionnez une ligne dans la table.",
-      "item_at_actor.name": "Name",
+      "item_at_actor.name": "Nom",
       "source.tags": "Tags",
       "source.description": "Description",
       "item_at_actor.sources": "Sources",
@@ -827,7 +830,10 @@
       "demand.tags": "Tags",
       "demand.description": "Description",
       "item_at_actor.demands": "Demands",
-      "demand.empty": "Aucune ligne."
+      "demand.empty": "Aucune ligne.",
+      "scope.parent_scope": "Dans le périmètre",
+      "scope.owner_actor": "Intérieur de",
+      "actor.interior": "Intérieur"
     }
   },
   "views": [
@@ -1693,6 +1699,28 @@
             "title": "scope.description",
             "editable": true,
             "order": 20
+          },
+          {
+            "key": "parent_scope",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "scope",
+              "optional": true
+            },
+            "title": "scope.parent_scope",
+            "editable": true,
+            "order": 15
+          },
+          {
+            "key": "owner_actor",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "actor",
+              "optional": true
+            },
+            "title": "scope.owner_actor",
+            "editable": true,
+            "order": 17
           },
           {
             "key": "tags",
@@ -3663,6 +3691,18 @@
           }
         },
         {
+          "key": "interior",
+          "type": "core-plugin:relation",
+          "label": "actor.interior",
+          "order": 45,
+          "readonly": true,
+          "generated": false,
+          "config": {
+            "targetSchema": "scope",
+            "optional": true
+          }
+        },
+        {
           "key": "tags",
           "type": "core-plugin:tag_set",
           "label": "actor.tags",
@@ -4627,6 +4667,22 @@
               }
             ]
           }
+        },
+        {
+          "key": "item",
+          "type": "core-plugin:relation",
+          "label": "item_at_actor.item",
+          "order": 20,
+          "readonly": true,
+          "config": {
+            "targetSchema": "item"
+          }
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "label": "item_at_actor.name",
+          "order": 30
         }
       ]
     },
@@ -4652,6 +4708,26 @@
           "type": "core-plugin:localized_markdown",
           "label": "scope.description",
           "order": 20
+        },
+        {
+          "key": "parent_scope",
+          "type": "core-plugin:relation",
+          "label": "scope.parent_scope",
+          "order": 15,
+          "config": {
+            "targetSchema": "scope",
+            "optional": true
+          }
+        },
+        {
+          "key": "owner_actor",
+          "type": "core-plugin:relation",
+          "label": "scope.owner_actor",
+          "order": 17,
+          "config": {
+            "targetSchema": "actor",
+            "optional": true
+          }
         },
         {
           "key": "tags",
