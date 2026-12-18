@@ -93,8 +93,8 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.flow_graph",
-    // A new graph has its grid on; the graphs already there keep theirs.
-    input: { name: { en: defaultName }, orientation, grid: true, ...(pageScope ? { scope: pageScope } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
+    // A new graph has its grid on, without dots; the graphs already there keep theirs.
+    input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(pageScope ? { scope: pageScope } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   return String(created.id);

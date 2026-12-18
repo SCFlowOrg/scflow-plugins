@@ -5,17 +5,20 @@ import { runRecords as run } from "./modelActions";
 export interface GraphGridView {
   enabled: boolean;
   cellSize: number;
+  /** Whether the shell draws the dots; the grid snaps either way. */
+  visible: boolean;
 }
 
 /** The side of a cell of the grid, the same in every graph: only the grid being on or off is a setting. */
 export const GRID_CELL = 20;
 
-export const NO_GRID: GraphGridView = { enabled: false, cellSize: GRID_CELL };
+export const NO_GRID: GraphGridView = { enabled: false, cellSize: GRID_CELL, visible: false };
 
 export async function graphGridOf(mcl: MclAccess, locator: string, graphId: string): Promise<GraphGridView> {
   const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
   // `grid_size` of older documents is ignored.
-  return { enabled: graph?.grid === true, cellSize: GRID_CELL };
+  // A graph without a value of `grid_visible` shows its grid.
+  return { enabled: graph?.grid === true, cellSize: GRID_CELL, visible: graph?.grid_visible !== false };
 }
 
 /** A size rounded up to whole cells of the grid; the size itself without a grid. */
