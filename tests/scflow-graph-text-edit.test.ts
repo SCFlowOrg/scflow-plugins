@@ -149,7 +149,7 @@ test("a name already used among its siblings is refused by the model and the old
 // ---- palettes: a type or a scope renamed on its card ----------------------------------------------------------------
 
 test("each section of the type palette renames the row of its schema, with the name as a map for the language shown", async () => {
-  const sections = { actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", flow_types: "flow_type", route_types: "route_type", scopes: "scope" };
+  const sections = { actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", flow_types: "flow_type", route_types: "route_type", scope_types: "scope_type" };
   for (const [sectionId, schema] of Object.entries(sections)) {
     const { run, emitted } = setup({ [`scflow.${schema}`]: [{ id: "r1", name: "Old" }] }, {});
     await run("scflow/palette.text", { id: "r1", sectionId, text: "  New  " });

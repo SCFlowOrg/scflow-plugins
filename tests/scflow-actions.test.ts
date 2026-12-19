@@ -38,8 +38,9 @@ test("create_scope action creates a graph and places each new scope right of the
   const { mcl, locator } = await createTestDocument(ALL as never);
   const create = withGraphFollowUp(ACTIONS).find((action) => action.id === "scflow/create_scope");
   if (!create) throw new Error("Missing create_scope action");
-  await create.execute(mcl, locator, { name: "Europe" });
-  await create.execute(mcl, locator, { name: "Asia" });
+  await writeRecords(mcl, locator, { kind: "create", schema: "scflow.scope_type", input: { name: { en: "Region" } } } as never);
+  await create.execute(mcl, locator, { name: "Europe", type: "Region" });
+  await create.execute(mcl, locator, { name: "Asia", type: "Region" });
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
   const graphs = await query("graph.flow_graph");
   // The global scope has no lane: only the scopes that are lanes of another scope are drawn.

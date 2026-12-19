@@ -132,9 +132,11 @@ describe("the tables and the forms designate held items and scopes", () => {
   });
 
   test("a table creates a scope as a lane or an interior, and a held item with its name", async () => {
-    const { runtime, doc } = await plant();
+    const { runtime, run, doc } = await plant();
     const writer = createTableWriter(runtime);
-    await writer.createRow(doc, "scope", { name: { en: "Sourcing" } });
+    await run("scflow/create_scope_type", { name: "Region" });
+    const region = (await query(runtime, doc, "scflow.scope_type"))[0]!;
+    await writer.createRow(doc, "scope", { name: { en: "Sourcing" }, type: region.id });
     await writer.createRow(doc, "scope", { name: { en: "Inside" }, owner_actor: (await query(runtime, doc, "scflow.actor")).find((row) => row.name === "Supplier")!.id });
     const scopes = await query(runtime, doc, "scflow.scope");
     const supplier = (await query(runtime, doc, "scflow.actor")).find((row) => row.name === "Supplier")!;
