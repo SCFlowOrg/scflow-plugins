@@ -85,6 +85,8 @@ export function activeGraphViewKey(docs: DocumentsApi | undefined, docId: string
 /** Creation is an event handler, never a side effect of reading a binding. */
 export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs: DocumentsApi | undefined): () => void {
   const requested = new Set<string>();
+  // A new view may take the key of a deleted one: it is prepared again, with a graph of its own.
+  const created = new Set<string>();
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const sync = () => {
@@ -95,6 +97,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         const id = JSON.stringify([doc.id, view.key]);
         if (requested.has(id)) continue;
         requested.add(id);
+        const replace = created.delete(id);
         // The user did not ask for this change: it stays out of the undo history.
         const contextScope = view.params?.contextScope;
         void core.ensureModule(doc.id, "scflow:graph").then(async () => {
@@ -105,6 +108,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
             name: ctx.i18n.t("graph.default"),
             orientation: defaultOrientation(),
             ...(interior ? { scope: interior } : {}),
+            ...(replace ? { replace } : {}),
           });
         }).catch((error) => {
           console.error("[scflow] the graph of a view could not be prepared", error);
@@ -119,6 +123,13 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
     if (disposed || timer !== undefined) return;
     timer = setTimeout(() => { timer = undefined; sync(); }, 0);
   };
+  ctx.on<{ docId: string; key: string; typeId: string }>("documents/view.created", ({ payload }) => {
+    if (!["graph", "scflow:graph"].includes(payload.typeId)) return;
+    const id = JSON.stringify([payload.docId, payload.key]);
+    requested.delete(id);
+    created.add(id);
+    schedule();
+  });
   const off = docs?.model.subscribe(schedule);
   schedule();
   return () => { disposed = true; if (timer !== undefined) clearTimeout(timer); off?.(); };

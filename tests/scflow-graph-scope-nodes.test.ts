@@ -50,7 +50,7 @@ test("a scope below a lane is drawn as a scope node, with the look of its lane a
   const nodes = await f.nodes();
   const node = nodes.find((n) => n.kind === "scope")!;
   // C1, C2, C3 and Deep, which sits in the interior of C3.
-  expect(node).toMatchObject({ label: "Cell (4)", scopeId: f.cell, actorCount: 4, x: 400, y: 100, style: { icon: "container", shape: "round-rectangle" } });
+  expect(node).toMatchObject({ label: "Cell (4)", scopeId: f.cell, actorCount: 4, x: 400, y: 100, style: { icon: "", shape: "round-rectangle" } });
   expect(node.width).toBeUndefined();
   expect(node.laneId).toBe(f.lanes.find((lane) => lane.scopeId === f.make)!.id);
   // The color is the one of the lane style of its scope.

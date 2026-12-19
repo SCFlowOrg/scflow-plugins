@@ -107,13 +107,17 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return (id as string | undefined) ?? null;
   };
   // Per-view context actor, shown in the graph toolbar.
-  const contextInfo = new Map<string, { actorId: string; label: string } | undefined>();
+  const contextInfo = new Map<string, { actorId?: string; scopeId?: string; label: string } | undefined>();
   // Detail tabs are named after their actor once, unless the user renamed them.
   const titledViews = new Set<string>();
-  const titleDetailView = (docId: string, viewKey: string, label: string | undefined) => {
+  ctx.on<{ docId: string; key: string }>("documents/view.created", ({ payload }) => void titledViews.delete(JSON.stringify([payload.docId, payload.key])));
+  const titleDetailView = (docId: string, viewKey: string, scopeId: string | undefined, label: string) => {
     const id = JSON.stringify([docId, viewKey]);
     if (!label || titledViews.has(id)) return;
     const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((v) => v.key === viewKey);
+    // The graph of a view just created may not be its own yet (a deleted view left one under its key): name it later.
+    const asked = view?.params?.["contextScope"];
+    if (asked && asked !== scopeId) return;
     titledViews.add(id);
     if (!view || view.title) return;
     // Deferred: refresh may run while a shell transaction is being published.
@@ -256,9 +260,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (view.docId !== docId) continue;
       const graphId = await findGraph(core.mcl, locator, view.viewKey);
       const { actorId, scopeId } = graphId ? await graphContext(core.mcl, locator, graphId) : { actorId: undefined, scopeId: undefined };
-      contextInfo.set(key, actorId ? { actorId, label: actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") } : undefined);
-      // The tab of the page of a scope takes its qualified name, such as `France / Lyon`; the global scope has none.
-      if (scopeId && view.viewKey) titleDetailView(docId, view.viewKey, await qualifiedScopeName(core.mcl, locator, scopeId, ctx.i18n.locale));
+      // The global scope has no qualified name: its page is the whole model.
+      const scopeName = scopeId ? await qualifiedScopeName(core.mcl, locator, scopeId, ctx.i18n.locale) : "";
+      contextInfo.set(key, actorId ? { actorId, label: actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") } : scopeName ? { scopeId, label: scopeName } : undefined);
+      // The tab of the page of a scope takes its qualified name, such as `France / Lyon`.
+      if (view.viewKey) titleDetailView(docId, view.viewKey, scopeId, scopeName);
     }
     listeners.forEach((l) => l());
     // Direction and edge depths are now fresh: let flow-layout re-check its signature.
@@ -372,6 +378,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       laneOrientationState: {
         subscribe,
         get: (context: unknown) => ({ icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
+      },
+      graphOpenState: {
+        subscribe,
+        get: (context: unknown) => ({ enabled: ctx.selection.getAll(context as never).some((e) => e.kind === SCOPE_SELECTION || e.kind === ACTOR_SELECTION) }),
       },
       orientationState: {
         subscribe,
@@ -609,7 +619,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const entries = ctx.selection.getAll(payload as never);
     const scope = (payload as { scopeId?: string }).scopeId ?? entries.find((entry) => entry.kind === SCOPE_SELECTION)?.ids[0];
     const actor = (payload as { actorId?: string }).actorId ?? entries.find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
-    return scopeToOpen(core.mcl, locator, { scope, ...(scope ? {} : { actor }) });
+    const found = await scopeToOpen(core.mcl, locator, { scope, ...(scope ? {} : { actor }) });
+    // Opening an actor that has no interior makes it.
+    if (found || !actor || core.isReadOnly(docId)) return found;
+    const interior = await createInterior(core.mcl, locator, actor);
+    await refresh(docId);
+    return interior;
   };
   // A tab opens only on this command. The first opening makes the graph of the scope, with its view; the next ones
   // give the focus to the same tab.
@@ -622,16 +637,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     detailGraphs.open(docId, scopeId, payload.context?.tabId ?? payload.tabId, views.some((view) => view.key === existing) ? existing : undefined);
   });
-  // Creating an interior opens nothing and makes no graph.
-  ctx.registerHandler<Payload>("scflow/graph.createInterior", async ({ payload }) => {
-    const docId = docOf(payload);
-    if (!docId || core.isReadOnly(docId)) return;
-    const actorId = (payload as { actorId?: string }).actorId ?? ctx.selection.getAll(payload as never).find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
-    if (!actorId) return;
-    await createInterior(core.mcl, core.locatorOf(docId), actorId);
-    await refresh(docId);
-  });
-
   const badgeMemo = new Map<string, { label: string; scoped: boolean }>();
   const disposeContextBadge = ctx.place({
     id: "graphContextBadge",
@@ -665,7 +670,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const docId = docOf(payload);
     const info = contextInfo.get(keyOf(payload));
     if (!docId || !info) return;
-    ctx.selection.set(payload as never, { kind: ACTOR_SELECTION, ids: [info.actorId], context: { docId, schema: "scflow.actor" } });
+    ctx.selection.set(payload as never, info.actorId
+      ? { kind: ACTOR_SELECTION, ids: [info.actorId], context: { docId, schema: "scflow.actor" } }
+      : { kind: SCOPE_SELECTION, ids: [info.scopeId!], context: { docId, schema: "scflow.scope" } });
   });
 
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import {
   arrangeGraph, createEdge, createInterior, ensureGraph, hideEntities, holdItemsAtOwner, moveActorsIntoScope, projectLanes, projectNodes, qualifiedScopeName,
-  scopeOfDropTarget, scopeToOpen, showEntities, viewKeyOfScope, contentOfNodes, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL,
+  scopeOfDropTarget, scopeToOpen, showEntities, viewKeyOfScope, contentOfNodes, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL, refId,
 } from "scflow-graph-core";
 import { refusalMessage } from "../plugins/core-plugin/src/refusal";
 import { createTestDocument } from "./helpers/runtime";
@@ -174,4 +174,14 @@ test("creating the interior of a shown actor draws it as a lane on every page th
   const press = await f.id("Press");
   await createInterior(f.mcl, f.locator, press);
   expect(await projectLanes(f.mcl, f.locator, unrelated, "en")).toHaveLength(0);
+});
+
+test("a view just created does not take over the graph a deleted view left under its key", async () => {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  const scope = (await runtime.runModelAction(docId, "scflow/create_scope", { name: "Make" })) as { id: string };
+  await runtime.runModelAction(docId, "graph/ensure_graph", { view_key: "graph:2", name: "Graph", scope: scope.id });
+  await runtime.runModelAction(docId, "graph/ensure_graph", { view_key: "graph:2", name: "Graph", replace: true });
+  const graphs = ((await mcl.runCommand(locator, { kind: "query", schema: "graph.flow_graph" } as never)).after as Array<Record<string, unknown>>);
+  expect(graphs).toHaveLength(1);
+  expect(refId(graphs[0]!.scope)).not.toBe(scope.id);
 });
