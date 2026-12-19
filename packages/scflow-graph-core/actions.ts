@@ -17,6 +17,7 @@ import {
   type ArrangeCell, type ContentEntities, type EdgeTarget, type FlowDirection, type GeometryInput, type NodeTarget,
 } from "./index";
 import { executeModelAction, runRecords as run } from "./modelActions";
+import { fillPage } from "./content";
 import { arrangeGroupedLanes, indexInGroup, laneBoxes, laneGroupOf, settleLanes, writeLaneGroup } from "./laneGroups";
 import { fitLanes } from "./orientation";
 
@@ -279,6 +280,7 @@ const BODIES: Record<string, Body> = {
     // The scope only goes to a graph that is created: an existing graph keeps the page it has.
     const scope = !existing && params.scope !== undefined ? await scopeIdOf(mcl, locator, params.scope) : undefined;
     const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, scope);
+    await fillPage(mcl, locator, graph);
     return { graph };
   },
 };
