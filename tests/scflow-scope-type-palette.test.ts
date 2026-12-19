@@ -3,7 +3,7 @@
  * of the page, and the lane takes its look from the type, unless its scope has a color of its own.
  */
 import { expect, test } from "bun:test";
-import { createTypeFromPalette, createScopesFromTypes, ensureGraph, projectLanes, projectScopeTypePalette, refId } from "scflow-graph-core";
+import { createTypeFromPalette, createScopesFromTypes, ensureGraph, projectLanes, projectNodes, projectScopeTypePalette, refId } from "scflow-graph-core";
 import { createScflowTestRuntime } from "./helpers/runtime";
 
 type Row = Record<string, unknown>;
@@ -70,4 +70,22 @@ test("a type dropped on the page of an interior creates a lane of that interior"
   const scope = (await f.query("scflow.scope")).find((row) => String(row.id) === created)!;
   expect(refId(scope.parent_scope)).toBe(String(interior.id));
   expect((await projectLanes(f.core.mcl, f.locator, graph, "en")).map((lane) => lane.scopeId)).toEqual([created]);
+});
+
+test("a type dropped on a lane creates a scope inside its scope, drawn as a scope node in that lane", async () => {
+  const f = await setup();
+  const region = await f.act("scflow/create_scope_type", { name: "Region" });
+  const graph = await ensureGraph(f.core.mcl, f.locator);
+  const [outer] = await createScopesFromTypes(f.core.mcl, f.locator, graph, [String(region.id)], at, "en");
+  const [lane] = await projectLanes(f.core.mcl, f.locator, graph, "en");
+  const [inner] = await createScopesFromTypes(f.core.mcl, f.locator, graph, [String(region.id)], { x: 80, y: 120 }, "en", { laneId: lane!.id });
+  const scope = (await f.query("scflow.scope")).find((row) => String(row.id) === inner)!;
+  expect(refId(scope.parent_scope)).toBe(outer!);
+  expect(await projectLanes(f.core.mcl, f.locator, graph, "en")).toHaveLength(1);
+  const node = (await projectNodes(f.core.mcl, f.locator, graph, "en")).find((n) => n.kind === "scope")!;
+  expect(node).toMatchObject({ scopeId: inner, laneId: lane!.id });
+  // Dropped on that node, the type goes one level further down, where this page draws nothing.
+  const [deep] = await createScopesFromTypes(f.core.mcl, f.locator, graph, [String(region.id)], { x: 80, y: 120 }, "en", { laneId: lane!.id, nodeId: node.id });
+  expect(refId((await f.query("scflow.scope")).find((row) => String(row.id) === deep)!.parent_scope)).toBe(inner!);
+  expect((await projectNodes(f.core.mcl, f.locator, graph, "en")).filter((n) => n.kind === "scope")).toHaveLength(1);
 });

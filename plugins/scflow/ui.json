@@ -47,7 +47,7 @@
       "actor_type.domains": "Domains",
       "graph.view": "Graph",
       "legend.title": "Legend",
-      "graph.empty": "Drag actors from the actor table to place them here.",
+      "graph.empty": "Empty graph, add scopes and actors…",
       "graph.default": "Graph",
       "notes.title": "Notes",
       "notes.empty": "Select an actor, flow, item, transformation, lane or type to see its notes.",
@@ -477,7 +477,7 @@
       "actor_type.domains": "Domains",
       "graph.view": "Graphe",
       "legend.title": "Légende",
-      "graph.empty": "Glissez des acteurs depuis la table des acteurs pour les placer ici.",
+      "graph.empty": "Graphe vide, ajouter des périmètres et des acteurs…",
       "graph.default": "Graphe",
       "notes.title": "Notes",
       "notes.empty": "Sélectionnez un acteur, un flux, un item, une transformation, un couloir ou un type pour voir ses notes.",
@@ -3434,6 +3434,24 @@
         "emptyText": "typePalette.empty",
         "sections": [
           {
+            "id": "scope_types",
+            "title": "typePalette.scopeTypes",
+            "items": {
+              "ref": "scopeTypePaletteNodes"
+            },
+            "transfer": {
+              "export": {
+                "kind": "scflow/scope_type"
+              }
+            },
+            "selectEvent": "scflow/palette.select",
+            "addEvent": "scflow/palette.add",
+            "addTitle": "typePalette.addScopeType",
+            "textEvent": "scflow/palette.text",
+            "emptyText": "typePalette.scopeTypesEmpty",
+            "translate": false
+          },
+          {
             "id": "actor_types",
             "title": "typePalette.actors",
             "items": {
@@ -3516,24 +3534,6 @@
             "addEvent": "scflow/palette.add",
             "addTitle": "typePalette.add",
             "textEvent": "scflow/palette.text",
-            "translate": false
-          },
-          {
-            "id": "scope_types",
-            "title": "typePalette.scopeTypes",
-            "items": {
-              "ref": "scopeTypePaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/scope_type"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.addScopeType",
-            "textEvent": "scflow/palette.text",
-            "emptyText": "typePalette.scopeTypesEmpty",
             "translate": false
           },
           {
