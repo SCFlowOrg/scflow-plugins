@@ -496,8 +496,8 @@ export interface GraphNodeView {
   laneId?: string;
 }
 
-/** A scope node: the color is the one of the lane style of its scope, the icon a container. */
-export const SCOPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "container", iconVariant: "outline", shape: "round-rectangle", labelPosition: "inside" };
+/** A scope node: the color and the icon are the ones of the lane of its scope, so a type without an icon shows none. */
+export const SCOPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "round-rectangle", labelPosition: "inside" };
 export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
 export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
 /** Palette tile of a route type or a route without a look of their own. */
@@ -567,7 +567,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const actorCount = actors.filter((a) => inside.has(refId(a.scope) ?? "")).length;
       views.push({
         ...base, scopeId, actorCount, label: `${pick(scope.name, language)} (${actorCount})`,
-        style: { ...SCOPE_NODE_STYLE, color: toLaneStyle(scope, scopeTypes.get(refId(scope.type) ?? "")).color },
+        style: { ...SCOPE_NODE_STYLE, ...toLaneStyle(scope, scopeTypes.get(refId(scope.type) ?? "")) },
         laneId: laneOfScope.get(refId(scope.parent_scope) ?? ""),
       });
       continue;

@@ -111,6 +111,7 @@ test("graph initialization waits for prepared publication and drops work in both
   const ctx = {
     i18n: { t: () => "Graph", key: (key: string) => key },
     place: () => () => {},
+    on: () => () => {},
     registerHandler: (name: string, handler: (event: any) => Promise<void>) => handlers.set(name, handler),
     emit: (name: string, payload: unknown, options: { origin?: string }) => queued.push({ name, payload, options }),
   } as unknown as PluginContext;

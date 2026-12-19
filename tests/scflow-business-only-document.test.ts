@@ -28,7 +28,7 @@ test("business-only documents expose their types and entities before graph attac
 test("opening a graph attaches its module before creating an empty independent view", async () => {
   const { core, locator } = await businessDocument();
   const begin = spyOn(core.history, "begin");
-  const ctx = { i18n: { t: () => "Graph" } } as unknown as PluginContext;
+  const ctx = { i18n: { t: () => "Graph" }, on: () => () => {} } as unknown as PluginContext;
   const docs = { model: {
     get: () => ({ documents: [{ id: "doc", views: [{ key: "graph:1", typeId: "graph" }] }] }),
     subscribe: () => () => {},

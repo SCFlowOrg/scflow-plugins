@@ -8,8 +8,8 @@ This specification describes how a user, and an assistant, move between the page
 
 A page opens as a tab **only on an explicit command**. Nothing opens by itself: creating an interior, by a gesture, an action, an import or an assistant, opens no tab and creates no graph.
 
-- **The command "Open"** is offered on an actor that owns an interior, on the header of a lane (of a scope or of an actor), on a [scope node](graph-page.md#closed-scopes) and, once it exists, in the tree explorer of the model. It replaces the command "Open actor detail graph".
-- **"Create the interior"** is a command of its own, on an actor that has none. It creates the scope of the actor and opens nothing. The menu of an actor with no interior may also offer "Open the interior", which does both when the user asks for it.
+- **The command "Open"**, a magnifying glass, is active on a selected actor, lane or [scope node](graph-page.md#closed-scopes) and, once it exists, offered in the tree explorer of the model. It replaces the command "Open actor detail graph".
+- **Opening an actor that has no interior creates it** (the scope of the actor), then opens it. There is no separate command to create an interior.
 - **First opening.** The graph of the scope, with its view, is created at the first opening and never in advance, so a model with fifty interiors has no fifty graphs. The view key is derived from the scope, so opening a page that is already open gives the focus to its tab and creates nothing.
 - **Another graph of the same scope**, with other domains or another orientation, is made by a separate command. "Open" goes to the first graph of the scope.
 - **The tab** opens under the tab it was opened from, as detail tabs do today, and takes the qualified name of its scope as its title, such as `France / Lyon`, which tells where the page is. The page above stays visible beside it.

@@ -83,7 +83,9 @@ test("a type dropped on a lane creates a scope inside its scope, drawn as a scop
   expect(refId(scope.parent_scope)).toBe(outer!);
   expect(await projectLanes(f.core.mcl, f.locator, graph, "en")).toHaveLength(1);
   const node = (await projectNodes(f.core.mcl, f.locator, graph, "en")).find((n) => n.kind === "scope")!;
-  expect(node).toMatchObject({ scopeId: inner, laneId: lane!.id });
+  expect(node).toMatchObject({ scopeId: inner, laneId: lane!.id, style: { icon: "" } });
+  await f.act("graph/style_scope_type", { type: region.id, icon: "globe" });
+  expect((await projectNodes(f.core.mcl, f.locator, graph, "en")).find((n) => n.kind === "scope")!.style.icon).toBe("globe");
   // Dropped on that node, the type goes one level further down, where this page draws nothing.
   const [deep] = await createScopesFromTypes(f.core.mcl, f.locator, graph, [String(region.id)], { x: 80, y: 120 }, "en", { laneId: lane!.id, nodeId: node.id });
   expect(refId((await f.query("scflow.scope")).find((row) => String(row.id) === deep)!.parent_scope)).toBe(inner!);

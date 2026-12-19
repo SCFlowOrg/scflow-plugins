@@ -1474,6 +1474,9 @@ actions:
           type: string
           ref: scflow.scope
           description: Id or name of the scope the graph is the page of; the global scope when omitted.
+        replace:
+          type: boolean
+          description: The view was just created, so a graph already holding its key is deleted.
       required:
         - view_key
         - name

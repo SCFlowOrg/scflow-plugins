@@ -249,7 +249,6 @@
       "graph.wholeModel": "Whole model",
       "graph.externalPalette": "Include external flow partners in palettes",
       "graph.open": "Open",
-      "graph.createInterior": "Create the interior",
       "graph.contextAll": "Context: entire model",
       "graph.contextOf": "Context: {name}",
       "document.converted": "Fields the current model no longer has were left out",
@@ -679,7 +678,6 @@
       "graph.wholeModel": "Modèle complet",
       "graph.externalPalette": "Inclure les partenaires des flux externes dans les palettes",
       "graph.open": "Ouvrir",
-      "graph.createInterior": "Créer l’intérieur",
       "graph.contextAll": "Contexte : modèle complet",
       "graph.contextOf": "Contexte : {name}",
       "document.converted": "Des champs absents du modèle actuel ont été ignorés",
@@ -3309,16 +3307,10 @@
       "payload": {
         "ref": "graphTarget"
       },
-      "icon": "boxes"
-    },
-    {
-      "id": "graphCreateInterior",
-      "title": "graph.createInterior",
-      "event": "scflow/graph.createInterior",
-      "payload": {
-        "ref": "graphTarget"
-      },
-      "icon": "boxes"
+      "icon": "search",
+      "state": {
+        "ref": "graphOpenState"
+      }
     },
     {
       "id": "graphLaneOrientation",
@@ -3393,12 +3385,6 @@
     },
     {
       "commandId": "graphOpen",
-      "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 36
-    },
-    {
-      "commandId": "graphCreateInterior",
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 36

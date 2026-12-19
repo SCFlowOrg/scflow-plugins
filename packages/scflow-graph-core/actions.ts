@@ -273,6 +273,8 @@ const BODIES: Record<string, Body> = {
   },
   async ensure_graph(mcl, locator, params) {
     const viewKey = String(params.view_key);
+    // A view just created owns no graph: one that has its key was left by a deleted view, on another page maybe.
+    if (params.replace) await run(mcl, locator, { kind: "delete", schema: "graph.flow_graph", filters: { view_key: viewKey } });
     const existing = await findGraph(mcl, locator, viewKey);
     // The scope only goes to a graph that is created: an existing graph keeps the page it has.
     const scope = !existing && params.scope !== undefined ? await scopeIdOf(mcl, locator, params.scope) : undefined;

@@ -79,7 +79,7 @@ A mark on those held items, derived and never stored, that tells that they are l
 A scope below the first level of the page is closed, and drawn as a **scope node**: a node of kind `scope`, one per scope and per graph, in the lane of its container.
 
 - A scope node has **no held item and no flow of its own**. The flows of the actors it holds, at any depth, are drawn to it.
-- **Look.** The color of the `graph_lane_style` of its scope, a container icon, the standard size (`NODE_SIZE`, 120 by 60), and a label with the name and the number of actors it holds at any depth, such as `MAKE (7)`. A scope node always draws a scope that is a lane. An interior is drawn as an actor node, never as a scope node.
+- **Look.** The color of the `graph_lane_style` of its scope, the icon of its scope type (none when the type has no icon), the standard size (`NODE_SIZE`, 120 by 60), and a label with the name and the number of actors it holds at any depth, such as `MAKE (7)`. A scope node always draws a scope that is a lane. An interior is drawn as an actor node, never as a scope node.
 - **Opening it** opens the page of its scope, with the command of [Interactions](graph-interactions.md#opening-a-page).
 - The node is created when the scope appears in the page, by a gesture, an import or an action, and leaves with its scope.
 
