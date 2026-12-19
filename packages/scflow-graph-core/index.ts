@@ -939,12 +939,17 @@ export async function createScopesFromTypes(
   typeIds: string[],
   position: { x: number; y: number },
   language: string,
+  under: { laneId?: string | null; nodeId?: string | null } = {},
 ): Promise<string[]> {
   const [types, scopes, { scopeId: pageScope }] = await Promise.all([
     scopeTypesById(mcl, locator),
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     graphScopeOf(mcl, locator, graphId),
   ]);
+  // The type goes into what is under the drop point: a scope node, else a lane, else the page.
+  const [node] = under.nodeId ? await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { id: under.nodeId } }) : [];
+  const laneScope = under.laneId ? await scopeOfLane(mcl, locator, under.laneId) : undefined;
+  const parent = (node?.kind === "scope" ? refId(node.scope) : undefined) ?? laneScope ?? pageScope;
   const taken = new Set(scopes.map((s) => pick(s.name, language)));
   const created: string[] = [];
   for (const typeId of typeIds) {
@@ -954,10 +959,17 @@ export async function createScopesFromTypes(
     let name = base;
     for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
     taken.add(name);
-    const scope = await executeModelAction(mcl, locator, "scflow/create_scope", { name: { [language]: name }, type: typeId, ...(pageScope ? { parent_scope: pageScope } : {}) });
+    const scope = await executeModelAction(mcl, locator, "scflow/create_scope", { name: { [language]: name }, type: typeId, ...(parent ? { parent_scope: parent } : {}) });
     created.push(String(scope.id));
   }
-  if (created.length) await addScopeLanes(mcl, locator, graphId, created, position);
+  if (!created.length) return created;
+  // A scope of the page is a lane; one inside a lane is closed and drawn as a scope node where it was dropped.
+  if (parent === pageScope) await addScopeLanes(mcl, locator, graphId, created, position);
+  else if (parent === laneScope) {
+    const grid = await graphGridOf(mcl, locator, graphId);
+    const input = created.map((id, i) => ({ graph: graphId, kind: "scope", scope: id, ...snapPoint({ x: position.x + i * 24, y: position.y + i * 24 }, grid) }));
+    await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input });
+  }
   return created;
 }
 

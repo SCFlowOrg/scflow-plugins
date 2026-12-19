@@ -812,8 +812,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // Dropped on an actor (or inside its box): the drop creates its content.
     const container = await resolveContainer(core.mcl, locator, graphId, payload.targetNodeId);
     if (scopeIds.length) await addScopeLanes(core.mcl, locator, graphId, scopeIds, at);
-    // A type of scope dropped on the graph creates a scope of that type, drawn as a lane (a scope node below the first level).
-    const newScopes = scopeTypeIds.length ? await createScopesFromTypes(core.mcl, locator, graphId, scopeTypeIds, at, ctx.i18n.locale) : [];
+    // A type of scope creates a scope of that type: a lane of the page, or a scope node in the lane it is dropped on.
+    const newScopes = scopeTypeIds.length ? await createScopesFromTypes(core.mcl, locator, graphId, scopeTypeIds, at, ctx.i18n.locale, { laneId: payload.laneId, nodeId: payload.targetNodeId }) : [];
     if (container) {
       // An actor is not put inside another: what is dropped on an actor lands beside it, in the scope of the page.
       if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
@@ -837,14 +837,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const tabId = payload.context?.tabId ?? payload.tabId;
       if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     }
-    // The first thing to do with a new scope is to name it: its lane is selected and its title edited in place.
+    // The first thing to do with a new scope is to name it: it is selected, and its title edited in place when it is drawn.
     if (newScopes.length) {
       const tabId = payload.context?.tabId ?? payload.tabId;
-      const lane = (laneCache.get(keyOf(payload)) ?? []).find((l) => l.scopeId === newScopes[0]);
-      if (lane) {
-        ctx.selection.set(payload as never, { kind: SCOPE_SELECTION, ids: newScopes, context: { docId, schema: "scflow.scope" } });
-        ctx.emit("shell/graph.editText", { id: lane.id, ...(tabId ? { tabId } : {}) });
-      }
+      const drawn = (laneCache.get(keyOf(payload)) ?? []).find((l) => l.scopeId === newScopes[0])
+        ?? (cache.get(keyOf(payload)) ?? []).find((n) => n.kind === "scope" && n.scopeId === newScopes[0]);
+      ctx.selection.set(payload as never, { kind: SCOPE_SELECTION, ids: newScopes, context: { docId, schema: "scflow.scope" } });
+      if (drawn) ctx.emit("shell/graph.editText", { id: drawn.id, ...(tabId ? { tabId } : {}) });
     }
   });
 
