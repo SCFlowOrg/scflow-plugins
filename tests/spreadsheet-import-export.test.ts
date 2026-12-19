@@ -97,9 +97,10 @@ test("a module kept out of spreadsheets has no sheet and adds no column, and its
 test("the tree of scopes travels in the scope sheet", async () => {
   const source = createModulesRuntime();
   await source.createDocument("a", ["scflow:core"], ENVELOPE);
-  await source.runModelAction("a", "scflow/create_scope", { name: "Nord" });
-  await source.runModelAction("a", "scflow/create_scope", { name: "Sud" });
-  await source.runModelAction("a", "scflow/create_scope", { name: "Asie" });
+  await source.runModelAction("a", "scflow/create_scope_type", { name: "Région" });
+  await source.runModelAction("a", "scflow/create_scope", { name: "Nord", type: "Région" });
+  await source.runModelAction("a", "scflow/create_scope", { name: "Sud", type: "Région" });
+  await source.runModelAction("a", "scflow/create_scope", { name: "Asie", type: "Région" });
 
   const { sheets } = await source.exportSheets("a");
   const scope = sheets.find((sheet) => sheet.name === "scope")!;
@@ -109,7 +110,7 @@ test("the tree of scopes travels in the scope sheet", async () => {
   const target = createModulesRuntime();
   await target.createDocument("b", ["scflow:core"], ENVELOPE);
   await target.history.begin("b", "Import");
-  expect(await target.importSheets("b", xlsxToSheets(sheetsToXlsx(sheets)))).toMatchObject({ ok: true, created: 3 });
+  expect(await target.importSheets("b", xlsxToSheets(sheetsToXlsx(sheets)))).toMatchObject({ ok: true, created: 4 });
   await target.history.prepare("b");
   await target.history.commit("b");
   const scopes = (await target.mcl.runCommand(target.locatorOf("b"), { kind: "query", schema: "scflow.scope" } as never)).after as Record<string, unknown>[];

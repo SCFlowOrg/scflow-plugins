@@ -25,7 +25,7 @@ const DOC_TYPE = "scflow-model";
 /** Graph records edited through graph actions only: their generic CRUD actions are not offered to the AI. */
 const PRESENTATION_SCHEMAS = [
   "flow_graph", "graph_lane", "graph_node", "graph_edge", "graph_annotation", "tag_node_style", "tag_edge_style",
-  "graph_node_style", "graph_item_style", "graph_transformation_style", "graph_flow_style", "graph_route_style", "graph_lane_style",
+  "graph_node_style", "graph_item_style", "graph_transformation_style", "graph_flow_style", "graph_route_style", "graph_lane_style", "graph_scope_type_style",
 ];
 let disposeGraph: (() => void) | undefined;
 let disposeNotes: (() => void) | undefined;

@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopePalette, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -22,6 +22,7 @@ export const ACTOR_SELECTION = "core-plugin:actor";
 export const ACTOR_KIND = "scflow/actor";
 export const ACTOR_TYPE_KIND = "scflow/actor_type";
 export const SCOPE_KIND = "scflow/scope";
+export const SCOPE_TYPE_KIND = "scflow/scope_type";
 export const ITEM_KIND = "scflow/item";
 export const ITEM_TYPE_KIND = "scflow/item_type";
 export const TRANSFORMATION_TYPE_KIND = "scflow/transformation_type";
@@ -33,7 +34,7 @@ export const ITEM_AT_ACTOR_SELECTION = "core-plugin:item_at_actor";
 export const ITEM_SELECTION = "core-plugin:item";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
 export const CONVERSION_SELECTION = "core-plugin:conversion";
-export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:flow_type", "core-plugin:route_type", "core-plugin:route", "core-plugin:scope", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
+export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:flow_type", "core-plugin:route_type", "core-plugin:route", "core-plugin:scope", "core-plugin:scope_type", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
 export const SCOPE_SELECTION = "core-plugin:scope";
 export const FLOW_DOMAINS = ["physical", "information", "financial", "service"] as const;
 export const TRANSFORMATION_LINE_SELECTION = "core-plugin:transformation_line";
@@ -154,7 +155,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const transformationTypePalette = new Map<string, PaletteNodeView[]>();
   const flowTypePalette = new Map<string, PaletteNodeView[]>();
   const routeTypePalette = new Map<string, PaletteNodeView[]>();
-  const scopePalette = new Map<string, PaletteNodeView[]>();
+  const scopeTypePalette = new Map<string, PaletteNodeView[]>();
   const tagNodeStylePalette = new Map<string, PaletteNodeView[]>();
   const tagEdgeStylePalette = new Map<string, PaletteNodeView[]>();
   // Entities palette: one section per type, item types first then actor types.
@@ -193,7 +194,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       transformationTypePalette.delete(docId);
       flowTypePalette.delete(docId);
       routeTypePalette.delete(docId);
-      scopePalette.delete(docId);
+      scopeTypePalette.delete(docId);
       tagNodeStylePalette.delete(docId);
       tagEdgeStylePalette.delete(docId);
       entitySections.delete(docId);
@@ -233,14 +234,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       paletteContexts.set(key, graphId ? await graphPaletteContext(core.mcl, locator, graphId) : undefined);
     }
     for (const [schema, source] of [
-      ["actor_type", actorTypePalette], ["item_type", itemTypePalette], ["transformation_type", transformationTypePalette], ["flow_type", flowTypePalette], ["route_type", routeTypePalette], ["scope", scopePalette],
+      ["actor_type", actorTypePalette], ["item_type", itemTypePalette], ["transformation_type", transformationTypePalette], ["flow_type", flowTypePalette], ["route_type", routeTypePalette], ["scope_type", scopeTypePalette],
       ["tag_node_style", tagNodeStylePalette], ["tag_edge_style", tagEdgeStylePalette],
     ] as const) {
       const previous = source.get(docId) ?? [];
       const next = schema === "actor_type"
         ? await projectActorTypePalette(core.mcl, locator, ctx.i18n.locale)
-        : schema === "scope"
-          ? await projectScopePalette(core.mcl, locator, ctx.i18n.locale)
+        : schema === "scope_type"
+          ? await projectScopeTypePalette(core.mcl, locator, ctx.i18n.locale)
           : schema === "tag_node_style" || schema === "tag_edge_style"
             ? await projectTagStylePalette(core.mcl, locator, schema, ctx.i18n.locale)
           : await projectTypePalette(core.mcl, locator, schema, ctx.i18n.locale);
@@ -324,9 +325,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const docId = docOf(context as Record<string, unknown>);
     if (!docId) return [];
     nodesOf(context);
-    const mask = paletteContexts.get(keyOf(context));
-    const nodes = source.get(docId) ?? [];
-    return filterPaletteByDomains(_schema === "scope" && mask ? nodes.filter((node) => mask.scopes.has(node.id)) : nodes, paletteDomains).map(toItem);
+    return filterPaletteByDomains(source.get(docId) ?? [], paletteDomains).map(toItem);
   };
   const entitiesOf = (docId: string, context: unknown) => {
     const mask = paletteContexts.get(keyOf(context));
@@ -406,7 +405,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         get: (context: unknown) => (docOf(context as Record<string, unknown>) ? grids.get(keyOf(context)) ?? NO_GRID : NO_GRID),
       },
       ...(geometry.values as unknown as Record<string, never>),
-      scopePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(scopePalette, "scope", context) },
+      scopeTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(scopeTypePalette, "scope_type", context) },
       tagNodeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagNodeStylePalette, "tag_node_style", context) },
       entityPaletteSections: {
         subscribe,
@@ -785,6 +784,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const actorIds = sameDoc.filter((i) => i.kind === ACTOR_KIND).map((i) => i.id);
     const typeIds = sameDoc.filter((i) => i.kind === ACTOR_TYPE_KIND).map((i) => i.id);
     const scopeIds = sameDoc.filter((i) => i.kind === SCOPE_KIND).map((i) => i.id);
+    const scopeTypeIds = sameDoc.filter((i) => i.kind === SCOPE_TYPE_KIND).map((i) => i.id);
     const itemIds = sameDoc.filter((i) => i.kind === ITEM_KIND).map((i) => i.id);
     const itemTypeIds = sameDoc.filter((i) => i.kind === ITEM_TYPE_KIND).map((i) => i.id);
     const transformationTypeIds = sameDoc.filter((i) => i.kind === TRANSFORMATION_TYPE_KIND).map((i) => i.id);
@@ -803,7 +803,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // Over an edge and no node: an item makes a flow there, a route type turns a group into a route.
     if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds);
     if (routeTypeIds.length || routeIds.length) return dropRoutes(payload, docId, routeTypeIds, routeIds);
-    if (!actorIds.length && !typeIds.length && !scopeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
+    if (!actorIds.length && !typeIds.length && !scopeIds.length && !scopeTypeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload, true);
     if (!graphId) return;
@@ -812,6 +812,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // Dropped on an actor (or inside its box): the drop creates its content.
     const container = await resolveContainer(core.mcl, locator, graphId, payload.targetNodeId);
     if (scopeIds.length) await addScopeLanes(core.mcl, locator, graphId, scopeIds, at);
+    // A type of scope dropped on the graph creates a scope of that type, drawn as a lane (a scope node below the first level).
+    const newScopes = scopeTypeIds.length ? await createScopesFromTypes(core.mcl, locator, graphId, scopeTypeIds, at, ctx.i18n.locale) : [];
     if (container) {
       // An actor is not put inside another: what is dropped on an actor lands beside it, in the scope of the page.
       if (actorIds.length) await placeActors(core.mcl, locator, graphId, actorIds, at, payload.laneId);
@@ -835,10 +837,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const tabId = payload.context?.tabId ?? payload.tabId;
       if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     }
+    // The first thing to do with a new scope is to name it: its lane is selected and its title edited in place.
+    if (newScopes.length) {
+      const tabId = payload.context?.tabId ?? payload.tabId;
+      const lane = (laneCache.get(keyOf(payload)) ?? []).find((l) => l.scopeId === newScopes[0]);
+      if (lane) {
+        ctx.selection.set(payload as never, { kind: SCOPE_SELECTION, ids: newScopes, context: { docId, schema: "scflow.scope" } });
+        ctx.emit("shell/graph.editText", { id: lane.id, ...(tabId ? { tabId } : {}) });
+      }
+    }
   });
 
-  const SECTION_SCHEMA: Record<string, "actor" | "item" | "actor_type" | "item_type" | "transformation_type" | "flow_type" | "route_type" | "scope" | "tag_node_style" | "tag_edge_style"> = {
-    actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", flow_types: "flow_type", route_types: "route_type", scopes: "scope",
+  const SECTION_SCHEMA: Record<string, "actor" | "item" | "actor_type" | "item_type" | "transformation_type" | "flow_type" | "route_type" | "scope_type" | "tag_node_style" | "tag_edge_style"> = {
+    actor_types: "actor_type", item_types: "item_type", transformation_types: "transformation_type", flow_types: "flow_type", route_types: "route_type", scope_types: "scope_type",
     tag_node_styles: "tag_node_style", tag_edge_styles: "tag_edge_style", actors: "actor", items: "item",
   };
   // Dynamic entity sections carry their type schema in the id (`item_type/<id>`).

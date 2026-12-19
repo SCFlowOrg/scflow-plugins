@@ -17,7 +17,8 @@ export function createModulesRuntime() {
   const run = runtime.runModelAction.bind(runtime) as (docId: string, action: string, params: Record<string, unknown>, ...rest: unknown[]) => Promise<unknown>;
   // A flow always carries an item: a fixture that names none gets the default one.
   runtime.runModelAction = (async (docId: string, action: string, params: Record<string, unknown>, ...rest: unknown[]) =>
-    run(docId, action, action === "scflow/create_flow" ? await withDefaultItem(runtime.mcl, runtime.locatorOf(docId), params) : params, ...rest)) as never;
+    run(docId, action, action === "scflow/create_flow" ? await withDefaultItem(runtime.mcl, runtime.locatorOf(docId), params)
+      : action === "scflow/create_scope" ? await withDefaultScopeType(runtime.mcl, runtime.locatorOf(docId), params) : params, ...rest)) as never;
   return runtime;
 }
 
@@ -31,6 +32,24 @@ export async function withDefaultItem(mcl: any, locator: string, params: Record<
   const text = (value: unknown) => (typeof value === "string" ? value : Object.values((value ?? {}) as object)[0]);
   const type = params.type ? (await query("scflow.flow_type")).find((t) => t.id === params.type || text(t.name) === text(params.type)) : undefined;
   return { ...params, item: await ensureDefaultItem(mcl, locator, String(type?.domain ?? "physical")) };
+}
+
+/**
+ * A lane always has a scope type. A test that has no use for one gets a default scope type, created on first use,
+ * so that the fixtures keep to what they exercise. The interior of an actor has none.
+ */
+export async function withDefaultScopeType(mcl: any, locator: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (params.type || params.owner_actor) return params;
+  return { ...params, type: await ensureDefaultScopeType(mcl, locator) };
+}
+
+/** The default scope type, created when the document has none; returns its name. */
+export async function ensureDefaultScopeType(mcl: any, locator: string): Promise<string> {
+  const name = "Default scope type";
+  const { after } = await mcl.runCommand(locator, { kind: "query", schema: "scflow.scope_type" } as never);
+  const text = (value: unknown) => (typeof value === "string" ? value : Object.values((value ?? {}) as object)[0]);
+  if (!(after as Record<string, any>[]).some((type) => text(type.name) === name)) await executeModelAction(mcl, locator, "scflow/create_scope_type", { name });
+  return name;
 }
 
 /** The default item of a domain, created when the document has none; returns its name. */

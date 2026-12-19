@@ -133,6 +133,16 @@
       "transformation_type.propertiesMany": "Transformation type (multiple)",
       "transformation_type.view": "Transformation type",
       "transformation_type.empty": "No row.",
+      "scope_type.name": "Name",
+      "scope_type.description": "Description",
+      "scope_type.properties": "Scope type",
+      "scope_type.propertiesEmpty": "Select a row in the scope type table.",
+      "scope_type.propertiesMany": "Scope type (multiple)",
+      "scope_type.view": "Scope type",
+      "scope_type.empty": "No row.",
+      "scope_type.color": "Color",
+      "scope_type.icon": "Icon",
+      "scope.type": "Type",
       "transformation.type": "Type",
       "item_type.color": "Color",
       "item_type.icon": "Icon",
@@ -146,8 +156,9 @@
       "transformation_type.label_position": "Label position",
       "typePalette.add": "New type",
       "typePalette.unnamed": "(unnamed)",
-      "typePalette.scopes": "Scopes (lanes)",
-      "typePalette.addScope": "New scope",
+      "typePalette.scopeTypes": "Scope types",
+      "typePalette.addScopeType": "New scope type",
+      "typePalette.scopeTypesEmpty": "No scope type yet. Create one with \"+\", then drop it on the graph to create a scope.",
       "tag_node_style.view": "Node tag styles",
       "tag_node_style.properties": "Node tag style",
       "tag_node_style.propertiesMany": "Node tag styles ({count})",
@@ -226,6 +237,7 @@
       "actor_type.tags": "Tags",
       "item_type.tags": "Tags",
       "transformation_type.tags": "Tags",
+      "scope_type.tags": "Tags",
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "transformation.tags": "Tags",
@@ -240,7 +252,7 @@
       "graph.createInterior": "Create the interior",
       "graph.contextAll": "Context: entire model",
       "graph.contextOf": "Context: {name}",
-            "document.converted": "Fields the current model no longer has were left out",
+      "document.converted": "Fields the current model no longer has were left out",
       "actor.location": "Location",
       "location.tags": "Tags",
       "location.name": "Name",
@@ -551,6 +563,16 @@
       "transformation_type.propertiesMany": "Transformation type (plusieurs)",
       "transformation_type.view": "Transformation type",
       "transformation_type.empty": "Aucune ligne.",
+      "scope_type.name": "Nom",
+      "scope_type.description": "Description",
+      "scope_type.properties": "Type de périmètre",
+      "scope_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
+      "scope_type.propertiesMany": "Type de périmètre (plusieurs)",
+      "scope_type.view": "Type de périmètre",
+      "scope_type.empty": "Aucune ligne.",
+      "scope_type.color": "Couleur",
+      "scope_type.icon": "Icône",
+      "scope.type": "Type",
       "transformation.type": "Type",
       "item_type.color": "Color",
       "item_type.icon": "Icon",
@@ -564,8 +586,9 @@
       "transformation_type.label_position": "Label position",
       "typePalette.add": "Nouveau type",
       "typePalette.unnamed": "(sans nom)",
-      "typePalette.scopes": "Couloirs (scopes)",
-      "typePalette.addScope": "Nouveau couloir",
+      "typePalette.scopeTypes": "Types de périmètre",
+      "typePalette.addScopeType": "Nouveau type de périmètre",
+      "typePalette.scopeTypesEmpty": "Aucun type de périmètre. Créez-en un avec « + », puis déposez-le sur le graphe pour créer un périmètre.",
       "tag_node_style.view": "Styles de tags (nœuds)",
       "tag_node_style.properties": "Style de tag (nœud)",
       "tag_node_style.propertiesMany": "Styles de tags ({count})",
@@ -644,6 +667,7 @@
       "actor_type.tags": "Tags",
       "item_type.tags": "Tags",
       "transformation_type.tags": "Tags",
+      "scope_type.tags": "Tags",
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "transformation.tags": "Tags",
@@ -658,7 +682,7 @@
       "graph.createInterior": "Créer l’intérieur",
       "graph.contextAll": "Contexte : modèle complet",
       "graph.contextOf": "Contexte : {name}",
-            "document.converted": "Des champs absents du modèle actuel ont été ignorés",
+      "document.converted": "Des champs absents du modèle actuel ont été ignorés",
       "actor.location": "Location",
       "location.tags": "Tags",
       "location.name": "Nom",
@@ -973,6 +997,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "global_scope",
                   "key": "tags"
                 },
@@ -1117,6 +1145,10 @@
                 },
                 {
                   "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
                   "key": "tags"
                 },
                 {
@@ -1265,6 +1297,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "global_scope",
                   "key": "tags"
                 },
@@ -1391,6 +1427,10 @@
                 },
                 {
                   "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
                   "key": "tags"
                 },
                 {
@@ -1573,6 +1613,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "global_scope",
                   "key": "tags"
                 },
@@ -1644,6 +1688,7 @@
             "scflow/actor",
             "scflow/actor_type",
             "scflow/scope",
+            "scflow/scope_type",
             "scflow/item",
             "scflow/item_type",
             "scflow/transformation_type",
@@ -1712,6 +1757,17 @@
             "title": "scope.parent_scope",
             "editable": true,
             "order": 15
+          },
+          {
+            "key": "type",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "scope_type",
+              "optional": true
+            },
+            "title": "scope.type",
+            "editable": true,
+            "order": 16
           },
           {
             "key": "owner_actor",
@@ -1914,6 +1970,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "global_scope",
                   "key": "tags"
                 },
@@ -1928,6 +1988,135 @@
         "transfer": {
           "export": {
             "kind": "scflow/transformation_type"
+          }
+        }
+      },
+      "document": "scflow-model"
+    },
+    {
+      "id": "scope_type",
+      "title": "scope_type.view",
+      "type": "table",
+      "config": {
+        "rows": {
+          "ref": "core-plugin:tableRows"
+        },
+        "creatable": true,
+        "deletable": true,
+        "emptyText": "scope_type.empty",
+        "createEvent": "core-plugin/row.create",
+        "commitEvent": "core-plugin/row.update",
+        "deleteEvent": "core-plugin/row.delete",
+        "selectEvent": "core-plugin/row.select",
+        "activeId": {
+          "ref": "core-plugin:selectedId"
+        },
+        "columns": [
+          {
+            "key": "name",
+            "type": "core-plugin:localized_string",
+            "title": "scope_type.name",
+            "editable": true,
+            "order": 10
+          },
+          {
+            "key": "description",
+            "type": "core-plugin:localized_markdown",
+            "title": "scope_type.description",
+            "editable": true,
+            "order": 20
+          },
+          {
+            "key": "tags",
+            "type": "core-plugin:tag_set",
+            "title": "scope_type.tags",
+            "editable": true,
+            "order": 10,
+            "config": {
+              "sources": [
+                {
+                  "schema": "actor_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "flow",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item",
+                  "key": "tags"
+                },
+                {
+                  "schema": "item_at_actor",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation",
+                  "key": "tags"
+                },
+                {
+                  "schema": "transformation_line",
+                  "key": "tags"
+                },
+                {
+                  "schema": "conversion",
+                  "key": "tags"
+                },
+                {
+                  "schema": "source",
+                  "key": "tags"
+                },
+                {
+                  "schema": "demand",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "global_scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                }
+              ]
+            }
+          }
+        ],
+        "transfer": {
+          "export": {
+            "kind": "scflow/scope_type"
           }
         }
       },
@@ -2334,6 +2523,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "global_scope",
                   "key": "tags"
                 },
@@ -2462,6 +2655,10 @@
                 },
                 {
                   "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
                   "key": "tags"
                 },
                 {
@@ -2641,6 +2838,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "global_scope",
                   "key": "tags"
                 },
@@ -2782,6 +2983,10 @@
                 },
                 {
                   "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
                   "key": "tags"
                 },
                 {
@@ -2952,6 +3157,10 @@
                 },
                 {
                   "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
                   "key": "tags"
                 },
                 {
@@ -3310,20 +3519,21 @@
             "translate": false
           },
           {
-            "id": "scopes",
-            "title": "typePalette.scopes",
+            "id": "scope_types",
+            "title": "typePalette.scopeTypes",
             "items": {
-              "ref": "scopePaletteNodes"
+              "ref": "scopeTypePaletteNodes"
             },
             "transfer": {
               "export": {
-                "kind": "scflow/scope"
+                "kind": "scflow/scope_type"
               }
             },
             "selectEvent": "scflow/palette.select",
             "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.addScope",
+            "addTitle": "typePalette.addScopeType",
             "textEvent": "scflow/palette.text",
+            "emptyText": "typePalette.scopeTypesEmpty",
             "translate": false
           },
           {
@@ -3527,6 +3737,10 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -3657,6 +3871,10 @@
               },
               {
                 "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
                 "key": "tags"
               },
               {
@@ -3797,6 +4015,10 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -3901,6 +4123,10 @@
                     },
                     {
                       "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope_type",
                       "key": "tags"
                     },
                     {
@@ -4021,6 +4247,10 @@
                     },
                     {
                       "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope_type",
                       "key": "tags"
                     },
                     {
@@ -4161,6 +4391,10 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -4295,6 +4529,10 @@
               },
               {
                 "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
                 "key": "tags"
               },
               {
@@ -4437,6 +4675,10 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -4558,6 +4800,10 @@
                       "key": "tags"
                     },
                     {
+                      "schema": "scope_type",
+                      "key": "tags"
+                    },
+                    {
                       "schema": "global_scope",
                       "key": "tags"
                     },
@@ -4668,6 +4914,10 @@
                       "key": "tags"
                     },
                     {
+                      "schema": "scope_type",
+                      "key": "tags"
+                    },
+                    {
                       "schema": "global_scope",
                       "key": "tags"
                     },
@@ -4739,6 +4989,16 @@
           "order": 15,
           "config": {
             "targetSchema": "scope",
+            "optional": true
+          }
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "scope.type",
+          "order": 16,
+          "config": {
+            "targetSchema": "scope_type",
             "optional": true
           }
         },
@@ -5193,6 +5453,121 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope_type",
+      "selection": "core-plugin:scope_type",
+      "title": "scope_type.properties",
+      "titleMany": "scope_type.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "core-plugin:localized_string",
+          "label": "scope_type.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "scope_type.description",
+          "order": 20
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "scope_type.tags",
+          "order": 10,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -5631,6 +6006,10 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -5786,6 +6165,10 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -5913,6 +6296,10 @@
                     },
                     {
                       "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope_type",
                       "key": "tags"
                     },
                     {
@@ -6095,6 +6482,10 @@
                 "key": "tags"
               },
               {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
                 "schema": "global_scope",
                 "key": "tags"
               },
@@ -6247,6 +6638,10 @@
               },
               {
                 "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
                 "key": "tags"
               },
               {

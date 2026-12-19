@@ -36,7 +36,7 @@ export interface GraphTextSources {
 }
 
 /** The rows whose name is a map by language: the other languages are kept when one is written. */
-const MAP_NAMED = new Set(["actor_type", "item_type", "transformation_type", "flow_type", "route_type", "scope"]);
+const MAP_NAMED = new Set(["actor_type", "item_type", "transformation_type", "flow_type", "route_type", "scope_type", "scope"]);
 
 /** `name` of a localized map with `text` set for `language`; other languages stay. */
 export function withText(current: unknown, language: string, text: string): Record<string, string> {
@@ -55,7 +55,7 @@ export const PALETTE_NAME_SCHEMA: Record<string, string> = {
   transformation_types: "transformation_type",
   flow_types: "flow_type",
   route_types: "route_type",
-  scopes: "scope",
+  scope_types: "scope_type",
 };
 
 export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, sources: GraphTextSources): void {

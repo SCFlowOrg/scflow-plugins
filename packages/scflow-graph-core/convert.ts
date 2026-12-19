@@ -125,7 +125,7 @@ type Legacy = NonNullable<LegacyDump["data"]>;
 
 /**
  * Moves a dump from the old shape of the model to the one of `scflow:core` 3, in place: scopes form a tree
- * (every legacy scope is a lane of the global scope, and the children of an actor sit in its interior), and a
+ * (every legacy scope is a lane of the global scope with one scope type, and the children of an actor sit in its interior), and a
  * flow or a conversion links held items. What the new model cannot hold is reported: a flow with no item, or
  * that would link a held item to itself, or that another flow already makes, and what depends on a dropped flow.
  */
@@ -144,6 +144,11 @@ function toScopeTree(data: Legacy, drop: (schema: string, property?: string, cou
   };
   const globalScope = create("global_scope", {});
   for (const lane of lanes) lane["parent_scope"] = globalScope;
+  // A lane has a scope type now: the lanes of a legacy file all get one, named "Scope", to be renamed or replaced.
+  if (lanes.length) {
+    const scopeType = create("scope_type", { name: { en: "Scope" } });
+    for (const lane of lanes) lane["type"] = scopeType;
+  }
   for (const type of types) {
     if (type["default_scope"]) drop("actor_type", "default_scope");
     delete type["default_scope"];

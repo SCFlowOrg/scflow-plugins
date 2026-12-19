@@ -33,6 +33,7 @@ const FACET_OF: Record<string, string> = {
   "scflow.item_type": "graph_item_style",
   "scflow.transformation_type": "graph_transformation_style",
   "scflow.scope": "graph_lane_style",
+  "scflow.scope_type": "graph_scope_type_style",
   "scflow.flow_type": "graph_flow_style",
   "scflow.route_type": "graph_route_style",
 };

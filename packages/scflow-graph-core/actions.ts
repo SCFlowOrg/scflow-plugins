@@ -56,6 +56,7 @@ function changes(params: Row, keys: readonly string[]): Row {
   return Object.fromEntries(keys.filter((key) => params[key] !== undefined).map((key) => [key, params[key]]));
 }
 
+const SCOPE_TYPE_LOOK_KEYS = ["color", "icon"];
 const NODE_LOOK_KEYS = ["color", "icon", "icon_variant", "shape", "label_position"];
 const EDGE_LOOK_KEYS = ["color", "line_style", "variant", "width", "outline_color"];
 const TAG_LOOK_KEYS = { node: NODE_LOOK_KEYS, edge: ["color", "line_style", "outline_color"] } as const;
@@ -76,6 +77,7 @@ const BODIES: Record<string, Body> = {
   style_transformation_type: styleBody("scflow.transformation_type"),
   style_flow_type: styleBody("scflow.flow_type", EDGE_LOOK_KEYS),
   style_route_type: styleBody("scflow.route_type", EDGE_LOOK_KEYS),
+  style_scope_type: styleBody("scflow.scope_type", SCOPE_TYPE_LOOK_KEYS),
   async style_tag(mcl, locator, params) {
     const element = params.element as "node" | "edge";
     const allowed: readonly string[] = TAG_LOOK_KEYS[element];

@@ -62,8 +62,10 @@ test("the real modules route the qualified schemas published by graph selections
 });
 
 test("a table creates, edits and deletes through the actions", async () => {
-  const { writer, docId, read } = await setup();
-  await writer.createRow(docId, "scope", { name: { en: "North" } });
+  const { writer, docId, read, run } = await setup();
+  await run("scflow/create_scope_type", { name: "Region" });
+  const [region] = await read("scflow.scope_type");
+  await writer.createRow(docId, "scope", { name: { en: "North" }, type: region.id });
   const [scope] = await read("scflow.scope");
   await writer.setProperty(docId, "scope", scope.id, "name", { en: "South" });
   await writer.setProperty(docId, "scope", scope.id, "graph.color", "#123456");
@@ -86,10 +88,12 @@ test("a refusal of the action reaches the table", async () => {
 });
 
 test("a table edit runs the action of the module, not the graph follow-up of the host", async () => {
-  const { writer, docId, runtime } = await setup();
+  const { writer, docId, runtime, run, read } = await setup();
   let hosted = 0;
+  await run("scflow/create_scope_type", { name: "Region" });
+  const [region] = await read("scflow.scope_type");
   runtime.registerHostActions([{ id: "scflow/create_scope", title: "Wrapped", execute: () => { hosted += 1; } }]);
-  await writer.createRow(docId, "scope", { name: { en: "North" } });
+  await writer.createRow(docId, "scope", { name: { en: "North" }, type: region.id });
   expect(hosted).toBe(0);
 });
 

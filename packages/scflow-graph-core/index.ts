@@ -510,7 +510,7 @@ export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", iconVar
  * Item and transformation nodes are hidden when their actor has no node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
-  const [nodes, actors, scopeRows, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows] = await Promise.all([
+  const [nodes, actors, scopeRows, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows, scopeTypes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
@@ -521,6 +521,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation_type" }),
     optionalGraphRows(mcl, locator, "graph.tag_node_style"),
+    scopeTypesById(mcl, locator),
   ]);
   const tagStyles = tagStyleMap(tagStyleRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
@@ -566,7 +567,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const actorCount = actors.filter((a) => inside.has(refId(a.scope) ?? "")).length;
       views.push({
         ...base, scopeId, actorCount, label: `${pick(scope.name, language)} (${actorCount})`,
-        style: { ...SCOPE_NODE_STYLE, color: toLaneStyle(scope).color },
+        style: { ...SCOPE_NODE_STYLE, color: toLaneStyle(scope, scopeTypes.get(refId(scope.type) ?? "")).color },
         laneId: laneOfScope.get(refId(scope.parent_scope) ?? ""),
       });
       continue;
@@ -640,12 +641,22 @@ export interface LaneStyle {
 
 export const DEFAULT_LANE_STYLE: LaneStyle = { color: "#64748b" };
 
-function toLaneStyle(source: Row | undefined): LaneStyle {
-  if (!source) return DEFAULT_LANE_STYLE;
-  const row = styleFields(source);
+/**
+ * The look of the lane of a scope: the color of its own style wins over the one of its type, and the icon is the
+ * one of the type. A scope with neither has the default color and no icon; an interior has no type.
+ */
+function toLaneStyle(source: Row | undefined, type?: Row): LaneStyle & { icon: string } {
+  const own = source ? styleFields(source) : {};
+  const shared = type ? styleFields(type) : {};
   return {
-    color: (row.color as string) || DEFAULT_LANE_STYLE.color,
+    color: (own.color as string) || (shared.color as string) || DEFAULT_LANE_STYLE.color,
+    icon: typeof shared.icon === "string" ? shared.icon : "",
   };
+}
+
+/** The scope types of a model, by id. */
+async function scopeTypesById(mcl: MclAccess, locator: string): Promise<Map<string, Row>> {
+  return new Map((await run(mcl, locator, { kind: "query", schema: "scflow.scope_type" })).map((t) => [String(t.id), t]));
 }
 
 /** The icon of an actor type that has none. */
@@ -797,12 +808,13 @@ export async function addScopeLanes(
 /** Lanes of a graph (only the scopes dropped into it), titled and styled from their scope. */
 export async function projectLanes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphLaneView[]> {
   const lanes = await liveLanes(mcl, locator, graphId);
-  const [scopes, actors, types, tagStyleRows, page] = await Promise.all([
+  const [scopes, actors, types, tagStyleRows, page, scopeTypes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
     optionalGraphRows(mcl, locator, "graph.tag_node_style"),
     pageOf(mcl, locator, graphId),
+    scopeTypesById(mcl, locator),
   ]);
   const byId = new Map(scopes.map((s) => [String(s.id), s]));
   const actorById = new Map(actors.map((a) => [String(a.id), a]));
@@ -815,7 +827,7 @@ export async function projectLanes(mcl: MclAccess, locator: string, graphId: str
     const actor = lane?.kind === "actor" ? actorById.get(lane.actorId ?? "") : undefined;
     // A lane of an actor takes the look of its actor: the color of the type, then of the first styled tag, and the icon of the type.
     const actorStyle = actor ? toStyle(tagStyleOf(actor.tags, tagStyles), toStyle(typeById.get(refId(actor.type) ?? "")), true) : undefined;
-    const style = toLaneStyle(scope);
+    const style = toLaneStyle(scope, scopeTypes.get(refId(scope?.type) ?? ""));
     const color = actorStyle ? actorStyle.color : style.color;
     return {
       id: String(l.id),
@@ -823,7 +835,7 @@ export async function projectLanes(mcl: MclAccess, locator: string, graphId: str
       title: pick(l.label, language) || (actor ? pick(actor.name, language) : scope ? pick(scope.name, language) : ""),
       color,
       kind: lane?.kind ?? "scope",
-      ...(actor ? { actorId: String(actor.id), icon: actorStyle!.icon || DEFAULT_ACTOR_ICON, tint: tintOf(color) } : {}),
+      ...(actor ? { actorId: String(actor.id), icon: actorStyle!.icon || DEFAULT_ACTOR_ICON, tint: tintOf(color) } : style.icon ? { icon: style.icon } : {}),
       group: laneGroupOf(l).group || undefined,
       x: Number(l.x ?? 0),
       y: Number(l.y ?? 0),
@@ -897,18 +909,56 @@ export async function projectActorTypePalette(
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
 
-/** Scopes as palette tiles (lane colour), sorted by label; never domain-filtered. */
-export async function projectScopePalette(mcl: MclAccess, locator: string, language: string): Promise<PaletteNodeView[]> {
-  const scopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter(isLaneScope);
-  return scopes
-    .map((s) => ({
-      id: String(s.id),
-      label: pick(s.name, language) || "",
-      names: namesOf(s.name),
-      style: { ...DEFAULT_NODE_STYLE, color: toLaneStyle(s).color, shape: "rectangle" } as NodeStyle,
-    }))
+/** Scope types as palette tiles, in the colour of their lanes, sorted by label; never domain-filtered. */
+export async function projectScopeTypePalette(mcl: MclAccess, locator: string, language: string): Promise<PaletteNodeView[]> {
+  const types = await run(mcl, locator, { kind: "query", schema: "scflow.scope_type" });
+  return types
+    .map((t) => {
+      const look = toLaneStyle(undefined, t);
+      return {
+        id: String(t.id),
+        label: pick(t.name, language) || String(t.id),
+        names: namesOf(t.name),
+        style: { ...DEFAULT_NODE_STYLE, color: look.color, icon: look.icon, shape: "rectangle" } as NodeStyle,
+      };
+    })
     .sort((a, b) => a.label.localeCompare(b.label, language))
-    .map((s) => ({ ...s, x: 0, y: 0 }));
+    .map((t) => ({ ...t, x: 0, y: 0 }));
+}
+
+/**
+ * Creates one scope of each type given and draws it as a lane of the graph, the lanes side by side from `position`.
+ * A scope is created in the scope of the page: a lane of the global scope, or a lane of the interior of the actor
+ * whose page it is. A new scope is named after its type, then "Type 2", ... when the name is taken.
+ * Returns the ids of the new scopes, in the order of the types.
+ */
+export async function createScopesFromTypes(
+  mcl: MclAccess,
+  locator: string,
+  graphId: string,
+  typeIds: string[],
+  position: { x: number; y: number },
+  language: string,
+): Promise<string[]> {
+  const [types, scopes, { scopeId: pageScope }] = await Promise.all([
+    scopeTypesById(mcl, locator),
+    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
+    graphScopeOf(mcl, locator, graphId),
+  ]);
+  const taken = new Set(scopes.map((s) => pick(s.name, language)));
+  const created: string[] = [];
+  for (const typeId of typeIds) {
+    const type = types.get(typeId);
+    if (!type) continue;
+    const base = pick(type.name, language) || String(type.id);
+    let name = base;
+    for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
+    taken.add(name);
+    const scope = await executeModelAction(mcl, locator, "scflow/create_scope", { name: { [language]: name }, type: typeId, ...(pageScope ? { parent_scope: pageScope } : {}) });
+    created.push(String(scope.id));
+  }
+  if (created.length) await addScopeLanes(mcl, locator, graphId, created, position);
+  return created;
 }
 
 /** Scope id of a graph lane (lane header click → scope selection). */
@@ -1638,7 +1688,7 @@ export async function projectTypePalette(
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
 
-export type PaletteTypeSchema = "actor_type" | "item_type" | "transformation_type" | "scope" | "flow_type" | "route_type";
+export type PaletteTypeSchema = "actor_type" | "item_type" | "transformation_type" | "scope_type" | "flow_type" | "route_type";
 
 const PALETTE_TYPE_NAMES: Record<PaletteTypeSchema, Record<string, string>> = {
   flow_type: { en: "Flow type", fr: "Type de flux" },
@@ -1646,7 +1696,7 @@ const PALETTE_TYPE_NAMES: Record<PaletteTypeSchema, Record<string, string>> = {
   actor_type: { en: "Actor", fr: "Acteur" },
   item_type: { en: "Item", fr: "Item" },
   transformation_type: { en: "Transformation", fr: "Transformation" },
-  scope: { en: "Scope", fr: "Scope" },
+  scope_type: { en: "Scope type", fr: "Type de périmètre" },
 };
 
 /**

@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 5.1.0
+version: 5.2.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -546,15 +546,30 @@ schemas:
     facet_of: scflow.route_type
     properties: *edge_look
 
-  # Shared look of the lanes showing one scope in every graph. One style per
-  # scope, stored apart once a value is set.
+  # Look of the lanes showing one scope in every graph. One style per scope,
+  # stored apart once a value is set. An empty color keeps the one of the type
+  # of the scope; a color set wins over it.
   - name: graph_lane_style
-    description: Shared look of the graph lanes of one scope
+    description: Color of the graph lanes of one scope, over the one of its scope type
     facet_of: scflow.scope
     properties:
       - name: color
         type: string
+        default_value: ""
+
+  # Shared look of the lanes of the scopes of one scope type, in every graph. One
+  # style per type, stored apart once a value is set. A scope can override the
+  # color by its own lane style.
+  - name: graph_scope_type_style
+    description: Shared look of the graph lanes of the scopes of one scope type
+    facet_of: scflow.scope_type
+    properties:
+      - name: color
+        type: string
         default_value: "#64748b"
+      - name: icon
+        type: graph_icon
+        default_value: ""
 
   # Tag styles: a light semantic look layered over the type look. When an
   # actor or item carries a tag with a style, the style's set fields take
@@ -809,6 +824,27 @@ actions:
         - required: [line_style]
         - required: [outline_color]
         - required: [label]
+      additionalProperties: false
+  - id: graph/style_scope_type
+    title: Style scope type
+    description: Sets the look of the lanes of the scopes of one scope type. Only the given fields change. A scope can have a color of its own (graph/style_scope), which wins.
+    kind: action
+    writes:
+      - graph_scope_type_style
+    parameters:
+      type: object
+      properties:
+        type:
+          type: string
+          ref: scflow.scope_type
+          description: Id or name of the scope type.
+        color: *color
+        icon: *icon
+      required:
+        - type
+      anyOf:
+        - required: [color]
+        - required: [icon]
       additionalProperties: false
   - id: graph/style_scope
     title: Style scope lane
@@ -1457,6 +1493,7 @@ skills:
       - graph/style_route_type
       - graph/style_tag
       - graph/style_scope
+      - graph/style_scope_type
       - graph/set_graph_orientation
       - graph/set_lane_orientation
       - graph/set_edge_labels

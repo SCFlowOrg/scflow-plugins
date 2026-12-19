@@ -30,6 +30,23 @@ Les gestes généraux (palette, liens, routes) sont dans [[scflow-plugin/graph]]
   l'intérieur** sur un acteur qui n'en a pas. Elle crée le périmètre et n'ouvre
   rien.
 
+## Créer un périmètre depuis un type
+
+Un périmètre a un **type de périmètre**, qui dit ce que signifie un couloir : une
+région, un marché, une filiale, un partenaire. La palette liste les **types de
+périmètre**, comme les autres palettes listent leurs types.
+
+- Un modèle démarre sans type : la palette est vide jusqu'à la création du
+  premier avec « + ». Un double-clic renomme un type.
+- Déposez un type sur le graphe : cela crée un périmètre de ce type sur la page,
+  dessiné comme un couloir, et ouvre son nom en édition. Sur la page d'un
+  intérieur, le nouveau périmètre est un couloir de cet intérieur. Sous le
+  premier niveau d'une page, un périmètre est dessiné comme un nœud de périmètre.
+- La couleur et l'icône d'un type sont partagées par les couloirs de tous ses
+  périmètres, dans tous les graphes. Pour donner une autre couleur à un seul
+  périmètre, réglez la couleur du périmètre.
+- L'intérieur d'un acteur et le périmètre global n'ont pas de type.
+
 ## Ouvrir une page
 
 Une page s'ouvre dans un onglet **uniquement sur demande**. Créer un intérieur,
@@ -52,7 +69,9 @@ graphe est supprimé et son onglet se ferme.
 Une page dessine un **couloir** pour chaque périmètre situé juste en dessous du
 sien, et pour chaque acteur de la page qui possède un intérieur.
 
-- Un **couloir de périmètre** a la couleur de son périmètre et pas d'icône.
+- Un **couloir de périmètre** a la couleur et l'icône de son **type de
+  périmètre**. Un périmètre peut avoir sa propre couleur, qui l'emporte sur celle
+  de son type.
 - Un **couloir d'acteur** montre le contenu de son intérieur. Son en-tête porte
   l'icône du type d'acteur avant le nom, sur la couleur du type ; le fond en est
   une teinte claire. Il n'a pas de style propre.

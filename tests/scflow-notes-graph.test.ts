@@ -57,7 +57,8 @@ test("removing the note or the actor hides its graph annotation", async () => {
 test("a note whose entity is not in the graph is not drawn", async () => {
   const { core, locator, act, graph } = await setup("notes-absent");
   try {
-    const scope = await act<{ id: string }>("scflow/create_scope", { name: "North" });
+    await act("scflow/create_scope_type", { name: "Region" });
+    const scope = await act<{ id: string }>("scflow/create_scope", { name: "North", type: "Region" });
     const note = await act<{ id: string }>("scflow/add_note", { annotated: scope.id, content: "Region" });
     await showNote(core.mcl, locator, graph, note.id);
     expect(await projectAnnotations(core.mcl, locator, graph, "en")).toEqual([]);

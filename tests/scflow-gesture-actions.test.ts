@@ -19,7 +19,7 @@ async function setup(area: string) {
 test("palette creation executes the four domain actions with physical defaults", async () => {
   const { core, locator, query } = await setup("gesture-palette-actions");
   try {
-    for (const schema of ["actor_type", "item_type", "transformation_type", "scope"] as const) {
+    for (const schema of ["actor_type", "item_type", "transformation_type", "scope_type"] as const) {
       const spy = spyOn(core.mcl, "runAction");
       try {
         const id = await createTypeFromPalette(core.mcl, locator, schema, "fr");

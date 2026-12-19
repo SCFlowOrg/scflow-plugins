@@ -29,6 +29,22 @@ The general gestures (palette, edges, routes) are in [[scflow-plugin/graph]].
 - To give an actor an interior, use the command **Create the interior** on an
   actor that has none. It creates the scope and opens nothing.
 
+## Creating a scope from a type
+
+A scope has a **scope type**, which says what a lane means: a region, a market,
+a subsidiary, a partner. The palette lists the **types of scope**, as the other
+palettes list their types.
+
+- A model starts without a type: the palette is empty until you create the
+  first one with "+". Rename a type with a double-click.
+- Drop a type on the graph: it creates a scope of that type on the page, drawn
+  as a lane, and opens its name for editing. On the page of an interior, the
+  new scope is a lane of that interior. Below the first level of a page, a scope
+  is drawn as a scope node.
+- The color and the icon of a type are shared by the lanes of all its scopes, in
+  every graph. To give one scope another color, set the color of the scope.
+- The interior of an actor and the global scope have no type.
+
 ## Opening a page
 
 A page opens as a tab **only when you ask**. Creating an interior, importing a
@@ -50,7 +66,8 @@ is deleted and its tab closes.
 A page draws a **lane** for each scope just below its own, and for each actor of
 the page that owns an interior.
 
-- A **lane of a scope** has the color of its scope and no icon.
+- A **lane of a scope** has the color and the icon of its **scope type**. A scope
+  can have a color of its own, which wins over the one of its type.
 - A **lane of an actor** shows the content of its interior. Its header has the
   icon of the actor type before the name, on the color of the type; the body is
   a light tint of that color. It has no style of its own.
