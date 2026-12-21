@@ -28,6 +28,7 @@ import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 import { orderStacks } from "./stackOrder";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
+export { matchesNodeMetrics, NODE_GAP, NODE_SIZE } from "./placement";
 export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";

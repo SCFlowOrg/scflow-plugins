@@ -6,7 +6,7 @@
  * is wired in graph.ts.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, type ConvertibleModule } from "scflow-graph-core";
+import { GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, matchesNodeMetrics, type ConvertibleModule } from "scflow-graph-core";
 import { addFacetColumns, columnsByDocument } from "document-runtime-core/facets";
 import uiManifest from "../ui.json";
 import { graphImportFollowUp, withGraphFollowUp, type DeclaredAction } from "./actions";
@@ -89,8 +89,20 @@ const plugin: PluginDefinition = {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
       return doc ? activeGraphViewKey(docs, doc.id, ctx.views) : undefined;
     };
+    // The package places with a standard node and a gap of its own: they must be the framework's.
+    // `nodeSize` comes with the framework after 0.2.18: an older shell gives none and nothing is checked.
+    const frameworkNode = (ctx.graphs as { nodeSize?: { width: number; height: number; gap: number } }).nodeSize;
+    if (frameworkNode && !matchesNodeMetrics(frameworkNode)) console.warn("[scflow] node size and gap differ from the framework's", frameworkNode);
     core.registerModelActions([...withGraphFollowUp(business, graphName, defaultOrientation, viewKeyOf), ] as never);
-    disposeImport = core.registerImportFollowUp(graphImportFollowUp({ graphName, orientation: defaultOrientation, viewKeyOf }));
+    disposeImport = core.registerImportFollowUp(graphImportFollowUp({
+      graphName,
+      orientation: defaultOrientation,
+      viewKeyOf,
+      onPlaceFailed: (error) => {
+        console.warn("[scflow] import not placed", error);
+        ctx.emit("shell/status.set", { text: ctx.i18n.t("import.notPlaced") });
+      },
+    }));
     ctx.ui.apply(facets.ui);
     disposeNotes = registerNotes(ctx, core);
 

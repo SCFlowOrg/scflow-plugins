@@ -1,8 +1,16 @@
 import { GRID_CELL } from "./grid";
 
-/** Standard size of a node that holds nothing, and the gap between two nodes (edge to edge, both axes). */
+/**
+ * Standard size of a node that holds nothing, and the gap between two nodes (edge to edge, both axes): the only place
+ * these values are written. They are the ones the framework gives (`ctx.graphs.nodeSize`); the plugin checks it at setup.
+ */
 export const NODE_SIZE = { width: 120, height: 60 };
 export const NODE_GAP = 60;
+
+/** Whether the standard size and the gap of the framework are the ones this package places with. */
+export function matchesNodeMetrics(framework: { width: number; height: number; gap: number }): boolean {
+  return framework.width === NODE_SIZE.width && framework.height === NODE_SIZE.height && framework.gap === NODE_GAP;
+}
 /** Height of the header of a lane, which sits on top of a vertical lane and on the left of a horizontal one. */
 export const LANE_HEADER = 36;
 
@@ -148,17 +156,17 @@ export function scopesAlongFlow(scopeIds: string[], links: readonly LevelLink[])
   return [...scopeIds].sort((a, b) => (levels.get(a) ?? 0) - (levels.get(b) ?? 0) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
 }
 
-/** Space between the nodes the arrangement places: one column, one row, and the margins inside a lane. */
-export const SPACING = { column: NODE_SIZE.width + NODE_GAP, row: NODE_SIZE.height + NODE_GAP, marginX: NODE_GAP, marginY: NODE_GAP };
+/** Distance between the centres of two neighbours: one standard node and one gap, along a row and along a column. */
+export const NODE_STEP = { x: NODE_SIZE.width + NODE_GAP, y: NODE_SIZE.height + NODE_GAP };
 /**
  * Size of a lane holding `nodes` nodes one `step` apart, with its two margins, rounded up to
  * the grid: its step is always 20, so a lane has the same size whether it is snapped or not.
  */
 const laneSpan = (nodes: number, step: number, margin: number, size: number, header = 0) => Math.ceil((header + margin * 2 + (nodes - 1) * step + size) / GRID_CELL) * GRID_CELL;
 /** A vertical lane holds 2 nodes across and 2 down. */
-export const DEFAULT_LANE_WIDTH = laneSpan(2, SPACING.column, SPACING.marginX, NODE_SIZE.width);
+export const DEFAULT_LANE_WIDTH = laneSpan(2, NODE_STEP.x, NODE_GAP, NODE_SIZE.width);
 /** Every lane holds 2 nodes down. */
-export const DEFAULT_LANE_HEIGHT = laneSpan(2, SPACING.row, SPACING.marginY, NODE_SIZE.height, LANE_HEADER);
+export const DEFAULT_LANE_HEIGHT = laneSpan(2, NODE_STEP.y, NODE_GAP, NODE_SIZE.height, LANE_HEADER);
 /** The shortest length of a horizontal lane, 3 nodes across: the columns of the graph run along it. */
-export const HORIZONTAL_LANE_LENGTH = laneSpan(3, SPACING.column, SPACING.marginX, NODE_SIZE.width, LANE_HEADER);
+export const HORIZONTAL_LANE_LENGTH = laneSpan(3, NODE_STEP.x, NODE_GAP, NODE_SIZE.width, LANE_HEADER);
 export const LANE_GAP = 50;

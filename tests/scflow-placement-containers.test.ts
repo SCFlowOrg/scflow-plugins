@@ -1,12 +1,9 @@
 import { expect, test } from "bun:test";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
-import { ensureGraph, executeModelAction, refId } from "scflow-graph-core";
+import { ensureGraph, executeModelAction, NODE_GAP as GAP, NODE_SIZE as NODE, refId } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { createTestDocument } from "./helpers/runtime";
 
-/** Standard size of a node that holds nothing (120 by 60) and the gap between two nodes, until the graph exports them. */
-const NODE = { width: 120, height: 60 };
-const GAP = 60;
 /** Height of the header of a vertical lane. */
 const LANE_HEADER = 36;
 
