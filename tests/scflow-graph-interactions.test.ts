@@ -185,3 +185,27 @@ test("a view just created does not take over the graph a deleted view left under
   expect(graphs).toHaveLength(1);
   expect(refId(graphs[0]!.scope)).not.toBe(scope.id);
 });
+
+test("the page of a scope shows its content when it is prepared, and a page that draws something is left as it is", async () => {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params) as Promise<{ id: string; graph: string }>;
+  await exec("scflow/create_actor_type", { name: "Site", domains: ["physical"] });
+  const make = await exec("scflow/create_scope", { name: "Make" });
+  const cell = await exec("scflow/create_scope", { name: "Cell", parent_scope: make.id });
+  await exec("scflow/create_scope", { name: "Station", parent_scope: cell.id });
+  await exec("scflow/create_actor", { type: "Site", name: "Press", scope: make.id });
+  await exec("scflow/create_actor", { type: "Site", name: "C1", scope: cell.id });
+  const { graph } = await exec("graph/ensure_graph", { view_key: "graph:make", name: "Graph", scope: make.id });
+  const drawn = async () => ({
+    lanes: (await projectLanes(mcl, locator, graph, "en")).map((lane) => lane.title),
+    nodes: (await projectNodes(mcl, locator, graph, "en")).map((node) => node.label).sort(),
+  });
+  expect(await drawn()).toEqual({ lanes: ["Cell"], nodes: ["C1", "Press", "Station (0)"] });
+  await hideEntities(mcl, locator, graph, { scopes: [cell.id] });
+  const kept = await drawn();
+  await exec("graph/ensure_graph", { view_key: "graph:make", name: "Graph" });
+  expect(await drawn()).toEqual(kept);
+  // Opening completes the page with what it lacks.
+  await exec("graph/ensure_graph", { view_key: "graph:make", name: "Graph", complete: true });
+  expect((await drawn()).lanes).toEqual(["Cell"]);
+});
