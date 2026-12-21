@@ -280,7 +280,7 @@ const BODIES: Record<string, Body> = {
     // The scope only goes to a graph that is created: an existing graph keeps the page it has.
     const scope = !existing && params.scope !== undefined ? await scopeIdOf(mcl, locator, params.scope) : undefined;
     const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, scope);
-    await fillPage(mcl, locator, graph);
+    await fillPage(mcl, locator, graph, params.complete === true);
     return { graph };
   },
 };

@@ -82,25 +82,28 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
 }
 
 /**
- * Shows the content of its scope on a page that draws nothing: the lanes, the actors, the scope nodes and the held
- * items of the owner. A page that already draws something keeps what the user chose, and the page of the global scope
- * starts empty.
+ * Shows the content of its scope on a page: the lanes, the actors, the scope nodes and the held items of the owner.
+ * A page that draws nothing is arranged; with `complete`, a page that draws something gets what it lacks, where the
+ * placement puts it, and what is there stays where it is. Otherwise such a page keeps what the user chose. The page of
+ * the global scope starts empty.
  */
-export async function fillPage(mcl: MclAccess, locator: string, graphId: string): Promise<void> {
+export async function fillPage(mcl: MclAccess, locator: string, graphId: string, complete = false): Promise<void> {
   const [drawn, lanes] = await Promise.all([
     graphNodes(mcl, locator, graphId),
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
   ]);
-  if (drawn.length || lanes.length) return;
+  const empty = !drawn.length && !lanes.length;
+  if (!empty && !complete) return;
   const page = await pageOf(mcl, locator, graphId);
   const scopes = await rowsOf(mcl, locator, "scflow.scope");
   const own = scopes.find((scope) => scope.id === page.scopeId);
   if (!own || isGlobalScope(own)) return;
   const closed = scopes.filter((scope) => page.lanes.has(refId(scope.parent_scope) ?? "")).map((scope) => String(scope.id));
   const held = page.ownerActorId ? await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor", filters: { actor: page.ownerActorId } }) : [];
-  const items = held.map((row) => ({ actor: page.ownerActorId!, item: refId(row.item)! }));
+  const shownHeld = new Set(drawn.flatMap((node) => refId(node.item_at_actor) ?? []));
+  const items = held.filter((row) => !shownHeld.has(String(row.id))).map((row) => ({ actor: page.ownerActorId!, item: refId(row.item)! }));
   const added = await showEntities(mcl, locator, graphId, { scopes: [...page.lanes.keys(), ...closed], actors: [...page.actors], items });
-  if (added.length) await arrangeGraph(mcl, locator, graphId);
+  if (empty && added.length) await arrangeGraph(mcl, locator, graphId);
 }
 
 /**

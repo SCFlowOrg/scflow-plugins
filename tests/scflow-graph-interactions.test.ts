@@ -205,4 +205,7 @@ test("the page of a scope shows its content when it is prepared, and a page that
   const kept = await drawn();
   await exec("graph/ensure_graph", { view_key: "graph:make", name: "Graph" });
   expect(await drawn()).toEqual(kept);
+  // Opening completes the page with what it lacks.
+  await exec("graph/ensure_graph", { view_key: "graph:make", name: "Graph", complete: true });
+  expect((await drawn()).lanes).toEqual(["Cell"]);
 });

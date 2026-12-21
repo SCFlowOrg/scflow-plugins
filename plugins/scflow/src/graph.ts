@@ -635,9 +635,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!scopeId) return;
     const existing = await viewKeyOfScope(core.mcl, core.locatorOf(docId), scopeId);
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
-    // A page already there but drawing nothing gets the content of its scope; a new one gets it when its graph is made.
+    // A page already there gets what its scope holds and it lacks; a new one gets the content when its graph is made.
     if (existing && !core.isReadOnly(docId)) {
-      await core.runOutsideHistory(docId, "graph/ensure_graph", { view_key: existing, name: ctx.i18n.t("graph.default") });
+      await core.runOutsideHistory(docId, "graph/ensure_graph", { view_key: existing, name: ctx.i18n.t("graph.default"), complete: true });
       await refresh(docId);
     }
     detailGraphs.open(docId, scopeId, payload.context?.tabId ?? payload.tabId, views.some((view) => view.key === existing) ? existing : undefined);

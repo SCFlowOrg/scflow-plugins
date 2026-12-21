@@ -1455,7 +1455,7 @@ actions:
       additionalProperties: false
   - id: graph/ensure_graph
     title: Prepare the graph of a view
-    description: Finds the graph of a view, or creates it, and shows the content of its scope on an empty page. A view runs it when it opens.
+    description: Finds the graph of a view, or creates it, and shows the content of its scope on an empty page, or on any page when asked to complete it. A view runs it when it opens.
     kind: action
     exposure: hidden
     writes:
@@ -1479,6 +1479,9 @@ actions:
         replace:
           type: boolean
           description: The view was just created, so a graph already holding its key is deleted.
+        complete:
+          type: boolean
+          description: Also shows on a page that draws something what its scope holds and the page lacks.
       required:
         - view_key
         - name
