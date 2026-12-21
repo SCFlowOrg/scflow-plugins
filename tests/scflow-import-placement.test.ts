@@ -101,3 +101,31 @@ test("a document already holding a graph gets the new elements in it, not a seco
   expect((await query("graph.graph_node")).filter((node) => node.kind === "actor")).toHaveLength(3);
   expect(await query("graph.graph_edge")).toHaveLength(0);
 });
+
+test("a plan that fails before any write leaves the import in place, unplaced, with a warning", async () => {
+  const sheets = await sheetsOfModel();
+  const runtime = createModulesRuntime();
+  await runtime.createDocument("target", ["scflow:core", "scflow:graph"], ENVELOPE);
+  const warnings: unknown[] = [];
+  // A graph whose read fails: the plan cannot be made, and nothing was written for it.
+  runtime.registerImportFollowUp(graphImportFollowUp({ onPlaceFailed: (error) => warnings.push(error), graphName: undefined as never, viewKeyOf: () => { throw new Error("no plan"); } }));
+  const locator = runtime.locatorOf("target");
+  await runtime.history.begin("target", "Import");
+  const report = await runtime.importSheets("target", sheets, { place: true });
+  await runtime.history.prepare("target");
+  await runtime.history.commit("target");
+  expect(report.ok).toBe(true);
+  expect(warnings).toHaveLength(1);
+  const query = async (schema: string) => (await runtime.mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  expect((await query("scflow.actor")).length).toBe(3);
+  expect((await query("graph.graph_node")).length).toBe(0);
+});
+
+test("without a warning handler, a failed plan still refuses the import", async () => {
+  const sheets = await sheetsOfModel();
+  const runtime = createModulesRuntime();
+  await runtime.createDocument("target", ["scflow:core", "scflow:graph"], ENVELOPE);
+  runtime.registerImportFollowUp(graphImportFollowUp({ viewKeyOf: () => { throw new Error("no plan"); } }));
+  await runtime.history.begin("target", "Import");
+  await expect(runtime.importSheets("target", sheets, { place: true })).rejects.toThrow("no plan");
+});

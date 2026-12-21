@@ -31,6 +31,8 @@ export interface GraphTarget {
   graphName?: string;
   orientation?: () => FlowDirection;
   viewKeyOf?: (locator: string) => string | undefined;
+  /** Told when the plan of an import failed before anything was written: the import stays, its elements unplaced. */
+  onPlaceFailed?: (error: unknown) => void;
 }
 
 /**
@@ -79,9 +81,30 @@ export function withGraphFollowUp(actions: readonly DeclaredAction[], graphName 
  */
 export function graphImportFollowUp(target: GraphTarget): ImportFollowUp {
   return async ({ mcl, locator }, importing) => {
-    const before = await snapshotModel(mcl as unknown as MclAccess, locator);
+    const access = mcl as unknown as MclAccess;
+    const before = await snapshotModel(access, locator);
     const report = await importing();
-    if (report.ok) await showCreated(mcl as unknown as MclAccess, locator, before, target);
+    if (!report.ok) return report;
+    // A failure of the plan, before the first write, leaves the import in place with its elements unplaced and a
+    // warning; once a write was sent, the error goes up and cancels the whole transaction.
+    let wrote = false;
+    const watched: MclAccess = {
+      ...access,
+      runCommand: ((...args: Parameters<MclAccess["runCommand"]>) => {
+        if ((args[1] as { kind?: string } | undefined)?.kind !== "query") wrote = true;
+        return access.runCommand(...args);
+      }) as MclAccess["runCommand"],
+      runScript: ((...args: Parameters<MclAccess["runScript"]>) => {
+        wrote = true;
+        return access.runScript(...args);
+      }) as MclAccess["runScript"],
+    };
+    try {
+      await showCreated(watched, locator, before, target);
+    } catch (error) {
+      if (wrote || !target.onPlaceFailed) throw error;
+      target.onPlaceFailed(error);
+    }
     return report;
   };
 }
