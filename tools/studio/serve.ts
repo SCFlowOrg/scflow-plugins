@@ -3,7 +3,7 @@
  *
  * Runs the real application (shell/, pre-built) on http://localhost:8080 and:
  *  - builds every plugin in plugins/ into public/plugins/,
- *  - rebuilds a plugin whenever one of its files is saved,
+ *  - rebuilds a plugin whenever one of its files, or of packages/, is saved,
  *  - serves /plugins/studio.json, the list the shell polls to install and
  *    hot-reload the plugins of this workspace.
  *
@@ -12,10 +12,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { buildPlugin, listPlugins, orphanBundles } from "../plugins/build";
+import { pluginStamp } from "./watch";
 
 const ROOT = path.resolve(import.meta.dir, "..", "..");
 const SHELL_DIR = path.join(ROOT, "shell");
-const PLUGINS_SRC = path.join(ROOT, "plugins");
 const PLUGINS_OUT = path.join(ROOT, "public", "plugins");
 const PORT = Number(process.env["PORT"] ?? 8080);
 
@@ -47,24 +47,11 @@ if (fs.existsSync(PLUGINS_OUT)) {
 }
 
 /**
- * Watch every plugin folder by polling the newest source timestamp: simpler and
- * far more reliable across platforms than recursive filesystem events.
+ * Watch by polling the newest source timestamp: simpler and far more reliable
+ * across platforms than recursive filesystem events.
  */
-const WATCHED = /\.(ts|tsx|json|css|svg)$/;
-
-function newestChange(dir: string): number {
-  let newest = 0;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) newest = Math.max(newest, newestChange(full));
-    else if (WATCHED.test(entry.name)) newest = Math.max(newest, fs.statSync(full).mtimeMs);
-  }
-  return newest;
-}
-
 const stamps = new Map<string, number>();
-for (const name of names) stamps.set(name, newestChange(path.join(PLUGINS_SRC, name)));
+for (const name of names) stamps.set(name, pluginStamp(ROOT, name));
 
 let building = false;
 setInterval(async () => {
@@ -72,7 +59,7 @@ setInterval(async () => {
   building = true;
   try {
     for (const name of await listPlugins()) {
-      const stamp = newestChange(path.join(PLUGINS_SRC, name));
+      const stamp = pluginStamp(ROOT, name);
       if (stamps.get(name) === stamp) continue;
       stamps.set(name, stamp);
       await buildPlugin(name);
@@ -136,4 +123,4 @@ Bun.serve({
 });
 
 console.log(`Plugin Studio running on http://localhost:${PORT}`);
-console.log(`Watching plugins/ — ${names.length} plugin(s) loaded.`);
+console.log(`Watching plugins/ and packages/ — ${names.length} plugin(s) loaded.`);

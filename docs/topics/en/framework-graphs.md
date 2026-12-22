@@ -209,7 +209,7 @@ axes: the cell in column `i` and row `j` is the point
 
 | What | What snaps |
 | --- | --- |
-| Dragged node, on release | Its centre, to the nearest grid point. The drag itself is free |
+| Dragged node, on release | Its centre, to the nearest grid point. The drag itself is free. On an alignment guide, its Y stays on the guide and only X snaps |
 | Dragged container, on release | The centre of every node inside it, each to its nearest grid point |
 | Resized node | It resizes around its centre: the centre stays on its grid line (an off-grid node goes to the nearest one), the dragged edge goes to the grid line nearest the pointer and the opposite edge mirrors it. An axis the handle does not move is left as it is. The outline previews the snapped box. Without a grid, the opposite edge stays fixed |
 | Lane move, group move, Shift-drag | The top-left corner of the lane being dragged; the lanes of its block move by the same amount. A lane snapped beside a neighbour stays against it |
@@ -222,9 +222,10 @@ axes: the cell in column `i` and row `j` is the point
   node snaps on its own, moving a container can shift two nodes against each
   other by less than a cell on each axis. A closed container sent without its
   children is an ordinary node and snaps.
-- **Lanes.** A node kept in its lane (its own or its container's) takes the
-  nearest grid point that leaves it, with the frames of the boxes around it,
-  inside the lane and below the header. When no grid point does, the grid wins.
+- **Lanes.** A node released in a lane (the one under the drop point, or its
+  container's) takes the nearest grid point that leaves it, with the frames of
+  the boxes around it, inside the lane and below the header. When no grid point
+  does, the grid wins.
 - **Nothing is stored.** The usual events carry the snapped values and the owner
   stores them as it always does. A graph keeps only `x` and `y`: it stays valid
   without the grid or with another cell size, and switching the grid on moves
@@ -232,11 +233,32 @@ axes: the cell in column `i` and row `j` is the point
 - Not snapped: annotations, edge routes, the `position` of a transfer drop and
   positions a plugin computes when it creates elements.
 - The grid is drawn as faint dots on the grid points, and left out when they
-  would be less than 8 pixels apart on screen. It replaces the horizontal
-  alignment guide.
+  would be less than 8 pixels apart on screen.
+- The alignment guide stays ([[framework/transfer]]): near a reference the guide
+  wins, elsewhere the grid snaps.
 
 graph-lab has a *Snap to grid* button and a cell size button on its graph
 toolbar, kept per document for the session.
+
+## Moving nodes and keys
+
+What the graph shows is what the owner stores. A release reports
+`onNodeMove(nodeId, position, laneId, { parentId, nodePositions })`
+(declarative `moveEvent`, payload `{ nodeId, position, laneId, parentId,
+nodePositions }`), then the graph is redrawn from the owner's data: a move the
+owner did not store, or stored otherwise, shows as stored. The owner stores
+`laneId` with the position, or refuses the move by writing nothing or by
+throwing. A declarative handler may be asynchronous: the redraw waits for its
+transaction. An `onNodeMove` callback that stores later returns a promise.
+
+| Gesture on a node | Effect |
+| --- | --- |
+| Drag | Moves the node. It joins the lane under the drop point, or none. A node inside a container stays in its box and in the box's lane. Dropped on another node, it joins its box |
+| Ctrl+drag (Cmd on macOS) | The same, and a node inside a container leaves its box: it joins the box under the drop point, else none, and takes the lane under the drop point |
+| Shift+drag | With `onEdgeCreate`, draws an edge instead of moving. Without it, moves the node with no alignment guide |
+| Alt+drag | With a `transfer.export`, takes the node to another view. Without it, a drag with no alignment guide |
+
+On the canvas, Shift+drag draws a selection box.
 
 **Lane selection.** Declare `laneSelectEvent` to receive
 `{ laneId, context, ...params }` when a lane header is clicked with less than
@@ -274,11 +296,9 @@ drawn. Containers (their box follows their children) and icon-only nodes
 Swimlanes accept an optional `color` for their header and a lighter tint of
 the same colour is applied to their body. `onLaneMove` and
 `onLaneResize` make the header draggable and expose a resize handle. Declarative
-graphs use `laneMoveEvent` and `laneResizeEvent`. A node with a `laneId` is
-attached to that lane: dragging it keeps it clamped inside the lane, unless
-Shift is held, in which case it is dropped freely. The move reports
-`laneId: string | null` — the node's own lane without Shift, the lane under the
-drop point (or `null` for none) with Shift. Moving a lane drags its nodes
+graphs use `laneMoveEvent` and `laneResizeEvent`. A node released in a lane
+belongs to it: a plain drag reports `laneId: string | null`, the lane under the
+drop point, `null` for none (see [Moving nodes](#moving-nodes-and-keys)). Moving a lane drags its nodes
 along live; `onLaneMove(laneId, position, { delta, nodeIds })` (declarative
 payload `{ laneId, position, delta, nodeIds }`) lets the plugin shift those
 nodes by `delta` to persist their relative positions. Resizing never moves nodes

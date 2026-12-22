@@ -1268,14 +1268,17 @@ export interface GraphProps {
 	/** Grid that gestures snap to (default none); drawn faintly while on. */
 	grid?: GraphGrid | undefined;
 	/**
-	 * A node was dropped. `laneId` is the lane it now belongs to, or `null` for
-	 * none: without Shift a node stays clamped in its own lane; with Shift it
-	 * joins the lane under the drop point, or leaves every lane.
+	 * A node was dropped. `laneId` is the lane under the drop point, `null` for
+	 * none (and for a node inside a container, which follows its container).
+	 * After the call the graph is redrawn from the owner's data: a move the owner
+	 * did not store is undone on screen. An owner that stores later returns a
+	 * promise, and the redraw waits for it.
 	 */
 	onNodeMove?: ((nodeId: string, position: GraphPosition, laneId: string | null, 
 	/**
-	 * `parentId`: container after the drop (kept without Shift; with Shift
-	 * the innermost node under the drop point, `null` for none).
+	 * `parentId`: container after the drop (a node inside one stays in it
+	 * unless Ctrl/Cmd is held; then, and for a node outside any, the
+	 * innermost node under the drop point, `null` for none).
 	 * `nodePositions`: absolute positions of the leaf descendants of a
 	 * moved container, which followed it.
 	 */
