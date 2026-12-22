@@ -42,7 +42,9 @@ the same model, each with its own layout, and a new graph starts empty.
   its flows then reach the actor, and what you add to it later is not drawn.
   **Show content** draws its transformations and every item it holds. The model
   does not change, and other graphs keep their own choice.
-- Select a node or an edge to edit its properties in the right panel.
+- Select a node or an edge to edit its properties in the right panel. A click on
+  a node selects one object: its **Look on this graph** (text size) is a section
+  of its properties, and a product in an actor also shows its item.
 
 ## Flows between two actors, and routes
 

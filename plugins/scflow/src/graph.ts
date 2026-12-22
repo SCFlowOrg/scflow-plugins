@@ -12,11 +12,11 @@ import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { toShellEdge, toShellNode } from "./shellGraph";
+import { registerGraphSections } from "./graphSections";
 import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, moveActorsIntoScope } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
-export const GRAPH_NODE_SELECTION = "core-plugin:graph_node";
 export const ACTOR_SELECTION = "core-plugin:actor";
 
 export const ACTOR_KIND = "scflow/actor";
@@ -96,6 +96,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     },
   });
   const offViews = registerGraphViews(ctx, core, docs);
+  let offSections = () => {};
   const detailGraphs = registerDetailGraphs(ctx);
   const paletteDocuments = new Map<string, string>();
   const paletteScope = (source: Payload | undefined) =>
@@ -350,10 +351,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return sections.map((section) => section.schema === "route" ? section : ({ ...section, items: section.items.filter((item) => (section.schema === "actor" ? mask.actors : mask.items).has(item.id)) })).filter((section) => section.items.length);
   };
 
-  // Node properties. One reference, or the shell re-renders forever.
-  const nodeFields = [{ key: "font_size", type: "number", label: "graph_node.font_size", placeholder: "13", order: 10 }];
-  const graphNodeFields = () => nodeFields;
-
   const EMPTY_SECTIONS: unknown[] = [];
   const EMPTY_SHELL: never[] = [];
   const sectionsMemo = new Map<string, { key: string; value: unknown[] }>();
@@ -414,7 +411,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     values: {
       ...(facetValues as Record<string, never>),
       ...(groups.values as unknown as Record<string, never>),
-      graphNodeFields: { subscribe, get: graphNodeFields },
       paletteSelectedIds: {
         subscribe,
         get: (context: unknown) => {
@@ -1052,15 +1048,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       mapped = actorsOf();
     }
     const viewKey = docId ? graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) : undefined;
-    // A held item selects the shared item first, then its item_at_actor record.
+    // One object per node: the look of the node and the item a product holds are sections of it (graphSections.ts).
+    const contextOf = (schema: string) => ({ docId: docId!, schema, graphNodeIds: ids, params: { docId: docId!, viewKey } });
     const entries = docId ? [
-      ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: { docId, schema: "scflow.actor", graphNodeIds: ids } }] : []),
-      ...(mapped.scopeIds.length ? [{ kind: SCOPE_SELECTION, ids: mapped.scopeIds, context: { docId, schema: "scflow.scope", graphNodeIds: ids } }] : []),
-      ...(mapped.itemIds.length ? [{ kind: ITEM_SELECTION, ids: mapped.itemIds, context: { docId, schema: "scflow.item", graphNodeIds: ids } }] : []),
-      ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { docId, schema: "scflow.item_at_actor", graphNodeIds: ids } }] : []),
-      ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: { docId, schema: "scflow.transformation", graphNodeIds: ids } }] : []),
-      // Per-graph presentation of the nodes (label size, collapse toggle of actors).
-      ...(mapped.nodeIds.length ? [{ kind: GRAPH_NODE_SELECTION, ids: mapped.nodeIds, context: { docId, schema: "graph.graph_node", graphNodeIds: ids, params: { docId, viewKey } } }] : []),
+      ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: contextOf("scflow.actor") }] : []),
+      ...(mapped.scopeIds.length ? [{ kind: SCOPE_SELECTION, ids: mapped.scopeIds, context: contextOf("scflow.scope") }] : []),
+      ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { ...contextOf("scflow.item_at_actor"), itemIds: mapped.itemIds } }] : []),
+      ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: contextOf("scflow.transformation") }] : []),
     ] : [];
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };
@@ -1299,5 +1293,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ctx.selection.set(payload as never, { kind: GRAPH_SELECTION, ids: [graphId], context: { docId, schema: "graph.flow_graph" } });
   });
 
-  return () => { offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); groups.dispose(); };
+  offSections = registerGraphSections(ctx, core, { subscribe, nodesOf });
+  return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); groups.dispose(); };
 }

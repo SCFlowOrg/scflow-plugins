@@ -244,8 +244,6 @@
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "transformation.tags": "Tags",
-      "graph_node.properties": "Graph node",
-      "graph_node.propertiesMany": "Graph nodes",
       "flow.item": "Item",
       "graph.context": "Graph context",
       "graph.contextActor": "Context actor",
@@ -436,7 +434,8 @@
       "actor.interior": "Interior",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (multiple)",
-      "transformation.actor": "Actor"
+      "transformation.actor": "Actor",
+      "graphLook.title": "Look on this graph"
     },
     "fr": {
       "name": "SCFLOW",
@@ -681,8 +680,6 @@
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "transformation.tags": "Tags",
-      "graph_node.properties": "Nœud du graphe",
-      "graph_node.propertiesMany": "Nœuds du graphe",
       "flow.item": "Item",
       "graph.context": "Contexte du graphe",
       "graph.contextActor": "Acteur de contexte",
@@ -873,7 +870,8 @@
       "actor.interior": "Intérieur",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (plusieurs)",
-      "transformation.actor": "Acteur"
+      "transformation.actor": "Acteur",
+      "graphLook.title": "Apparence sur ce graphe"
     }
   },
   "views": [
@@ -5380,21 +5378,6 @@
           "order": 51
         }
       ]
-    },
-    {
-      "id": "graph_node",
-      "generated": false,
-      "selection": "core-plugin:graph_node",
-      "title": "graph_node.properties",
-      "titleMany": "graph_node.propertiesMany",
-      "order": 26,
-      "values": {
-        "ref": "core-plugin:selectedRows"
-      },
-      "event": "core-plugin/property.set",
-      "fields": {
-        "ref": "graphNodeFields"
-      }
     },
     {
       "id": "transformation_type",

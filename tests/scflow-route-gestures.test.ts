@@ -26,7 +26,7 @@ async function setup() {
     selection: {
       subscribe: () => () => {}, get: () => selections[0] ?? null, getAll: () => selections, prune: () => {},
       set: (_scope: unknown, value: any) => { selections = value ? Array.isArray(value) ? value : [value] : []; },
-      currentAll: { get: () => selections },
+      currentAll: { get: () => selections, subscribe: () => () => {} },
     },
     graphs: { provide: () => () => {} },
     i18n: { locale: "en", t: (key: string) => key, key: (key: string) => key },

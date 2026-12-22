@@ -47,7 +47,9 @@ disposition, et un nouveau graphe commence vide.
   et chaque item qu'il détient. Le modèle ne change pas, et les autres graphes
   gardent leur propre choix.
 - Sélectionnez un nœud ou un lien pour modifier ses propriétés dans le panneau
-  de droite.
+  de droite. Un clic sur un nœud sélectionne un seul objet : son **Apparence sur
+  ce graphe** (taille du texte) est une section de ses propriétés, et un produit
+  dans un acteur montre aussi son item.
 
 ## Flux entre deux acteurs, et routes
 

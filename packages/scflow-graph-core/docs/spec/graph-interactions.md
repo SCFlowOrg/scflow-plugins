@@ -51,6 +51,7 @@ A move changes the `scope` of an actor.
 
 *Feature.*
 
+- **A click on a node selects one object**: the actor, the scope, the transformation or, for a product, the item held at the actor. What the graph alone keeps of the node (its text size) is a section of its properties, **Look on this graph**, and the item of a product is another. Neither is a second selection.
 - Selecting an edge to a scope node selects its flows. Deleting it asks for the impact and gives the number of flows, as for a grouped edge.
 - The properties of such an edge list its flows with their real ends, as [The Page Of A Graph](graph-page.md#edges-to-a-closed-scope) says.
 - The tables, forms and the spreadsheet designate a held item by its actor, its item and its name when it has one. A flow is designated by its two held items.

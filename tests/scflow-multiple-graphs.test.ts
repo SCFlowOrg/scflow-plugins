@@ -62,7 +62,7 @@ test("graph bindings and drops use the target view; AI follows the active graph 
   const ctx = {
     useApi: () => docs,
     ui: { define: (value: unknown) => { bindings = value; } },
-    selection: { subscribe: () => () => {}, getAll: () => selected ?? [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
+    selection: { currentAll: { get: () => [], subscribe: () => () => {} }, subscribe: () => () => {}, getAll: () => selected ?? [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
     graphs: { provide: () => () => {} },
     i18n: { locale: "en", t: (key: string) => key, key: (key: string) => key },
     place: () => () => {},
