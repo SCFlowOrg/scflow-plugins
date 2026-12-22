@@ -50,6 +50,13 @@ disposition, et un nouveau graphe commence vide.
   de droite. Un clic sur un nœud sélectionne un seul objet : son **Apparence sur
   ce graphe** (taille du texte) est une section de ses propriétés, et un produit
   dans un acteur montre aussi son item.
+- Le panneau d'un acteur montre son nom, son type, son périmètre et ses tags.
+  Cochez **Détails** pour sa description, son lieu, son intérieur, ses items
+  détenus, ses transformations et la taille de son texte sur ce graphe.
+- Le panneau d'un lien montre son tracé, la place de son libellé et la taille de
+  son texte dans ce graphe. Cochez **Avancé** pour la direction du coude, l'ordre
+  des liens parallèles, l'écart et la correction du placement. Le coude et la
+  courbure se règlent en faisant glisser la poignée du lien.
 
 ## Flux entre deux acteurs, et routes
 
@@ -87,8 +94,9 @@ disposition, et un nouveau graphe commence vide.
   La légende liste les types affichés, puis les tags.
 - Un lien est tracé à partir du modèle : il ne quitte un graphe qu'avec ses
   nœuds. Sur un lien, dans un graphe, vous ne modifiez que sa **géométrie** :
-  tracé, coude, place du libellé, et la **correction du placement**, qui met un
-  nœud au même niveau, à contre-sens ou plus loin.
+  tracé, coude (avec la poignée du lien), place du libellé, et la **correction du
+  placement** (sous **Avancé**), qui met un nœud au même niveau, à contre-sens ou
+  plus loin.
 - Les **réglages du graphe** (barre d'outils) choisissent ce que montrent les
   libellés des liens (par défaut le nom du type), le domaine qui donne les niveaux
   du placement, et une **grille** sur laquelle les nœuds s'alignent.

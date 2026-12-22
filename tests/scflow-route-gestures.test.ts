@@ -179,7 +179,8 @@ test("the bend of a group creates its record; deleting a leg shows the flows kep
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
   const geometry = s.selected().find((e) => e.kind === "scflow:edge_geometry");
   await s.invoke("scflow/edgeGeometry.set", { key: "layout_correction", value: "against" });
-  expect(s.bindings().values.edgeGeometryValues.get({ selection: geometry })).toEqual([expect.objectContaining({ layout_correction: "against", taxi_turn: 0.3 })]);
+  expect(s.bindings().values.edgeGeometryValues.get({ selection: geometry })).toEqual([expect.objectContaining({ layout_correction: "against" })]);
+  expect(s.drawn()[0]).toMatchObject({ taxiTurn: 0.3 });
   expect(await s.query({ kind: "query", schema: "graph.graph_edge" })).toHaveLength(1);
   await s.act("scflow/create_route_from_flows", { flows: [bolt, nut], route_type: s.road.id, name: "Shuttle" });
   const edges = await projectEdges(s.core.mcl, s.locator, s.graph, "en");

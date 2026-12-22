@@ -11,6 +11,7 @@ import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
+import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
 import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope } from "scflow-graph-core";
@@ -66,7 +67,7 @@ type Payload = Record<string, unknown> & {
   };
 };
 
-export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValues: Record<string, unknown> = {}) {
+export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValues: Record<string, unknown> = {}, fold: Fold = createFold()) {
   const docs = ctx.useApi("documents") as DocumentsApi | undefined;
   type LaneOrientation = "vertical" | "horizontal";
   // The lane orientation of each view, mirrored from its graph (the model holds it), keyed like
@@ -378,6 +379,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     graphOf: (docId, source) => graphOf(docId, source),
     refresh: (docId) => refresh(docId),
     subscribe,
+    fold,
   });
 
   ctx.ui.define({
@@ -1317,6 +1319,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ctx.selection.set(payload as never, { kind: GRAPH_SELECTION, ids: [graphId], context: { docId, schema: "graph.flow_graph" } });
   });
 
-  offSections = registerGraphSections(ctx, core, { subscribe, nodesOf });
+  offSections = registerGraphSections(ctx, core, { subscribe, nodesOf }, fold);
   return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); groups.dispose(); };
 }
