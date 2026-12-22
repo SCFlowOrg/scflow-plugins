@@ -16,6 +16,7 @@ below (a test fails when it is stale).
 - [Documentation for AI assistants](topics/en/framework-ai-documentation.md) (`framework/ai-documentation`, en): Let an assistant read documentation through the read_docs tool, filtered by audience.
 - [Assistant instructions and conversation scripts](topics/en/framework-ai-instructions-scripts.md) (`framework/ai-instructions-scripts`, en): Optional project instructions and replayable conversation scripts for an assistant.
 - [AI skills](topics/en/framework-ai-skills.md) (`framework/ai-skills`, en): Owner-scoped Markdown skills and host skill catalogues an assistant loads with use_skill.
+- [AI traces](topics/en/framework-ai-traces.md) (`framework/ai-traces`, en): Record what an assistant received, answered and executed, replay its actions, and capture the state of a plugin.
 - [Architecture: packages, plugins and the shell](topics/fr/framework-architecture.md) (`framework/architecture`, fr): Les trois couches de l'application : paquets de logique pure, plugins d'adaptation, kernel et shell.
 - [Building the app outside Lovable](topics/en/framework-build.md) (`framework/build`, en): Build and run the web app, the desktop app and the plugins with Bun.
 - [Bundled plugins with React and JSX](topics/en/framework-bundled-plugins.md) (`framework/bundled-plugins`, en): Ship a plugin with the application, written with React, TypeScript and JSX.

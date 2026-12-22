@@ -72,6 +72,18 @@
     "file": "en/framework-ai-skills.md"
   },
   {
+    "id": "framework/ai-traces",
+    "title": "AI traces",
+    "summary": "Record what an assistant received, answered and executed, replay its actions, and capture the state of a plugin.",
+    "kind": "reference",
+    "audience": "plugin-dev",
+    "locale": "en",
+    "context": [],
+    "uses": [],
+    "generated": false,
+    "file": "en/framework-ai-traces.md"
+  },
+  {
     "id": "framework/architecture",
     "title": "Architecture: packages, plugins and the shell",
     "summary": "Les trois couches de l'application : paquets de logique pure, plugins d'adaptation, kernel et shell.",

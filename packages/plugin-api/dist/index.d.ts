@@ -931,6 +931,8 @@ export interface ActionRegistry {
 	getAiTools(): ActionAiTool[];
 	/** Called whenever an action is added or removed. */
 	subscribe(listener: () => void): () => void;
+	/** The workspace context a run started now would get. */
+	context(): ActionExecutionContext;
 }
 declare const GRAPH_DUMP_FORMAT = "scflow.graph";
 /** A legend with every value source resolved and every text translated. */
@@ -2462,6 +2464,99 @@ export type AiDocsCatalog = DocsCatalogue | (() => Promise<DocsCatalogue>);
 export type AiDocsOption = boolean | {
 	audience?: Audience | Audience[];
 };
+/** A JSON value. */
+export type TraceJson = null | boolean | number | string | TraceJson[] | {
+	[key: string]: TraceJson;
+};
+/** The plugin that owns a state captures it, and restores it for a replay. */
+export interface TraceStateProvider {
+	id: string;
+	version: number;
+	/** The same content gives the same order and the same keys. */
+	capture(): Promise<TraceJson>;
+	/** Absent: the trace can be read, not replayed. Overwrites data. */
+	restore?(state: TraceJson): Promise<void>;
+}
+/** Workspace coordinates a call ran with: an action may depend on them. */
+export interface AiTraceContext {
+	docId?: string;
+	viewId?: string;
+	selection?: unknown;
+}
+/** One step of an `actions_batch` call, with its canonical action id. */
+export interface AiTraceStep {
+	action: string;
+	params?: Record<string, unknown>;
+	as?: string;
+}
+export interface AiTraceBase {
+	assistantId: string;
+	sessionId: string;
+}
+export interface AiQuestionEvent extends AiTraceBase {
+	type: "question";
+	text: string;
+	images?: string[];
+	/** Sent by a conversation script. */
+	script: boolean;
+	/** The user asked for the strong model from the start. */
+	strong: boolean;
+	/** Why the assistant refused it; the model never saw it. */
+	refused?: string;
+}
+export interface AiModelCallEvent extends AiTraceBase {
+	type: "model-call";
+	tier: AiModelTier;
+	models: {
+		fast: string;
+		strong?: string;
+	};
+	/** The messages sent, the composed system prompt first. */
+	messages: AiMessage[];
+	tools: AiToolSpec[];
+	skills: string[];
+	instructions: string;
+	answer: string;
+	calls: AiToolCall[];
+	durationMs: number;
+	/** As reported by the AI service, when it reports. */
+	usage?: AiUsage;
+	outcome: "ok" | "error" | "aborted";
+	error?: string;
+}
+export interface AiToolCallEvent extends AiTraceBase {
+	type: "tool-call";
+	callId: string;
+	tool: string;
+	kind: "read" | "action";
+	/** Set when the tool runs one registry action. */
+	actionId?: string;
+	/** The arguments as the model wrote them. */
+	rawArguments: string;
+	/** Parsed; absent when the text is not a JSON object. */
+	arguments?: Record<string, unknown>;
+	/** Steps of an `actions_batch` call. */
+	steps?: AiTraceStep[];
+	/** Calls approved together and run as ONE batch share it. */
+	batch?: string;
+	/** Absent for a call that did not run. */
+	context?: AiTraceContext;
+	/** `auto`: a read, run without approval. */
+	decision: "auto" | "approved" | "rejected" | "stopped" | "not-run";
+	outcome: "done" | "failed" | "interrupted" | "not-run";
+	result?: unknown;
+	error?: string;
+	/** Index of the step of a batch that failed; the earlier ones were rolled back. */
+	failedStep?: number;
+	durationMs?: number;
+}
+export interface AiIncidentEvent extends AiTraceBase {
+	type: "incident";
+	incident: "escalation" | "retry" | "stop" | "turn-limit";
+	detail?: string;
+}
+export type AiTraceEvent = AiQuestionEvent | AiModelCallEvent | AiToolCallEvent | AiIncidentEvent;
+export type AiObserver = (event: AiTraceEvent) => void;
 /** Portable conversation scripts: recorded answers are never replayed. */
 export interface ScriptTurn {
 	question: string;
@@ -2616,6 +2711,24 @@ export interface AiApi {
 	 * Documentation is not a skill: nothing is loaded into the prompt.
 	 */
 	registerDocsCatalog(pluginId: string, catalogue: AiDocsCatalog): () => void;
+	/**
+	 * Observe what every assistant receives, sends to the model and executes.
+	 * Events hold no API key, session token or request header. Returns the
+	 * unsubscribe function.
+	 */
+	observe(observer: AiObserver): () => void;
+	/**
+	 * Register how to capture (and restore) a state the plugin owns, for AI
+	 * traces. Ids are unique; registering again replaces the plugin's provider of
+	 * that id. Removed by the returned function or when the plugin is deactivated.
+	 */
+	registerStateProvider(pluginId: string, provider: TraceStateProvider): () => void;
+	listStateProviders(): TraceStateProvider[];
+	/**
+	 * Run a registered tool by its name, outside a conversation and without
+	 * approval: how a trace replay reads a checkpoint.
+	 */
+	runTool(name: string, args: Record<string, unknown>): Promise<unknown>;
 	/**
 	 * Create an assistant owned by the calling plugin: its panel, its toolbar
 	 * commands and its conversations. Pass the caller's own `ctx` so the panel
