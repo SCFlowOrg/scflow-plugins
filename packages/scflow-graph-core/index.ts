@@ -109,6 +109,14 @@ export async function findGraph(mcl: MclAccess, locator: string, viewKey?: strin
   return graph ? String(graph.id) : null;
 }
 
+/** Whether a graph shows nothing yet: no node and no lane. */
+export async function isGraphEmpty(mcl: MclAccess, locator: string, graphId: string): Promise<boolean> {
+  for (const schema of ["graph.graph_node", "graph.graph_lane"]) {
+    if ((await run(mcl, locator, { kind: "query", schema, filters: { graph: graphId } })).length) return false;
+  }
+  return true;
+}
+
 export type FlowDirection = "left-to-right" | "right-to-left";
 
 /** Old horizontal/vertical values remain readable, using the forward direction. */

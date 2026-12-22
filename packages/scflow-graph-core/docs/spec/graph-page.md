@@ -132,6 +132,7 @@ Nodes are placed before lanes, as today, and lanes are fitted around what they r
 - A lane takes the nodes of its scope, and is sized to hold them. The step between two levels no longer takes the width of the widest container, which no longer exists.
 - A held item of the owner is placed with the others and then put in a lane as [Held Items Of The Owner](#held-items-of-the-owner) says.
 - A position once set stays, as before. The placement of a created node writes nothing in the business model.
+- A spreadsheet import places what it created, and only that, in the graph of the active view, created when there is none, in the transaction of the import: one undo removes it. Its preview offers both to place and not to, and proposes the placement first when that graph has no node and no lane. A plan that fails before the first write leaves the import in place, unplaced, with a warning; a failed write cancels the whole transaction.
 
 ## Reading The Page
 

@@ -155,3 +155,27 @@ test("an import shows the raw material and the products of a transforming plant,
     .map((n) => actors.find((a) => a.id === refId(held.find((h) => h.id === refId(n.item_at_actor))?.actor))?.name);
   expect(shown).toEqual(["Plant", "Plant", "Plant"]);
 });
+
+test("the preview proposes the placement first for an empty graph only, and a graph already drawn keeps its nodes where they are", async () => {
+  const sheets = await sheetsOfModel();
+  const { runtime, query } = await target();
+  // No graph yet.
+  expect(await runtime.suggestsImportFollowUp("target")).toBe(true);
+  const importing = async (imported: typeof sheets) => {
+    await runtime.history.begin("target", "Import");
+    const report = await runtime.importSheets("target", imported, { place: true });
+    expect(report.errors).toEqual([]);
+    await runtime.history.prepare("target");
+    await runtime.history.commit("target");
+  };
+  await importing(sheets);
+  expect(await runtime.suggestsImportFollowUp("target")).toBe(false);
+
+  const places = async () => new Map((await query("graph.graph_node")).map((node) => [String(node.id), [node.x, node.y]]));
+  const drawn = await places();
+  // The same model with one actor more: only that one is new.
+  await importing(sheets.map((sheet) => sheet.name === "actor" ? { ...sheet, rows: [...sheet.rows, { ...sheet.rows.find((row) => row.name === "C")!, name: "D" }] } : sheet));
+  const after = await places();
+  for (const [id, at] of drawn) expect(after.get(id)).toEqual(at);
+  expect(after.size).toBe(drawn.size + 1);
+});

@@ -167,13 +167,16 @@ export function registerSpreadsheet(ctx: PluginContext, runtime: DocumentRuntime
       const apply = report.ok && report.created + report.updated > 0;
       // A plugin that shows the model elsewhere (the graph) offers to do it with the import.
       const place = apply && runtime.hasImportFollowUp();
+      // The first choice is the one proposed: placing into an empty graph, importing alone into one already drawn.
+      const placeFirst = place && await runtime.suggestsImportFollowUp(docId);
+      const placing = { id: "place", label: t("applyAndPlace"), ...(placeFirst ? {} : { variant: "outline" as const }) };
+      const applying = { id: "apply", label: t("apply"), ...(placeFirst ? { variant: "outline" as const } : {}) };
       const answer = await dialogs()?.choose({
         title: t("previewTitle"),
         message: files.previewMessage(report, translate),
         choices: apply
           ? [
-              ...(place ? [{ id: "place", label: t("applyAndPlace") }] : []),
-              { id: "apply", label: t("apply"), ...(place ? { variant: "outline" as const } : {}) },
+              ...(placeFirst ? [placing, applying] : place ? [applying, placing] : [applying]),
               { id: "cancel", label: t("cancel"), variant: "outline" as const },
             ]
           : ok(),

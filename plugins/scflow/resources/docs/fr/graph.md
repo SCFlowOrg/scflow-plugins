@@ -20,6 +20,10 @@ disposition, et un nouveau graphe commence vide.
 
 - Glissez une entrée de la palette d'entités (barre latérale gauche) sur le
   graphe pour ajouter l'acteur, le périmètre ou le flux qu'elle représente.
+- L'import d'un tableur montre un aperçu avec **Importer et placer dans le
+  graphe**, proposé en premier quand le graphe est vide, et **Importer**, proposé
+  en premier quand il montre déjà quelque chose. Le placement ajoute au graphe ce
+  que l'import a créé, et une seule annulation le retire.
 - Glissez d'un acteur vers un autre pour créer un flux. Un flux relie deux items
   détenus et porte toujours un item : le geste utilise un item que les deux
   acteurs détiennent, et ne fait rien s'il n'y en a pas.
