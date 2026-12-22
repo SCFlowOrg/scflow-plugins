@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { crossings, orderStacks } from "../packages/scflow-graph-core/stackOrder";
+import { alignStacks, crossings, orderStacks } from "../packages/scflow-graph-core/stackOrder";
 
 const level = new Map([["a", 0], ["b", 0], ["c", 0], ["x", 1], ["y", 1], ["z", 1]]);
 
@@ -26,4 +26,24 @@ test("a link to the node of a neighbouring lane is followed too, a stack of one 
   const ordered = orderStacks(stacks, levels, links);
   expect(ordered.get("2")).toEqual(["z"]);
   expect(crossings(ordered, links)).toBe(0);
+});
+
+const extent = () => ({ step: 120, middle: 0 });
+const column = (ids: string[], level: number, height = 360, spread = height) => ({ ids, level, top: 0, height, spread });
+const link = (source: string, target: string) => ({ source, target });
+
+test("a node with one neighbour in the stack before is at its height, in the order of its stack and one step apart", () => {
+  const at = alignStacks([column(["a", "b", "c"], 0), column(["d", "e"], 1)], extent, [link("a", "d"), link("c", "e")]);
+  expect([at.get("d"), at.get("e")]).toEqual([at.get("a")!, at.get("c")!]);
+});
+
+test("two nodes aiming at one height share it, one step apart", () => {
+  const at = alignStacks([column(["b", "c"], 1)], extent, [link("a", "b"), link("a", "c")], new Map([["a", 120]]));
+  expect([at.get("b"), at.get("c")]).toEqual([60, 180]);
+});
+
+test("a node never leaves the room of its stack, and one with no neighbour keeps the place of an even spread", () => {
+  const low = alignStacks([column(["b"], 1)], extent, [link("a", "b")], new Map([["a", 1000]]));
+  expect(low.get("b")).toBe(240);
+  expect(alignStacks([column(["x"], 0)], extent, []).get("x")).toBe(120);
 });

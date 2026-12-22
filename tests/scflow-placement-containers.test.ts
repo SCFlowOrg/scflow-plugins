@@ -181,3 +181,25 @@ test("a stack shorter than the tallest one of its lane is spread over the same h
   // D alone, in the middle of the three that feed it.
   expect(d).toBe(b);
 });
+
+test("a node with a single neighbour in the stack before is at its height, and its lane stays as high as its tallest stack", async () => {
+  const { runtime, mcl, locator, docId } = await createTestDocument();
+  await ensureGraph(mcl, locator, "Graph", "left-to-right");
+  runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
+  const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
+  const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
+  await exec("scflow/create_actor_type", { name: "Plant" });
+  await exec("scflow/create_scope", { name: "Main" });
+  await runtime.history.begin(docId, "batch");
+  for (const name of ["A", "B", "C", "D", "E"]) await exec("scflow/create_actor", { type: "Plant", name, scope: "Main" });
+  for (const [source, destination] of [["A", "D"], ["C", "E"]]) await exec("scflow/create_flow", { source, destination });
+  await runtime.history.prepare(docId);
+  await runtime.history.commit(docId);
+  const actors = await query("scflow.actor");
+  const nodes = await query("graph.graph_node");
+  const y = (name: string) => Number(nodes.find((n) => refId(n.actor) === actors.find((a) => a.name === name)?.id)!.y);
+  expect([y("D"), y("E")]).toEqual([y("A"), y("C")]);
+  // Three nodes high: a header, two margins, three nodes and two gaps.
+  const [lane] = await query("graph.graph_lane");
+  expect(Number(lane!.height)).toBeLessThanOrEqual(460);
+});
