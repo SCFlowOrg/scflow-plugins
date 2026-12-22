@@ -70,10 +70,13 @@ export interface HostActionContext {
  * before and write after, in the same transaction, so one undo takes everything back. It runs only for an
  * import that writes and was asked to (`place`), never for a preview. An error it throws refuses the import.
  */
-export type ImportFollowUp = (
+export type ImportFollowUp = ((
   context: { docId: string; locator: string; mcl: MclAccess },
   importing: () => Promise<ImportReport>,
-) => Promise<ImportReport>;
+) => Promise<ImportReport>) & {
+  /** Whether the preview of an import should propose this follow-up first; it does when absent. Writes nothing. */
+  suggested?: (context: { docId: string; locator: string; mcl: MclAccess }) => Promise<boolean>;
+};
 
 /** A module as a conversion needs it, its digest computed ahead. */
 export interface InstalledManifest {
@@ -208,6 +211,8 @@ export interface CorePluginApi {
   registerImportFollowUp(followUp: ImportFollowUp): () => void;
   /** Whether a plugin registered an import follow-up, so the preview offers it. */
   hasImportFollowUp(): boolean;
+  /** Whether that offer is the one proposed first, for this document. */
+  suggestsImportFollowUp(docId: string): Promise<boolean>;
   runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T>;
   runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined>;
 }
@@ -526,6 +531,11 @@ export function createDocumentRuntime() {
       return () => void importFollowUps.delete(followUp);
     },
     hasImportFollowUp: (): boolean => importFollowUps.size > 0,
+    async suggestsImportFollowUp(docId: string): Promise<boolean> {
+      const context = { docId, locator: documentOf(docId).locator, mcl };
+      for (const followUp of importFollowUps) if (await (followUp.suggested?.(context) ?? true)) return true;
+      return false;
+    },
     /** Runs an action the user did not ask for, such as preparing a view, in no framework transaction. */
     async runOutsideHistory<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T | undefined> {
       while (transactions.has(docId)) await new Promise((resolve) => setTimeout(resolve, 25));

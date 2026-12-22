@@ -291,6 +291,7 @@ const plugin: PluginDefinition = {
       },
       registerImportFollowUp: runtime.registerImportFollowUp,
       hasImportFollowUp: runtime.hasImportFollowUp,
+      suggestsImportFollowUp: runtime.suggestsImportFollowUp,
       runOutsideHistory: runtime.runOutsideHistory,
       getModelActions: () => runtime.getHostActions(),
       isReadOnly: runtime.isReadOnly,

@@ -1,5 +1,5 @@
 /** SCFLOW model actions as registered on core-plugin (kernel-free, unit-testable). */
-import { type FlowDirection, type ModelSnapshot, addCreatedToGraph, ensureGraph, executeModelAction, findGraph, snapshotModel } from "scflow-graph-core";
+import { type FlowDirection, type ModelSnapshot, addCreatedToGraph, ensureGraph, executeModelAction, findGraph, isGraphEmpty, snapshotModel } from "scflow-graph-core";
 import type { MclAccess } from "@scfloworg/core";
 import type { HostActionContext, ImportFollowUp } from "document-runtime-core";
 
@@ -80,7 +80,7 @@ export function withGraphFollowUp(actions: readonly DeclaredAction[], graphName 
  * view, in the transaction of the import. A refused import writes nothing, so nothing is shown.
  */
 export function graphImportFollowUp(target: GraphTarget): ImportFollowUp {
-  return async ({ mcl, locator }, importing) => {
+  const followUp: ImportFollowUp = async ({ mcl, locator }, importing) => {
     const access = mcl as unknown as MclAccess;
     const before = await snapshotModel(access, locator);
     const report = await importing();
@@ -107,4 +107,11 @@ export function graphImportFollowUp(target: GraphTarget): ImportFollowUp {
     }
     return report;
   };
+  // Placing is proposed for a graph with nothing on it yet, and for a document that has no graph.
+  followUp.suggested = async ({ mcl, locator }) => {
+    const access = mcl as unknown as MclAccess;
+    const graph = await findGraph(access, locator, target.viewKeyOf?.(locator));
+    return !graph || isGraphEmpty(access, locator, graph);
+  };
+  return followUp;
 }

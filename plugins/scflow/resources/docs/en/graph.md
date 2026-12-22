@@ -20,6 +20,10 @@ the same model, each with its own layout, and a new graph starts empty.
 - Drag an entry of the entity palette (left sidebar) onto the graph to add the
   actor, scope or flow it stands for. Anything you create while a graph is open
   also joins that graph.
+- A spreadsheet import shows its preview with **Import and place in the graph**,
+  proposed first when the graph is empty, and **Import**, proposed first when it
+  already shows something. Placing adds what the import created to the graph, and
+  one undo removes it.
 - Drag from an actor to another to create a flow. A flow links two held items
   and always carries an item: the gesture uses an item both actors hold, and
   does nothing when there is none.
