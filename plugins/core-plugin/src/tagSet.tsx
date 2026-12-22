@@ -28,8 +28,13 @@ export function registerTagSetType(ctx: PluginContext, runtime: Runtime, activeD
     if (!docId || !runtime.isOpen(docId)) return [];
     const out = new Set<string>();
     for (const s of config?.sources ?? []) {
-      const r = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: s.schema } as never);
-      for (const row of r.after as Record<string, unknown>[]) for (const t of tagList(row[s.key])) out.add(t);
+      try {
+        const r = await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: s.schema } as never);
+        for (const row of r.after as Record<string, unknown>[]) for (const t of tagsOf(row[s.key])) out.add(t);
+      } catch (error) {
+        // A document without the module of a source, such as the tag styles of a graph, still suggests the rest.
+        if ((error as { code?: unknown } | null)?.code !== "unknown_schema") throw error;
+      }
     }
     return [...out];
   };

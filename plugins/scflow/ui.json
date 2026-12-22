@@ -1019,6 +1019,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1170,6 +1178,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1319,6 +1335,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1452,6 +1476,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1635,6 +1667,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1845,6 +1885,14 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "source",
+                  "key": "tags"
+                },
+                {
+                  "schema": "demand",
+                  "key": "tags"
+                },
+                {
                   "schema": "route_type",
                   "key": "tags"
                 },
@@ -1857,12 +1905,24 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "scope",
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "global_scope",
                   "key": "tags"
                 },
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1992,6 +2052,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2121,6 +2189,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2172,6 +2248,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -2204,8 +2284,44 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "scope",
+                  "schema": "source",
                   "key": "tags"
+                },
+                {
+                  "schema": "demand",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "global_scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2356,6 +2472,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -2388,8 +2508,44 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "scope",
+                  "schema": "source",
                   "key": "tags"
+                },
+                {
+                  "schema": "demand",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "global_scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2545,6 +2701,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -2680,6 +2844,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -2860,6 +3032,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -3008,6 +3188,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -3182,6 +3370,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -3783,6 +3979,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -3920,6 +4124,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4061,6 +4273,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4172,6 +4392,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -4296,6 +4524,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -4437,6 +4673,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4578,6 +4822,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           },
@@ -4721,6 +4973,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4846,6 +5106,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -4960,6 +5228,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -5100,6 +5376,14 @@
                 "key": "tags"
               },
               {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
                 "schema": "route_type",
                 "key": "tags"
               },
@@ -5112,12 +5396,24 @@
                 "key": "tags"
               },
               {
-                "schema": "scope",
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
                 "key": "tags"
               },
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5484,6 +5780,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5595,6 +5899,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5630,6 +5942,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -5662,8 +5978,44 @@
                 "key": "tags"
               },
               {
-                "schema": "scope",
+                "schema": "source",
                 "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5812,6 +6164,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -5844,8 +6200,44 @@
                 "key": "tags"
               },
               {
-                "schema": "scope",
+                "schema": "source",
                 "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6037,6 +6429,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6196,6 +6596,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6330,6 +6738,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -6513,6 +6929,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6672,6 +7096,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6873,6 +7305,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
