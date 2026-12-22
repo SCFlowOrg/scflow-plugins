@@ -89,6 +89,9 @@ const { Graph } = ctx.ui;
   `shoppingCart`, `handshake`, `banknote`…); silhouettes add `ship`,
   `airplane`, `train`, `chip`, `package`, `shopping-cart`, `globe`,
   `container`, `handshake`, `money`, `document` and `flask`.
+  A name without the icon of the asked variant is drawn with the other one. With
+  `shape: "none"`, the graph, the palette cards and the legend all draw the
+  silhouette unless the variant is set.
 - Annotations (`GraphAnnotation`) are free texts drawn over the graph:
   `{ id, text, target?, offset, style?, color?, width? }`. `text` supports
   `**bold**`, `*italic*`, line breaks and emoji. `target` is `{ type: "canvas" }`
