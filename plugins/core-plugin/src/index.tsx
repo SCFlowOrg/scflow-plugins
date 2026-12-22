@@ -5,7 +5,7 @@
  * filtered MclAccess) to the `documents` plugin. No UI of its own.
  */
 import type { PluginContext, PluginDefinition, TableDataProvider, TableRow } from "@app/kernel/plugin-api";
-import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocsCatalogHost, type DocumentRuntime, type SkillCatalogHost } from "document-runtime-core";
+import { createDocumentRuntime, qualifyingAccess, type CorePluginApi, type DocsCatalogHost, type DocumentRuntime, type SkillCatalogHost, type StateProviderHost } from "document-runtime-core";
 import "./api";
 import { setReact } from "../../_runtime/react";
 import { registerRelationType } from "./relation";
@@ -17,6 +17,7 @@ import { registerEnumSetType } from "./enumSet";
 import { registerTagSetType } from "./tagSet";
 import { registerProperties, type SchemaInput } from "./properties";
 import { registerChildTables } from "./children";
+import { documentStateProvider } from "./traceState";
 import { createTableWriter, type TableWriter } from "./tableWriter";
 import { refusalMessage } from "./refusal";
 
@@ -152,11 +153,18 @@ const plugin: PluginDefinition = {
       docsHosts.get(host)?.();
       docsHosts.delete(host);
     };
+    /** The `ai` plugins that record the documents in their traces, with the removal of each. */
+    const stateHosts = new Map<object, () => void>();
+    const removeState = (host: object) => {
+      stateHosts.get(host)?.();
+      stateHosts.delete(host);
+    };
     ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
       if (event.payload?.id !== ctx.pluginId) return;
       for (const host of [...skillHosts.keys()]) removeSkills(host);
       for (const host of [...docsHosts.keys()]) removeDocs(host);
       removeDocsSource();
+      for (const host of [...stateHosts.keys()]) removeState(host);
     });
 
     /** Shows a refused edit to the user: event log plus a modal error box when interactive. */
@@ -324,6 +332,18 @@ const plugin: PluginDefinition = {
           console.error("[core-plugin] the documentation catalogue was refused", error);
         }
         return () => removeDocs(host);
+      },
+      offerState<P>(host: StateProviderHost<P>) {
+        removeState(host);
+        try {
+          const provider = documentStateProvider(ctx, documents, () => docs.model.get()) as P;
+          const off = host.registerStateProvider?.(ctx.pluginId, provider);
+          if (off) stateHosts.set(host, off);
+        } catch (error) {
+          // An older application, or the id is taken: traces then hold no state.
+          console.error("[core-plugin] the state provider was refused", error);
+        }
+        return () => removeState(host);
       },
       offerSkills(host) {
         offerSkillsTo(host);

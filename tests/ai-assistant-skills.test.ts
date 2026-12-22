@@ -48,7 +48,7 @@ test("the model assistant opts into the module skills instead of shipping its ow
   const ai = fakeAi();
   const offered: SkillCatalogHost[] = [];
   const offeredDocs: unknown[] = [];
-  const core = { offerSkills: (host: SkillCatalogHost) => { offered.push(host); return () => {}; }, offerDocs: (host: unknown) => { offeredDocs.push(host); return () => {}; }, isOpen: () => false };
+  const core = { offerSkills: (host: SkillCatalogHost) => { offered.push(host); return () => {}; }, offerDocs: (host: unknown) => { offeredDocs.push(host); return () => {}; }, offerState: () => () => {}, isOpen: () => false };
   const ctx = looseContext("ai-assistant", {
     useApi: (id: string) => (id === "ai" ? ai : id === "core-plugin" ? core : {}),
     ui: { load: async () => {} },
