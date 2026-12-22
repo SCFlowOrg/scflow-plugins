@@ -114,6 +114,8 @@ const plugin: PluginDefinition = {
     const disposeSkills = core.offerSkills(ai);
     // The user documentation of the installed modules, the framework and the plugins, read with `read_docs`.
     const disposeDocs = core.offerDocs(ai);
+    // AI traces record the open documents, and a replay puts them back.
+    const disposeState = core.offerState(ai);
 
     // The approval cards name an object by its reference (its name, qualified when two share it), never by its id.
     const disposeLabels = ai.registerLabeler("ai-assistant", async (schema, id) => {
@@ -161,6 +163,7 @@ const plugin: PluginDefinition = {
       disposeTools();
       disposeSkills();
       disposeDocs();
+      disposeState();
       disposeLabels();
       assistant.dispose();
     });

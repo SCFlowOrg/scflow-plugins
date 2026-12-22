@@ -144,6 +144,11 @@ export interface DocsCatalogHost {
   registerDocsCatalog(pluginId: string, catalogue: () => Promise<DocsCatalogue>): () => void;
 }
 
+/** What takes a state provider of the AI traces: the `ai` plugin (`AiApi.registerStateProvider`), typed without the kernel. */
+export interface StateProviderHost<P = never> {
+  registerStateProvider?(pluginId: string, provider: P): () => void;
+}
+
 /** The contract of `core-plugin`, as a business plugin sees it through `ctx.useApi("core-plugin")`. */
 export interface CorePluginApi {
   mcl: DocumentAccess;
@@ -190,6 +195,12 @@ export interface CorePluginApi {
    * deactivation of `core-plugin` removes it too.
    */
   offerDocs(host: DocsCatalogHost): () => void;
+  /**
+   * Hands `host`, the `ai` plugin, the state of the open documents, which an AI
+   * trace records and a replay puts back. Returns the removal; the
+   * deactivation of `core-plugin` removes it too.
+   */
+  offerState<P>(host: StateProviderHost<P>): () => void;
   /**
    * Lets a business plugin act around a spreadsheet import, such as showing what it created in a graph. The
    * user chooses it in the preview. Returns the removal.
