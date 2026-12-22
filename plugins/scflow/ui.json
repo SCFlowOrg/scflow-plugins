@@ -433,7 +433,10 @@
       "demand.empty": "No row.",
       "scope.parent_scope": "Lane of",
       "scope.owner_actor": "Interior of",
-      "actor.interior": "Interior"
+      "actor.interior": "Interior",
+      "transformation.properties": "Transformation",
+      "transformation.propertiesMany": "Transformation (multiple)",
+      "transformation.actor": "Actor"
     },
     "fr": {
       "name": "SCFLOW",
@@ -867,7 +870,10 @@
       "demand.empty": "Aucune ligne.",
       "scope.parent_scope": "Dans le périmètre",
       "scope.owner_actor": "Intérieur de",
-      "actor.interior": "Intérieur"
+      "actor.interior": "Intérieur",
+      "transformation.properties": "Transformation",
+      "transformation.propertiesMany": "Transformation (plusieurs)",
+      "transformation.actor": "Acteur"
     }
   },
   "views": [
@@ -6755,6 +6761,138 @@
           "type": "number",
           "label": "document_note.position",
           "order": 30
+        }
+      ]
+    },
+    {
+      "id": "transformation",
+      "generated": false,
+      "selection": "core-plugin:transformation",
+      "title": "transformation.properties",
+      "titleMany": "transformation.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "label": "transformation.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "transformation.description",
+          "order": 20
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "transformation.type",
+          "order": 30,
+          "config": {
+            "targetSchema": "transformation_type"
+          },
+          "readonly": true
+        },
+        {
+          "key": "actor",
+          "type": "core-plugin:relation",
+          "label": "transformation.actor",
+          "order": 40,
+          "config": {
+            "targetSchema": "actor"
+          },
+          "readonly": true
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "transformation.tags",
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              }
+            ]
+          }
         }
       ]
     }

@@ -410,7 +410,8 @@ for (const child of all) {
   for (const rel of child.properties ?? []) {
     if (rel.owner !== true || !rel.inverse_is_array || typeof rel.inverse_name !== "string") continue;
     const form = (ui.propertyForms ?? []).find((f: Json) => f.id === rel.type && f.selection === `core-plugin:${rel.type}`);
-    if (!form) continue;
+    // A form written by hand keeps the fields its author chose.
+    if (!form || form.generated === false) continue;
     const columns: Json[] = [];
     let order = 10;
     for (const prop of child.properties ?? []) {
