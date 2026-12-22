@@ -45,6 +45,13 @@ the same model, each with its own layout, and a new graph starts empty.
 - Select a node or an edge to edit its properties in the right panel. A click on
   a node selects one object: its **Look on this graph** (text size) is a section
   of its properties, and a product in an actor also shows its item.
+- The panel of an actor shows its name, type, scope and tags. Check **Details**
+  for its description, location, interior, held items, transformations and its
+  text size on this graph.
+- The panel of an edge shows its line, label placement and text size in this
+  graph. Check **Advanced** for the elbow direction, the order of parallel edges,
+  the gap and the layout correction. The bend and the curve are set by dragging
+  the handle of the edge.
 
 ## Flows between two actors, and routes
 
@@ -78,9 +85,10 @@ the same model, each with its own layout, and a new graph starts empty.
   type** or **route type**: select the type in the type palette and edit it.
   Tag styles come on top. The legend lists the types shown, then the tags.
 - An edge is drawn from the model: it leaves a graph only with its nodes. What
-  you change on one edge in one graph is its **geometry**: line, bend, label
-  placement, and the **layout correction** that moves a node to the same level,
-  against the flow, or further away.
+  you change on one edge in one graph is its **geometry**: line, bend (with the
+  handle of the edge), label placement, and the **layout correction** (under
+  **Advanced**) that moves a node to the same level, against the flow, or further
+  away.
 - **Graph settings** (toolbar) choose what edge labels show (the type name by
   default), the domain that gives the levels of the layout, and a **grid** the
   nodes snap to.

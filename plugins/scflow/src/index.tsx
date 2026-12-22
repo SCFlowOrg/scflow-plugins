@@ -12,6 +12,7 @@ import uiManifest from "../ui.json";
 import { graphImportFollowUp, withGraphFollowUp, type DeclaredAction } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
+import { createFold, foldPanels } from "./panelFold";
 import { contextProvider } from "./assistant";
 import { activeGraphViewKey } from "./graphViews";
 import { registerDocs } from "./docs";
@@ -80,7 +81,9 @@ const plugin: PluginDefinition = {
       modulesOf: core.modulesOf,
       subscribe: (listener) => core.onChange(null, () => listener()),
     });
-    disposeGraph = registerGraph(ctx, core, facets.values);
+    const fold = createFold();
+    const panels = foldPanels(ctx, facets.ui, fold, core.selectedRows, facets.values);
+    disposeGraph = registerGraph(ctx, core, { ...facets.values, ...panels.values }, fold);
     const docs = ctx.useApi("documents");
     const installed = await core.installedManifests();
     const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter((action) => action.id.startsWith("scflow/"));
@@ -103,7 +106,7 @@ const plugin: PluginDefinition = {
         ctx.emit("shell/status.set", { text: ctx.i18n.t("import.notPlaced") });
       },
     }));
-    ctx.ui.apply(facets.ui);
+    ctx.ui.apply(panels.ui);
     disposeNotes = registerNotes(ctx, core);
 
     core.registerDocumentType({

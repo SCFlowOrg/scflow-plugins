@@ -7,6 +7,7 @@ import type { AppSelection, FormField, PluginContext } from "@app/kernel/plugin-
 import type { CorePluginApi } from "document-runtime-core";
 import type { GraphNodeView } from "scflow-graph-core";
 import ui from "../ui.json";
+import { createFold, type Fold } from "./panelFold";
 
 interface Source {
   subscribe(listener: () => void): () => void;
@@ -20,8 +21,9 @@ const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(St
 /** Selection kinds whose graph node has a look. */
 const LOOK_KINDS = ["core-plugin:actor", "core-plugin:scope", "core-plugin:item_at_actor", "core-plugin:transformation"];
 const HELD_KIND = "core-plugin:item_at_actor";
+const ACTOR_KIND = "core-plugin:actor";
 
-export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, source: Source): () => void {
+export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, source: Source, fold: Fold = createFold()): () => void {
   const selectionContext = (context: unknown) => (context as { selection?: AppSelection } | undefined)?.selection?.context;
   const lookFields: FormField[] = [{ key: "font_size", type: "number", label: ctx.i18n.key("graph_node.font_size"), placeholder: "13", order: 10 }];
   const itemFields: FormField[] = (ui.propertyForms.find((form) => form.id === "item")!.fields as Array<Record<string, unknown>>)
@@ -35,12 +37,12 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
       return { node, content: node.kind === "actor" && (open || node.hasContent) ? { content_shown: open } : {} };
     });
   };
-  const look = (kind: string, withContent: boolean) => ctx.ui.registerPropertyForm({
+  const look = (kind: string, fields: FormField[]) => ctx.ui.registerPropertyForm({
     id: `graph_look:${kind}`,
     selection: kind,
     title: ctx.i18n.key("graphLook.title"),
     order: 26,
-    fields: withContent ? [contentField, ...lookFields] : lookFields,
+    fields,
     values: {
       subscribe: source.subscribe,
       get: (context: unknown) => pickedNodes(context, selectionContext(context)).map(({ node, content }) => ({ id: node.id, font_size: node.fontSize, ...content })),
@@ -70,7 +72,12 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
     for (const entry of ctx.selection.currentAll.get()) {
       if (!Array.isArray(entry.context?.["graphNodeIds"])) continue;
       const withContent = pickedNodes(entry.context, entry.context).some(({ content }) => "content_shown" in content);
-      if (LOOK_KINDS.includes(entry.kind)) wanted.set(`look:${entry.kind}:${withContent}`, () => look(entry.kind, withContent));
+      if (LOOK_KINDS.includes(entry.kind)) {
+        // The text size of an actor is one of its details.
+        const folded = entry.kind === ACTOR_KIND && !fold.isOpen("actor");
+        const fields = [...(withContent ? [contentField] : []), ...(folded ? [] : lookFields)];
+        if (fields.length) wanted.set(`look:${entry.kind}:${fields.map((field) => field.key).join()}`, () => look(entry.kind, fields));
+      }
       if (entry.kind === HELD_KIND) wanted.set("item", item);
     }
     for (const [key, remove] of [...registered]) {
@@ -83,6 +90,7 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
   // The content of an actor changes without the selection changing.
   const offSelection = ctx.selection.currentAll.subscribe(sync);
   const offNodes = source.subscribe(sync);
+  const offFold = fold.subscribe(sync);
   sync();
 
   // The panel gives the ids of the object; the section writes the records behind it.
@@ -100,6 +108,7 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
   return () => {
     offSelection();
     offNodes();
+    offFold();
     for (const remove of registered.values()) remove();
     registered.clear();
   };

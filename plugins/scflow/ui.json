@@ -368,6 +368,8 @@
       "legend.nodeTags": "Tags",
       "legend.edgeTags": "Link tags",
       "graph.settings": "Graph settings",
+      "panel.details": "Details",
+      "panel.advanced": "Advanced",
       "edgeGeometry.properties": "Edge in this graph",
       "edgeGeometry.propertiesMany": "Edges in this graph ({count})",
       "graph_edge.layout_correction": "Layout correction",
@@ -804,6 +806,8 @@
       "legend.nodeTags": "Tags",
       "legend.edgeTags": "Tags des liens",
       "graph.settings": "Réglages du graphe",
+      "panel.details": "Détails",
+      "panel.advanced": "Avancé",
       "edgeGeometry.properties": "Arête dans ce graphe",
       "edgeGeometry.propertiesMany": "Arêtes dans ce graphe ({count})",
       "graph_edge.layout_correction": "Correction du placement",
@@ -5490,13 +5494,6 @@
           "placeholder": "1"
         },
         {
-          "key": "taxi_turn",
-          "type": "number",
-          "label": "graph_edge.taxi_turn",
-          "order": 30,
-          "placeholder": "0.5"
-        },
-        {
           "key": "taxi_direction",
           "type": "enum",
           "label": "graph_edge.taxi_direction",
@@ -5517,13 +5514,6 @@
               }
             ]
           }
-        },
-        {
-          "key": "curve_distance",
-          "type": "number",
-          "label": "graph_edge.curve_distance",
-          "order": 50,
-          "placeholder": "40"
         },
         {
           "key": "parallel_index",
