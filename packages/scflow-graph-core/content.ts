@@ -5,7 +5,7 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
-import { LANE_GAP, NODE_GAP, NODE_SIZE, LANE_HEADER } from "./placement";
+import { contentSlot, LANE_GAP, NODE_GAP, NODE_SIZE, LANE_HEADER } from "./placement";
 import { pageOf } from "./context";
 import { arrangeGraph } from "./arrange";
 import { addScopeLanes, laneOrientationOf, placeInGraph, refId, removeLanes, removeNodes } from "./index";
@@ -53,6 +53,9 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
   ];
   const before = await graphNodes(mcl, locator, graphId);
   const shown = new Set(before.flatMap((node) => refId(node.actor) ?? []));
+  // Showing what a closed actor holds opens it.
+  const reopened = before.filter((node) => node.closed === true && owners.includes(refId(node.actor) ?? ""));
+  for (const node of reopened) await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: node.id }, input: { closed: false } });
   const wanted = [...new Set([...(entities.actors ?? []), ...owners])].filter((id) => !shown.has(id));
   // A scope just below a lane of the page is closed: it is drawn by a scope node, the others by a lane.
   const page = await pageOf(mcl, locator, graphId);
@@ -63,6 +66,7 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
   await placeInGraph(mcl, locator, graphId, {
     held: held.filter((row) => heldIds.includes(String(row.id))),
     transformations: transformations.filter((row) => transformationIds.includes(String(row.id))),
+    open: reopened.map((node) => refId(node.actor)!),
   });
   const old = new Set(before.map((node) => String(node.id)));
   return (await graphNodes(mcl, locator, graphId)).map((node) => String(node.id)).filter((id) => !old.has(id));
@@ -166,6 +170,48 @@ export async function hideEntities(mcl: MclAccess, locator: string, graphId: str
     await removeLanes(mcl, locator, lanes.filter((lane) => entities.scopes!.includes(refId(lane.scope) ?? "")).map((lane) => String(lane.id)));
   }
   return before.length - (await graphNodes(mcl, locator, graphId)).length;
+}
+
+const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+
+/**
+ * Closes actors on a graph, or shows their content again; an actor the graph lacks is shown first. A closed actor
+ * loses the nodes of what it holds and takes no new one. Showing its content draws its transformations and every item
+ * it holds: the ones its flows, conversions and transformation lines use, and the ones it was given. The box and the
+ * plain node share their centre. The model is unchanged. Returns how many nodes went or came.
+ */
+export async function setActorContent(mcl: MclAccess, locator: string, graphId: string, actorIds: readonly string[], shown: boolean): Promise<number> {
+  await showEntities(mcl, locator, graphId, { actors: [...actorIds] });
+  const [held, transformations] = await Promise.all([rowsOf(mcl, locator, "scflow.item_at_actor"), rowsOf(mcl, locator, "scflow.transformation")]);
+  const snapGrid = await graphGridOf(mcl, locator, graphId);
+  let changed = 0;
+  for (const actorId of new Set(actorIds)) {
+    const nodes = await graphNodes(mcl, locator, graphId);
+    const root = nodes.find((node) => refId(node.actor) === actorId);
+    if (!root) throw new Error("this graph cannot draw this actor");
+    const ownHeld = held.filter((row) => refId(row.actor) === actorId);
+    const ownTransformations = transformations.filter((row) => refId(row.actor) === actorId);
+    const heldIds = new Set(ownHeld.map((row) => String(row.id))), transformationIds = new Set(ownTransformations.map((row) => String(row.id)));
+    const content = nodes.filter((node) => heldIds.has(refId(node.item_at_actor) ?? "") || transformationIds.has(refId(node.transformation) ?? ""));
+    const move = (at: { x: number; y: number }) => run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: root.id }, input: { closed: !shown, ...snapPoint(at, snapGrid) } });
+    const at = { x: Number(root.x), y: Number(root.y) };
+    if (!shown) {
+      // The plain node stays where its box was.
+      await move(content.length ? { x: middle(content.map((node) => Number(node.x))), y: middle(content.map((node) => Number(node.y))) } : at);
+      await removeNodes(mcl, locator, graphId, content.map((node) => String(node.id)));
+      changed += content.length;
+      continue;
+    }
+    // The box grows around the place of the plain node: the node moves back by the middle of the slots of its content.
+    const count = ownHeld.length + ownTransformations.length;
+    const slots = Array.from({ length: count }, (_, index) => contentSlot(index, count));
+    // Snapped as the hidden node was, or each cycle would drift by a rounding.
+    const shift = count ? snapPoint({ x: middle(slots.map((slot) => slot.x)), y: middle(slots.map((slot) => slot.y)) }, snapGrid) : { x: 0, y: 0 };
+    await move(content.length ? at : { x: at.x - shift.x, y: at.y - shift.y });
+    await placeInGraph(mcl, locator, graphId, { held: ownHeld, transformations: ownTransformations, open: [actorId] });
+    changed += (await graphNodes(mcl, locator, graphId)).length - nodes.length;
+  }
+  return changed;
 }
 
 /** The node record a target names in a graph, shown first when it is not there. */

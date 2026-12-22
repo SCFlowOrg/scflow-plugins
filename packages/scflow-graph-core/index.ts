@@ -29,7 +29,7 @@ import { actorLinks } from "./arrange";
 import { orderStacks } from "./stackOrder";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { matchesNodeMetrics, NODE_GAP, NODE_SIZE } from "./placement";
-export { showEntities, hideEntities, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
+export { showEntities, hideEntities, setActorContent, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
@@ -482,6 +482,10 @@ function toStyle(source: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE, spa
 }
 
 export interface GraphNodeView {
+  /** Actor node: its actor holds an item or has a transformation, which its box can show. */
+  hasContent?: boolean;
+  /** Actor node: this graph shows the actor without its content. */
+  closed?: boolean;
   /** Label size set on this node; the graph default when absent. */
   fontSize?: number;
   id: string;
@@ -595,7 +599,8 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
-      views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: nearestScopeLane(actorId, byId, laneOfScope, scopeById) });
+      const hasContent = held.some((h) => refId(h.actor) === actorId) || transformations.some((t) => refId(t.actor) === actorId);
+      views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: nearestScopeLane(actorId, byId, laneOfScope, scopeById), ...(hasContent ? { hasContent } : {}), ...(n.closed === true ? { closed: true } : {}) });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
@@ -1148,7 +1153,7 @@ export async function placeInGraph(
       else if (node.kind === "transformation") counted(transformationOwner.get(refId(node.transformation) ?? ""));
     }
     const planned = (owner: string, entry: Content) => contentPlan.set(owner, [...(contentPlan.get(owner) ?? []), entry]);
-    const container = (owner: string) => nodeOfActor.has(owner);
+    const container = (owner: string) => nodeOfActor.has(owner) && nodeOfActor.get(owner)!.closed !== true;
     const shown = new Set(nodes.map((n) => refId(n.item_at_actor)));
     // A holding created only because a new flow carries the item does not open its actor: the flow edge reaches
     // the actor itself. An explicit holding does.
@@ -1509,9 +1514,19 @@ async function placeContent(mcl: MclAccess, locator: string, graphId: string, ki
   const nodes = repeat ? [] : await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n[kind])).filter(Boolean));
   const snapGrid = await graphGridOf(mcl, locator, graphId);
-  const inputs = ids.filter((id) => !placed.has(id)).map((id, i) => ({ graph: graphId, kind, [kind]: id, ...snapPoint({ x: position.x + i * 24, y: position.y + i * 24 }, snapGrid) }));
+  const closed = await closedContent(mcl, locator, graphId, kind);
+  const inputs = ids.filter((id) => !placed.has(id) && !closed.has(id)).map((id, i) => ({ graph: graphId, kind, [kind]: id, ...snapPoint({ x: position.x + i * 24, y: position.y + i * 24 }, snapGrid) }));
   if (!inputs.length) return [];
   return (await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs })).map((n) => String(n.id));
+}
+
+/** The held items or transformations of the actors a graph shows closed. */
+async function closedContent(mcl: MclAccess, locator: string, graphId: string, kind: "item_at_actor" | "transformation"): Promise<Set<string>> {
+  const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
+  const actors = new Set(nodes.flatMap((n) => (n.closed === true ? refId(n.actor) ?? [] : [])));
+  if (!actors.size) return new Set();
+  const rows = await run(mcl, locator, { kind: "query", schema: `scflow.${kind}` });
+  return new Set(rows.filter((row) => actors.has(refId(row.actor) ?? "")).map((row) => String(row.id)));
 }
 
 /**

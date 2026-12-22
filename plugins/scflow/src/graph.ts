@@ -178,6 +178,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const legendCache = new Map<string, GraphLegendSectionView[]>();
   // The nodes and edges of the shell, built once per refresh: a read of the graph returns them as they are.
   const shellNodes = new Map<string, ReturnType<typeof toShellNode>[]>();
+  /** The selected actors whose box can get content (`shown`), or shows some and can be closed. */
+  const actorsWithContent = (source: Payload, shown: boolean): string[] => {
+    const nodes = cache.get(keyOf(source)) ?? [];
+    const selected = new Set(ctx.selection.getAll(source as never).filter((entry) => entry.kind === ACTOR_SELECTION).flatMap((entry) => entry.ids));
+    return nodes.flatMap((node) => {
+      if (node.kind !== "actor" || !node.actorId || !selected.has(node.actorId)) return [];
+      const open = nodes.some((other) => other.parentId === node.id);
+      return (shown ? !open && node.hasContent : open) ? [node.actorId] : [];
+    });
+  };
   const shellEdges = new Map<string, ReturnType<typeof toShellEdge>[]>();
   const grids = new Map<string, GraphGridView>();
   const legendTitles = () => ({
@@ -378,6 +388,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       laneOrientationState: {
         subscribe,
         get: (context: unknown) => ({ icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
+      },
+      hideContentState: {
+        subscribe,
+        get: (context: unknown) => ({ enabled: actorsWithContent(context as Payload, false).length > 0 }),
+      },
+      showContentState: {
+        subscribe,
+        get: (context: unknown) => ({ enabled: actorsWithContent(context as Payload, true).length > 0 }),
       },
       graphOpenState: {
         subscribe,
@@ -626,6 +644,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await refresh(docId);
     return interior;
   };
+  // "Hide content" and "Show content": the level of detail of one graph, one undo step each.
+  const setContent = async (payload: Payload, shown: boolean) => {
+    const docId = docOf(payload);
+    if (!docId || core.isReadOnly(docId)) return;
+    const actors = actorsWithContent(payload, shown);
+    const graphId = actors.length ? await graphOf(docId, payload) : null;
+    if (!graphId) return;
+    await graphAction(docId, "graph/set_actor_content", { graph: graphId, actors, shown });
+    await refresh(docId);
+  };
+  ctx.registerHandler<Payload>("scflow/graph.content.hide", async ({ payload }) => setContent(payload, false));
+  ctx.registerHandler<Payload>("scflow/graph.content.show", async ({ payload }) => setContent(payload, true));
+
   // A tab opens only on this command. The first opening makes the graph of the scope, with its view; the next ones
   // give the focus to the same tab.
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {

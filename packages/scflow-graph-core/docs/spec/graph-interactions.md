@@ -17,6 +17,12 @@ A page opens as a tab **only on an explicit command**. Nothing opens by itself: 
 - A graph survives the closing of its tab, as today.
 - When the scope of a graph is deleted, its graph is deleted with it, and an open tab of that graph closes. A tab never shows another scope instead.
 
+## The Content Of An Actor
+
+*Feature.*
+
+**Hide content** and **Show content** act on the selected actors of a graph, as [Closed Actors](graph-page.md#closed-actors) says. They are not **Open**, which opens the page of the interior. Each is one undo step (`graph/set_actor_content`), and is active only when a selected actor shows content, or has some it does not show.
+
 ## Moving Actors
 
 *Feature.*

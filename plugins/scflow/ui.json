@@ -252,6 +252,8 @@
       "graph.wholeModel": "Whole model",
       "graph.externalPalette": "Include external flow partners in palettes",
       "graph.open": "Open",
+      "graph.hideContent": "Hide content",
+      "graph.showContent": "Show content",
       "graph.contextAll": "Context: entire model",
       "graph.contextOf": "Context: {name}",
       "document.converted": "Fields the current model no longer has were left out",
@@ -684,6 +686,8 @@
       "graph.wholeModel": "Modèle complet",
       "graph.externalPalette": "Inclure les partenaires des flux externes dans les palettes",
       "graph.open": "Ouvrir",
+      "graph.hideContent": "Masquer le contenu",
+      "graph.showContent": "Afficher le contenu",
       "graph.contextAll": "Contexte : modèle complet",
       "graph.contextOf": "Contexte : {name}",
       "document.converted": "Des champs absents du modèle actuel ont été ignorés",
@@ -3319,6 +3323,30 @@
       }
     },
     {
+      "id": "graphHideContent",
+      "title": "graph.hideContent",
+      "event": "scflow/graph.content.hide",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "circle",
+      "state": {
+        "ref": "hideContentState"
+      }
+    },
+    {
+      "id": "graphShowContent",
+      "title": "graph.showContent",
+      "event": "scflow/graph.content.show",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "eye",
+      "state": {
+        "ref": "showContentState"
+      }
+    },
+    {
       "id": "graphLaneOrientation",
       "title": "graph.laneOrientation",
       "event": "scflow/graph.laneOrientation",
@@ -3394,6 +3422,18 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 36
+    },
+    {
+      "commandId": "graphHideContent",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 38
+    },
+    {
+      "commandId": "graphShowContent",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 39
     },
     {
       "commandId": "graphLaneOrientation",

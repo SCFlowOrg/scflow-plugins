@@ -63,6 +63,19 @@ An actor node is **open** when it shows content in its box, and **plain** otherw
 - Any other actor stays a plain node: a flow that only carries an item from or to it reaches the actor itself.
 - A graph already saved is not changed: an open actor gets what it lacks when a gesture, an action or an import next changes what it holds, or its flows.
 
+## Closed Actors
+
+*Definition.*
+
+A user **closes** an actor on one graph with **Hide content**, and opens it again with **Show content**, to choose the level of detail of that graph. The choice is `graph_node.closed`: it belongs to the graph and changes nothing in the model.
+
+- A closed actor draws no held item and no transformation, whatever adds one to it afterwards: a gesture, an action, an import or an assistant. Its flows reach the actor itself, and no conversion or transformation line is drawn.
+- **Show content** draws its transformations and every item it holds: the ones its flows, conversions and transformation lines use, and the ones it was given.
+- The plain node takes the middle of the box it had.
+- Showing by name an item or a transformation of a closed actor (`graph/show`) opens it.
+- An actor removed from a graph and shown again is not closed.
+- **Nothing marks a closed actor**: every actor holds items, so a mark would only load the drawing.
+
 ## Held Items Of The Owner
 
 *Definition.*

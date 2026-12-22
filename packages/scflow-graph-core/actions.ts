@@ -12,7 +12,7 @@ import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
 import {
-  addScopeLanes, arrangeGraph, describeGraph, edgesOfTarget, ensureGraph, ensureNodeRecord, findGraph, hideEntities, hideNote, moveAnnotation, nodeLanes, projectEdges,
+  addScopeLanes, arrangeGraph, describeGraph, edgesOfTarget, ensureGraph, ensureNodeRecord, findGraph, hideEntities, hideNote, moveAnnotation, nodeLanes, projectEdges, setActorContent,
   refId, resetEdges, shapeEdge, showEntities, showNote, GEOMETRY_FIELDS,
   type ArrangeCell, type ContentEntities, type EdgeTarget, type FlowDirection, type GeometryInput, type NodeTarget,
 } from "./index";
@@ -169,6 +169,11 @@ const BODIES: Record<string, Body> = {
     const graphId = await graphOf(mcl, locator, params.graph);
     const removed = await hideEntities(mcl, locator, graphId, changes(params, CONTENT_KEYS) as ContentEntities);
     return { graph: graphId, removed };
+  },
+  async set_actor_content(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const changed = await setActorContent(mcl, locator, graphId, params.actors as string[], params.shown === true);
+    return { graph: graphId, shown: params.shown === true, changed };
   },
   async place_node(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
