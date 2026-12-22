@@ -101,6 +101,10 @@ docs.registerViewTypes(
     document's history is cleared.
   - **Fallback:** `snapshot` / `restore` — a full copy is compared at each
     transaction (simple, but costly for large documents).
+  A follow-up transaction (`followUp`, see [[framework/transactions]]) joins
+  the step recorded just before it on the same document. A transactional store
+  then keeps one delta per transaction and undo reverts them last first, in one
+  transaction.
   Either way a recorded change marks the document modified;
   `docs.markDirty(id)` covers other changes.
 - Events: `documents/document.new {typeId?}`, `.open`, `.save`, `.saveAs`,

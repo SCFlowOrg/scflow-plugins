@@ -30,6 +30,13 @@ onClick: () => ctx.emit("notes/document.select", { docId }, { origin: "ui" }),
 
 Commands, menus, toolbars and shell buttons already emit with a \`"ui"\` origin.
 
+Some work can only run after the change it completes is committed, such as an
+automatic layout that needs the rendered graph. Emit it with \`{ origin: "ui",
+followUp: true }\`: it still runs in its own transaction (\`info.followUp\` is
+true), and \`documents\` merges it into the undo step of the transaction just
+before it, so one undo reverts both. It keeps its own step when that transaction
+recorded nothing on the same document, or was an undo or a redo.
+
 Subscribe to the boundaries to snapshot and restore your own model:
 
 \`\`\`js

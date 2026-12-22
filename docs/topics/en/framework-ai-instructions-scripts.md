@@ -49,6 +49,9 @@ per question; playback goes on when a later action succeeds (for a failed read,
 any later call). It stops when a second answer fails, when the model does not
 recover, on a provider error, on Stop, on a message of your own and on a session
 change. The panel says why; **Resume** continues with the next question.
+Once the last question is answered, with its actions settled and no stop, the
+playback ends by itself: the controls disappear and a note, which the model never
+sees, says that the script is finished.
 
 The pure helpers are exposed as `ai.formatScript({ title, instructions, turns:
 [{ question, answer }] })` and `ai.parseScript(markdown)` (returning

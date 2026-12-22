@@ -46,6 +46,13 @@ to display data-provided names literally (without namespacing or translation).
 Shapes and outline/silhouette/URL icons use the graph contracts.
 `columns` is 2 (default) or 3; `className` applies to the scrolling palette.
 
+**Edge cards.** An item with `edge: { color?, lineStyle?, variant?, width?, arrows? }`
+(the graph edge properties, see [[framework/graphs]]) previews an edge instead of
+a node: a line with its arrowheads, or a block arrow, drawn as on a graph. `shape`
+and `icon` are then ignored, and the item's `color` applies when `edge.color` is
+absent. A block arrow wider than 26 is drawn at 26 to fit the card. The preview is
+only presentation: the drag payload carries `edge` only if you put it in `data`.
+
 **Reactive sections.** `"sections": { "ref": "paletteSections" }` (or a
 slice/context selector) replaces the array with a `ValueSource<PaletteSection[]>`
 that the panel re-reads whenever it notifies. It yields runtime section

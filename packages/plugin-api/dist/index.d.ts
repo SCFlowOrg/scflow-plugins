@@ -298,6 +298,11 @@ export interface TransactionInfo {
 	eventName: string;
 	source: string;
 	origin: EventOrigin;
+	/**
+	 * The event completes the change of the transaction before it (an automatic
+	 * layout): undo reverts both as one step.
+	 */
+	followUp?: boolean;
 	startedAt: number;
 }
 /**
@@ -363,6 +368,7 @@ export interface TransactionCoordinator {
 		name: string;
 		source: string;
 		origin?: EventOrigin | undefined;
+		followUp?: boolean | undefined;
 	}, replay: () => void): TransactionPlan;
 	enter(): void;
 	exit(): void;
@@ -380,7 +386,7 @@ declare class EventBus {
 	/** Subscribe to one event name, or to "*" for everything. */
 	on(name: string, listener: AppEventListener): () => void;
 	once(name: string, listener: AppEventListener): () => void;
-	emit<P>(name: string, payload?: P, source?: string, origin?: EventOrigin): AppEvent<P>;
+	emit<P>(name: string, payload?: P, source?: string, origin?: EventOrigin, followUp?: boolean): AppEvent<P>;
 	clearHistory(): void;
 }
 declare const TOPIC_KINDS: readonly [
@@ -1565,6 +1571,8 @@ export interface PaletteItem {
 	icon?: GraphNodeIcon;
 	description?: string;
 	data?: Record<string, unknown>;
+	/** Preview an edge instead of a node, with the look of a graph edge; `shape` and `icon` are then ignored. */
+	edge?: Pick<GraphEdge, "color" | "lineStyle" | "variant" | "width" | "arrows">;
 }
 export interface PaletteSection {
 	/** Stable id: the panel keeps the section's collapsed state under it. */
@@ -2929,9 +2937,12 @@ export interface PluginContext {
 	/**
 	 * Emit an event. Never mutate state directly from the UI — emit instead.
 	 * Pass `{ origin: "ui" }` for a user action so it opens a transaction.
+	 * Add `followUp: true` when that transaction completes the change of the one
+	 * before it (an automatic layout): one undo then reverts both.
 	 */
 	emit(name: string, payload?: unknown, options?: {
 		origin?: EventOrigin;
+		followUp?: boolean;
 	}): void;
 	/**
 	 * React to transactions: snapshot your model on begin, keep it on commit,
