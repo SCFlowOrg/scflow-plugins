@@ -198,7 +198,8 @@ test("show and hide change what a graph draws and never the model", async () => 
   expect(await labels()).toEqual(["B"]);
   expect(await f.query("scflow.flow")).toHaveLength(1);
   await f.assistant("graph/show", { items: [{ actor: "A", item: "Vis" }] });
-  expect(await labels()).toEqual(["A", "B", "Vis"]);
+  // A was given an item, so it is open and also shows the item its flow carries.
+  expect(await labels()).toEqual(["A", "B", "Default item (physical)", "Vis"]);
   await expect(f.assistant("graph/fold_actor", { actor: "A" })).rejects.toThrow();
   // Showing again adds nothing; a held item the actor does not hold is not shown.
   expect(await f.assistant("graph/show", { actors: ["A", "B"] })).toMatchObject({ added: 0 });

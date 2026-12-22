@@ -84,17 +84,14 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
     else if (node?.kind === "scope" && node.scopeId) await rename(docId, "scope", node.scopeId, text);
   });
 
-  // The title of a lane of a scope is the name of its scope; the lane of an actor
-  // shows its interior, whose name is the name of the actor: it renames the actor.
-  // Unless the lane has a label of
+  // The title of a lane is the name of its scope. Unless the lane has a label of
   // its own, which no action of the model writes: that lane is read-only.
   ctx.registerHandler<TextPayload>("scflow/graph.lane.text", async ({ payload }) => {
     const docId = sources.docOf(payload);
     const edited = payload?.text?.trim();
     if (!docId || !payload?.laneId || !edited) return;
     const lane = sources.lanes(payload).find((l) => l.id === payload.laneId);
-    const target = lane?.kind === "actor" ? (lane.actorId ? { schema: "actor", id: lane.actorId } : undefined) : lane?.scopeId ? { schema: "scope", id: lane.scopeId } : undefined;
-    if (!lane || !target) return;
+    if (!lane?.scopeId) return;
     // The shell edits the title as drawn: the marker of the icon is not part of the name.
     const marker = laneMarker(lane.icon);
     const text = (marker && edited.startsWith(`${marker} `) ? edited.slice(marker.length + 1) : edited).trim();
@@ -102,7 +99,7 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
     const [row] = (await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: "graph.graph_lane", filters: { id: payload.laneId } } as never)).after as Row[];
     const label = row?.["label"];
     const ownLabel = label && typeof label === "object" && Object.values(label as Row).some((value) => typeof value === "string" && value);
-    if (!ownLabel) await rename(docId, target.schema, target.id, text);
+    if (!ownLabel) await rename(docId, "scope", lane.scopeId, text);
   });
 
   // A type or a scope renamed in a palette: the section names the schema of the row. The tag styles keep a

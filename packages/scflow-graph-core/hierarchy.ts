@@ -93,30 +93,18 @@ export function interiorOf(actorId: string, scopes: Row[]): string | undefined {
   return found ? String(found.id) : undefined;
 }
 
-/** What a lane of a page shows: a scope that is a lane of the scope of the graph, or the interior of one of its actors. */
-export type LaneKind = "scope" | "actor";
-
 /**
- * The lanes of the page of `pageScope`: the scopes whose container is that scope, which are lanes of a scope, and the
- * interiors of the actors in it, which are lanes of an actor. What is deeper is closed.
+ * The lanes of the page of `pageScope`: the scopes whose container is that scope. An actor is never a lane, even when
+ * it owns an interior. What is deeper is closed.
  */
-export function pageLaneScopes(pageScope: string | undefined, scopes: readonly Row[], actors: readonly Row[]): Map<string, { kind: LaneKind; actorId?: string }> {
-  const lanes = new Map<string, { kind: LaneKind; actorId?: string }>();
-  if (!pageScope) return lanes;
-  const scopeOfActor = new Map(actors.map((actor) => [String(actor.id), refId(actor.scope)]));
-  for (const scope of scopes) {
-    const owner = refId(scope.owner_actor);
-    if (refId(scope.parent_scope) === pageScope) lanes.set(String(scope.id), { kind: "scope" });
-    else if (owner && scopeOfActor.get(owner) === pageScope) lanes.set(String(scope.id), { kind: "actor", actorId: owner });
-  }
-  return lanes;
+export function pageLaneScopes(pageScope: string | undefined, scopes: readonly Row[]): Set<string> {
+  return new Set(pageScope ? scopes.filter((scope) => refId(scope.parent_scope) === pageScope).map((scope) => String(scope.id)) : []);
 }
 
-/** The actors a page draws as nodes: those of its scope that own no interior, and those of its lanes. */
-export function pageActors(pageScope: string | undefined, lanes: ReadonlyMap<string, { kind: LaneKind; actorId?: string }>, actors: readonly Row[]): Set<string> {
-  const owners = new Set([...lanes.values()].flatMap((lane) => (lane.actorId ? [lane.actorId] : [])));
+/** The actors a page draws as nodes: those of its scope and those of its lanes. */
+export function pageActors(pageScope: string | undefined, lanes: ReadonlySet<string>, actors: readonly Row[]): Set<string> {
   return new Set(actors.filter((actor) => {
     const scope = refId(actor.scope);
-    return !!scope && (scope === pageScope ? !owners.has(String(actor.id)) : lanes.has(scope));
+    return !!scope && (scope === pageScope || lanes.has(scope));
   }).map((actor) => String(actor.id)));
 }

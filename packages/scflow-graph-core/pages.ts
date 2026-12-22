@@ -5,7 +5,7 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { executeModelAction, runRecords as run } from "./modelActions";
-import { pick, refId, removeNodes, type GraphNodeView } from "./index";
+import { pick, refId, type GraphNodeView } from "./index";
 import { isGlobalScope } from "./hierarchy";
 import { graphScopeOf } from "./context";
 import { showEntities } from "./content";
@@ -58,9 +58,8 @@ export async function scopeToOpen(mcl: MclAccess, locator: string, target: { act
 }
 
 /**
- * Creates the interior of an actor, named after it, and opens nothing. An actor that has one keeps it. A page that
- * showed the actor draws it as a lane from now on, so each such page gets the lane, placed as when an actor with an
- * interior is shown, in the place of the node; a page that did not show the actor changes nothing.
+ * Creates the interior of an actor, named after it, and opens nothing. An actor that has one keeps it. No graph
+ * changes: the actor stays the node it was.
  */
 export async function createInterior(mcl: MclAccess, locator: string, actorId: string): Promise<string> {
   const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
@@ -68,15 +67,7 @@ export async function createInterior(mcl: MclAccess, locator: string, actorId: s
   const existing = await scopeToOpen(mcl, locator, { actor: actorId });
   if (existing) return existing;
   const created = await executeModelAction<Row>(mcl, locator, "scflow/create_scope", { name: actor.name, owner_actor: actorId });
-  const interior = String(created.id);
-  const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node" });
-  for (const node of nodes.filter((n) => refId(n.actor) === actorId)) {
-    const graphId = refId(node.graph);
-    if (!graphId) continue;
-    await showEntities(mcl, locator, graphId, { scopes: [interior] });
-    await removeNodes(mcl, locator, graphId, [String(node.id)]);
-  }
-  return interior;
+  return String(created.id);
 }
 
 /**

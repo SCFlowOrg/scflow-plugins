@@ -70,7 +70,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
       ...(others.length ? { other_graphs: others.map((row) => ({ id: row.id, name: nameOf(row) })) } : {}),
     },
     lanes: laneViews.map((lane) => ({
-      scope: lane.scopeId ? named(lane.scopeId) : lane.title, kind: lane.kind, ...(lane.group ? { group: lane.group } : {}),
+      scope: lane.scopeId ? named(lane.scopeId) : lane.title, ...(lane.group ? { group: lane.group } : {}),
       color: lane.color, x: lane.x, y: lane.y, width: lane.width, height: lane.height,
     })),
     nodes: nodes.map((node) => {

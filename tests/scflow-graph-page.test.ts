@@ -1,5 +1,5 @@
 /**
- * A graph draws the page of its scope: lanes of scopes and lanes of actors, the held items of the owner of an
+ * A graph draws the page of its scope: lanes of scopes, actors as nodes, the held items of the owner of an
  * interior, and the worked example of a plant with two lines.
  */
 import { describe, expect, test } from "bun:test";
@@ -44,30 +44,16 @@ async function lyon() {
   return { ...f, global, inside, interior: String(interior.id) };
 }
 
-test("a page of the global scope draws the plant as a lane of an actor, with the look of its type", async () => {
+test("a page of the global scope draws the plant, which has an interior, as a node with the flows to it", async () => {
   const f = await lyon();
-  const lanes = await projectLanes(f.mcl, f.locator, f.global, "en");
-  expect(lanes.map((lane) => [lane.title, lane.kind])).toEqual([["Lyon", "actor"]]);
-  expect(lanes[0]).toMatchObject({ icon: "factory", color: "#2563eb" });
-  expect(lanes[0]!.tint).toMatch(/^#[0-9a-f]{6}$/);
-  expect(lanes[0]!.tint).not.toBe(lanes[0]!.color);
-  // The plant has no node of its own: its lane holds its lines, and what it holds itself is not drawn above it.
+  expect(await projectLanes(f.mcl, f.locator, f.global, "en")).toHaveLength(0);
   const nodes = await projectNodes(f.mcl, f.locator, f.global, "en");
-  expect(nodes.map((node) => node.label).sort()).toEqual(["Line 1", "Line 2", "Supplier 1", "Supplier 2"]);
-  expect(await projectEdges(f.mcl, f.locator, f.global, "en", nodes)).toHaveLength(0);
-});
-
-test("an actor type without an icon gives its lane a default icon", async () => {
-  const f = await setup();
-  await f.exec("scflow/create_actor_type", { name: "Plain", domains: ["physical"] });
-  const graph = await ensureGraph(f.mcl, f.locator);
-  await f.exec("scflow/create_actor", { type: "Plain", name: "Alone" });
-  await f.exec("scflow/create_scope", { name: "Alone interior", owner_actor: "Alone" });
-  await f.exec("scflow/create_actor", { type: "Plain", name: "Inner", scope: "Alone interior" });
-  await f.exec("scflow/create_actor", { type: "Plain", name: "Other" });
-  await f.show(graph);
-  const lanes = await projectLanes(f.mcl, f.locator, graph, "en");
-  expect(lanes[0]!.icon).toBeTruthy();
+  // What is inside the plant is not drawn on the page above.
+  expect(nodes.map((node) => node.label).sort()).toEqual(["Lyon", "Supplier 1", "Supplier 2"]);
+  const edges = await projectEdges(f.mcl, f.locator, f.global, "en", nodes);
+  const lyonNode = nodes.find((node) => node.label === "Lyon")!;
+  expect(edges).toHaveLength(2);
+  expect(edges.every((edge) => edge.target === lyonNode.id)).toBe(true);
 });
 
 test("a lane of a scope has no icon, and a closed scope below it is not drawn", async () => {
@@ -78,7 +64,7 @@ test("a lane of a scope has no icon, and a closed scope below it is not drawn", 
   await f.exec("scflow/create_actor", { type: "Plant", name: "A", scope: "North" });
   await f.show(graph);
   const lanes = await projectLanes(f.mcl, f.locator, graph, "en");
-  expect(lanes.map((lane) => [lane.title, lane.kind, lane.icon])).toEqual([["North", "scope", undefined]]);
+  expect(lanes.map((lane) => [lane.title, lane.icon])).toEqual([["North", undefined]]);
 });
 
 test("the page of the interior draws the lines, and the held items of the plant as free nodes by their levels", async () => {
@@ -107,21 +93,21 @@ test("a held item of the plant goes in a lane when its neighbours are all in it,
   await f.exec("scflow/create_flow", { source: "Lyon", destination: "Cell E", item: "Part A", source_name: "for Cell E" });
   await f.show(f.inside);
   const lanes = await projectLanes(f.mcl, f.locator, f.inside, "en");
-  expect(lanes.map((lane) => [lane.title, lane.kind])).toEqual([["East", "scope"]]);
+  expect(lanes.map((lane) => [lane.title])).toEqual([["East"]]);
   const nodes = await projectNodes(f.mcl, f.locator, f.inside, "en");
   const heldFor = (label: string) => nodes.find((node) => node.label === label)!;
   expect(heldFor("Part A (for Cell E)").laneId).toBe(lanes[0]!.id);
   expect(heldFor("Part A (for Line 1)").laneId).toBeUndefined();
 });
 
-test("describe_graph gives the scope, the owner, the kind of the lanes, the lane of the nodes and the edges", async () => {
+test("describe_graph gives the scope, the owner, the lanes, the lane of the nodes and the edges", async () => {
   const f = await lyon();
   const page = await describeGraph(f.mcl, f.locator, f.inside);
   expect(page.graph).toMatchObject({ scope: expect.any(String), owner: expect.stringContaining("Lyon") });
   expect(page.nodes).toHaveLength(4);
   expect(page.edges).toHaveLength(2);
   const global = await describeGraph(f.mcl, f.locator, f.global);
-  expect(global.lanes.map((lane) => (lane as Row).kind)).toEqual(["actor"]);
+  expect(global.lanes).toEqual([]);
   expect(global.graph.owner).toBeUndefined();
 });
 
@@ -139,7 +125,7 @@ test("the worked example, with one unnamed held item of the plant, is drawn on t
   await f.exec("scflow/create_flow", { source: "Supplier", destination: "Lyon", item: "Part A" });
   await f.exec("scflow/create_flow", { source: "Lyon", destination: "Line 1", item: "Part A" });
   await f.show(global, inside);
-  expect((await projectNodes(f.mcl, f.locator, global, "en")).map((node) => node.label)).toEqual(["Supplier", "Line 1"]);
+  expect((await projectNodes(f.mcl, f.locator, global, "en")).map((node) => node.label)).toEqual(["Supplier", "Lyon"]);
   const below = await projectNodes(f.mcl, f.locator, inside, "en");
   expect(below.map((node) => node.label).sort()).toEqual(["Line 1", "Part A"]);
   expect(refId(below.find((node) => node.kind === "item_at_actor")?.ownerActorId)).toBeTruthy();
@@ -154,7 +140,7 @@ test("arranging the page of the interior keeps the held items of the plant befor
 });
 
 describe("lane marker", () => {
-  test("a lane of an actor shows the glyph of its icon before its name", () => {
+  test("a lane shows the glyph of its icon before its name", () => {
     expect(laneTitle({ title: "Plant", icon: "factory" })).toBe("\u{1F3ED} Plant");
     expect(laneTitle({ title: "Plant", icon: "unknown" })).toBe("▪ Plant");
   });

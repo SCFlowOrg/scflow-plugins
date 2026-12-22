@@ -21,7 +21,7 @@ export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNod
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
-import { baseScopeOf, containerOf, interiorOf, isLaneScope, type LaneKind } from "./hierarchy";
+import { baseScopeOf, containerOf, interiorOf, isLaneScope } from "./hierarchy";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
 import { actorLevels, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
@@ -185,7 +185,13 @@ export async function placeActors(
   if (laneId) {
     for (const actorId of actorIds) await syncActorScope(mcl, locator, actorId, laneId);
   }
+  if (created.length) await showOpenContent(mcl, locator, graphId, actorIds);
   return created;
+}
+
+/** Draws in the actors that are open what they use and the graph lacks; what is there keeps its place. */
+async function showOpenContent(mcl: MclAccess, locator: string, graphId: string, actorIds: string[]): Promise<void> {
+  await placeInGraph(mcl, locator, graphId, { open: actorIds });
 }
 
 /** Removes nodes from a graph only; the actors stay. The geometry of their edges is kept. */
@@ -329,6 +335,12 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
   // A flow ends at a held item, and a scope node has none.
   const ends = (await projectNodes(mcl, locator, graphId, "en")).filter((n) => n.id === source || n.id === target);
   if (ends.some((n) => n.kind === "scope")) throw new Error(SCOPE_NODE_FLOW_REFUSAL);
+  const created = await createOfGesture(mcl, locator, graphId, source, target);
+  if (created.length) await showOpenContent(mcl, locator, graphId, ends.flatMap((n) => n.actorId ?? n.ownerActorId ?? []));
+  return created;
+}
+
+async function createOfGesture(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
   const intent = await edgeIntent(mcl, locator, graphId, source, target);
   if (!intent) return [];
   if (intent.kind === "transformation_line") {
@@ -401,7 +413,7 @@ async function itemForFlow(mcl: MclAccess, locator: string, source: string, dest
  * item is of its domain. Returns the view id of the flow, or null when the edge
  * cannot take it.
  */
-export async function createFlowOnEdge(mcl: MclAccess, locator: string, view: GraphEdgeView, itemId: string, nodes: GraphNodeView[]): Promise<string | null> {
+export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId: string, view: GraphEdgeView, itemId: string, nodes: GraphNodeView[]): Promise<string | null> {
   const actorOf = (nodeId: string) => {
     const node = nodes.find((n) => n.id === nodeId);
     return node?.kind === "actor" ? node.actorId : node?.ownerActorId;
@@ -413,6 +425,7 @@ export async function createFlowOnEdge(mcl: MclAccess, locator: string, view: Gr
   const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", {
     source, destination, item: itemId, ...(routeId ? { route: routeId } : {}), ...(typed ? { type: view.flowTypeId } : {}),
   });
+  await showOpenContent(mcl, locator, graphId, [source, destination]);
   return flowViewId(String(flow.id));
 }
 
@@ -663,17 +676,6 @@ async function scopeTypesById(mcl: MclAccess, locator: string): Promise<Map<stri
   return new Map((await run(mcl, locator, { kind: "query", schema: "scflow.scope_type" })).map((t) => [String(t.id), t]));
 }
 
-/** The icon of an actor type that has none. */
-export const DEFAULT_ACTOR_ICON = "building";
-
-/** A color lightened toward white, for the body of a lane of an actor. */
-export function tintOf(color: string): string {
-  const match = /^#([0-9a-f]{6})$/i.exec(color);
-  if (!match) return color;
-  const channel = (at: number) => Math.round(parseInt(match[1]!.slice(at, at + 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, "0");
-  return `#${channel(0)}${channel(2)}${channel(4)}`;
-}
-
 /** Glyphs standing for the shared icons in a lane title, since the shell draws no icon in a lane header. */
 const LANE_MARKERS: Record<string, string> = {
   building: "🏢", factory: "🏭", warehouse: "🏬", store: "🏪", truck: "🚚", ship: "🚢", plane: "✈️", airplane: "✈️", train: "🚆",
@@ -697,14 +699,8 @@ export interface GraphLaneView {
   scopeId?: string;
   title: string;
   color: string;
-  /** A lane of a scope, or the lane of an actor, whose scope is its interior. */
-  kind: LaneKind;
-  /** The actor of a lane of an actor. */
-  actorId?: string;
-  /** The icon of the actor type of a lane of an actor, before its name; none for a lane of a scope. */
+  /** The icon of the scope type of the lane, before its name. */
   icon?: string;
-  /** The body of a lane of an actor: its color, lightened. Computed when drawing, never stored. */
-  tint?: string;
   group?: string;
   x: number;
   y: number;
@@ -739,7 +735,7 @@ export async function ensureLanes(mcl: MclAccess, locator: string, graphId: stri
   return [...kept, ...created];
 }
 
-/** The scopes the page of a graph draws as lanes: the lanes of its scope and the interiors of its actors. */
+/** The scopes the page of a graph draws as lanes. */
 async function pageLaneSet(mcl: MclAccess, locator: string, graphId: string): Promise<Set<string>> {
   return new Set((await pageOf(mcl, locator, graphId)).lanes.keys());
 }
@@ -812,34 +808,21 @@ export async function addScopeLanes(
 /** Lanes of a graph (only the scopes dropped into it), titled and styled from their scope. */
 export async function projectLanes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphLaneView[]> {
   const lanes = await liveLanes(mcl, locator, graphId);
-  const [scopes, actors, types, tagStyleRows, page, scopeTypes] = await Promise.all([
+  const [scopes, scopeTypes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
-    optionalGraphRows(mcl, locator, "graph.tag_node_style"),
-    pageOf(mcl, locator, graphId),
     scopeTypesById(mcl, locator),
   ]);
   const byId = new Map(scopes.map((s) => [String(s.id), s]));
-  const actorById = new Map(actors.map((a) => [String(a.id), a]));
-  const typeById = new Map(types.map((t) => [String(t.id), t]));
-  const tagStyles = tagStyleMap(tagStyleRows);
   return lanes.map((l) => {
     const scopeId = refId(l.scope);
     const scope = scopeId ? byId.get(scopeId) : undefined;
-    const lane = scopeId ? page.lanes.get(scopeId) : undefined;
-    const actor = lane?.kind === "actor" ? actorById.get(lane.actorId ?? "") : undefined;
-    // A lane of an actor takes the look of its actor: the color of the type, then of the first styled tag, and the icon of the type.
-    const actorStyle = actor ? toStyle(tagStyleOf(actor.tags, tagStyles), toStyle(typeById.get(refId(actor.type) ?? "")), true) : undefined;
     const style = toLaneStyle(scope, scopeTypes.get(refId(scope?.type) ?? ""));
-    const color = actorStyle ? actorStyle.color : style.color;
     return {
       id: String(l.id),
       scopeId,
-      title: pick(l.label, language) || (actor ? pick(actor.name, language) : scope ? pick(scope.name, language) : ""),
-      color,
-      kind: lane?.kind ?? "scope",
-      ...(actor ? { actorId: String(actor.id), icon: actorStyle!.icon || DEFAULT_ACTOR_ICON, tint: tintOf(color) } : style.icon ? { icon: style.icon } : {}),
+      title: pick(l.label, language) || (scope ? pick(scope.name, language) : ""),
+      color: style.color,
+      ...(style.icon ? { icon: style.icon } : {}),
       group: laneGroupOf(l).group || undefined,
       x: Number(l.x ?? 0),
       y: Number(l.y ?? 0),
@@ -1042,8 +1025,10 @@ export interface Placement {
   held?: Row[];
   transformations?: Row[];
   conversions?: Row[];
-  /** New flows: a holding that only they induced stays hidden. */
+  /** New flows: they alone do not open an actor. */
   flows?: Row[];
+  /** Actors a gesture changed: the ones that are open show what they use. */
+  open?: string[];
 }
 
 /**
@@ -1089,8 +1074,6 @@ export async function placeInGraph(
     return scope && page.lanes.has(scope) ? scope : undefined;
   };
   const joinedScopes = new Set(fresh.filter((a) => joined.has(String(a.id))).map((a) => laneScopeOfActor(String(a.id))).filter((id): id is string => !!id));
-  // The interior of an actor of the page is the lane of that actor, which comes with the actor.
-  for (const a of allActors) if (wantedActors.has(String(a.id)) && joined.has(String(a.id))) for (const [scope, lane] of page.lanes) if (lane.actorId === String(a.id)) joinedScopes.add(scope);
   const listed = new Set(added.scopes ?? []);
   const wanted = allScopes.filter((s) => (listed.has(String(s.id)) || joinedScopes.has(String(s.id))) && (!context || context.scopes.has(String(s.id))));
   // New lanes follow the flow between their scopes: upstream first, which is on the side the graph flows from.
@@ -1143,10 +1126,19 @@ export async function placeInGraph(
   const contentPlan = new Map<string, Content[]>();
   const existingCount = new Map<string, number>();
   const holds = (owner: string) => (existingCount.get(owner) ?? 0) + (contentPlan.get(owner)?.length ?? 0);
-  if (createdNodes.length || (added.held ?? []).length || (added.transformations ?? []).length) {
-    const [heldRows, transformationRows] = await Promise.all([
+  /** The actors this call shows or changes. */
+  const touched = new Set([
+    ...createdNodes.map(actorOf),
+    ...(added.open ?? []),
+    ...[...(added.held ?? []), ...(added.transformations ?? []), ...(added.conversions ?? [])].map((row) => refId(row.actor) ?? ""),
+    ...flows.flatMap((f) => [refId(f.source) ?? "", refId(f.destination) ?? ""]),
+  ]);
+  if (touched.size) {
+    const [heldRows, transformationRows, conversionRows, lineRows] = await Promise.all([
       run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
       run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
+      run(mcl, locator, { kind: "query", schema: "scflow.conversion" }),
+      run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
     ]);
     const heldOwner = new Map(heldRows.map((h) => [String(h.id), refId(h.actor) ?? ""]));
     const transformationOwner = new Map(transformationRows.map((t) => [String(t.id), refId(t.actor) ?? ""]));
@@ -1158,8 +1150,8 @@ export async function placeInGraph(
     const planned = (owner: string, entry: Content) => contentPlan.set(owner, [...(contentPlan.get(owner) ?? []), entry]);
     const container = (owner: string) => nodeOfActor.has(owner);
     const shown = new Set(nodes.map((n) => refId(n.item_at_actor)));
-    // A holding created only because a new flow carries the item to or from a leaf actor stays hidden: the flow
-    // edge reaches the actor itself. An explicit holding is shown.
+    // A holding created only because a new flow carries the item does not open its actor: the flow edge reaches
+    // the actor itself. An explicit holding does.
     const flowInduced = new Set(flows.flatMap((f) => [refId(f.from_held_item), refId(f.to_held_item)].filter((id): id is string => !!id)));
     for (const held of added.held ?? []) {
       const id = String(held.id);
@@ -1174,6 +1166,21 @@ export async function placeInGraph(
     for (const transformation of added.transformations ?? []) {
       const owner = refId(transformation.actor) ?? "";
       if (!drawn.has(String(transformation.id)) && container(owner)) planned(owner, { kind: "transformation", id: String(transformation.id) });
+    }
+    // An actor is open when it transforms items or shows one already; it then shows every held item a flow, a
+    // conversion or a transformation line uses.
+    const transforming = new Set([...transformationOwner.values(), ...conversionRows.map((c) => heldOwner.get(refId(c.from_held_item) ?? "") ?? "")]);
+    const used = new Set([
+      ...[...allFlows, ...conversionRows].flatMap((row) => [refId(row.from_held_item), refId(row.to_held_item)]),
+      ...lineRows.map((line) => refId(line.held_item)),
+    ]);
+    for (const held of heldRows) {
+      const id = String(held.id);
+      const owner = refId(held.actor) ?? "";
+      if (!touched.has(owner) || !container(owner) || shown.has(id) || !used.has(id)) continue;
+      if (!transforming.has(owner) && !holds(owner)) continue;
+      planned(owner, { kind: "item_at_actor", id });
+      shown.add(id);
     }
   }
   /** The room a root actor takes in the levels: one step for a leaf, its container otherwise. */
@@ -1390,26 +1397,6 @@ export async function placeInGraph(
   }
   // Containers outside the lanes this call fitted, and the ones that only receive content.
   await placeContentOf(currentNodes.filter((n) => n.kind === "actor"));
-  // New conversions are drawn between item boxes of their actor: place the missing ones.
-  const conversions = added.conversions ?? [];
-  if (conversions.length) {
-    const held = await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" });
-    const heldOf = (actor: string, item: string) => held.find((h) => refId(h.actor) === actor && refId(h.item) === item);
-    for (const c of conversions) {
-      const actor = refId(c.actor);
-      for (const item of [refId(c.from_item), refId(c.to_item)]) {
-        const h = actor && item ? heldOf(actor, item) : undefined;
-        if (!h) break;
-        const views = await projectNodes(mcl, locator, graphId, "en");
-        const node = views.find((v) => v.kind === "item_at_actor" && v.itemAtActorId === String(h.id));
-        const container = views.find((v) => v.kind === "actor" && v.actorId === actor && !v.parentId);
-        if (node || !container) continue;
-        const offset = views.filter((v) => v.parentId === container.id).length;
-        const slot = contentSlot(offset, offset + 1);
-        contentNodes.push(...await placeContent(mcl, locator, graphId, "item_at_actor", [String(h.id)], { x: container.x + slot.x, y: container.y + slot.y }));
-      }
-    }
-  }
   const ownerNodes = page.ownerActorId ? await placeOwnerHeld(mcl, locator, graphId, page, added.held ?? [], currentNodes, lanes, drawnLane, { stepX, stepY, grid: snapGrid }) : [];
   return [...createdNodes.map((n) => String(n.id)), ...contentNodes, ...ownerNodes];
 }
@@ -1546,6 +1533,7 @@ export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: 
     heldIds.push(String(held.id));
   }
   await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position, true);
+  await showOpenContent(mcl, locator, graphId, [container.actorId]);
   return heldIds;
 }
 
@@ -1559,6 +1547,7 @@ export async function addTransformationsFromTypes(mcl: MclAccess, locator: strin
     ids.push(String(t.id));
   }
   await placeContent(mcl, locator, graphId, "transformation", ids, position);
+  await showOpenContent(mcl, locator, graphId, [container.actorId]);
   return ids;
 }
 

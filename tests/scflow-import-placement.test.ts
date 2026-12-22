@@ -46,7 +46,11 @@ test("an import that asks for it shows what it created in a graph, with one undo
   const nodes = await query("graph.graph_node");
   const kinds = (kind: string) => nodes.filter((node) => node.kind === kind);
   expect(kinds("actor")).toHaveLength(3);
-  expect(kinds("item_at_actor")).toHaveLength(1);
+  // A was given Part A and B transforms: both are open and show what their flows carry. C stays a plain node.
+  const held = await query("scflow.item_at_actor");
+  const ownerName = (node: Record<string, unknown>) => actors.find((a) => a.id === refId(held.find((h) => h.id === refId(node.item_at_actor))?.actor))?.name;
+  expect(new Set(kinds("item_at_actor").map(ownerName))).toEqual(new Set(["A", "B"]));
+  expect(kinds("item_at_actor")).toHaveLength(3);
   expect(kinds("transformation")).toHaveLength(1);
   // The edges are drawn from the model: none is stored.
   expect(await query("graph.graph_edge")).toHaveLength(0);
@@ -128,4 +132,26 @@ test("without a warning handler, a failed plan still refuses the import", async 
   runtime.registerImportFollowUp(graphImportFollowUp({ viewKeyOf: () => { throw new Error("no plan"); } }));
   await runtime.history.begin("target", "Import");
   await expect(runtime.importSheets("target", sheets, { place: true })).rejects.toThrow("no plan");
+});
+
+test("an import shows the raw material and the products of a transforming plant, and leaves the others plain", async () => {
+  const source = createModulesRuntime();
+  await source.createDocument("source", ["scflow:core"], ENVELOPE);
+  const run = (id: string, params: Record<string, unknown>) => source.runModelAction("source", id, params);
+  await run("scflow/create_actor_type", { name: "Plant" });
+  await run("scflow/create_item_type", { name: "Part", domain: "physical" });
+  for (const name of ["Raw", "Finished 1", "Finished 2"]) await run("scflow/create_item", { name, type: "Part" });
+  for (const name of ["Supplier", "Plant", "Customer"]) await run("scflow/create_actor", { type: "Plant", name });
+  await run("scflow/create_flow", { source: "Supplier", destination: "Plant", item: "Raw" });
+  for (const item of ["Finished 1", "Finished 2"]) await run("scflow/create_flow", { source: "Plant", destination: "Customer", item });
+  await run("scflow/create_transformation_type", { name: "Assembly" });
+  await run("scflow/create_transformation", { name: "Assemble", type: "Assembly", actor: "Plant" });
+
+  const { runtime, query } = await target();
+  expect((await runtime.importSheets("target", (await source.exportSheets("source")).sheets, { place: true })).ok).toBe(true);
+  const held = await query("scflow.item_at_actor");
+  const actors = await query("scflow.actor");
+  const shown = (await query("graph.graph_node")).filter((n) => n.kind === "item_at_actor")
+    .map((n) => actors.find((a) => a.id === refId(held.find((h) => h.id === refId(n.item_at_actor))?.actor))?.name);
+  expect(shown).toEqual(["Plant", "Plant", "Plant"]);
 });

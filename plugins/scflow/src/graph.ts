@@ -775,10 +775,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ]);
       return;
     }
+    const graphId = await graphOf(docId, payload);
+    if (!graphId) return;
     const created: string[] = [];
     const nodes = cache.get(key) ?? [];
     for (const itemId of itemIds) {
-      const edgeId = await createFlowOnEdge(core.mcl, locator, edge, itemId, nodes);
+      const edgeId = await createFlowOnEdge(core.mcl, locator, graphId, edge, itemId, nodes);
       if (edgeId) created.push(edgeId);
     }
     if (!created.length) return;

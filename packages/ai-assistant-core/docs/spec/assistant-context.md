@@ -13,7 +13,7 @@ The plugin `ai-assistant` holds no business content. A business plugin gives it 
 - `ai-assistant` exposes `addContext(docTypeId, provider)`, beside `addGuidelines`. A provider is a function that returns the context of the active document of that type, computed when it is called, and a function that removes the provider.
 - The plugin `scflow` registers a provider. For the active graph, it gives:
   - the **scope** of the page, by its qualified name, and its **owner** when the scope is an interior;
-  - the **lanes**, each with its scope or actor;
+  - the **lanes**, each with its scope;
   - a **summary of the actors** of the page, and the **held items of the owner** with their names;
   - the **selection**: the nodes, edges and lanes, by their business names, never by the ids of graph records.
 - The provider finds the active graph as the graph tabs do. When no graph is active, it gives the global scope and no selection.

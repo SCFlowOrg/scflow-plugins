@@ -26,9 +26,9 @@ Les gestes généraux (palette, liens, routes) sont dans [[scflow-plugin/graph]]
 - Un **niveau** est le périmètre global ou un intérieur, avec les périmètres qu'il
   contient à toute profondeur. Un flux relie toujours deux acteurs d'un même
   niveau, ou un propriétaire et un acteur de son intérieur.
-- Pour donner un intérieur à un acteur, utilisez la commande **Créer
-  l'intérieur** sur un acteur qui n'en a pas. Elle crée le périmètre et n'ouvre
-  rien.
+- Pour donner un intérieur à un acteur, choisissez **Ouvrir** sur un acteur qui
+  n'en a pas. La commande crée le périmètre et ouvre sa page. L'acteur garde sa
+  place et ses flux.
 
 ## Créer un périmètre depuis un type
 
@@ -52,7 +52,7 @@ périmètre**, comme les autres palettes listent leurs types.
 Une page s'ouvre dans un onglet **uniquement sur demande**. Créer un intérieur,
 importer un modèle ou demander à l'assistant n'ouvre jamais d'onglet.
 
-1. Choisissez **Ouvrir** sur un acteur qui a un intérieur, sur l'en-tête d'un
+1. Choisissez **Ouvrir** sur un acteur, sur l'en-tête d'un
    couloir, sur un nœud de périmètre, ou sur le périmètre dans l'arbre de
    l'explorateur.
 2. L'onglet s'ouvre à côté de celui d'où vous venez, titré du nom qualifié de son
@@ -64,20 +64,18 @@ graphe du même périmètre, avec d'autres domaines ou une autre orientation, a 
 propre commande ; **Ouvrir** va au premier. Si vous supprimez un périmètre, son
 graphe est supprimé et son onglet se ferme.
 
-## Couloirs
+## Couloirs et acteurs
 
 Une page dessine un **couloir** pour chaque périmètre situé juste en dessous du
-sien, et pour chaque acteur de la page qui possède un intérieur.
+sien. Un couloir est toujours un périmètre qui regroupe des acteurs.
 
-- Un **couloir de périmètre** a la couleur et l'icône de son **type de
-  périmètre**. Un périmètre peut avoir sa propre couleur, qui l'emporte sur celle
-  de son type.
-- Un **couloir d'acteur** montre le contenu de son intérieur. Son en-tête porte
-  l'icône du type d'acteur avant le nom, sur la couleur du type ; le fond en est
-  une teinte claire. Il n'a pas de style propre.
-- Les deux couloirs ont les mêmes gestes d'en-tête, dont **Ouvrir**.
-- Les acteurs de la page sans intérieur sont des nœuds, dans le couloir de leur
-  périmètre ou hors de tout couloir.
+- Un couloir a la couleur et l'icône de son **type de périmètre**. Un périmètre
+  peut avoir sa propre couleur, qui l'emporte sur celle de son type.
+- Son en-tête a des gestes, dont **Ouvrir**.
+- Les acteurs de la page sont des nœuds, dans le couloir de leur périmètre ou
+  hors de tout couloir. Un acteur qui a un intérieur est un nœud comme les autres,
+  avec ce qu'il détient dans sa boîte et ses flux ; les acteurs de son intérieur
+  sont dessinés sur sa propre page.
 
 ## Nœuds de périmètre
 
@@ -111,9 +109,8 @@ le libellé. C'est là que les flux extérieurs rejoignent les flux intérieurs.
 
 ## Créer sur une page
 
-- Un acteur créé dans un couloir prend le périmètre du couloir ; dans un couloir
-  d'acteur, il va dans l'intérieur de cet acteur. Hors de tout couloir, il prend
-  le périmètre de la page.
+- Un acteur créé dans un couloir prend le périmètre du couloir. Hors de tout
+  couloir, il prend le périmètre de la page.
 - Un flux relie deux items détenus. Tirez d'un acteur vers un autre, ou de l'item
   détenu du propriétaire vers un acteur : les items détenus manquants sont créés.
 
@@ -150,17 +147,17 @@ limite : demandez-lui un autre périmètre, ou de créer ailleurs, et il le fait
 
 ### Une usine à deux lignes
 
-1. Créez l'acteur `Plant` et choisissez **Créer l'intérieur** sur lui.
-2. Choisissez **Ouvrir** sur `Plant` : la page de son intérieur s'ouvre, titrée
-   `Plant`.
+1. Créez l'acteur `Plant`.
+2. Choisissez **Ouvrir** sur `Plant` : son intérieur est créé et sa page s'ouvre,
+   titrée `Plant`.
 3. Créez deux périmètres, `Line 1` et `Line 2`, dans l'intérieur : ce sont des
    couloirs.
 4. Dans chaque couloir, créez des acteurs, comme `Press` et `Assembly`, et reliez-
    les en tirant de l'un vers l'autre.
 5. Déposez l'item `Part` hors des couloirs : `Plant` le détient, et il apparaît
    comme item détenu du propriétaire. Reliez-le à `Press` dans chaque ligne.
-6. Revenez à la page du dessus : `Plant` est un couloir d'acteur, dont les deux
-   lignes sont des nœuds de périmètre comme `Line 1 (2)`.
+6. Revenez à la page du dessus : `Plant` est toujours un nœud. Ses lignes sont
+   dessinées sur sa propre page.
 
 ### Un nœud de périmètre
 
