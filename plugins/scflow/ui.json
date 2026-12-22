@@ -1745,6 +1745,7 @@
             "scflow/item_type",
             "scflow/transformation_type",
             "scflow/route_type",
+            "scflow/flow_type",
             "scflow/route"
           ],
           "dropEvent": "scflow/graph.drop"

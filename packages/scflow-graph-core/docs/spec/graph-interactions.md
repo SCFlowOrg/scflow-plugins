@@ -43,6 +43,7 @@ A move changes the `scope` of an actor.
 - **An actor created in a lane** takes the scope of the lane.
 - **An actor created outside every lane** takes the scope of the graph.
 - **A flow** is created between two held items. The gesture between two actors, or between two held items, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. A gesture from the held item of the owner is the same.
+- **A flow type** dropped on an edge is given to its flows (a line, a group, or the flows of a route leg), in one undo step. While a flow type is selected in the type palette, a flow drawn on the graph or created by dropping an item on an edge takes it; a gesture without an item then picks an item of its domain. A type of another domain is refused with the reason.
 - **No flow is created on a scope node.** A flow ends at a held item, and a scope node has none: the gesture is refused with the message "Open the scope to link its actors".
 - **A held item of the owner** is created by dropping an item on the page of an interior, outside every actor, which holds it at the owner. The page of the global scope, or of a lane, has no owner, and the drop is refused.
 - **Deleting** a scope node deletes nothing in the model: the gesture is not offered. Deleting a lane asks the impact on the model, as before.

@@ -63,6 +63,9 @@ the same model, each with its own layout, and a new graph starts empty.
 - Drop an item on an edge to create a flow carrying it between the same
   actors, on the route for a leg. Drop a route type on a grouped edge to put all
   its flows on a new route.
+- Drop a **flow type** on an edge to give it to its flows. While a flow type is
+  selected in the type palette, a new flow takes it. A type of another domain is
+  refused, with the reason.
 - On a grouped edge, the **Route** section of the panel comes after the
   properties of the flows: **Turn into a route** (also on right-click) puts all
   its flows on a new route, and **Put on a route** moves them onto an existing

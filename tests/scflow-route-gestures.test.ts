@@ -297,3 +297,44 @@ test("the route pickers of a grouped edge list the route types and routes of its
   const createRoute = fields.find((f) => f.key === "create_route")!;
   expect(createRoute.config).toEqual({ translate: false, options: [{ value: "", label: "—" }, { value: String(s.road.id), label: "Road" }] });
 });
+
+const flowTypeDrop = (s: Awaited<ReturnType<typeof setup>>, edgeId: string, typeId: unknown) =>
+  s.invoke("scflow/graph.drop", { targetEdgeId: edgeId, items: [{ id: String(typeId), kind: "scflow/flow_type", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
+
+test("a flow type dropped on a grouped edge types its flows; one of another domain is refused with the reason", async () => {
+  const s = await setup();
+  await s.flow(0, 1, "Bolt");
+  await s.flow(0, 1, "Nut");
+  await s.refresh();
+  const order = await s.act("scflow/create_flow_type", { name: "Order", domain: "information" });
+  await expect(flowTypeDrop(s, s.drawn()[0]!.id, order.id)).rejects.toThrow("domain of the item must be the domain of the flow type");
+  const delivery = await s.act("scflow/create_flow_type", { name: "Delivery", domain: "physical" });
+  await flowTypeDrop(s, s.drawn()[0]!.id, delivery.id);
+  const flows = await s.query({ kind: "query", schema: "scflow.flow" });
+  expect(flows.map((f) => f.type)).toEqual([delivery.id, delivery.id]);
+});
+
+test("a new flow takes the flow type selected in the palette", async () => {
+  const s = await setup();
+  await s.flow(0, 1, "Bolt");
+  await s.refresh();
+  const delivery = await s.act("scflow/create_flow_type", { name: "Delivery", domain: "physical" });
+  await s.invoke("scflow/palette.select", { sectionId: "flow_types", id: String(delivery.id) });
+  const screw = await s.act("scflow/create_item", { name: "Screw", type: s.part.id });
+  await itemDrop(s, s.drawn()[0]!.id, String(screw.id));
+  const flows = await s.query({ kind: "query", schema: "scflow.flow" });
+  expect(flows.map((f) => f.type ?? null).sort()).toEqual([delivery.id, null].sort());
+});
+
+test("a flow drawn between two actors takes the selected flow type, or is refused when no item of its domain fits", async () => {
+  const s = await setup();
+  await s.flow(0, 1, "Bolt");
+  const order = await s.act("scflow/create_flow_type", { name: "Order", domain: "information" });
+  await s.invoke("scflow/palette.select", { sectionId: "flow_types", id: String(order.id) });
+  await expect(s.invoke("scflow/graph.edge.create", { source: s.nodes[1], target: s.nodes[2] })).rejects.toThrow("information domain");
+  const delivery = await s.act("scflow/create_flow_type", { name: "Delivery", domain: "physical" });
+  await s.invoke("scflow/palette.select", { sectionId: "flow_types", id: String(delivery.id) });
+  await s.invoke("scflow/graph.edge.create", { source: s.nodes[1], target: s.nodes[2] });
+  const flows = await s.query({ kind: "query", schema: "scflow.flow" });
+  expect(flows.map((f) => f.type ?? null).sort()).toEqual([delivery.id, null].sort());
+});

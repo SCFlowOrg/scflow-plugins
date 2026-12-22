@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -27,6 +27,7 @@ export const ITEM_KIND = "scflow/item";
 export const ITEM_TYPE_KIND = "scflow/item_type";
 export const TRANSFORMATION_TYPE_KIND = "scflow/transformation_type";
 export const ROUTE_TYPE_KIND = "scflow/route_type";
+export const FLOW_TYPE_KIND = "scflow/flow_type";
 export const ROUTE_KIND = "scflow/route";
 /** Merged type palette: one kind, the node id carries the schema (`actor_type/<id>`). */
 export const TYPE_KIND = "scflow/type";
@@ -779,6 +780,23 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ]);
   };
 
+  /** The flow type selected in the type palette, which a new flow takes. */
+  const paletteFlowType = (docId: string): string | undefined =>
+    ctx.selection.getAll(paletteScope(undefined))
+      .find((e) => e.kind === "core-plugin:flow_type" && e.context?.docId === docId)?.ids[0];
+
+  /** A flow type dropped on an edge types its flows, which are then selected. */
+  const dropFlowType = async (payload: Payload & TransferDropPayload, docId: string, flowTypeId: string) => {
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
+    const edgeOf = () => (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.targetEdgeId);
+    if (!edgeOf()) await refresh(docId).catch(() => undefined);
+    const edge = edgeOf();
+    if (!edge || !await setEdgeFlowType(core.mcl, core.locatorOf(docId), edge, flowTypeId)) return;
+    await refresh(docId);
+    selectEdges({ ...payload, edgeIds: edge.kind === "flow_group" ? edge.memberIds ?? [] : [edge.id] });
+  };
+
   /**
    * Drops on an edge: each item makes a flow carrying it between the ends of
    * the edge (on the route of a leg); a route type turns a grouped edge into a route.
@@ -807,7 +825,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const created: string[] = [];
     const nodes = cache.get(key) ?? [];
     for (const itemId of itemIds) {
-      const edgeId = await createFlowOnEdge(core.mcl, locator, graphId, edge, itemId, nodes);
+      const edgeId = await createFlowOnEdge(core.mcl, locator, graphId, edge, itemId, nodes, paletteFlowType(docId));
       if (edgeId) created.push(edgeId);
     }
     if (!created.length) return;
@@ -831,6 +849,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const transformationTypeIds = sameDoc.filter((i) => i.kind === TRANSFORMATION_TYPE_KIND).map((i) => i.id);
     const routeTypeIds = sameDoc.filter((i) => i.kind === ROUTE_TYPE_KIND).map((i) => i.id);
     const routeIds = sameDoc.filter((i) => i.kind === ROUTE_KIND).map((i) => i.id);
+    const flowTypeIds = sameDoc.filter((i) => i.kind === FLOW_TYPE_KIND).map((i) => i.id);
     // Merged palette: one kind, the id carries the schema (`actor_type/<id>`).
     for (const item of sameDoc.filter((i) => i.kind === TYPE_KIND)) {
       const slash = item.id.indexOf("/");
@@ -840,7 +859,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       else if (schema === "item_type") itemTypeIds.push(id);
       else if (schema === "transformation_type") transformationTypeIds.push(id);
       else if (schema === "route_type") routeTypeIds.push(id);
+      else if (schema === "flow_type") flowTypeIds.push(id);
     }
+    // A flow type only means something on an edge.
+    if (flowTypeIds[0] && payload.targetEdgeId && !payload.targetNodeId) return dropFlowType(payload, docId, flowTypeIds[0]);
     // Over an edge and no node: an item makes a flow there, a route type turns a group into a route.
     if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds);
     if (routeTypeIds.length || routeIds.length) return dropRoutes(payload, docId, routeTypeIds, routeIds);
@@ -1139,7 +1161,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
-    const edgeIds = await createEdge(core.mcl, locator, graphId, payload.source, payload.target);
+    const edgeIds = await createEdge(core.mcl, locator, graphId, payload.source, payload.target, paletteFlowType(docId));
     if (!edgeIds.length) return;
     await refresh(docId);
     selectEdges({ ...payload, edgeIds });

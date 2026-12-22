@@ -70,6 +70,9 @@ disposition, et un nouveau graphe commence vide.
 - Déposez un item sur un lien pour créer un flux qui le porte entre les
   mêmes acteurs, sur la route pour un tronçon. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
+- Déposez un **type de flux** sur un lien pour le donner à ses flux. Tant qu'un
+  type de flux est sélectionné dans la palette des types, un nouveau flux le
+  prend. Un type d'un autre domaine est refusé, avec la raison.
 - Sur un lien groupé, la section **Route** du panneau suit les propriétés des
   flux : **Transformer en route** (aussi au clic droit) met tous ses flux sur une
   nouvelle route, et **Mettre sur une route** les fait passer par
