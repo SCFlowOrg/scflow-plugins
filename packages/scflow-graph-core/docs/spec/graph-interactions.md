@@ -9,7 +9,7 @@ This specification describes how a user, and an assistant, move between the page
 A page opens as a tab **only on an explicit command**. Nothing opens by itself: creating an interior, by a gesture, an action, an import or an assistant, opens no tab and creates no graph.
 
 - **The command "Open"**, a magnifying glass, is active on a selected actor, lane or [scope node](graph-page.md#closed-scopes) and, once it exists, offered in the tree explorer of the model. It replaces the command "Open actor detail graph".
-- **Opening an actor that has no interior creates it** (the scope of the actor), then opens it. There is no separate command to create an interior.
+- **Opening an actor that has no interior creates it** (the scope of the actor), then opens it. There is no separate command to create an interior. Creating it changes neither the place nor the flows of its owner on any page.
 - **First opening.** The graph of the scope, with its view, is created at the first opening and never in advance, so a model with fifty interiors has no fifty graphs. The view key is derived from the scope, so opening a page that is already open gives the focus to its tab and creates nothing.
 - **The content.** A page of a scope other than the global one that draws nothing shows the content of its scope when it is prepared or opened: its lanes, their actors, the [scope nodes](graph-page.md#closed-scopes) and the held items of the owner, placed as by the arrange command. The command "Open" also adds to a page that draws something what its scope holds and the page lacks, and leaves what is there where it is; preparing a page again adds nothing, so what the user hid stays hidden until the next "Open".
 - **Another graph of the same scope**, with other domains or another orientation, is made by a separate command. "Open" goes to the first graph of the scope.
@@ -34,12 +34,12 @@ A move changes the `scope` of an actor.
 
 *Feature.*
 
-- **An actor created in a lane** takes the scope of the lane. In a lane of an actor, its scope is the interior of that actor.
+- **An actor created in a lane** takes the scope of the lane.
 - **An actor created outside every lane** takes the scope of the graph.
 - **A flow** is created between two held items. The gesture between two actors, or between two held items, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. A gesture from the held item of the owner is the same.
 - **No flow is created on a scope node.** A flow ends at a held item, and a scope node has none: the gesture is refused with the message "Open the scope to link its actors".
 - **A held item of the owner** is created by dropping an item on the page of an interior, outside every actor, which holds it at the owner. The page of the global scope, or of a lane, has no owner, and the drop is refused.
-- **Deleting** a scope node deletes nothing in the model: the gesture is not offered. Deleting a lane of a scope or of an actor asks the impact on the model, as before.
+- **Deleting** a scope node deletes nothing in the model: the gesture is not offered. Deleting a lane asks the impact on the model, as before.
 
 ## Selection And Properties
 

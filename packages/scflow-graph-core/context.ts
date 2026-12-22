@@ -1,7 +1,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { readWithEnds, runRecords } from "./modelActions";
 import { refId } from "./index";
-import { pageActors, pageLaneScopes, type LaneKind } from "./hierarchy";
+import { pageActors, pageLaneScopes } from "./hierarchy";
 
 type Row = Record<string, unknown>;
 async function rows(mcl: MclAccess, locator: string, schema: string, filters?: Record<string, unknown>): Promise<Row[]> {
@@ -29,20 +29,20 @@ export async function graphContext(mcl: MclAccess, locator: string, graphId: str
 }
 
 /**
- * What the page of a graph draws, read from the model: its scope and the owner of its interior, the lanes (scopes of
- * the page below its scope, and the interiors of its actors) and the actors drawn as nodes. Never stored.
+ * What the page of a graph draws, read from the model: its scope and the owner of its interior, the lanes (the scopes
+ * just below its scope) and the actors drawn as nodes. Never stored.
  */
 export interface Page {
   scopeId?: string;
   ownerActorId?: string;
-  lanes: Map<string, { kind: LaneKind; actorId?: string }>;
+  lanes: Set<string>;
   actors: Set<string>;
 }
 
 export async function pageOf(mcl: MclAccess, locator: string, graphId: string): Promise<Page> {
   const { scopeId, ownerActorId } = await graphScopeOf(mcl, locator, graphId);
   const [scopes, actors] = await Promise.all([rows(mcl, locator, "scflow.scope"), rows(mcl, locator, "scflow.actor")]);
-  const lanes = pageLaneScopes(scopeId, scopes, actors);
+  const lanes = pageLaneScopes(scopeId, scopes);
   return { scopeId, ownerActorId, lanes, actors: pageActors(scopeId, lanes, actors) };
 }
 

@@ -33,9 +33,14 @@ disposition, et un nouveau graphe commence vide.
   même longueur, et un couloir qui grandit pousse ceux du dessous. Les couloirs
   d'un même groupe se touchent toujours.
 - Un nouveau graphe a sa grille activée, avec des cases de 20.
-- Un acteur ne contient jamais d'autres acteurs. Ce qu'il détient à l'intérieur
-  est son **intérieur**, montré sur une page à part : voir
+- Un acteur ne contient jamais d'autres acteurs. Les acteurs qu'il a à
+  l'intérieur forment son **intérieur**, montré sur une page à part : voir
   [[scflow-plugin/graph-pages]].
+- Un acteur **s'ouvre** quand il transforme des items, ou quand vous y déposez un
+  item : sa boîte montre alors chaque item qu'il détient et qu'un flux ou une
+  transformation utilise. Un item déposé reste, même si rien ne l'utilise encore.
+  Les autres acteurs restent des nœuds simples, et leurs flux les atteignent
+  directement.
 - Sélectionnez un nœud ou un lien pour modifier ses propriétés dans le panneau
   de droite.
 

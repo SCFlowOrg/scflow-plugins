@@ -20,24 +20,18 @@ A graph is the **page** of one scope, its **scope**. The scope of a graph is the
 
 *Definition.*
 
-A **lane** of a page is drawn for each of these, and for nothing else:
+A **lane** of a page is drawn for each scope whose container is the scope of the graph (`parent_scope`), and for nothing else. A lane is always a scope that groups actors: **an actor is never drawn as a lane**.
 
-- a scope whose container is the scope of the graph (`parent_scope`), which is a **lane of a scope**;
-- an actor that is in the scope of the graph and owns an interior, which is a **lane of an actor**. The lane shows the content of the interior.
-
-The actors of the scope of the graph itself, those that own no interior, are nodes outside every lane.
+The actors of the scope of the graph itself are nodes outside every lane, whether or not they own an interior.
 
 - `graph_lane` gets the group and the order that `scope.group` and `scope.group_index` held in the previous model, as `group` and `group_index`. A group only draws lanes together: it is not part of the business model.
-- The lane of an actor and the lane of a scope are alike in what follows. A lane holds the nodes of the actors that are in its scope and own no interior, the transformations of those actors and their held items, and the [scope nodes](#closed-scopes) of the scopes just below it.
+- A lane holds the nodes of the actors that are in its scope, the transformations of those actors and their held items, and the [scope nodes](#closed-scopes) of the scopes just below it.
 - A graph has at most one lane per scope, as it has at most one node per actor.
 - The order and the groups of the lanes are stored on the lanes. A new lane is placed along the flows between its scope and the others, as before.
 
 ### Look of a lane
 
-- **A lane of a scope** has the look of its scope: the facet `graph_lane_style` of the scope gives the color, and the lane has no icon.
-- **A lane of an actor** has the look of its actor and never a style of its own: the interior has no `graph_lane_style`, and the palette of the scopes lists only the scopes that are lanes. The header shows the icon of the actor type before the name, on the color of the type (`graph_node_style`), then of the first styled tag of the actor, as for the node of that actor on the page above. The body is a light tint of that color, computed when drawing and never stored.
-- An actor type without an icon takes the default icon, so the header of a lane of an actor always has one.
-- The lane of an actor has the same header gestures as the lane of a scope.
+- A lane has the look of its scope: the facet `graph_lane_style` of the scope gives the color, and the icon is the one of its scope type, when it has one.
 
 ## Nodes
 
@@ -47,15 +41,27 @@ A graph draws these nodes, each at most once per graph unless said otherwise:
 
 | Node | Drawn for | Where |
 | --- | --- | --- |
-| Actor | an actor of the scope of the graph or of a lane, that owns no interior at this level | in the lane of its scope, or outside every lane |
+| Actor | an actor of the scope of the graph or of a lane, with or without an interior | in the lane of its scope, or outside every lane |
 | Held item | an `item_at_actor`, as many nodes as the user dropped | in the actor, as today |
 | Transformation | a transformation of a visible actor | in its actor |
 | Scope | a closed scope, see below | in the lane of its container |
 
-- An actor that owns an interior below the first level of the page is drawn as an actor node, closed: its interior is opened on its own page.
+- An actor that owns an interior is drawn as an actor node, with its held items and their flows. Its interior is opened on its own page; how the actors of an interior appear inside the box of their owner is not specified yet.
 - **An item is drawn only as a held item.** There is no node of an item alone, and a flow always ends at held items.
 - The containers of actors are removed. An actor is never inside another actor node, `graph_node.collapsed` and the action `graph/fold_actor` are removed, and the parent of a node is no longer derived from `parent_actor`, which the model no longer has.
 - `graph_node_kind` gets `scope`.
+
+## Open Actors
+
+*Definition.*
+
+An actor node is **open** when it shows content in its box, and **plain** otherwise.
+
+- An actor opens when it transforms items (it has a transformation or a conversion), or when it is **given** a held item: a person drops an item on it, or a held item is created for it other than by a flow alone.
+- An open actor shows every held item used by a flow, a conversion or a transformation line, however it came to be: a gesture, an action, an assistant or an import. The order in which the model was described does not matter.
+- A held item a person dropped stays shown even when nothing uses it yet.
+- Any other actor stays a plain node: a flow that only carries an item from or to it reaches the actor itself.
+- A graph already saved is not changed: an open actor gets what it lacks when a gesture, an action or an import next changes what it holds, or its flows.
 
 ## Held Items Of The Owner
 
@@ -79,7 +85,7 @@ A mark on those held items, derived and never stored, that tells that they are l
 A scope below the first level of the page is closed, and drawn as a **scope node**: a node of kind `scope`, one per scope and per graph, in the lane of its container.
 
 - A scope node has **no held item and no flow of its own**. The flows of the actors it holds, at any depth, are drawn to it.
-- **Look.** The color of the `graph_lane_style` of its scope, the icon of its scope type (none when the type has no icon), the standard size (`NODE_SIZE`, 120 by 60), and a label with the name and the number of actors it holds at any depth, such as `MAKE (7)`. A scope node always draws a scope that is a lane. An interior is drawn as an actor node, never as a scope node.
+- **Look.** The color of the `graph_lane_style` of its scope, the icon of its scope type (none when the type has no icon), the standard size (`NODE_SIZE`, 120 by 60), and a label with the name and the number of actors it holds at any depth, such as `MAKE (7)`. A scope node always draws a scope that is a lane. An interior is never a scope node: its owner is drawn as an actor node.
 - **Opening it** opens the page of its scope, with the command of [Interactions](graph-interactions.md#opening-a-page).
 - The node is created when the scope appears in the page, by a gesture, an import or an action, and leaves with its scope.
 
@@ -98,7 +104,7 @@ A flow is drawn between the two nodes where its ends **fall back**. An end falls
 
 *Definition.*
 
-A page draws only the flows between its own nodes. On the page of an interior, the flows that reach the held items of the owner from the level above are **not drawn**, and nothing else leaves the page: by the rule `flow_stays_in_level` of the model, a flow joins two actors of one level, or an owner and an actor of the level of its interior. A page of the global scope or of a lane therefore has no flow beyond it, since the actors of the lanes below are reached by [scope nodes](#closed-scopes) and the lanes of actors.
+A page draws only the flows between its own nodes. On the page of an interior, the flows that reach the held items of the owner from the level above are **not drawn**, and nothing else leaves the page: by the rule `flow_stays_in_level` of the model, a flow joins two actors of one level, or an owner and an actor of the level of its interior. A page of the global scope or of a lane therefore has no flow beyond it, since the actors of the lanes below are reached by [scope nodes](#closed-scopes).
 
 - `show_external` of `flow_graph` is removed with `context_actor`: no page shows the actors of another level.
 - The only trace of those flows is the mark of [Held Items Of The Owner](#not-yet-specified), for a later version.
@@ -121,7 +127,7 @@ Nodes are placed before lanes, as today, and lanes are fitted around what they r
 `graph/describe_graph` describes the page for someone who cannot see it. It gets:
 
 - the `scope` of the graph and, for an interior, its owner;
-- the lanes, each with its scope or actor and its kind (`scope` or `actor`);
+- the lanes, each with its scope;
 - the nodes, with the lane of each, and the `scope` nodes with their number of actors;
 - the edges, with the number of flows of each and the real ends of the flows of an edge to a scope node.
 

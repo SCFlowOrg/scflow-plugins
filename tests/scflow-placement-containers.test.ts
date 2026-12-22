@@ -96,7 +96,8 @@ test("an existing actor that receives five items shows them clear of its neighbo
   expect([neighbour.x, neighbour.y]).toEqual([neighbourBefore.x, neighbourBefore.y]);
   expect([parent.x, parent.y]).toEqual([parentBefore.x, parentBefore.y]);
   const items = (await f.query("graph.graph_node")).filter((n) => n.kind === "item_at_actor").map(f.box);
-  expect(items.length).toBe(5);
+  // The five given items, and the one the flow of the actor carries: it is open.
+  expect(items.length).toBe(6);
   // The items sit inside the box of their actor, which the shell sizes around them; the neighbour stays clear of them.
   const content = [...items, f.box(neighbour)];
   for (const [i, a] of content.entries()) for (const b of content.slice(i + 1)) expect(tooClose(a, b)).toBe(false);

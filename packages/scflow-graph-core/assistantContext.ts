@@ -116,7 +116,7 @@ export async function assistantContext(mcl: MclAccess, locator: string, graphId:
   const model = await loadModel(mcl, locator, language);
   const { scopeId, ownerActorId } = graphId ? await graphScopeOf(mcl, locator, graphId) : { scopeId: undefined, ownerActorId: undefined };
   const page = scopeId ?? [...model.scopeKinds].find(([, kind]) => kind === "global")?.[0];
-  const lanes = pageLaneScopes(page, model.scopes, model.actors);
+  const lanes = pageLaneScopes(page, model.scopes);
   const pageScopes = page ? levelScopes(model, page) : new Set<string>();
   const onPage = model.actors.filter((a) => pageScopes.has(refId(a.scope) ?? ""));
   const names = (rows: Row[], schema?: string) => rows.map((r) => pick(r.name, language)).filter(Boolean).sort();
@@ -132,7 +132,7 @@ export async function assistantContext(mcl: MclAccess, locator: string, graphId:
   return {
     scope: scopeLabel(model, page),
     ...(ownerActorId ? { owner: actorLabel(model, ownerActorId, language) } : {}),
-    lanes: [...lanes].map(([id, lane]) => ({ scope: scopeLabel(model, id), kind: lane.kind, ...(lane.actorId ? { actor: actorLabel(model, lane.actorId, language) } : {}) })),
+    lanes: [...lanes].map((id) => ({ scope: scopeLabel(model, id) })),
     actors: onPage.map((a) => ({ name: pick(a.name, language), scope: scopeLabel(model, refId(a.scope)), ...(interiorExists(model, String(a.id)) ? { has_interior: true } : {}) })),
     ...(ownerActorId ? { held_items_of_owner: model.held.filter((h) => refId(h.actor) === ownerActorId).map((h) => heldLabel(model, h, language)) } : {}),
     selection: selected,
@@ -193,8 +193,8 @@ export async function readScope(mcl: MclAccess, locator: string, language: strin
   const actors = new Set(model.actors.filter((a) => level.has(refId(a.scope) ?? "")).map((a) => String(a.id)));
   const holders = new Set([...actors, ...(ownerId ? [ownerId] : [])]);
   const held = new Set(model.held.filter((h) => holders.has(refId(h.actor) ?? "")).map((h) => String(h.id)));
-  const lanes = id ? pageLaneScopes(id, model.scopes, model.actors) : new Map();
-  const below = [...new Set([...lanes.keys(), ...model.scopes.filter((s) => level.has(refId(s.parent_scope) ?? "") && !level.has(String(s.id))).map((s) => String(s.id))])];
+  const lanes = id ? pageLaneScopes(id, model.scopes) : new Set<string>();
+  const below = [...new Set([...lanes, ...model.scopes.filter((s) => level.has(refId(s.parent_scope) ?? "") && !level.has(String(s.id))).map((s) => String(s.id))])];
   const interiors = model.scopes.filter((s) => actors.has(refId(s.owner_actor) ?? "")).map((s) => String(s.id));
   const keepers: Record<string, (row: Row) => boolean> = {
     "scflow.scope": (r) => String(r.id) === id,

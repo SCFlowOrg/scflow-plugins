@@ -26,8 +26,8 @@ The general gestures (palette, edges, routes) are in [[scflow-plugin/graph]].
 - A **level** is the global scope or an interior, with the scopes it holds at
   any depth. A flow always joins two actors of one level, or an owner and an
   actor of its interior.
-- To give an actor an interior, use the command **Create the interior** on an
-  actor that has none. It creates the scope and opens nothing.
+- To give an actor an interior, choose **Open** on an actor that has none. It
+  creates the scope and opens its page. The actor keeps its place and its flows.
 
 ## Creating a scope from a type
 
@@ -50,7 +50,7 @@ palettes list their types.
 A page opens as a tab **only when you ask**. Creating an interior, importing a
 model or asking the assistant never opens a tab.
 
-1. Choose **Open** on an actor that owns an interior, on the header of a lane,
+1. Choose **Open** on an actor, on the header of a lane,
    on a scope node, or on the scope in the tree explorer.
 2. The tab opens beside the one you came from, titled with the qualified name of
    its scope, such as `France / Lyon`. The page above stays visible.
@@ -61,19 +61,17 @@ graph of the same scope, with other domains or another orientation, comes from
 its own command; **Open** goes to the first one. If you delete a scope, its graph
 is deleted and its tab closes.
 
-## Lanes
+## Lanes and actors
 
-A page draws a **lane** for each scope just below its own, and for each actor of
-the page that owns an interior.
+A page draws a **lane** for each scope just below its own. A lane is always a
+scope that groups actors.
 
-- A **lane of a scope** has the color and the icon of its **scope type**. A scope
-  can have a color of its own, which wins over the one of its type.
-- A **lane of an actor** shows the content of its interior. Its header has the
-  icon of the actor type before the name, on the color of the type; the body is
-  a light tint of that color. It has no style of its own.
-- Both lanes have the same header gestures, including **Open**.
-- Actors of the page that own no interior are nodes, in the lane of their scope
-  or outside every lane.
+- A lane has the color and the icon of its **scope type**. A scope can have a
+  color of its own, which wins over the one of its type.
+- Its header has gestures, including **Open**.
+- Actors of the page are nodes, in the lane of their scope or outside every
+  lane. An actor with an interior is a node like any other, with what it holds
+  in its box and its flows; the actors inside it are drawn on its own page.
 
 ## Scope nodes
 
@@ -104,9 +102,8 @@ meet the inner ones.
 
 ## Creating on a page
 
-- An actor created in a lane takes the scope of the lane; in a lane of an actor,
-  it goes into the interior of that actor. Outside every lane it takes the scope
-  of the page.
+- An actor created in a lane takes the scope of the lane. Outside every lane it
+  takes the scope of the page.
 - A flow joins two held items. Drag from an actor to another, or from the held
   item of the owner to an actor, and the missing held items are created.
 
@@ -140,15 +137,16 @@ scope, or to create something elsewhere, and it does.
 
 ### A plant with two lines
 
-1. Create the actor `Plant` and choose **Create the interior** on it.
-2. Choose **Open** on `Plant`: the page of its interior opens, titled `Plant`.
+1. Create the actor `Plant`.
+2. Choose **Open** on `Plant`: its interior is created and its page opens, titled
+   `Plant`.
 3. Create two scopes, `Line 1` and `Line 2`, in the interior: they are lanes.
 4. In each lane create actors, such as `Press` and `Assembly`, and link them by
    dragging from one to the other.
 5. Drop the item `Part` outside the lanes: `Plant` holds it, and it appears as a
    held item of the owner. Link it to `Press` in each line.
-6. Go back to the page above: `Plant` is a lane of an actor, with its two
-   lines inside as scope nodes such as `Line 1 (2)`.
+6. Go back to the page above: `Plant` is still a node. The lines inside it are
+   drawn on its own page.
 
 ### A scope node
 

@@ -32,8 +32,12 @@ the same model, each with its own layout, and a new graph starts empty.
   horizontal lanes share one left edge and one length, and a lane that grows
   pushes the lanes below it down. The lanes of one group always touch.
 - A new graph has its grid on, with cells of 20.
-- An actor never contains other actors. What an actor holds inside is its
+- An actor never contains other actors. The actors inside it are its
   **interior**, shown on a page of its own: see [[scflow-plugin/graph-pages]].
+- An actor **opens** when it transforms items, or when you drop an item on it:
+  its box then shows every item it holds that a flow or a transformation uses.
+  An item you dropped stays even when nothing uses it yet. Other actors stay
+  plain nodes, and their flows reach the actor itself.
 - Select a node or an edge to edit its properties in the right panel.
 
 ## Flows between two actors, and routes

@@ -8,9 +8,9 @@ import { graphGridOf, snapPoint } from "./grid";
 import { LANE_GAP, NODE_GAP, NODE_SIZE, LANE_HEADER } from "./placement";
 import { pageOf } from "./context";
 import { arrangeGraph } from "./arrange";
-import { addScopeLanes, laneOrientationOf, placeInGraph, placeActors, projectNodes, refId, removeLanes, removeNodes } from "./index";
+import { addScopeLanes, laneOrientationOf, placeInGraph, refId, removeLanes, removeNodes } from "./index";
 import { runRecords as run } from "./modelActions";
-import { containerOf, isGlobalScope } from "./hierarchy";
+import { isGlobalScope } from "./hierarchy";
 import type { NodeTarget } from "./targets";
 
 type Row = Record<string, unknown>;
@@ -54,25 +54,12 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
   const before = await graphNodes(mcl, locator, graphId);
   const shown = new Set(before.flatMap((node) => refId(node.actor) ?? []));
   const wanted = [...new Set([...(entities.actors ?? []), ...owners])].filter((id) => !shown.has(id));
-  const containers = containerOf(actors, scopes);
-  const parentOf = (id: string) => containers.get(id);
-  // An actor whose parent is in the graph goes inside it; the others are placed by their flows.
-  const nested = wanted.filter((id) => {
-    const parent = parentOf(id);
-    return !!parent && (shown.has(parent) || wanted.includes(parent));
-  });
   // A scope just below a lane of the page is closed: it is drawn by a scope node, the others by a lane.
   const page = await pageOf(mcl, locator, graphId);
   const closed = (entities.scopes ?? []).filter((id) => page.lanes.has(refId(scopes.find((s) => s.id === id)?.parent_scope) ?? ""));
   await addScopeLanes(mcl, locator, graphId, (entities.scopes ?? []).filter((id) => !closed.includes(id)), await freeCorner(mcl, locator, graphId));
   await addScopeNodes(mcl, locator, graphId, closed);
-  await placeInGraph(mcl, locator, graphId, { actors: wanted.filter((id) => !nested.includes(id)) });
-  for (const id of nested) {
-    const container = (await projectNodes(mcl, locator, graphId, "en")).find((node) => node.actorId === parentOf(id));
-    if (!container) continue;
-    const snapped = snapPoint({ x: container.x + 50, y: container.y + 50 }, await graphGridOf(mcl, locator, graphId));
-    await placeActors(mcl, locator, graphId, [id], snapped);
-  }
+  await placeInGraph(mcl, locator, graphId, { actors: wanted });
   await placeInGraph(mcl, locator, graphId, {
     held: held.filter((row) => heldIds.includes(String(row.id))),
     transformations: transformations.filter((row) => transformationIds.includes(String(row.id))),
