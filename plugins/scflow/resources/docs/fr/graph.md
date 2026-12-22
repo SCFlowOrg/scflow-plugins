@@ -41,7 +41,7 @@ disposition, et un nouveau graphe commence vide.
   transformation utilise. Un item déposé reste, même si rien ne l'utilise encore.
   Les autres acteurs restent des nœuds simples, et leurs flux les atteignent
   directement.
-- **Masquer le contenu** (barre d'outils, un acteur sélectionné) ferme sa boîte
+- **Masquer le contenu** (barre d'outils, ou **Afficher le contenu** dans les propriétés de l'acteur) ferme sa boîte
   sur ce graphe : ses flux atteignent alors l'acteur, et ce que vous lui ajoutez
   ensuite n'est pas dessiné. **Afficher le contenu** dessine ses transformations
   et chaque item qu'il détient. Le modèle ne change pas, et les autres graphes

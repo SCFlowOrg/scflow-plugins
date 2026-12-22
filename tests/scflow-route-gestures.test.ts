@@ -22,7 +22,7 @@ async function setup() {
   const answers: string[] = [];
   const ctx = {
     useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} }, registerExtension: () => () => {} }),
-    ui: { define: (value: unknown) => { bindings = value; } },
+    ui: { define: (value: unknown) => { bindings = value; }, registerPropertyForm: () => () => {} },
     selection: {
       subscribe: () => () => {}, get: () => selections[0] ?? null, getAll: () => selections, prune: () => {},
       set: (_scope: unknown, value: any) => { selections = value ? Array.isArray(value) ? value : [value] : []; },

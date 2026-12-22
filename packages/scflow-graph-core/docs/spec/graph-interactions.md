@@ -21,7 +21,7 @@ A page opens as a tab **only on an explicit command**. Nothing opens by itself: 
 
 *Feature.*
 
-**Hide content** and **Show content** act on the selected actors of a graph, as [Closed Actors](graph-page.md#closed-actors) says. They are not **Open**, which opens the page of the interior. Each is one undo step (`graph/set_actor_content`), and is active only when a selected actor shows content, or has some it does not show.
+**Hide content** and **Show content** act on the selected actors of a graph, as [Closed Actors](graph-page.md#closed-actors) says. They are not **Open**, which opens the page of the interior. Each is one undo step (`graph/set_actor_content`), and is active only when a selected actor shows content, or has some it does not show. The properties of an actor selected on a graph also offer **Show content**, among the look of its node, when the actor has content. The graph has no context menu on nodes.
 
 ## Moving Actors
 

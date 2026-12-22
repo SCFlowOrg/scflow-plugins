@@ -185,7 +185,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const nodes = cache.get(keyOf(source)) ?? [];
     const selected = new Set(ctx.selection.getAll(source as never).filter((entry) => entry.kind === ACTOR_SELECTION).flatMap((entry) => entry.ids));
     return nodes.flatMap((node) => {
-      if (node.kind !== "actor" || !node.actorId || !selected.has(node.actorId)) return [];
+      // The properties panel names the nodes of its selection; a toolbar command acts on the selected actors.
+      const panelNodes = (source.context as Record<string, unknown> | undefined)?.["graphNodeIds"] as string[] | undefined;
+      if (node.kind !== "actor" || !node.actorId || !(panelNodes ? panelNodes.includes(node.id) : selected.has(node.actorId))) return [];
       const open = nodes.some((other) => other.parentId === node.id);
       return (shown ? !open && node.hasContent : open) ? [node.actorId] : [];
     });
