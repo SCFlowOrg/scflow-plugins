@@ -240,17 +240,17 @@ export async function removeLanes(mcl: MclAccess, locator: string, laneIds: stri
 export interface NodeStyle {
   color: string;
   icon: string;
-  iconVariant: "outline" | "silhouette";
+  /** Absent is automatic: the shell draws outline, or the silhouette of a node without a shape. */
+  iconVariant?: "outline" | "silhouette";
   shape: "none" | "round-rectangle" | "rectangle" | "ellipse" | "diamond" | "hexagon";
-  labelPosition: "inside" | "above" | "below";
+  /** Absent is automatic: inside, or below the icon of a node without a shape. */
+  labelPosition?: "inside" | "above" | "below";
 }
 
 export const DEFAULT_NODE_STYLE: NodeStyle = {
   color: "#3b82f6",
   icon: "",
-  iconVariant: "outline",
   shape: "round-rectangle",
-  labelPosition: "inside",
 };
 
 /** Actor of a flow endpoint: an actor node, or the holder of an item node. */
@@ -456,13 +456,16 @@ function styleFields(row: Row): Row {
 function toStyle(source: Row | undefined, d: NodeStyle = DEFAULT_NODE_STYLE, sparseOverride = false): NodeStyle {
   if (!source) return d;
   const row = styleFields(source);
-  return {
+  const style: NodeStyle = {
     color: (row.color as string) || d.color,
     icon: typeof row.icon === "string" && (!sparseOverride || row.icon !== "") ? row.icon : d.icon,
-    iconVariant: (row.icon_variant as NodeStyle["iconVariant"]) || d.iconVariant,
     shape: (row.shape as NodeStyle["shape"]) || d.shape,
-    labelPosition: (row.label_position as NodeStyle["labelPosition"]) || d.labelPosition,
   };
+  const iconVariant = (row.icon_variant as NodeStyle["iconVariant"]) || d.iconVariant;
+  const labelPosition = (row.label_position as NodeStyle["labelPosition"]) || d.labelPosition;
+  // Documents saved when these two were the defaults hold them without anyone having chosen them.
+  if (style.shape === "none" && style.icon && iconVariant === "outline" && labelPosition === "inside") return style;
+  return { ...style, ...(iconVariant ? { iconVariant } : {}), ...(labelPosition ? { labelPosition } : {}) };
 }
 
 export interface GraphNodeView {
@@ -498,12 +501,12 @@ export interface GraphNodeView {
 }
 
 /** A scope node: the color and the icon are the ones of the lane of its scope, so a type without an icon shows none. */
-export const SCOPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "round-rectangle", labelPosition: "inside" };
-export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "rectangle", labelPosition: "inside" };
-export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "", iconVariant: "outline", shape: "ellipse", labelPosition: "inside" };
+export const SCOPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", shape: "round-rectangle" };
+export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", shape: "rectangle" };
+export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "", shape: "ellipse" };
 /** Palette tile of a route type or a route without a look of their own. */
-export const FLOW_TYPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", iconVariant: "outline", shape: "round-rectangle", labelPosition: "inside" };
-export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", iconVariant: "outline", shape: "hexagon", labelPosition: "inside" };
+export const FLOW_TYPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", shape: "round-rectangle" };
+export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", shape: "hexagon" };
 
 /**
  * Nodes of a graph with labels resolved in `language`: the actors of its page, never one inside another. The held
@@ -1752,11 +1755,11 @@ export async function projectTagStylePalette(mcl: MclAccess, locator: string, sc
         ? {
           color: set(r.color) ?? DEFAULT_NODE_STYLE.color,
           icon: set(r.icon) ?? "tag",
-          iconVariant: (set(r.icon_variant) as NodeStyle["iconVariant"]) ?? DEFAULT_NODE_STYLE.iconVariant,
+          iconVariant: set(r.icon_variant) as NodeStyle["iconVariant"],
           shape: (set(r.shape) as NodeStyle["shape"]) ?? "round-rectangle",
-          labelPosition: DEFAULT_NODE_STYLE.labelPosition,
+          labelPosition: set(r.label_position) as NodeStyle["labelPosition"],
         }
-        : { ...DEFAULT_NODE_STYLE, color: set(r.color) ?? "#64748b", icon: "tag", shape: "none" };
+        : { ...DEFAULT_NODE_STYLE, color: set(r.color) ?? "#64748b", icon: "tag", iconVariant: "outline", shape: "none", labelPosition: "inside" };
       return { id: String(r.id), label: pick(r.name, language) || String(r.tag ?? ""), names: namesOf(r.name), style };
     })
     .sort((a, b) => a.label.localeCompare(b.label, language))
@@ -1875,7 +1878,7 @@ export interface GraphLegendItemView {
   label: string;
   kind: "node" | "edge";
   shape?: NodeStyle["shape"];
-  icon?: { name: string; variant: NodeStyle["iconVariant"] };
+  icon?: { name: string; variant?: NodeStyle["iconVariant"] };
   color?: string;
   lineStyle?: EdgeLineStyle;
 }

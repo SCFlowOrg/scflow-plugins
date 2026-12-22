@@ -42,7 +42,7 @@ function cellType(property: Json, manifest: FacetManifest): Json {
   if (property.name === "icon") return { type: "icon", config: { allowEmpty: true } };
   const scalar = (manifest.scalar_types ?? []).find((entry) => entry.name === shortName(property.type));
   if (Array.isArray(scalar?.enum)) {
-    return { type: "enum", config: { options: scalar.enum.map((value: unknown) => ({ value: String(value), label: `${scalar.name}.${String(value)}` })) } };
+    return { type: "enum", config: { options: scalar.enum.map((value: unknown) => ({ value: String(value), label: `${scalar.name}.${String(value) || "auto"}` })) } };
   }
   if (property.type === "boolean") return { type: "boolean" };
   if (property.type === "number" || property.type === "integer") return { type: "number" };

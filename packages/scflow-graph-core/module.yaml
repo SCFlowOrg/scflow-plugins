@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 5.2.0
+version: 5.3.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -65,17 +65,19 @@ scalar_types:
     extends: string
     enum: &graph_icons ["", person, users, factory, warehouse, store, building, truck, ship, airplane, train, forklift, package, boxes, container, shoppingCart, shoppingBag, anchor, fuel, database, server, cloud, chip, cpu, document, fileText, globe, barcode, money, banknote, wallet, landmark, receipt, gear, handshake, shieldCheck, clipboard, flask, microscope, tag, layers, mapPin, recycle, leaf, zap, calendar]
 
+  # "" is automatic: outline, or the silhouette of a node without a shape.
   - name: graph_icon_variant
     extends: string
-    enum: [outline, silhouette]
+    enum: ["", outline, silhouette]
 
   - name: graph_text_align
     extends: string
     enum: [left, center, right]
 
+  # "" is automatic: inside, or below the icon of a node without a shape.
   - name: graph_label_position
     extends: string
-    enum: [inside, above, below]
+    enum: ["", inside, above, below]
 
   - name: graph_edge_routing
     extends: string
@@ -464,13 +466,13 @@ schemas:
         default_value: ""
       - name: icon_variant
         type: graph_icon_variant
-        default_value: outline
+        default_value: ""
       - name: shape
         type: graph_node_shape
         default_value: round-rectangle
       - name: label_position
         type: graph_label_position
-        default_value: inside
+        default_value: ""
 
   # Shared look of the item_at_actor nodes whose item has this item type.
   - name: graph_item_style
@@ -485,13 +487,13 @@ schemas:
         default_value: ""
       - name: icon_variant
         type: graph_icon_variant
-        default_value: outline
+        default_value: ""
       - name: shape
         type: graph_node_shape
         default_value: rectangle
       - name: label_position
         type: graph_label_position
-        default_value: inside
+        default_value: ""
 
   # Shared look of the transformation nodes of one transformation type.
   - name: graph_transformation_style
@@ -506,13 +508,13 @@ schemas:
         default_value: ""
       - name: icon_variant
         type: graph_icon_variant
-        default_value: outline
+        default_value: ""
       - name: shape
         type: graph_node_shape
         default_value: ellipse
       - name: label_position
         type: graph_label_position
-        default_value: inside
+        default_value: ""
 
   # Look of the edges of one flow type, in every graph. An empty color uses the graph default;
   # a width of 0 is not set (the graph applies 2, block 24); an empty outline color draws no
@@ -646,13 +648,15 @@ actions:
           description: Icon name; "" removes the icon.
         icon_variant: &icon_variant
           type: string
-          enum: [outline, silhouette]
+          enum: ["", outline, silhouette]
+          description: '"" is automatic: outline, or the silhouette of a node without a shape.'
         shape: &shape
           type: string
           enum: [none, round-rectangle, rectangle, ellipse, diamond, hexagon]
         label_position: &label_position
           type: string
-          enum: [inside, above, below]
+          enum: ["", inside, above, below]
+          description: '"" is automatic: inside, or below the icon of a node without a shape.'
       required:
         - type
       anyOf: &node_look_fields

@@ -44,6 +44,38 @@ test("a color-only tag preserves an actor type's icon and unframed shape", async
   expect(node?.style).toMatchObject({ color: "#ff0000", icon: "factory", iconVariant: "silhouette", shape: "none", labelPosition: "below" });
 });
 
+test("a node without a shape leaves its icon style and label position automatic unless one was chosen", async () => {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const looks: Record<string, Record<string, string>> = {
+    automatic: { shape: "none", icon: "factory" },
+    saved: { shape: "none", icon: "factory", icon_variant: "outline", label_position: "inside" },
+    outlineBelow: { shape: "none", icon: "factory", icon_variant: "outline", label_position: "below" },
+    silhouetteInside: { shape: "none", icon: "factory", icon_variant: "silhouette", label_position: "inside" },
+    framed: { shape: "rectangle", icon: "factory", icon_variant: "outline", label_position: "inside" },
+    tagged: { shape: "rectangle", icon: "factory", icon_variant: "outline", label_position: "inside" },
+  };
+  const ids: Record<string, string> = {};
+  for (const [name, graph] of Object.entries(looks)) {
+    const [type] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: name }, domains: ["physical"], graph } });
+    const [actor] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name, type: type!.id, tags: name === "tagged" ? ["bare"] : [] } });
+    ids[name] = String(actor!.id);
+  }
+  await run(mcl, locator, { kind: "create", schema: "graph.tag_node_style", input: { tag: "bare", shape: "none" } });
+  const page = await ensureGraph(mcl, locator);
+  await placeActors(mcl, locator, page, Object.values(ids), { x: 0, y: 0 });
+  const nodes = await projectNodes(mcl, locator, page, "en");
+  const look = (name: string) => {
+    const style = nodes.find((n) => n.actorId === ids[name])!.style;
+    return [style.iconVariant, style.labelPosition];
+  };
+  expect(look("automatic")).toEqual([undefined, undefined]);
+  expect(look("saved")).toEqual([undefined, undefined]);
+  expect(look("tagged")).toEqual([undefined, undefined]);
+  expect(look("outlineBelow")).toEqual(["outline", "below"]);
+  expect(look("silhouetteInside")).toEqual(["silhouette", "inside"]);
+  expect(look("framed")).toEqual(["outline", "inside"]);
+});
+
 test("the legend has one entry per type shown, then the tags, for nodes and edges alike", async () => {
   const s = await setup();
   let nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
