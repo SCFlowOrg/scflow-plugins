@@ -41,8 +41,15 @@ disposition, et un nouveau graphe commence vide.
   transformation utilise. Un item déposé reste, même si rien ne l'utilise encore.
   Les autres acteurs restent des nœuds simples, et leurs flux les atteignent
   directement.
+- **Masquer le contenu** (barre d'outils, ou **Afficher le contenu** dans les propriétés de l'acteur) ferme sa boîte
+  sur ce graphe : ses flux atteignent alors l'acteur, et ce que vous lui ajoutez
+  ensuite n'est pas dessiné. **Afficher le contenu** dessine ses transformations
+  et chaque item qu'il détient. Le modèle ne change pas, et les autres graphes
+  gardent leur propre choix.
 - Sélectionnez un nœud ou un lien pour modifier ses propriétés dans le panneau
-  de droite.
+  de droite. Un clic sur un nœud sélectionne un seul objet : son **Apparence sur
+  ce graphe** (taille du texte) est une section de ses propriétés, et un produit
+  dans un acteur montre aussi son item.
 
 ## Flux entre deux acteurs, et routes
 
@@ -63,6 +70,9 @@ disposition, et un nouveau graphe commence vide.
 - Déposez un item sur un lien pour créer un flux qui le porte entre les
   mêmes acteurs, sur la route pour un tronçon. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
+- Déposez un **type de flux** sur un lien pour le donner à ses flux. Tant qu'un
+  type de flux est sélectionné dans la palette des types, un nouveau flux le
+  prend. Un type d'un autre domaine est refusé, avec la raison.
 - Sur un lien groupé, la section **Route** du panneau suit les propriétés des
   flux : **Transformer en route** (aussi au clic droit) met tous ses flux sur une
   nouvelle route, et **Mettre sur une route** les fait passer par

@@ -244,14 +244,14 @@
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "transformation.tags": "Tags",
-      "graph_node.properties": "Graph node",
-      "graph_node.propertiesMany": "Graph nodes",
       "flow.item": "Item",
       "graph.context": "Graph context",
       "graph.contextActor": "Context actor",
       "graph.wholeModel": "Whole model",
       "graph.externalPalette": "Include external flow partners in palettes",
       "graph.open": "Open",
+      "graph.hideContent": "Hide content",
+      "graph.showContent": "Show content",
       "graph.contextAll": "Context: entire model",
       "graph.contextOf": "Context: {name}",
       "document.converted": "Fields the current model no longer has were left out",
@@ -431,7 +431,11 @@
       "demand.empty": "No row.",
       "scope.parent_scope": "Lane of",
       "scope.owner_actor": "Interior of",
-      "actor.interior": "Interior"
+      "actor.interior": "Interior",
+      "transformation.properties": "Transformation",
+      "transformation.propertiesMany": "Transformation (multiple)",
+      "transformation.actor": "Actor",
+      "graphLook.title": "Look on this graph"
     },
     "fr": {
       "name": "SCFLOW",
@@ -676,14 +680,14 @@
       "scope.tags": "Tags",
       "item_at_actor.tags": "Tags",
       "transformation.tags": "Tags",
-      "graph_node.properties": "Nœud du graphe",
-      "graph_node.propertiesMany": "Nœuds du graphe",
       "flow.item": "Item",
       "graph.context": "Contexte du graphe",
       "graph.contextActor": "Acteur de contexte",
       "graph.wholeModel": "Modèle complet",
       "graph.externalPalette": "Inclure les partenaires des flux externes dans les palettes",
       "graph.open": "Ouvrir",
+      "graph.hideContent": "Masquer le contenu",
+      "graph.showContent": "Afficher le contenu",
       "graph.contextAll": "Contexte : modèle complet",
       "graph.contextOf": "Contexte : {name}",
       "document.converted": "Des champs absents du modèle actuel ont été ignorés",
@@ -863,7 +867,11 @@
       "demand.empty": "Aucune ligne.",
       "scope.parent_scope": "Dans le périmètre",
       "scope.owner_actor": "Intérieur de",
-      "actor.interior": "Intérieur"
+      "actor.interior": "Intérieur",
+      "transformation.properties": "Transformation",
+      "transformation.propertiesMany": "Transformation (plusieurs)",
+      "transformation.actor": "Acteur",
+      "graphLook.title": "Apparence sur ce graphe"
     }
   },
   "views": [
@@ -1011,6 +1019,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1162,6 +1178,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1311,6 +1335,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1444,6 +1476,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1627,6 +1667,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1697,6 +1745,7 @@
             "scflow/item_type",
             "scflow/transformation_type",
             "scflow/route_type",
+            "scflow/flow_type",
             "scflow/route"
           ],
           "dropEvent": "scflow/graph.drop"
@@ -1837,6 +1886,14 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "source",
+                  "key": "tags"
+                },
+                {
+                  "schema": "demand",
+                  "key": "tags"
+                },
+                {
                   "schema": "route_type",
                   "key": "tags"
                 },
@@ -1849,12 +1906,24 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "scope",
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "global_scope",
                   "key": "tags"
                 },
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -1984,6 +2053,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2113,6 +2190,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2164,6 +2249,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -2196,8 +2285,44 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "scope",
+                  "schema": "source",
                   "key": "tags"
+                },
+                {
+                  "schema": "demand",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "global_scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2348,6 +2473,10 @@
                   "key": "tags"
                 },
                 {
+                  "schema": "flow_type",
+                  "key": "tags"
+                },
+                {
                   "schema": "actor",
                   "key": "tags"
                 },
@@ -2380,8 +2509,44 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "scope",
+                  "schema": "source",
                   "key": "tags"
+                },
+                {
+                  "schema": "demand",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route",
+                  "key": "tags"
+                },
+                {
+                  "schema": "route_stop",
+                  "key": "tags"
+                },
+                {
+                  "schema": "scope_type",
+                  "key": "tags"
+                },
+                {
+                  "schema": "global_scope",
+                  "key": "tags"
+                },
+                {
+                  "schema": "location",
+                  "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             }
@@ -2537,6 +2702,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -2672,6 +2845,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -2852,6 +3033,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -3000,6 +3189,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -3174,6 +3371,14 @@
                 {
                   "schema": "location",
                   "key": "tags"
+                },
+                {
+                  "schema": "tag_node_style",
+                  "key": "tag"
+                },
+                {
+                  "schema": "tag_edge_style",
+                  "key": "tag"
                 }
               ]
             },
@@ -3319,6 +3524,30 @@
       }
     },
     {
+      "id": "graphHideContent",
+      "title": "graph.hideContent",
+      "event": "scflow/graph.content.hide",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "circle",
+      "state": {
+        "ref": "hideContentState"
+      }
+    },
+    {
+      "id": "graphShowContent",
+      "title": "graph.showContent",
+      "event": "scflow/graph.content.show",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "eye",
+      "state": {
+        "ref": "showContentState"
+      }
+    },
+    {
       "id": "graphLaneOrientation",
       "title": "graph.laneOrientation",
       "event": "scflow/graph.laneOrientation",
@@ -3394,6 +3623,18 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 36
+    },
+    {
+      "commandId": "graphHideContent",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 38
+    },
+    {
+      "commandId": "graphShowContent",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 39
     },
     {
       "commandId": "graphLaneOrientation",
@@ -3739,6 +3980,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -3876,6 +4125,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4017,6 +4274,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4128,6 +4393,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -4252,6 +4525,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -4393,6 +4674,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4534,6 +4823,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           },
@@ -4677,6 +4974,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -4802,6 +5107,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -4916,6 +5229,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -5056,6 +5377,14 @@
                 "key": "tags"
               },
               {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
                 "schema": "route_type",
                 "key": "tags"
               },
@@ -5068,12 +5397,24 @@
                 "key": "tags"
               },
               {
-                "schema": "scope",
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
                 "key": "tags"
               },
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5336,21 +5677,6 @@
       ]
     },
     {
-      "id": "graph_node",
-      "generated": false,
-      "selection": "core-plugin:graph_node",
-      "title": "graph_node.properties",
-      "titleMany": "graph_node.propertiesMany",
-      "order": 26,
-      "values": {
-        "ref": "core-plugin:selectedRows"
-      },
-      "event": "core-plugin/property.set",
-      "fields": {
-        "ref": "graphNodeFields"
-      }
-    },
-    {
       "id": "transformation_type",
       "selection": "core-plugin:transformation_type",
       "title": "transformation_type.properties",
@@ -5455,6 +5781,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5566,6 +5900,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5601,6 +5943,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -5633,8 +5979,44 @@
                 "key": "tags"
               },
               {
-                "schema": "scope",
+                "schema": "source",
                 "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -5783,6 +6165,10 @@
                 "key": "tags"
               },
               {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
                 "schema": "actor",
                 "key": "tags"
               },
@@ -5815,8 +6201,44 @@
                 "key": "tags"
               },
               {
-                "schema": "scope",
+                "schema": "source",
                 "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6008,6 +6430,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6167,6 +6597,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6301,6 +6739,14 @@
                     {
                       "schema": "location",
                       "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
                     }
                   ]
                 },
@@ -6484,6 +6930,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6643,6 +7097,14 @@
               {
                 "schema": "location",
                 "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
           }
@@ -6715,6 +7177,146 @@
           "type": "number",
           "label": "document_note.position",
           "order": 30
+        }
+      ]
+    },
+    {
+      "id": "transformation",
+      "generated": false,
+      "selection": "core-plugin:transformation",
+      "title": "transformation.properties",
+      "titleMany": "transformation.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "label": "transformation.name",
+          "order": 10
+        },
+        {
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "transformation.description",
+          "order": 20
+        },
+        {
+          "key": "type",
+          "type": "core-plugin:relation",
+          "label": "transformation.type",
+          "order": 30,
+          "config": {
+            "targetSchema": "transformation_type"
+          },
+          "readonly": true
+        },
+        {
+          "key": "actor",
+          "type": "core-plugin:relation",
+          "label": "transformation.actor",
+          "order": 40,
+          "config": {
+            "targetSchema": "actor"
+          },
+          "readonly": true
+        },
+        {
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "label": "transformation.tags",
+          "order": 50,
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "item_at_actor",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "global_scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
+              }
+            ]
+          }
         }
       ]
     }

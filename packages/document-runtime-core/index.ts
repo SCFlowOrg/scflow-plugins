@@ -147,6 +147,8 @@ export interface DocsCatalogHost {
 /** The contract of `core-plugin`, as a business plugin sees it through `ctx.useApi("core-plugin")`. */
 export interface CorePluginApi {
   mcl: DocumentAccess;
+  /** The records of `context.selection` (ids, `docId`, `schema`), as the generated property forms read them. */
+  selectedRows: { get(context: unknown): Array<Record<string, unknown>>; subscribe(listener: () => void): () => void };
   locatorOf(docId: string): string;
   isOpen(docId: string): boolean;
   isReadOnly(docId: string): boolean;

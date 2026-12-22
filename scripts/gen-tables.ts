@@ -183,9 +183,10 @@ const primaryNames = new Set((model.schemas ?? []).map((s: Json) => s.name));
 const schemas: Json[] = all.filter((s) => primaryNames.has(s.name));
 const scalars = new Map<string, Json>([...(model.scalar_types ?? []), ...included.flatMap((pkg) => pkg.scalar_types ?? [])].map((s: Json) => [s.name, s]));
 const schemaNames = new Set(all.map((s) => s.name));
-// Every property typed with a scalar extending `tag`: suggestion sources of the tag editor.
+// Every property typed with a scalar extending `tag`, a list of tags or one (the key of a tag style): suggestion
+// sources of the tag editor.
 const tagSources: Json[] = all.filter((s) => !all.some((o) => o.extends === s.name)).flatMap((s) =>
-  (s.properties ?? []).filter((p: Json) => (p.is_array || p.is_set) && isTagType(String(p.type ?? ""), scalars)).map((p: Json) => ({ schema: s.name, key: p.name })),
+  (s.properties ?? []).filter((p: Json) => isTagType(String(p.type ?? ""), scalars)).map((p: Json) => ({ schema: s.name, key: p.name })),
 );
 
 const ui: Json = existsSync(uiPath) ? JSON.parse(readFileSync(uiPath, "utf8")) : { version: 1 };
@@ -410,7 +411,8 @@ for (const child of all) {
   for (const rel of child.properties ?? []) {
     if (rel.owner !== true || !rel.inverse_is_array || typeof rel.inverse_name !== "string") continue;
     const form = (ui.propertyForms ?? []).find((f: Json) => f.id === rel.type && f.selection === `core-plugin:${rel.type}`);
-    if (!form) continue;
+    // A form written by hand keeps the fields its author chose.
+    if (!form || form.generated === false) continue;
     const columns: Json[] = [];
     let order = 10;
     for (const prop of child.properties ?? []) {
@@ -496,6 +498,17 @@ for (const lang of [ui.messages.en, ui.messages.fr]) {
     }
   }
 }
+
+// Every tag field suggests every tag, those of handwritten forms included.
+function suggestEveryTag(node: unknown): void {
+  if (!node || typeof node !== "object") return;
+  const entry = node as Json;
+  if (entry.type === "core-plugin:tag_set") entry.config = { ...entry.config, sources: tagSources };
+  for (const value of Object.values(entry)) suggestEveryTag(value);
+}
+suggestEveryTag(ui.views);
+suggestEveryTag(ui.panels);
+suggestEveryTag(ui.propertyForms);
 
 writeFileSync(uiPath, JSON.stringify(ui, null, 2) + "\n");
 console.log(`gen:tables ${plugin} -> ${uiPath}\n${report.join("\n") || "(no root schema)"}`);

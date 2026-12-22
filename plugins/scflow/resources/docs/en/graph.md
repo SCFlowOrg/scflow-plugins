@@ -38,7 +38,13 @@ the same model, each with its own layout, and a new graph starts empty.
   its box then shows every item it holds that a flow or a transformation uses.
   An item you dropped stays even when nothing uses it yet. Other actors stay
   plain nodes, and their flows reach the actor itself.
-- Select a node or an edge to edit its properties in the right panel.
+- **Hide content** (toolbar, or **Show content** in the properties of the actor) closes its box on this graph:
+  its flows then reach the actor, and what you add to it later is not drawn.
+  **Show content** draws its transformations and every item it holds. The model
+  does not change, and other graphs keep their own choice.
+- Select a node or an edge to edit its properties in the right panel. A click on
+  a node selects one object: its **Look on this graph** (text size) is a section
+  of its properties, and a product in an actor also shows its item.
 
 ## Flows between two actors, and routes
 
@@ -57,6 +63,9 @@ the same model, each with its own layout, and a new graph starts empty.
 - Drop an item on an edge to create a flow carrying it between the same
   actors, on the route for a leg. Drop a route type on a grouped edge to put all
   its flows on a new route.
+- Drop a **flow type** on an edge to give it to its flows. While a flow type is
+  selected in the type palette, a new flow takes it. A type of another domain is
+  refused, with the reason.
 - On a grouped edge, the **Route** section of the panel comes after the
   properties of the flows: **Turn into a route** (also on right-click) puts all
   its flows on a new route, and **Put on a route** moves them onto an existing

@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 5.3.0
+version: 5.4.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -231,6 +231,10 @@ schemas:
         when: { lane: { exists: true } }
         exists: { schema: graph_lane, with: { graph: "${this.graph}", scope: "${this.lane}" } }
     properties:
+      # actor nodes: the graph shows the actor without what it holds.
+      - name: closed
+        type: boolean
+        default_value: false
       - name: graph
         type: flow_graph
         owner: true
@@ -1145,6 +1149,28 @@ actions:
           description: Held items.
         transformations: *content_transformations
       anyOf: *content_fields
+      additionalProperties: false
+  - id: graph/set_actor_content
+    title: Show or hide the content of actors
+    description: >-
+      Shows actors of a graph with what they hold in their box (held items and transformations), or closes them,
+      their flows then reaching the actor itself. A closed actor stays closed when items or transformations are
+      added to it. The model is unchanged.
+    kind: action
+    writes:
+      - graph_node
+      - graph_lane
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+        actors: *content_actors
+        shown:
+          type: boolean
+          description: True shows the content, false hides it.
+      required:
+        - actors
+        - shown
       additionalProperties: false
   - id: graph/show_note_annotation
     title: Show note in graph
