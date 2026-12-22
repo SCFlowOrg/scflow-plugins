@@ -13,7 +13,7 @@ import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGra
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, moveActorsIntoScope } from "scflow-graph-core";
+import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
@@ -976,12 +976,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!graphId) return;
     // A drop in a lane changes the model, then places the node: the actor takes the scope of the
     // lane, and `null`, a drop out of every lane, detaches it from its scope.
-    const dragged = (await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale)).find((n) => n.id === payload.nodeId);
+    const nodes = await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale);
+    const dragged = nodes.find((n) => n.id === payload.nodeId);
     // A drop on an actor that has an interior, or on a scope node, moves the actor into that scope. The model refuses
     // a move that takes a flow out of its level, and the refusal reaches the person as it is worded.
-    const dropTarget = (payload as { dropTargetId?: string }).dropTargetId;
-    if (dropTarget && dropTarget !== payload.nodeId && dragged?.kind === "actor" && dragged.actorId) {
-      const scopeId = await scopeOfDropTarget(core.mcl, locator, await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale), dropTarget);
+    if (dragged?.kind === "actor" && dragged.actorId) {
+      const scopeId = await scopeOfDropTarget(core.mcl, locator, nodes, nodeUnder(nodes, dragged.id, payload.position)?.id);
       if (scopeId) {
         await moveActorsIntoScope(core.mcl, locator, [dragged.actorId], scopeId);
         return;

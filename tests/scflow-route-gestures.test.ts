@@ -338,3 +338,20 @@ test("a flow drawn between two actors takes the selected flow type, or is refuse
   const flows = await s.query({ kind: "query", schema: "scflow.flow" });
   expect(flows.map((f) => f.type ?? null).sort()).toEqual([delivery.id, null].sort());
 });
+
+test("an actor released on a scope node moves into that scope", async () => {
+  const s = await setup();
+  const site = await s.act("scflow/create_scope_type", { name: "Site" });
+  const drop = (where: object) => s.invoke("scflow/graph.drop", { items: [{ id: String(site.id), kind: "scflow/scope_type", source: { params: { docId: "doc" } } }], position: { x: 900, y: 900 }, ...where });
+  await drop({});
+  await s.refresh();
+  const nodes = () => s.bindings().graphNodes.graphNodes.get(s.context) as Row[];
+  const lanes = () => s.bindings().graphLanes.graphLanes.get(s.context) as Row[];
+  await drop({ laneId: lanes()[0]!.id });
+  await s.refresh();
+  const node = nodes().find((n) => n.kind === "scope")!;
+  // The move event of the graph names no target, and reports no lane over a node.
+  await s.invoke("scflow/graph.move", { nodeId: s.nodes[0], position: node.position, laneId: null });
+  const actor = (await s.query({ kind: "query", schema: "scflow.actor" })).find((a) => a.id === s.actors[0]!.id)!;
+  expect(actor.scope).toBe((node.payload as { scopeId: string }).scopeId);
+});

@@ -3,6 +3,7 @@
  * interior of an actor, where a drop of an actor moves it, and the creations that need a page. Nothing here opens a
  * tab or creates a graph by itself: a page opens only on the command "Open".
  */
+import { NODE_SIZE } from "./placement";
 import type { MclAccess } from "@scfloworg/core";
 import { executeModelAction, runRecords as run } from "./modelActions";
 import { pick, refId, type GraphNodeView } from "./index";
@@ -79,6 +80,15 @@ export async function scopeOfDropTarget(mcl: MclAccess, locator: string, nodes: 
   if (!node) return undefined;
   if (node.kind === "scope") return node.scopeId;
   return node.kind === "actor" && node.actorId ? scopeToOpen(mcl, locator, { actor: node.actorId }) : undefined;
+}
+
+/**
+ * The actor or scope node under a point where a node was released: the move event of the graph names no drop
+ * target, so it is found from the positions, which are node middles.
+ */
+export function nodeUnder(nodes: readonly GraphNodeView[], draggedId: string, at: { x: number; y: number }): GraphNodeView | undefined {
+  return nodes.find((n) => n.id !== draggedId && (n.kind === "actor" || n.kind === "scope")
+    && Math.abs(n.x - at.x) <= (n.width ?? NODE_SIZE.width) / 2 && Math.abs(n.y - at.y) <= (n.height ?? NODE_SIZE.height) / 2);
 }
 
 /**

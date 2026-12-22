@@ -33,7 +33,7 @@ export { showEntities, hideEntities, setActorContent, ensureNodeRecord, type Con
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
-export { qualifiedScopeName, viewKeyOfScope, scopeToOpen, createInterior, scopeOfDropTarget, moveActorsIntoScope, holdItemsAtOwner, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL } from "./pages";
+export { qualifiedScopeName, viewKeyOfScope, scopeToOpen, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope, holdItemsAtOwner, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL } from "./pages";
 import { SCOPE_NODE_FLOW_REFUSAL } from "./pages";
 export { containerOf, interiorOf, isLaneScope, ownerOfScope } from "./hierarchy";
 export { assistantContext, findScope, readScope, type PageSelection, type ScopeReading } from "./assistantContext";
