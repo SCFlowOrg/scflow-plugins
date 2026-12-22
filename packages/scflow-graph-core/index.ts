@@ -26,7 +26,7 @@ export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
 import { actorLevels, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
-import { orderStacks } from "./stackOrder";
+import { alignStacks, orderStacks, type PlacedStack } from "./stackOrder";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { matchesNodeMetrics, NODE_GAP, NODE_SIZE } from "./placement";
 export { showEntities, hideEntities, setActorContent, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
@@ -1233,6 +1233,8 @@ export async function placeInGraph(
   // The order of the new nodes in their stack (the nodes of a level in a lane), to limit the crossings of the edges.
   // A stack that already holds a node is left as it is: what is there keeps its place.
   const stackRank = new Map<string, number>();
+  /** Those stacks, by region (a lane id, `""` outside every lane). */
+  const newStacks = new Map<string, Array<{ ids: string[]; level: number }>>();
   {
     const stacks = new Map<string, string[]>();
     const stackLevel = new Map<string, number>();
@@ -1249,8 +1251,36 @@ export async function placeInGraph(
       }
     }
     for (const key of held) stacks.delete(key);
-    for (const ids of orderStacks(stacks, stackLevel, links).values()) ids.forEach((id, index) => stackRank.set(id, index));
+    for (const [key, ids] of orderStacks(stacks, stackLevel, links)) {
+      ids.forEach((id, index) => stackRank.set(id, index));
+      const region = key.slice(0, key.lastIndexOf("|"));
+      newStacks.set(region, [...(newStacks.get(region) ?? []), { ids, level: stackLevel.get(ids[0]!)! }]);
+    }
   }
+  /** The height of a new node: close to the mean height of its neighbours (stackOrder.ts). */
+  const heights = new Map<string, number>();
+  /** A node is placed by its middle; a container starts at its position and is as high as its content. */
+  const extentOf = (actorId: string) => {
+    const count = holds(actorId);
+    return { step: unitOf(actorId).rowStep, middle: count ? NODE_GAP + ((contentGrid(count).rows - 1) * stepY) / 2 : 0 };
+  };
+  /**
+   * Sets the heights of the new nodes of regions that share the axis across the levels. Shorter stacks are spread
+   * over the height of the tallest new stack of their region; a node may follow its neighbours down to the bottom
+   * of its lane when that one is lower.
+   */
+  const alignRegions = (regions: Array<{ id: string; top: number; lane?: number }>) => {
+    const stacks: PlacedStack[] = regions.flatMap(({ id, top, lane = 0 }) => {
+      const own = newStacks.get(id) ?? [];
+      const spread = Math.max(0, ...own.map((stack) => sum(stack.ids.map((actor) => extentOf(actor).step))));
+      return own.map((stack) => ({ ...stack, top, spread, height: Math.max(spread, lane) }));
+    });
+    const fixed = new Map(currentNodes.filter((n) => n.kind === "actor" && !freshIds.has(String(n.id))).map((n) => [actorOf(n), Number(n.y) + extentOf(actorOf(n)).middle]));
+    // Horizontal lanes are one above the other: a node can only follow the neighbours of its own lane.
+    const own = new Set(regions.flatMap(({ id }) => currentNodes.filter((n) => (id ? drawnLane(n) === id : !laneOfNode(n))).map(actorOf)));
+    const followed = horizontal ? links.filter(({ source, target }) => own.has(source) && own.has(target)) : links;
+    for (const [actor, y] of alignStacks(stacks, extentOf, followed, fixed)) heights.set(actor, y);
+  };
   /**
    * Places the new nodes of one region (a lane, or outside every lane) by their levels, beyond the upstream
    * actors of the region, and below whatever is in the way. Only the new nodes are written.
@@ -1278,7 +1308,8 @@ export async function placeInGraph(
         x = leftToRight ? Math.max(x, at + unitOf(source).span) : Math.min(x, at - unit.span);
       }
       x = Math.max(x, minX);
-      let offset = used.get(level) ?? 0;
+      const height = heights.get(actorOf(node));
+      let offset = height === undefined ? used.get(level)! : height - originY;
       // The room is looked for where the node will be: on the grid, as the nodes already there are.
       const spot = () => snapPoint({ x, y: originY + offset }, snapGrid);
       let at = spot();
@@ -1341,6 +1372,9 @@ export async function placeInGraph(
   // The lanes as they were, to tell which ones this call enlarges or shifts.
   const lanesBefore = new Map(lanes.map((l) => [String(l.id), { x: Number(l.x), y: Number(l.y), width: Number(l.width), height: Number(l.height) }]));
   let changedLanes = false;
+  const roomOfLanes = lanes.map((lane) => ({ id: String(lane.id), top: Number(lane.y) + marginTop + NODE_SIZE.height / 2, lane: Number(lane.height) - marginTop - grid.padding + NODE_GAP }));
+  if (horizontal) for (const room of roomOfLanes) alignRegions([room]);
+  else alignRegions(roomOfLanes);
   for (const lane of lanes) {
     const members = currentNodes.filter((n) => n.kind === "actor" && drawnLane(n) === String(lane.id));
     const fresh = members.filter((n) => freshIds.has(String(n.id)));
@@ -1417,6 +1451,7 @@ export async function placeInGraph(
     const spans = levelSpans(loose, levels);
     // Every node already in the graph, and the new ones just placed in a lane.
     const obstacles = currentNodes.filter((n) => !freshIds.has(String(n.id)) || laneOfNode(n));
+    alignRegions([{ id: "", top: originY }]);
     await placeFresh(loose, obstacles, levels, (level) => originX + (leftToRight ? sum(spans.slice(0, level)) : sum(spans.slice(level + 1, maxLevel + 1))), originY);
     await placeContentOf(loose);
   }
