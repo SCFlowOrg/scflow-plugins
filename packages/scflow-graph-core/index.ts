@@ -33,7 +33,7 @@ export { showEntities, hideEntities, setActorContent, ensureNodeRecord, type Con
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
-export { qualifiedScopeName, viewKeyOfScope, scopeToOpen, createInterior, scopeOfDropTarget, moveActorsIntoScope, holdItemsAtOwner, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL } from "./pages";
+export { qualifiedScopeName, viewKeyOfScope, scopeToOpen, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope, holdItemsAtOwner, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL } from "./pages";
 import { SCOPE_NODE_FLOW_REFUSAL } from "./pages";
 export { containerOf, interiorOf, isLaneScope, ownerOfScope } from "./hierarchy";
 export { assistantContext, findScope, readScope, type PageSelection, type ScopeReading } from "./assistantContext";
@@ -331,16 +331,16 @@ export async function defaultTransformationType(mcl: MclAccess, locator: string,
  * No edge record: edges are drawn from the model. Returns the view id of what
  * was created; a flow is named `flow~<id>`, drawn by its own line, a group or a leg.
  */
-export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
+export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string, flowTypeId?: string): Promise<string[]> {
   // A flow ends at a held item, and a scope node has none.
   const ends = (await projectNodes(mcl, locator, graphId, "en")).filter((n) => n.id === source || n.id === target);
   if (ends.some((n) => n.kind === "scope")) throw new Error(SCOPE_NODE_FLOW_REFUSAL);
-  const created = await createOfGesture(mcl, locator, graphId, source, target);
+  const created = await createOfGesture(mcl, locator, graphId, source, target, flowTypeId);
   if (created.length) await showOpenContent(mcl, locator, graphId, ends.flatMap((n) => n.actorId ?? n.ownerActorId ?? []));
   return created;
 }
 
-async function createOfGesture(mcl: MclAccess, locator: string, graphId: string, source: string, target: string): Promise<string[]> {
+async function createOfGesture(mcl: MclAccess, locator: string, graphId: string, source: string, target: string, flowTypeId?: string): Promise<string[]> {
   const intent = await edgeIntent(mcl, locator, graphId, source, target);
   if (!intent) return [];
   if (intent.kind === "transformation_line") {
@@ -363,14 +363,22 @@ async function createOfGesture(mcl: MclAccess, locator: string, graphId: string,
     const domain = (await itemDomains(mcl, locator, [intent.item])).get(intent.item);
     if (typeof domain !== "string" || !common.includes(domain)) return [];
   }
+  // A new flow takes the given type: the item picked for it is of its domain, or the gesture is refused.
+  let domains = common;
+  if (flowTypeId) {
+    const types = await run(mcl, locator, { kind: "query", schema: "scflow.flow_type" });
+    const domain = String(types.find((t) => String(t.id) === flowTypeId)?.domain ?? "");
+    domains = common.filter((d) => d === domain);
+    if (!domains.length) throw new Error(`The selected flow type is of the ${domain} domain, which these two actors do not share`);
+  }
   // A flow always carries an item: the one of the gesture, else one the actors share and no flow carries yet.
-  const item = intent.item ?? await itemForFlow(mcl, locator, intent.source, intent.destination, common);
+  const item = intent.item ?? await itemForFlow(mcl, locator, intent.source, intent.destination, domains);
   if (!item) return [];
   // Two flows cannot link the same two held items off a route: the gesture is refused when one does.
   if (await flowExists(mcl, locator, intent, item)) return [];
   const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", intent.fromHeld && intent.toHeld
-    ? { from_held_item: intent.fromHeld, to_held_item: intent.toHeld }
-    : { source: intent.source, destination: intent.destination, item });
+    ? { from_held_item: intent.fromHeld, to_held_item: intent.toHeld, ...(flowTypeId ? { type: flowTypeId } : {}) }
+    : { source: intent.source, destination: intent.destination, item, ...(flowTypeId ? { type: flowTypeId } : {}) });
   return [flowViewId(String(flow.id))];
 }
 
@@ -409,11 +417,11 @@ async function itemForFlow(mcl: MclAccess, locator: string, source: string, dest
 /**
  * A flow carrying an item, created by dropping the item on an edge: between the
  * actors of a grouped edge or of a flow, in their direction, or between the two
- * stops of a leg and on its route. A typed group gives its flow type when the
- * item is of its domain. Returns the view id of the flow, or null when the edge
+ * stops of a leg and on its route. The flow takes the given type; else a typed
+ * group gives its own when the item is of its domain. Returns the view id of the flow, or null when the edge
  * cannot take it.
  */
-export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId: string, view: GraphEdgeView, itemId: string, nodes: GraphNodeView[]): Promise<string | null> {
+export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId: string, view: GraphEdgeView, itemId: string, nodes: GraphNodeView[], flowTypeId?: string): Promise<string | null> {
   const actorOf = (nodeId: string) => {
     const node = nodes.find((n) => n.id === nodeId);
     return node?.kind === "actor" ? node.actorId : node?.ownerActorId;
@@ -421,12 +429,24 @@ export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId:
   const [source, destination] = view.kind === "route_leg" && view.stopActors ? view.stopActors : [actorOf(view.source), actorOf(view.target)];
   if (!source || !destination || (view.kind !== "flow_group" && view.kind !== "route_leg" && view.kind !== "flow")) return null;
   const routeId = view.kind === "route_leg" ? view.routeId : undefined;
-  const typed = view.kind !== "route_leg" && view.flowTypeId && (await itemDomains(mcl, locator, [itemId])).get(itemId) === view.domain;
+  const groupType = view.kind !== "route_leg" && view.flowTypeId && (await itemDomains(mcl, locator, [itemId])).get(itemId) === view.domain ? view.flowTypeId : undefined;
+  const type = flowTypeId ?? groupType;
   const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", {
-    source, destination, item: itemId, ...(routeId ? { route: routeId } : {}), ...(typed ? { type: view.flowTypeId } : {}),
+    source, destination, item: itemId, ...(routeId ? { route: routeId } : {}), ...(type ? { type } : {}),
   });
   await showOpenContent(mcl, locator, graphId, [source, destination]);
   return flowViewId(String(flow.id));
+}
+
+/**
+ * Gives a flow type to the flows an edge draws: the flow of a line, the flows
+ * of a group or of a leg. The model refuses a type of another domain. Returns
+ * whether the edge has flows.
+ */
+export async function setEdgeFlowType(mcl: MclAccess, locator: string, view: GraphEdgeView, flowTypeId: string): Promise<boolean> {
+  const flowIds = view.kind === "flow" ? (view.flowId ? [view.flowId] : []) : view.flowIds ?? [];
+  for (const id of flowIds) await executeModelAction(mcl, locator, "scflow/update_flow", { id, type: flowTypeId });
+  return flowIds.length > 0;
 }
 
 /** Flow domain of each item, through its item type. */

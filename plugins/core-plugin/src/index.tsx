@@ -274,6 +274,7 @@ const plugin: PluginDefinition = {
 
     const api: CorePluginApi = {
       mcl: runtime.mcl,
+      selectedRows: properties.selectedRows,
       locatorOf: runtime.locatorOf,
       isOpen: runtime.isOpen,
       onChange: runtime.onChange,

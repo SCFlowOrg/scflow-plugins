@@ -27,7 +27,7 @@ test("table-origin drop and subsequent node/edge clicks activate the target grap
   const ctx = {
     useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} }, registerExtension: () => () => {} }),
     ui: { define: (value: unknown) => { bindings = value; } },
-    selection: { subscribe: () => () => {}, get: () => selected, getAll: () => Array.isArray(selected) ? selected : selected ? [selected] : [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
+    selection: { currentAll: { get: () => [], subscribe: () => () => {} }, subscribe: () => () => {}, get: () => selected, getAll: () => Array.isArray(selected) ? selected : selected ? [selected] : [], prune: () => {}, set: (_scope: unknown, value: unknown) => { selected = value; } },
     graphs: { provide: () => () => {} },
     i18n: { locale: "en", t: (key: string) => key, key: (key: string) => key },
     place: () => () => {},
@@ -88,6 +88,7 @@ test("palette selects and creates all three types in its own scope without a gra
     useApi: () => ({ model: { get: () => ({ activeDocId }), subscribe: (listener: () => void) => { onDocumentsChange = listener; return () => {}; } }, registerExtension: () => () => {} }),
     ui: { define: (value: unknown) => { bindings = value; } },
     selection: {
+      currentAll: { get: () => [], subscribe: () => () => {} },
       subscribe: () => () => {},
       get: (key: string) => selections.get(key) ?? null,
       getAll: (key: string) => selections.get(key) ? [selections.get(key)] : [],

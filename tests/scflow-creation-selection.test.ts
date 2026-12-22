@@ -19,7 +19,7 @@ async function setup(area: string) {
   const ctx = {
     useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} }, registerExtension: () => () => {} }),
     ui: { define: (value: unknown) => { bindings = value; } },
-    selection: { subscribe: () => () => {}, get: () => selections[0] ?? null, getAll: () => selections, prune: () => {}, set: (_scope: unknown, value: any) => { selections = value ? Array.isArray(value) ? value : [value] : []; } },
+    selection: { currentAll: { get: () => [], subscribe: () => () => {} }, subscribe: () => () => {}, get: () => selections[0] ?? null, getAll: () => selections, prune: () => {}, set: (_scope: unknown, value: any) => { selections = value ? Array.isArray(value) ? value : [value] : []; } },
     graphs: { provide: () => () => {} },
     i18n: { locale: "en", t: (key: string) => key, key: (key: string) => key },
     place: () => () => {},
@@ -50,8 +50,8 @@ test("each repeated item drop selects only the new representation, with item pro
     await s.invoke("scflow/graph.drop", drop);
     const first = s.highlighted();
     expect(first).toHaveLength(1);
-    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:item", "core-plugin:item_at_actor", "core-plugin:graph_node"]);
-    expect(s.selected()[0].ids).toEqual([item?.id]);
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:item_at_actor"]);
+    expect(s.selected()[0].context.itemIds).toEqual([item?.id]);
     await s.invoke("scflow/graph.drop", drop);
     const second = s.highlighted();
     expect(second).toHaveLength(1);

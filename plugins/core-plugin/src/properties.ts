@@ -322,6 +322,7 @@ export function registerProperties(
     defaultsFor,
     createInput,
     updateProperty,
+    selectedRows,
     enumOf,
     isLocalizedType,
     baseOf,
