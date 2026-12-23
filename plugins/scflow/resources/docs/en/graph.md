@@ -103,6 +103,17 @@ the same model, each with its own layout, and a new graph starts empty.
   default), the domain that gives the levels of the layout, and a **grid** the
   nodes snap to.
 
+## The graph of a product
+
+The **New graph of a product…** button of the Documents panel asks for an item
+and creates its graph: where the product comes from and where it goes, through
+flows, conversions and transformations. Co-products and the other uses of a
+component are left out. Actors are boxes around what they hold, the interior of
+an actor inside its box.
+
+Its content and layout follow the model: edit the model, not this drawing, whose
+nodes do not move.
+
 ## With the assistant
 
 - The AI assistant changes the looks of types and tags, the reading of a graph

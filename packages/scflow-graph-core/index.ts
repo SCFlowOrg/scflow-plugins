@@ -23,6 +23,9 @@ export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrec
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { baseScopeOf, containerOf, interiorOf, isLaneScope } from "./hierarchy";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
+import { productGraphIds, productItemsOf, productNodes } from "./productGraph";
+export { productGraphIds, productItemsOf, productLineage } from "./productGraph";
+export { lineageOf, type Lineage, type LineageModel } from "./lineage";
 import { contentLayout, type ContentFlows, type ContentLayout } from "./contentLayout";
 import { actorLevels, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
@@ -79,19 +82,23 @@ function namesOf(map: unknown): Record<string, string> {
 }
 
 
-/** The graph shown by default: the first flow_graph, created when none exists. */
-export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string, scope?: string): Promise<string> {
+/**
+ * The graph shown by default: the first flow_graph that is not of a product, created when none exists. With `items`,
+ * the graph of a view that follows them: it is the page of no scope.
+ */
+export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string, scope?: string, items: readonly string[] = []): Promise<string> {
   const existing = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" });
-  const matching = viewKey ? existing.find((graph) => graph.view_key === viewKey) : existing[0];
+  const products = await productGraphIds(mcl, locator);
+  const matching = viewKey ? existing.find((graph) => graph.view_key === viewKey) : items.length ? undefined : existing.find((graph) => !products.has(String(graph.id)));
   if (matching) return String(matching.id);
   // Adopt an unassigned legacy graph for the first view only; later views start empty.
-  const legacy = viewKey?.endsWith(":1") ? existing.find((graph) => !graph.view_key) : undefined;
+  const legacy = !items.length && viewKey?.endsWith(":1") ? existing.find((graph) => !graph.view_key) : undefined;
   if (legacy) {
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey, ...(scope ? { scope } : {}) } });
     return String(legacy.id);
   }
   // A graph is the page of one scope: the one given, else the global scope.
-  const pageScope = scope ?? refId((await run(mcl, locator, { kind: "query", schema: "scflow.global_scope" }))[0]);
+  const pageScope = items.length ? undefined : scope ?? refId((await run(mcl, locator, { kind: "query", schema: "scflow.global_scope" }))[0]);
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.flow_graph",
@@ -99,14 +106,16 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
     input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(pageScope ? { scope: pageScope } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
+  for (const item of items) await run(mcl, locator, { kind: "create", schema: "graph.graph_product", input: { graph: String(created.id), item } });
   return String(created.id);
 }
 
 export async function findGraph(mcl: MclAccess, locator: string, viewKey?: string): Promise<string | null> {
   const existing = await optionalGraphRows(mcl, locator, "graph.flow_graph");
+  const products = viewKey ? new Set<string>() : await productGraphIds(mcl, locator);
   const graph = viewKey
     ? existing.find((record) => record.view_key === viewKey) ?? (viewKey.endsWith(":1") ? existing.find((record) => !record.view_key) : undefined)
-    : existing[0];
+    : existing.find((record) => !products.has(String(record.id)));
   return graph ? String(graph.id) : null;
 }
 
@@ -560,8 +569,9 @@ export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", shape: 
  * Item and transformation nodes are hidden when their actor has no node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
+  const product = await productNodes(mcl, locator, graphId);
   const [nodes, actors, scopeRows, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows, scopeTypes] = await Promise.all([
-    run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
+    product ? product.records : run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
@@ -595,7 +605,8 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   /** The scopes drawn as scope nodes: those just below a lane of the page, which is the first level that is closed. */
   const closedScopes = new Set(scopeRows.filter((s) => page.lanes.has(refId(s.parent_scope) ?? "")).map((s) => String(s.id)));
   const owned = (n: Row) => refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) === page.ownerActorId;
-  const live = nodes.filter((n) =>
+  // The graph of a product computes its nodes from the model: every one of them is drawn.
+  const live = product ? nodes : nodes.filter((n) =>
     n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "") && (page.actors.has(refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) ?? "") || (!!page.ownerActorId && owned(n)))
     : n.kind === "transformation" ? page.actors.has(refId(transformationById.get(refId(n.transformation) ?? "")?.actor) ?? "")
     : n.kind === "actor" || !n.kind ? page.actors.has(refId(n.actor) ?? "")
@@ -629,7 +640,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
       const hasContent = held.some((h) => refId(h.actor) === actorId) || transformations.some((t) => refId(t.actor) === actorId);
-      views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: nearestScopeLane(actorId, byId, laneOfScope, scopeById), ...(hasContent ? { hasContent } : {}), ...(n.closed === true ? { closed: true } : {}) });
+      views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: nearestScopeLane(actorId, byId, laneOfScope, scopeById), ...(product?.parentOfActor.has(actorId) ? { parentId: product.parentOfActor.get(actorId) } : {}), ...(hasContent ? { hasContent } : {}), ...(n.closed === true ? { closed: true } : {}) });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
@@ -1025,6 +1036,7 @@ export async function addCreatedToGraph(
   graphId: string,
   before: ModelSnapshot,
 ): Promise<{ nodes: string[] }> {
+  if ((await productItemsOf(mcl, locator, graphId)).length) return { nodes: [] };
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema: `scflow.${schema}` });
   const allActors = await query("actor");
   const context = await graphPaletteContext(mcl, locator, graphId);
@@ -1086,6 +1098,8 @@ export async function placeInGraph(
   added: Placement,
   grid = { padding: NODE_GAP },
 ): Promise<string[]> {
+  // The graph of a product is computed: nothing is added to it.
+  if ((await productItemsOf(mcl, locator, graphId)).length) return [];
   const snapGrid = await graphGridOf(mcl, locator, graphId);
   const allActors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
   const context = await graphPaletteContext(mcl, locator, graphId);

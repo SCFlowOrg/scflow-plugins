@@ -112,6 +112,17 @@ disposition, et un nouveau graphe commence vide.
   libellés des liens (par défaut le nom du type), le domaine qui donne les niveaux
   du placement, et une **grille** sur laquelle les nœuds s'alignent.
 
+## Le graphe d'un produit
+
+Le bouton **Nouveau graphe d'un produit…** du panneau Documents demande un item
+et crée son graphe : d'où vient le produit et où il va, à travers les flux, les
+conversions et les transformations. Les coproduits et les autres usages d'un
+composant n'y sont pas. Les acteurs sont des boîtes autour de ce qu'ils
+détiennent, l'intérieur d'un acteur dans sa boîte.
+
+Son contenu et sa disposition suivent le modèle : on modifie le modèle, pas ce
+dessin, dont les nœuds ne se déplacent pas.
+
 ## Avec l'assistant
 
 - L'assistant IA modifie l'apparence des types et des tags, la lecture d'un

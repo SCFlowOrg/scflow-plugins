@@ -49,6 +49,8 @@
       "legend.title": "Legend",
       "graph.empty": "Empty graph, add scopes and actors…",
       "graph.default": "Graph",
+      "graph.productTitle": "Graph of {name}",
+      "graph.newProduct": "New graph of a product…",
       "import.notPlaced": "Import done, but its elements could not be placed in the graph.",
       "notes.title": "Notes",
       "notes.empty": "Select an actor, flow, item, transformation, lane or type to see its notes.",
@@ -488,6 +490,8 @@
       "legend.title": "Légende",
       "graph.empty": "Graphe vide, ajouter des périmètres et des acteurs…",
       "graph.default": "Graphe",
+      "graph.productTitle": "Graphe de {name}",
+      "graph.newProduct": "Nouveau graphe d'un produit…",
       "import.notPlaced": "Import terminé, mais ses éléments n'ont pas pu être placés dans le graphe.",
       "notes.title": "Notes",
       "notes.empty": "Sélectionnez un acteur, un flux, un item, une transformation, un couloir ou un type pour voir ses notes.",
@@ -3483,6 +3487,12 @@
     }
   ],
   "commands": [
+    {
+      "id": "graphNewProduct",
+      "title": "graph.newProduct",
+      "event": "scflow/graph.product.new",
+      "icon": "package"
+    },
     {
       "id": "graphFitAll",
       "title": "graph.fitAll",

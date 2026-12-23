@@ -10,11 +10,12 @@ import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
+import { registerProductViews } from "./productViews";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope } from "scflow-graph-core";
+import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope, productItemsOf } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
@@ -110,7 +111,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return (id as string | undefined) ?? null;
   };
   // Per-view context actor, shown in the graph toolbar.
-  const contextInfo = new Map<string, { actorId?: string; scopeId?: string; label: string } | undefined>();
+  const contextInfo = new Map<string, { actorId?: string; scopeId?: string; itemIds?: string[]; label: string } | undefined>();
+  // Views of the graph of a product: computed, so no gesture writes their content or their positions.
+  const productKeys = new Set<string>();
+  const isProduct = (source: unknown) => productKeys.has(keyOf(source));
+  const productViews = registerProductViews(ctx, core, docs);
   // Detail tabs are named after their actor once, unless the user renamed them.
   const titledViews = new Set<string>();
   ctx.on<{ docId: string; key: string }>("documents/view.created", ({ payload }) => void titledViews.delete(JSON.stringify([payload.docId, payload.key])));
@@ -183,6 +188,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const shellNodes = new Map<string, ReturnType<typeof toShellNode>[]>();
   /** The selected actors whose box can get content (`shown`), or shows some and can be closed. */
   const actorsWithContent = (source: Payload, shown: boolean): string[] => {
+    if (isProduct(source)) return [];
     const nodes = cache.get(keyOf(source)) ?? [];
     const selected = new Set(ctx.selection.getAll(source as never).filter((entry) => entry.kind === ACTOR_SELECTION).flatMap((entry) => entry.ids));
     return nodes.flatMap((node) => {
@@ -237,6 +243,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         legacyLanes.delete(key);
         setTimeout(() => void core.runOutsideHistory(docId, "graph/set_lane_orientation", { graph: graphId, lane_orientation: "horizontal", transpose: false }).then(() => docs?.markDirty(docId)), 0);
       } else if (legacyLanes.has(key)) legacyLanes.delete(key);
+      if (graphId && (await productItemsOf(core.mcl, locator, graphId)).length) productKeys.add(key);
+      else productKeys.delete(key);
       const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : [];
       const edges = graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale, nodes) : [];
       const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
@@ -270,6 +278,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (removed.length) ctx.selection.prune(`core-plugin:${schema}`, removed);
     }
     entitySections.set(docId, await projectEntityPaletteSections(core.mcl, locator, ctx.i18n.locale));
+    await productViews.refresh(docId);
     const actorLabels = new Map((entitySections.get(docId) ?? []).filter((section) => section.schema === "actor").flatMap((section) => section.items.map((item) => [item.id, item.label] as const)));
     for (const [key, view] of graphContexts) {
       if (view.docId !== docId) continue;
@@ -277,6 +286,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const { actorId, scopeId } = graphId ? await graphContext(core.mcl, locator, graphId) : { actorId: undefined, scopeId: undefined };
       // The global scope has no qualified name: its page is the whole model.
       const scopeName = scopeId ? await qualifiedScopeName(core.mcl, locator, scopeId, ctx.i18n.locale) : "";
+      const itemIds = graphId ? await productItemsOf(core.mcl, locator, graphId) : [];
+      if (itemIds.length) {
+        const name = productViews.nameOf(docId, itemIds);
+        contextInfo.set(key, { itemIds, label: name });
+        if (view.viewKey) titleDetailView(docId, view.viewKey, undefined, ctx.i18n.t("graph.productTitle").replace("{name}", name));
+        continue;
+      }
       contextInfo.set(key, actorId ? { actorId, label: actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") } : scopeName ? { scopeId, label: scopeName } : undefined);
       // The tab of the page of a scope takes its qualified name, such as `France / Lyon`.
       if (view.viewKey) titleDetailView(docId, view.viewKey, scopeId, scopeName);
@@ -710,7 +726,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const docId = docOf(payload);
     const info = contextInfo.get(keyOf(payload));
     if (!docId || !info) return;
-    ctx.selection.set(payload as never, info.actorId
+    ctx.selection.set(payload as never, info.itemIds
+      ? { kind: ITEM_SELECTION, ids: info.itemIds, context: { docId, schema: "scflow.item" } }
+      : info.actorId
       ? { kind: ACTOR_SELECTION, ids: [info.actorId], context: { docId, schema: "scflow.actor" } }
       : { kind: SCOPE_SELECTION, ids: [info.scopeId!], context: { docId, schema: "scflow.scope" } });
   });
@@ -748,7 +766,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   ctx.registerHandler<Payload>("scflow/graph.positions", async ({ payload }) => {
     const docId = docOf(payload);
-    if (!docId || !payload?.nodePositions?.length) return;
+    if (!docId || !payload?.nodePositions?.length || isProduct(payload)) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
@@ -842,7 +860,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload }) => {
     const docId = docOf(payload);
-    if (!docId || !payload?.items?.length) return;
+    if (!docId || !payload?.items?.length || isProduct(payload)) return;
     const sameDoc = payload.items.filter((i) => {
       const from = i.source.params?.["docId"];
       return typeof from !== "string" || from === docId;
@@ -977,7 +995,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload }) => {
     const docId = docOf(payload);
-    if (!docId || !payload?.nodeId || !payload.position) return;
+    if (!docId || !payload?.nodeId || !payload.position || isProduct(payload)) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
@@ -1154,7 +1172,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Resize handles: the shell reports the release only; centre and size are stored as is.
   ctx.registerHandler<Payload & { x?: number; y?: number; width?: number; height?: number }>("scflow/graph.node.resize", async ({ payload }) => {
     const docId = docOf(payload);
-    if (!docId || !payload?.nodeId) return;
+    if (!docId || !payload?.nodeId || isProduct(payload)) return;
     const { x, y, width, height } = payload;
     if (![x, y, width, height].every((v) => typeof v === "number" && Number.isFinite(v)) || width! <= 0 || height! <= 0) return;
     const graphId = await graphOf(docId, payload);
@@ -1244,7 +1262,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const scopeTargets: DeleteTarget[] = lanes.filter((l) => laneIds.includes(l.id) && l.scopeId).map((l) => ({ schema: "scope", ref: l.scopeId ?? "" }));
     const targets = [...targetsFromGraph(cache.get(keyOf(payload)) ?? [], edgeCache.get(keyOf(payload)) ?? [], nodeIds, edgeIds), ...scopeTargets];
     // An edge is drawn from the model: it leaves a graph only with its nodes or lanes.
-    const removable = nodeIds.length > 0 || laneIds.length > 0;
+    const removable = !isProduct(payload) && (nodeIds.length > 0 || laneIds.length > 0);
     if (!targets.length && !removable) return;
     // Named while the model still holds the entities.
     const hidden: ContentEntities = {

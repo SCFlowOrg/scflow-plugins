@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 5.4.0
+version: 5.5.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -169,6 +169,26 @@ schemas:
         type: scflow.scope
         on_delete: cascade
         inverse_name: graphs
+        inverse_is_array: true
+
+  # A graph with one is the graph of a product: its context is these items, and its content and positions are computed
+  # from the model at each read, so it has no node and no lane.
+  - name: graph_product
+    description: An item a graph follows
+    unique:
+      - name: graph_product_unique
+        properties: [graph, item]
+    properties:
+      - name: graph
+        type: flow_graph
+        owner: true
+        inverse_name: products
+        inverse_is_array: true
+      - name: item
+        type: scflow.item
+        mandatory: true
+        on_delete: cascade
+        inverse_name: graph_products
         inverse_is_array: true
 
   - name: graph_lane
@@ -1490,6 +1510,7 @@ actions:
     exposure: hidden
     writes:
       - flow_graph
+      - graph_product
       - graph_lane
       - graph_node
     parameters:
@@ -1512,6 +1533,12 @@ actions:
         complete:
           type: boolean
           description: Also shows on a page that draws something what its scope holds and the page lacks.
+        items:
+          type: array
+          items:
+            type: string
+            ref: scflow.item
+          description: Ids or names of the items a new graph follows, which makes it the graph of those products.
       required:
         - view_key
         - name
