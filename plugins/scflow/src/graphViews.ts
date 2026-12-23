@@ -100,6 +100,8 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         const replace = created.delete(id);
         // The user did not ask for this change: it stays out of the undo history.
         const contextScope = view.params?.contextScope;
+        // A view created for a product names its item.
+        const itemId = view.params?.itemId;
         void core.ensureModule(doc.id, "scflow:graph").then(async () => {
           // The page of a view opened on a scope is that scope; a view made otherwise is the page of the global scope.
           const interior = contextScope ? String(contextScope) : undefined;
@@ -108,6 +110,7 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
             name: ctx.i18n.t("graph.default"),
             orientation: defaultOrientation(),
             ...(interior ? { scope: interior } : {}),
+            ...(itemId ? { items: [String(itemId)] } : {}),
             ...(replace ? { replace } : {}),
           });
         }).catch((error) => {

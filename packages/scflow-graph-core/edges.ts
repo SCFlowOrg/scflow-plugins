@@ -14,6 +14,7 @@ import {
   type DrawnFlow, type GroupKey, type RouteFacts,
 } from "./edgeGroups";
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
+import { productLineage } from "./productGraph";
 import { defaultRoutings } from "./routing";
 import { containerOf } from "./hierarchy";
 
@@ -224,7 +225,7 @@ function closest(boxes: GraphNodeView[], to: GraphNodeView | undefined): GraphNo
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string, shown?: GraphNodeView[]): Promise<GraphEdgeView[]> {
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
   const nodes = shown ?? await projectNodes(mcl, locator, graphId, language);
-  const [graphs, records, actors, scopes, flows, flowTypes, items, itemTypes, routes, routeTypes, routeStops, conversions, lines, held, tagStyleRows] = await Promise.all([
+  const [graphs, records, actors, scopes, allFlows, flowTypes, items, itemTypes, allRoutes, routeTypes, routeStops, allConversions, allLines, held, tagStyleRows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } }),
     query("scflow.actor"), query("scflow.scope"), query("scflow.flow"), query("scflow.flow_type"), query("scflow.item"), query("scflow.item_type"),
@@ -233,6 +234,11 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     optionalGraphRows(mcl, locator, "graph.tag_edge_style"),
   ]);
   const graph = graphs[0];
+  // The graph of a product draws the edges of its lineage only, and the routes that carry one of those flows.
+  const lineage = await productLineage(mcl, locator, graphId);
+  const inLineage = (rows: Row[], kept: Set<string> | undefined) => (kept ? rows.filter((row) => kept.has(String(row.id))) : rows);
+  const flows = inLineage(allFlows, lineage?.flows), conversions = inLineage(allConversions, lineage?.conversions), lines = inLineage(allLines, lineage?.lines);
+  const routes = inLineage(allRoutes, lineage && new Set(flows.flatMap((flow) => refId(flow.route) ?? [])));
   const byId = (rows: readonly Row[]) => new Map(rows.map((row) => [String(row.id), row]));
   const tagStyles = tagStyleMap(tagStyleRows);
   const flowById = byId(flows), flowTypeById = byId(flowTypes), itemById = byId(items), itemTypeById = byId(itemTypes);

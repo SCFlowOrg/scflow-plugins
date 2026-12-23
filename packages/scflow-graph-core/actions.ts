@@ -13,7 +13,7 @@ import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
 import {
   addScopeLanes, arrangeGraph, describeGraph, edgesOfTarget, ensureGraph, ensureNodeRecord, findGraph, hideEntities, hideNote, moveAnnotation, nodeLanes, projectEdges, setActorContent,
-  refId, resetEdges, shapeEdge, showEntities, showNote, GEOMETRY_FIELDS,
+  productItemsOf, refId, resetEdges, shapeEdge, showEntities, showNote, GEOMETRY_FIELDS,
   type ArrangeCell, type ContentEntities, type EdgeTarget, type FlowDirection, type GeometryInput, type NodeTarget,
 } from "./index";
 import { executeModelAction, runRecords as run } from "./modelActions";
@@ -43,6 +43,13 @@ async function scopeIdOf(mcl: MclAccess, locator: string, scope: unknown): Promi
 
 type Row = Record<string, unknown>;
 type Body = (mcl: MclAccess, locator: string, params: Row) => Promise<unknown>;
+
+/** The graph whose content is written: the graph of a product computes its own. */
+async function composedGraphOf(mcl: MclAccess, locator: string, graph: unknown): Promise<string> {
+  const graphId = await graphOf(mcl, locator, graph);
+  if ((await productItemsOf(mcl, locator, graphId)).length) throw new Error("the content and the positions of the graph of a product are computed from the model");
+  return graphId;
+}
 
 /** The graph given by the caller, or the document's graph. */
 async function graphOf(mcl: MclAccess, locator: string, graph: unknown): Promise<string> {
@@ -112,7 +119,7 @@ const BODIES: Record<string, Body> = {
   },
   async set_lane_group(mcl, locator, params) {
     const input = changes(params, ["group", "group_index"]);
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const laneId = await laneOfScope(mcl, locator, graphId, await scopeIdOf(mcl, locator, params.id));
     const grouped = typeof input.group === "string" ? await indexInGroup(mcl, locator, laneId, input.group, input.group_index as number | undefined) : undefined;
     if (grouped?.index !== undefined) input.group_index = grouped.index;
@@ -121,7 +128,7 @@ const BODIES: Record<string, Body> = {
     return { scope: params.id, graph: graphId, ...input };
   },
   async rename_lane_group(mcl, locator, params) {
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const lanes = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } })).filter((lane) => laneGroupOf(lane).group === params.group);
     if (!lanes.length) throw new Error(`there is no lane group "${String(params.group)}"`);
     for (const lane of lanes) await writeLaneGroup(mcl, locator, String(lane.id), { group: params.name });
@@ -150,7 +157,7 @@ const BODIES: Record<string, Body> = {
     return { graph: graphId, visible: params.visible };
   },
   async arrange(mcl, locator, params) {
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const cells = (params.cells ?? []) as ArrangeCell[];
     // A cell of an actor the graph does not show yet brings it in.
     if (cells.length) await showEntities(mcl, locator, graphId, { actors: cells.map((cell) => cell.actor) });
@@ -161,22 +168,22 @@ const BODIES: Record<string, Body> = {
     return describeGraph(mcl, locator, await graphOf(mcl, locator, params.graph));
   },
   async show(mcl, locator, params) {
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const added = await showEntities(mcl, locator, graphId, changes(params, CONTENT_KEYS) as ContentEntities);
     return { graph: graphId, added: added.length };
   },
   async hide(mcl, locator, params) {
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const removed = await hideEntities(mcl, locator, graphId, changes(params, CONTENT_KEYS) as ContentEntities);
     return { graph: graphId, removed };
   },
   async set_actor_content(mcl, locator, params) {
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const changed = await setActorContent(mcl, locator, graphId, params.actors as string[], params.shown === true);
     return { graph: graphId, shown: params.shown === true, changed };
   },
   async place_node(mcl, locator, params) {
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const target = changes(params, ["actor", "item", "occurrence", "transformation", "scope"]) as NodeTarget;
     const node = await ensureNodeRecord(mcl, locator, graphId, target);
     const input = changes(params, NODE_GEOMETRY_KEYS);
@@ -215,7 +222,7 @@ const BODIES: Record<string, Body> = {
     return { graph: graphId, lane_orientation: params.lane_orientation };
   },
   async place_lane(mcl, locator, params) {
-    const graphId = await graphOf(mcl, locator, params.graph);
+    const graphId = await composedGraphOf(mcl, locator, params.graph);
     const scopeId = await scopeIdOf(mcl, locator, params.scope);
     const lanesOfGraph = () => run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
     const box = changes(params, ["x", "y", "width", "height"]);
@@ -284,7 +291,7 @@ const BODIES: Record<string, Body> = {
     const existing = await findGraph(mcl, locator, viewKey);
     // The scope only goes to a graph that is created: an existing graph keeps the page it has.
     const scope = !existing && params.scope !== undefined ? await scopeIdOf(mcl, locator, params.scope) : undefined;
-    const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, scope);
+    const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, scope, (params.items as string[] | undefined) ?? []);
     await fillPage(mcl, locator, graph, params.complete === true);
     return { graph };
   },

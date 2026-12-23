@@ -24,6 +24,7 @@
     "react": "^19.2.0"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
     "@scfloworg/actions": "0.2.0-next.4",
     "@scfloworg/core": "0.2.0-next.4",
     "@scfloworg/docs": "^0.1.0",
@@ -33,8 +34,8 @@
     "@scfloworg/module": "0.2.0-next.3",
     "@scfloworg/module-scflow-core": "3.0.0-next.1",
     "@scfloworg/plugin-api": "^0.2.20",
-    "@scfloworg/spreadsheet": "0.2.0-next.4",
     "@scfloworg/project-file": "^0.1.0",
+    "@scfloworg/spreadsheet": "0.2.0-next.4",
     "@scfloworg/workspace": "0.2.0-next.4",
     "fflate": "0.8.2",
     "js-yaml": "^5.4.2",
