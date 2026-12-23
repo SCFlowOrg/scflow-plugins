@@ -42,6 +42,12 @@ the same model, each with its own layout, and a new graph starts empty.
   its box then shows every item it holds that a flow or a transformation uses.
   An item you dropped stays even when nothing uses it yet. Other actors stay
   plain nodes, and their flows reach the actor itself.
+- A box drawn for the first time, or shown again, reads along the flows, in the
+  direction of the graph: what comes in, then the transformations, then what goes
+  out. Items with no link take the free places. The other nodes do not move: the
+  content goes down if it needs room, and in a narrow lane with another lane beyond
+  it, the chain wraps onto several rows. What you add to a box already drawn takes
+  the first free place.
 - The eye button of the toolbar, or **Show content** in the properties of the actor, hides and shows that content on this graph. **Hide content** closes its box:
   its flows then reach the actor, and what you add to it later is not drawn.
   **Show content** draws its transformations and every item it holds. The model
