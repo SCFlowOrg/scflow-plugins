@@ -333,6 +333,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
     lanesVertical: arrowIcon("M3 3h18v18H3z", "M9 3v18M15 3v18"),
     lanesHorizontal: arrowIcon("M3 3h18v18H3z", "M3 9h18M3 15h18"),
+    eyeOff: arrowIcon("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z", "M3 3l18 18"),
   };
 
   const toItem = (n: PaletteNodeView) => ({
@@ -391,13 +392,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         subscribe,
         get: (context: unknown) => ({ icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
       },
-      hideContentState: {
+      // One button: it shows while a selected actor is closed, and hides once all of them are open.
+      toggleContentState: {
         subscribe,
-        get: (context: unknown) => ({ enabled: actorsWithContent(context as Payload, false).length > 0 }),
-      },
-      showContentState: {
-        subscribe,
-        get: (context: unknown) => ({ enabled: actorsWithContent(context as Payload, true).length > 0 }),
+        get: (context: unknown) => {
+          if (actorsWithContent(context as Payload, true).length) return { enabled: true, title: ctx.i18n.key("graph.showContent") };
+          if (actorsWithContent(context as Payload, false).length) return { enabled: true, icon: icons.eyeOff, title: ctx.i18n.key("graph.hideContent") };
+          return { enabled: false };
+        },
       },
       graphOpenState: {
         subscribe,
@@ -657,6 +659,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   };
   ctx.registerHandler<Payload>("scflow/graph.content.hide", async ({ payload }) => setContent(payload, false));
   ctx.registerHandler<Payload>("scflow/graph.content.show", async ({ payload }) => setContent(payload, true));
+  ctx.registerHandler<Payload>("scflow/graph.content.toggle", async ({ payload }) => setContent(payload, actorsWithContent(payload, true).length > 0));
 
   // A tab opens only on this command. The first opening makes the graph of the scope, with its view; the next ones
   // give the focus to the same tab.

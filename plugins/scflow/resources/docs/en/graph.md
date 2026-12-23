@@ -42,7 +42,7 @@ the same model, each with its own layout, and a new graph starts empty.
   its box then shows every item it holds that a flow or a transformation uses.
   An item you dropped stays even when nothing uses it yet. Other actors stay
   plain nodes, and their flows reach the actor itself.
-- **Hide content** (toolbar, or **Show content** in the properties of the actor) closes its box on this graph:
+- The eye button of the toolbar, or **Show content** in the properties of the actor, hides and shows that content on this graph. **Hide content** closes its box:
   its flows then reach the actor, and what you add to it later is not drawn.
   **Show content** draws its transformations and every item it holds. The model
   does not change, and other graphs keep their own choice.
