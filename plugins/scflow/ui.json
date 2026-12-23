@@ -252,6 +252,7 @@
       "graph.open": "Open",
       "graph.hideContent": "Hide content",
       "graph.showContent": "Show content",
+      "graph.toggleContent": "Hide or show content",
       "graph.contextAll": "Context: entire model",
       "graph.contextOf": "Context: {name}",
       "document.converted": "Fields the current model no longer has were left out",
@@ -690,6 +691,7 @@
       "graph.open": "Ouvrir",
       "graph.hideContent": "Masquer le contenu",
       "graph.showContent": "Afficher le contenu",
+      "graph.toggleContent": "Masquer ou afficher le contenu",
       "graph.contextAll": "Contexte : modèle complet",
       "graph.contextOf": "Contexte : {name}",
       "document.converted": "Des champs absents du modèle actuel ont été ignorés",
@@ -3528,27 +3530,15 @@
       }
     },
     {
-      "id": "graphHideContent",
-      "title": "graph.hideContent",
-      "event": "scflow/graph.content.hide",
-      "payload": {
-        "ref": "graphTarget"
-      },
-      "icon": "circle",
-      "state": {
-        "ref": "hideContentState"
-      }
-    },
-    {
-      "id": "graphShowContent",
-      "title": "graph.showContent",
-      "event": "scflow/graph.content.show",
+      "id": "graphToggleContent",
+      "title": "graph.toggleContent",
+      "event": "scflow/graph.content.toggle",
       "payload": {
         "ref": "graphTarget"
       },
       "icon": "eye",
       "state": {
-        "ref": "showContentState"
+        "ref": "toggleContentState"
       }
     },
     {
@@ -3629,16 +3619,10 @@
       "order": 36
     },
     {
-      "commandId": "graphHideContent",
+      "commandId": "graphToggleContent",
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 38
-    },
-    {
-      "commandId": "graphShowContent",
-      "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 39
     },
     {
       "commandId": "graphLaneOrientation",
