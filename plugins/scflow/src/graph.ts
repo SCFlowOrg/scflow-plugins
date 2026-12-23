@@ -129,7 +129,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     titledViews.add(id);
     if (!view || view.title) return;
     // Deferred: refresh may run while a shell transaction is being published.
-    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, title: label }, { origin: "ui" }), 0);
+    setTimeout(() => ctx.emit("documents/view.rename", { docId, key: viewKey, value: label }, { origin: "ui" }), 0);
   };
   const graphContexts = new Map<string, { docId: string; viewKey?: string }>();
   const keyOf = (source: unknown): string => {
