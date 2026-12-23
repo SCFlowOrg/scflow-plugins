@@ -5,7 +5,7 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
-import { contentSlot, LANE_GAP, NODE_GAP, NODE_SIZE, LANE_HEADER } from "./placement";
+import { LANE_GAP, NODE_GAP, NODE_SIZE, LANE_HEADER } from "./placement";
 import { pageOf } from "./context";
 import { arrangeGraph } from "./arrange";
 import { addScopeLanes, laneOrientationOf, placeInGraph, refId, removeLanes, removeNodes } from "./index";
@@ -181,7 +181,7 @@ const middle = (values: number[]) => (Math.min(...values) + Math.max(...values))
  * plain node share their centre. The model is unchanged. Returns how many nodes went or came.
  */
 export async function setActorContent(mcl: MclAccess, locator: string, graphId: string, actorIds: readonly string[], shown: boolean): Promise<number> {
-  await showEntities(mcl, locator, graphId, { actors: [...actorIds] });
+  const added = new Set(await showEntities(mcl, locator, graphId, { actors: [...actorIds] }));
   const [held, transformations] = await Promise.all([rowsOf(mcl, locator, "scflow.item_at_actor"), rowsOf(mcl, locator, "scflow.transformation")]);
   const snapGrid = await graphGridOf(mcl, locator, graphId);
   let changed = 0;
@@ -202,14 +202,13 @@ export async function setActorContent(mcl: MclAccess, locator: string, graphId: 
       changed += content.length;
       continue;
     }
-    // The box grows around the place of the plain node: the node moves back by the middle of the slots of its content.
-    const count = ownHeld.length + ownTransformations.length;
-    const slots = Array.from({ length: count }, (_, index) => contentSlot(index, count));
-    // Snapped as the hidden node was, or each cycle would drift by a rounding.
-    const shift = count ? snapPoint({ x: middle(slots.map((slot) => slot.x)), y: middle(slots.map((slot) => slot.y)) }, snapGrid) : { x: 0, y: 0 };
-    await move(content.length ? at : { x: at.x - shift.x, y: at.y - shift.y });
-    await placeInGraph(mcl, locator, graphId, { held: ownHeld, transformations: ownTransformations, open: [actorId] });
-    changed += (await graphNodes(mcl, locator, graphId)).length - nodes.length;
+    await move(at);
+    // An actor this call added drew only what its flows use: its box is laid out again with all it holds.
+    const partial = added.has(String(root.id)) ? content.map((node) => String(node.id)) : [];
+    if (partial.length) await removeNodes(mcl, locator, graphId, partial);
+    // The box grows around the place of the plain node.
+    await placeInGraph(mcl, locator, graphId, { held: ownHeld, transformations: ownTransformations, open: [actorId], centred: content.length ? [] : [actorId] });
+    changed += (await graphNodes(mcl, locator, graphId)).length - nodes.length + partial.length;
   }
   return changed;
 }

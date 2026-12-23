@@ -63,6 +63,18 @@ An actor node is **open** when it shows content in its box, and **plain** otherw
 - Any other actor stays a plain node: a flow that only carries an item from or to it reaches the actor itself.
 - A graph already saved is not changed: an open actor gets what it lacks when a gesture, an action or an import next changes what it holds, or its flows.
 
+## Content Of A Box
+
+*Definition.*
+
+A box **first drawn**, when its actor opens or its content is shown again, places what it holds in columns, **along the flows**, in the direction of the graph: a chain reads inputs, transformations, outputs.
+
+- The order comes from the conversions and transformation lines of the actor, and from its flows with the outside. A flow with no level (depth 0) gives none; a reverse one is read backwards.
+- What only comes in goes in the first column, what only goes out in the last, and what both comes in and goes out without a conversion or a line in the middle.
+- What nothing orders takes the free places. A box with nothing to order is a grid, as square as possible.
+- **Nothing outside the box moves.** What would cover a node goes further down. Its lane grows to hold it; where another lane lies beyond a vertical lane, that lane keeps its width and the columns wrap, in reading order.
+- A box already drawn is not laid out again: what is added to it takes the first free place.
+
 ## Closed Actors
 
 *Definition.*

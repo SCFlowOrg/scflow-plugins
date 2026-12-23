@@ -45,6 +45,12 @@ disposition, et un nouveau graphe commence vide.
   transformation utilise. Un item déposé reste, même si rien ne l'utilise encore.
   Les autres acteurs restent des nœuds simples, et leurs flux les atteignent
   directement.
+- Une boîte dessinée pour la première fois, ou affichée à nouveau, se lit le long
+  des flux, dans le sens du graphe : ce qui entre, puis les transformations, puis
+  ce qui sort. Les items sans lien prennent les places libres. Les autres nœuds
+  ne bougent pas : le contenu descend s'il lui faut de la place, et dans un couloir
+  étroit suivi d'un autre couloir, la chaîne passe à la ligne. Ce que vous ajoutez
+  à une boîte déjà dessinée prend la première place libre.
 - L'œil de la barre d'outils, ou **Afficher le contenu** dans les propriétés de l'acteur, masque et affiche ce contenu
   sur ce graphe. **Masquer le contenu** ferme sa boîte
   sur ce graphe : ses flux atteignent alors l'acteur, et ce que vous lui ajoutez
