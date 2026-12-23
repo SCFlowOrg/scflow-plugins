@@ -20,7 +20,8 @@ import { containerOf } from "./hierarchy";
 
 type Row = Record<string, unknown>;
 
-export type GraphEdgeKind = "flow_group" | "route_leg" | "flow" | "conversion" | "transformation_line";
+/** `boundary`: the dashed link of a boundary node, in the graph of a product. */
+export type GraphEdgeKind = "flow_group" | "route_leg" | "flow" | "conversion" | "transformation_line" | "boundary";
 export type EdgeRouting = "taxi" | "straight" | "curved";
 export type EdgeLineStyle = "solid" | "dashed" | "dotted";
 
@@ -402,6 +403,12 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       transformationLineId: String(line.id), domain: domainOfItem(refId(heldById.get(heldId)?.item)), label: "", bidirectional: false,
       ...withTags({ lineStyle: "solid" }, line.tags, tagStyles),
     }));
+  }
+
+  for (const node of nodes) {
+    if (node.kind !== "boundary" || !node.boundaryOf) continue;
+    const [source, target] = node.direction === "in" ? [node.id, node.boundaryOf] : [node.boundaryOf, node.id];
+    out.push(finish({ id: `edge:${node.id}`, kind: "boundary", source, target, domain: "", label: "", bidirectional: false, lineStyle: "dashed", color: node.style.color }));
   }
 
   // ---- routing of the edges no user has shaped, from the positions (routing.ts) ----

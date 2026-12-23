@@ -15,7 +15,7 @@ import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope, productItemsOf } from "scflow-graph-core";
+import { graphContext, graphPaletteContext, refId, qualifiedScopeName, scopeToOpen, viewKeyOfScope, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
@@ -115,6 +115,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Views of the graph of a product: computed, so no gesture writes their content or their positions.
   const productKeys = new Set<string>();
   const isProduct = (source: unknown) => productKeys.has(keyOf(source));
+  /** Which way each graph of a product looks, mirrored from its graph. */
+  const productViewsOfGraphs = new Map<string, LineageView>();
+  /** The words of a marker of the graph of a product, in the locale of the interface. */
+  const inLocale = (node: GraphNodeView): GraphNodeView => node.kind !== "boundary" ? node
+    : { ...node, label: ctx.i18n.t(node.direction === "in" ? (node.missing ? "graph.missingSource" : "graph.source") : (node.missing ? "graph.missingDestination" : "graph.demand")) };
   const productViews = registerProductViews(ctx, core, docs);
   // Detail tabs are named after their actor once, unless the user renamed them.
   const titledViews = new Set<string>();
@@ -243,14 +248,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         legacyLanes.delete(key);
         setTimeout(() => void core.runOutsideHistory(docId, "graph/set_lane_orientation", { graph: graphId, lane_orientation: "horizontal", transpose: false }).then(() => docs?.markDirty(docId)), 0);
       } else if (legacyLanes.has(key)) legacyLanes.delete(key);
-      if (graphId && (await productItemsOf(core.mcl, locator, graphId)).length) productKeys.add(key);
-      else productKeys.delete(key);
+      if (graphId && (await productItemsOf(core.mcl, locator, graphId)).length) {
+        productKeys.add(key);
+        productViewsOfGraphs.set(key, await productViewOf(core.mcl, locator, graphId));
+      } else {
+        productKeys.delete(key);
+        productViewsOfGraphs.delete(key);
+      }
       const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : [];
       const edges = graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale, nodes) : [];
       const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
       const grid = graphId ? await graphGridOf(core.mcl, locator, graphId) : NO_GRID;
       cache.set(key, nodes);
-      shellNodes.set(key, nodes.map(toShellNode));
+      shellNodes.set(key, nodes.map((node) => toShellNode(inLocale(node))));
       edgeCache.set(key, edges);
       shellEdges.set(key, edges.map(toShellEdge));
       legendCache.set(key, legend);
@@ -721,6 +731,32 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     },
   });
 
+  // The graph of a product only: which way it looks.
+  const disposeProductView = ctx.place({
+    id: "graphProductView",
+    toolbar: "view:scflow:graph",
+    group: "context",
+    order: 6,
+    widget: {
+      valueType: "scflow:product_view",
+      commitOn: "change",
+      event: "scflow/graph.productView",
+      label: ctx.i18n.key("graph.productView"),
+      // Empty on any other graph: the list then draws nothing.
+      value: { subscribe, get: (context: unknown) => productViewsOfGraphs.get(keyOf(context)) ?? "" },
+    },
+  });
+  ctx.registerHandler<Payload & { value?: string }>("scflow/graph.productView", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || core.isReadOnly(docId) || !isProduct(payload)) return;
+    const graphId = await graphOf(docId, payload);
+    const view = payload?.value;
+    if (!graphId || !view || view === productViewsOfGraphs.get(keyOf(payload))) return;
+    await core.runModelAction(docId, "graph/set_product_view", { graph: graphId, product_view: view });
+    fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+    await refresh(docId);
+  });
+
   // Context badge: selects the context actor so its properties show.
   ctx.registerHandler<Payload>("scflow/graph.contextInfo", ({ payload }) => {
     const docId = docOf(payload);
@@ -1118,7 +1154,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(typeof curve === "number" && Number.isFinite(curve) ? { curve_distance: curve } : {}),
     };
     if (!Object.keys(input).length) return;
-    const view = (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.edgeId);
+    const view = (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.edgeId && e.kind !== "boundary");
     const graphId = view ? await graphOf(docId, payload) : null;
     if (!view || !graphId) return;
     await graphAction(docId, "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), ...input });
@@ -1139,7 +1175,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       return holder?.kind === "flow_group" && holder.memberIds?.every((member) => asked.includes(member)) ? holder.id : id;
     }))];
     const selected = new Set(ids);
-    const edges = cached.filter((edge) => selected.has(edge.id));
+    // The link of a marker draws nothing of the model: there is nothing to select.
+    const edges = cached.filter((edge) => selected.has(edge.id) && edge.kind !== "boundary");
     // A flow hidden among others in a group or a route (a flow just created there): its flow,
     // shown on the edge that draws it.
     const holders = ids.filter((id) => !edges.some((e) => e.id === id))
@@ -1341,5 +1378,5 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   });
 
   offSections = registerGraphSections(ctx, core, { subscribe, nodesOf }, fold);
-  return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); groups.dispose(); };
+  return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); disposeProductView(); groups.dispose(); };
 }

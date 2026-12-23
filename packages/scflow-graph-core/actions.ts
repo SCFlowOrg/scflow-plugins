@@ -206,6 +206,12 @@ const BODIES: Record<string, Body> = {
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { orientation: params.orientation } });
     return { graph: graphId, orientation: params.orientation };
   },
+  async set_product_view(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    if (!(await productItemsOf(mcl, locator, graphId)).length) throw new Error("only the graph of a product looks upstream or downstream");
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { product_view: params.product_view } });
+    return { graph: graphId, product_view: params.product_view };
+  },
   async set_lane_orientation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
     const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
