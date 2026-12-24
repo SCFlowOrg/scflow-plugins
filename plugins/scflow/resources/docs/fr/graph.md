@@ -129,6 +129,13 @@ détenu sans entrée, **Destination manquante** sans sortie. Il disparaît quand
 modèle dit d'où vient le produit ou où il va : un flux, une transformation, ou
 une source ou une demande déclarée, dessinée en gris.
 
+Cliquez sur un marqueur pour ouvrir ses propriétés, **Source** ou **Demande** :
+la liste des déclarations de l'item détenu, avec leur description et leurs tags.
+Sur un marqueur rouge la liste est vide ; ajouter une ligne déclare la source ou
+la demande. Depuis les propriétés d'un item détenu, dans n'importe quel graphe,
+les boutons de **Hors du réseau** ouvrent les mêmes listes ; **Ajouter** déclare
+la première.
+
 Son contenu et sa disposition suivent le modèle : on modifie le modèle, pas ce
 dessin, dont les nœuds ne se déplacent pas.
 

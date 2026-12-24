@@ -120,6 +120,12 @@ no entry, **Missing destination** with no exit. It goes once the model says wher
 the product comes from or goes to: a flow, a transformation, or a declared
 source or demand, drawn in grey.
 
+Click a marker to open its properties, **Source** or **Demand**: the list of the
+declarations of the held item, with their description and tags. On a red marker
+the list is empty; adding a row declares the source or the demand. From the
+properties of a held item, in any graph, the buttons of **Outside the network**
+open the same lists; **Add** declares the first one.
+
 Its content and layout follow the model: edit the model, not this drawing, whose
 nodes do not move.
 
