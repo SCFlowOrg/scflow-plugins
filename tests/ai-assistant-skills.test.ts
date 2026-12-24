@@ -72,6 +72,32 @@ test("the model assistant opts into the module skills instead of shipping its ow
   expect(await Bun.file("plugins/ai-assistant/skills/scflow-image-to-model.md").exists()).toBe(false);
 });
 
+test("the model assistant refuses messages while no document is open", async () => {
+  const ai = fakeAi();
+  let open = false;
+  const listeners: Array<() => void> = [];
+  const core = { offerSkills: () => () => {}, offerDocs: () => () => {}, offerState: () => () => {}, isOpen: () => open, locatorOf: () => ({}) };
+  const docs = { model: {
+    get: () => ({ activeDocId: "doc", documents: [{ id: "doc", typeId: "scflow" }] }),
+    subscribe: (listener: () => void) => { listeners.push(listener); return () => {}; },
+  } };
+  const ctx = looseContext("ai-assistant", {
+    useApi: (id: string) => (id === "ai" ? ai : id === "core-plugin" ? core : docs),
+    ui: { load: async () => {} },
+    i18n: { key: (key: string) => key, t: (key: string) => key },
+    provideApi() {},
+    registerHandler() {},
+  });
+
+  await assistantPlugin.setup?.(ctx);
+  expect(ai.options?.available?.()).toEqual({ ok: false, reason: "panel.noDocument" });
+  open = true;
+  expect(ai.options?.available?.()).toEqual({ ok: true });
+  const listener = () => {};
+  ai.options?.subscribeAvailability?.(listener);
+  expect(listeners).toEqual([listener]);
+});
+
 test("core-plugin offers scflow/image_to_model from the installed module and loads its body", async () => {
   let api: CorePluginApi | undefined;
   const ctx = looseContext("core-plugin", {
