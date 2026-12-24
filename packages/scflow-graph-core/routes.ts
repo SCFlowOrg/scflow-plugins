@@ -102,7 +102,7 @@ export function inspectRoute(mcl: MclAccess, locator: string, routeId: string): 
 /** One row of the flow table of a grouped edge or a route in the property panel. */
 export interface EdgeFlowRow {
   id: string;
-  /** "A → B", or "A ↔ B" for a bidirectional flow: the real ends, the held items hidden in a scope node included. */
+  /** "A → B", or "A ↔ B" for a bidirectional flow: the real ends, the held items behind them included. */
   direction: string;
   item: string;
   lead_time?: string;

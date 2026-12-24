@@ -184,7 +184,7 @@ const BODIES: Record<string, Body> = {
   },
   async place_node(mcl, locator, params) {
     const graphId = await composedGraphOf(mcl, locator, params.graph);
-    const target = changes(params, ["actor", "item", "occurrence", "transformation", "scope"]) as NodeTarget;
+    const target = changes(params, ["actor", "item", "occurrence", "transformation"]) as NodeTarget;
     const node = await ensureNodeRecord(mcl, locator, graphId, target);
     const input = changes(params, NODE_GEOMETRY_KEYS);
     await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input });
@@ -295,9 +295,9 @@ const BODIES: Record<string, Body> = {
     // A view just created owns no graph: one that has its key was left by a deleted view, on another page maybe.
     if (params.replace) await run(mcl, locator, { kind: "delete", schema: "graph.flow_graph", filters: { view_key: viewKey } });
     const existing = await findGraph(mcl, locator, viewKey);
-    // The scope only goes to a graph that is created: an existing graph keeps the page it has.
-    const scope = !existing && params.scope !== undefined ? await scopeIdOf(mcl, locator, params.scope) : undefined;
-    const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, scope, (params.items as string[] | undefined) ?? []);
+    // The actor only goes to a graph that is created: an existing graph keeps the context it has.
+    const actor = !existing && params.actor !== undefined ? String(params.actor) : undefined;
+    const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, actor, (params.items as string[] | undefined) ?? []);
     await fillPage(mcl, locator, graph, params.complete === true);
     return { graph };
   },

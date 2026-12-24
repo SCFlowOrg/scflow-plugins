@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
-  GRAPH_SCHEMAS, containerOf, addItemsToActor, addTransformationsFromTypes, createEdge,
+  GRAPH_SCHEMAS, addItemsToActor, addTransformationsFromTypes, createEdge,
   ensureGraph, placeActors, projectEdges, projectNodes, resolveContainer,
 } from "scflow-graph-core";
 

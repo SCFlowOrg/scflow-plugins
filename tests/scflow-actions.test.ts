@@ -43,8 +43,7 @@ test("create_scope action creates a graph and places each new scope right of the
   await create.execute(mcl, locator, { name: "Asia", type: "Region" });
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, unknown>[];
   const graphs = await query("graph.flow_graph");
-  // The global scope has no lane: only the scopes that are lanes of another scope are drawn.
-  const scopes = (await query("scflow.scope")).filter((scope) => scope.parent_scope);
+  const scopes = await query("scflow.scope");
   const lanes = (await query("graph.graph_lane")).sort((a, b) => Number(a.x) - Number(b.x));
   expect(graphs).toHaveLength(1);
   expect(lanes).toHaveLength(2);

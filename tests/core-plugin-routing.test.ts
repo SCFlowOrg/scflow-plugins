@@ -73,18 +73,15 @@ test("a table creates, edits and deletes through the actions", async () => {
   expect(edited.name).toEqual({ en: "South" });
   expect(edited.graph.color).toBe("#123456");
   await writer.deleteRows(docId, "scope", [scope.id]);
-  // The global scope stays: it is never deleted.
-  expect(await read("scflow.scope")).toHaveLength(1);
+  expect(await read("scflow.scope")).toHaveLength(0);
 });
 
 test("a refusal of the action reaches the table", async () => {
   const { writer, docId, run } = await setup();
   await run("scflow/create_actor_type", { name: "Plant", domains: ["physical"] });
   const a = await run("scflow/create_actor", { name: "A", type: "Plant" });
-  const b = await run("scflow/create_actor", { name: "B", type: "Plant", inside: a.id });
-  const c = await run("scflow/create_actor", { name: "C", type: "Plant", inside: b.id });
-  // An actor cannot be put inside its own interior: the scopes would lead back to themselves.
-  await expect(writer.setProperty(docId, "actor", a.id, "scope", c.scope)).rejects.toThrow(/container_acyclic|inside itself|scope/i);
+  await run("scflow/create_actor", { name: "B", type: "Plant" });
+  await expect(writer.setProperty(docId, "actor", a.id, "name", "B")).rejects.toThrow(/already used|name/i);
 });
 
 test("a table edit runs the action of the module, not the graph follow-up of the host", async () => {

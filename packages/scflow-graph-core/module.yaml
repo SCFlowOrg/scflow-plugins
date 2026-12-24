@@ -6,12 +6,12 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 5.6.0
+version: 6.0.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
   - module: scflow:core
-    version: ^2.0
+    version: ^4.0
 
 scalar_types:
   - name: graph_orientation
@@ -31,11 +31,11 @@ scalar_types:
 
   - name: graph_node_kind
     extends: string
-    enum: [actor, item_at_actor, transformation, scope]
+    enum: [actor, item_at_actor, transformation]
 
   - name: graph_edge_kind
     extends: string
-    # The business entity an edge record is keyed by: flow_group (two actors or scopes and a flow type, or a domain
+    # The business entity an edge record is keyed by: flow_group (two actors and a flow type, or a domain
     # for untyped flows), route_leg (a route and the stop that ends the leg), flow (the line of a flow
     # drawn on an item box), conversion, transformation_line (item <-> transformation node).
     enum: [flow_group, route_leg, flow, conversion, transformation_line]
@@ -171,10 +171,9 @@ schemas:
         maximum: 400
       - name: view_key
         type: string
-      # The scope the graph is the page of: the global scope when empty (graph/ensure_graph writes it), a
-      # lane of another scope, or the interior of an actor. The graph goes with its scope.
-      - name: scope
-        type: scflow.scope
+      # The actor whose inside the graph shows; empty for a graph of the network. The graph goes with its actor.
+      - name: actor
+        type: scflow.actor
         on_delete: cascade
         inverse_name: graphs
         inverse_is_array: true
@@ -242,22 +241,14 @@ schemas:
 
   - name: graph_node
     description: >-
-      A node of a graph, showing an actor, an item held at an actor, a transformation or a closed scope. It
-      holds geometry only; its lane is derived from the scope of its actor, except for the held items of the
-      owner of the page, whose optional `lane` is presentation.
+      A node of a graph, showing an actor, an item held at an actor or a transformation. It holds geometry only; its
+      lane is derived from the scope of its actor.
     # A held item may have several nodes in one graph, so it has no group here.
     unique:
       - name: actor_node_unique
         properties: [graph, actor]
       - name: transformation_node_unique
         properties: [graph, transformation]
-      - name: scope_node_unique
-        properties: [graph, scope]
-    checks:
-      - name: node_lane_in_graph
-        message: the lane of a node must be a lane of its graph
-        when: { lane: { exists: true } }
-        exists: { schema: graph_lane, with: { graph: "${this.graph}", scope: "${this.lane}" } }
     properties:
       # actor nodes: the graph shows the actor without what it holds.
       - name: closed
@@ -285,18 +276,6 @@ schemas:
         type: scflow.transformation
         on_delete: cascade
         inverse_name: graph_nodes
-        inverse_is_array: true
-      # scope nodes: the closed scope the node draws, one node per scope and per graph.
-      - name: scope
-        type: scflow.scope
-        on_delete: cascade
-        inverse_name: graph_nodes
-        inverse_is_array: true
-      # The lane of a held item of the owner of the page: presentation, read for those nodes only and
-      # ignored for every other, whose lane is derived from the model. Empty = outside every lane.
-      - name: lane
-        type: scflow.scope
-        inverse_name: graph_nodes_in_lane
         inverse_is_array: true
       # No parent field: an actor is never inside another node.
       - name: x
@@ -330,8 +309,6 @@ schemas:
     unique:
       - name: edge_group_type_unique
         properties: [graph, actor, other_actor, flow_type]
-      - name: edge_scope_group_unique
-        properties: [graph, scope, other_scope, flow_type]
       - name: edge_leg_unique
         properties: [graph, route, route_stop]
       - name: edge_flow_unique
@@ -358,17 +335,6 @@ schemas:
         inverse_is_array: true
       - name: other_actor
         type: scflow.actor
-        on_delete: cascade
-        inverse_name: graph_edges_as_other
-        inverse_is_array: true
-      # An end of the group that is a scope node: the scope stands in the place of the actor.
-      - name: scope
-        type: scflow.scope
-        on_delete: cascade
-        inverse_name: graph_edges
-        inverse_is_array: true
-      - name: other_scope
-        type: scflow.scope
         on_delete: cascade
         inverse_name: graph_edges_as_other
         inverse_is_array: true
@@ -1279,10 +1245,6 @@ actions:
           type: string
           ref: scflow.transformation
           description: Id or name of the transformation.
-        scope:
-          type: string
-          ref: scflow.scope
-          description: Id or name of the closed scope a scope node draws.
         x:
           type: number
         'y':
@@ -1529,7 +1491,7 @@ actions:
       additionalProperties: false
   - id: graph/ensure_graph
     title: Prepare the graph of a view
-    description: Finds the graph of a view, or creates it, and shows the content of its scope on an empty page, or on any page when asked to complete it. A view runs it when it opens.
+    description: Finds the graph of a view, or creates it, and shows what its actor holds on an empty graph of an actor, or on any of them when asked to complete it. A view runs it when it opens.
     kind: action
     exposure: hidden
     writes:
@@ -1547,16 +1509,16 @@ actions:
         orientation:
           type: string
           enum: [left-to-right, right-to-left]
-        scope:
+        actor:
           type: string
-          ref: scflow.scope
-          description: Id or name of the scope the graph is the page of; the global scope when omitted.
+          ref: scflow.actor
+          description: Id or name of the actor whose inside the graph shows; a graph of the network when omitted.
         replace:
           type: boolean
           description: The view was just created, so a graph already holding its key is deleted.
         complete:
           type: boolean
-          description: Also shows on a page that draws something what its scope holds and the page lacks.
+          description: Also shows on a graph that draws something what its actor holds and the graph lacks.
         items:
           type: array
           items:

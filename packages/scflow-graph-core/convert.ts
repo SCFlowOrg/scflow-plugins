@@ -104,15 +104,13 @@ function renameDisplayName(instance: Instance, info: SchemaInfo): Instance {
  * Names are unique among siblings now (`name_scope`) and cannot contain `/`: a
  * name already taken in its scope gets " 2", " 3"... in the order of the file.
  */
-function uniqueNames(list: Instance[], info: SchemaInfo | undefined, ownerOfScope: Map<string, unknown> = new Map()): void {
+function uniqueNames(list: Instance[], info: SchemaInfo | undefined): void {
   if (!info?.nameScope) return;
   const taken = new Set<string>();
   for (const instance of list) {
     const name = instance["name"];
     if (typeof name !== "string") continue;
-    // The name scope of an actor is the owner of the interior of its level, which a path says: scope.level.owner_actor.
-    const read = (relation: string) => (relation.includes(".") ? ownerOfScope.get(String(instance[relation.split(".")[0]!])) : instance[relation]);
-    const scope = info.nameScope.map(read).find((value) => value !== undefined && value !== null && value !== "");
+    const scope = info.nameScope.map((relation) => instance[relation]).find((value) => value !== undefined && value !== null && value !== "");
     const base = name.replaceAll("/", "-").trim();
     let candidate = base;
     for (let n = 2; taken.has(`${String(scope ?? "")}0000${candidate}`); n++) candidate = `${base} ${n}`;
@@ -124,56 +122,36 @@ function uniqueNames(list: Instance[], info: SchemaInfo | undefined, ownerOfScop
 type Legacy = NonNullable<LegacyDump["data"]>;
 
 /**
- * Moves a dump from the old shape of the model to the one of `scflow:core` 3, in place: scopes form a tree
- * (every legacy scope is a lane of the global scope with one scope type, and the children of an actor sit in its interior), and a
- * flow or a conversion links held items. What the new model cannot hold is reported: a flow with no item, or
- * that would link a held item to itself, or that another flow already makes, and what depends on a dropped flow.
+ * Moves a dump from the old shape of the model to the one of `scflow:core` 4, in place: scopes classify actors (a
+ * legacy scope takes one scope type), an actor holds no actor, and a flow or a conversion links held items. What the
+ * new model cannot hold is reported: the parent of an actor, a flow with no item, or that would link a held item to
+ * itself, or that another flow already makes, and what depends on a dropped flow.
  */
-function toScopeTree(data: Legacy, drop: (schema: string, property?: string, count?: number) => void): Set<Instance> {
+function toHeldItems(data: Legacy, drop: (schema: string, property?: string, count?: number) => void): Set<Instance> {
   const dropped = new Set<Instance>();
-  const lanes = Object.values(data["scope"] ?? {});
+  const scopes = Object.values(data["scope"] ?? {});
   const actors = Object.values(data["actor"] ?? {});
   const flows = Object.entries(data["flow"] ?? {});
   const conversions = Object.entries(data["conversion"] ?? {});
   const types = Object.values(data["actor_type"] ?? {});
-  if (!lanes.length && !actors.length && !flows.length && !conversions.length && !types.length) return dropped;
+  if (!scopes.length && !actors.length && !flows.length && !conversions.length && !types.length) return dropped;
   const create = (schema: string, instance: Instance): string => {
     const id = crypto.randomUUID();
     (data[schema] ??= {})[id] = { id, ...instance };
     return id;
   };
-  const globalScope = create("global_scope", {});
-  for (const lane of lanes) lane["parent_scope"] = globalScope;
-  // A lane has a scope type now: the lanes of a legacy file all get one, named "Scope", to be renamed or replaced.
-  if (lanes.length) {
+  // A scope has a type now: the scopes of a legacy file all get one, named "Scope", to be renamed or replaced.
+  if (scopes.length) {
     const scopeType = create("scope_type", { name: { en: "Scope" } });
-    for (const lane of lanes) lane["type"] = scopeType;
+    for (const scope of scopes) scope["type"] = scopeType;
   }
   for (const type of types) {
     if (type["default_scope"]) drop("actor_type", "default_scope");
     delete type["default_scope"];
   }
-  const byId = new Map(actors.map((actor) => [String(actor["id"]), actor]));
-  const interiors = new Map<string, string>();
-  const interiorOf = (actorId: string): string => {
-    let id = interiors.get(actorId);
-    if (!id) {
-      const actor = byId.get(actorId);
-      const name = actor?.["display_name"] ?? actor?.["name"];
-      id = create("scope", { name: typeof name === "string" ? { en: name } : name ?? { en: "Interior" }, owner_actor: actorId });
-      interiors.set(actorId, id);
-    }
-    return id;
-  };
   for (const actor of actors) {
-    const parent = actor["parent_actor"];
+    if (actor["parent_actor"] !== undefined) drop("actor", "parent_actor");
     delete actor["parent_actor"];
-    if (typeof parent === "string" && byId.has(parent)) {
-      if (actor["scope"]) drop("actor", "scope");
-      actor["scope"] = interiorOf(parent);
-    } else {
-      actor["scope"] ||= globalScope;
-    }
   }
   // The held item of an actor for an item, under no name, created when the actor does not hold it yet.
   const heldBy = new Map<string, string>();
@@ -219,11 +197,10 @@ function toScopeTree(data: Legacy, drop: (schema: string, property?: string, cou
     conversion["to_held_item"] = heldAt(conversion["actor"], conversion["to_item"]);
     delete conversion["actor"]; delete conversion["from_item"]; delete conversion["to_item"];
   }
-  // A graph is the page of a scope: the interior of its context actor, else the global scope. Showing the
-  // actors of another level, and folding an actor, are gone.
+  // A graph shows the network, or the inside of its context actor. Showing other actors, and folding one, are gone.
   for (const graph of Object.values(data["flow_graph"] ?? {})) {
     const context = graph["context_actor"];
-    graph["scope"] = typeof context === "string" && byId.has(context) ? interiorOf(context) : globalScope;
+    if (typeof context === "string" && actors.some((actor) => String(actor["id"]) === context)) graph["actor"] = context;
     delete graph["context_actor"];
     if (graph["show_external"]) drop("flow_graph", "show_external");
     delete graph["show_external"];
@@ -268,7 +245,7 @@ export function convertLegacyDump(dump: unknown, modules: readonly ConvertibleMo
     entry.count += count;
     dropped.set(key, entry);
   };
-  if (index.has("global_scope")) toScopeTree(data, drop);
+  if (index.has("item_at_actor")) toHeldItems(data, drop);
   for (const [schema, byKey] of Object.entries(data)) {
     const list = Object.values(byKey);
     if (list.length === 0) continue;
@@ -288,8 +265,7 @@ export function convertLegacyDump(dump: unknown, modules: readonly ConvertibleMo
       ),
     );
   }
-  const ownerOfScope = new Map((instances["scflow.scope"] ?? []).flatMap((scope) => (scope["owner_actor"] ? [[String(scope["id"]), scope["owner_actor"]] as const] : [])));
-  for (const [schema, list] of Object.entries(instances)) uniqueNames(list, [...index.values()].find((entry) => entry.qualified === schema), ownerOfScope);
+  for (const [schema, list] of Object.entries(instances)) uniqueNames(list, [...index.values()].find((entry) => entry.qualified === schema));
   return {
     sections: {
       modules: Object.fromEntries(modules.map(({ manifest, digest }) => [manifest.name, { version: manifest.version, digest }])),

@@ -45,13 +45,12 @@ describe("conversion of a current document", () => {
       const { dropped } = convertLegacyDump(dump, modules);
       const lost = (schema: string) => dropped.filter((entry) => entry.schema === schema).reduce((sum, entry) => sum + entry.count, 0);
       const data = dump.data as Record<string, Record<string, Record<string, unknown>>>;
-      const interiors = new Set(Object.values(data.actor ?? {}).flatMap((actor) => (actor.parent_actor ? [actor.parent_actor] : []))).size;
       for (const [schema, instances] of Object.entries(data)) {
         const count = Object.keys(instances).length;
         if (count === 0 || schema.endsWith("_style")) continue;
         const { after } = await doc.dataset.query({ kind: "query", schema: `${namespaces[schema]}.${schema}` });
-        // A flow with no item cannot be held, and what drew it goes with it; the global scope and the interiors are new.
-        const expected = schema === "scope" ? count + 1 + interiors : schema === "flow" || schema === "graph_edge" || schema === "note" ? count - lost(schema)
+        // A flow with no item cannot be held, and what drew it goes with it.
+        const expected = schema === "flow" || schema === "graph_edge" || schema === "note" ? count - lost(schema)
           : schema === "item_at_actor" ? after.length : count;
         expect([schema, after.length]).toEqual([schema, expected]);
       }
@@ -78,7 +77,7 @@ describe("conversion of a current document", () => {
     // A graph edge of a dropped flow goes with it.
     const dropped2 = convertLegacyDump(dumpOf("simple.json"), modules).dropped;
     expect(dropped2.filter((entry) => entry.schema === "graph_edge").map((entry) => entry.property)).toContain("flow");
-    expect(dropped2.filter((entry) => entry.schema !== "graph_edge" && entry.schema !== "graph_node")).toEqual([
+    expect(dropped2.filter((entry) => entry.schema !== "graph_edge" && entry.schema !== "graph_node" && entry.property !== "parent_actor")).toEqual([
       { schema: "flow", property: "item", count: 2 },
     ]);
   });

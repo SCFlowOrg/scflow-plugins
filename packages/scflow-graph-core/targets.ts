@@ -18,8 +18,6 @@ export interface NodeTarget {
   /** With `item`: which of the nodes of the held item, from 1, in the order they were added. */
   occurrence?: number;
   transformation?: string;
-  /** A scope node: the closed scope it draws. */
-  scope?: string;
 }
 
 /** The parameters of an action that name one edge. */
@@ -39,7 +37,6 @@ export interface EdgeTarget {
 /** The target of a node of a graph, or undefined when its record names nothing. */
 export function nodeTargetOf(view: GraphNodeView, nodes: readonly GraphNodeView[]): NodeTarget | undefined {
   if (view.kind === "actor") return view.actorId ? { actor: view.actorId } : undefined;
-  if (view.kind === "scope") return view.scopeId ? { scope: view.scopeId } : undefined;
   if (view.kind === "transformation") return view.transformationId ? { transformation: view.transformationId } : undefined;
   if (!view.ownerActorId || !view.itemId) return undefined;
   const same = nodes.filter((node) => node.itemAtActorId === view.itemAtActorId);
@@ -54,8 +51,7 @@ export function contentOfNodes(nodes: readonly GraphNodeView[], ids: readonly st
   const actors = targets.flatMap((target) => (target.actor && !target.item ? [target.actor] : []));
   const items = targets.flatMap((target) => (target.actor && target.item ? [{ actor: target.actor, item: target.item, occurrence: target.occurrence ?? 1 }] : []));
   const transformations = targets.flatMap((target) => target.transformation ?? []);
-  const scopes = targets.flatMap((target) => target.scope ?? []);
-  return { ...(scopes.length ? { scopes } : {}), ...(actors.length ? { actors } : {}), ...(items.length ? { items } : {}), ...(transformations.length ? { transformations } : {}) };
+  return { ...(actors.length ? { actors } : {}), ...(items.length ? { items } : {}), ...(transformations.length ? { transformations } : {}) };
 }
 
 /** The target of an edge of a graph. */

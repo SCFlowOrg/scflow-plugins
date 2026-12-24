@@ -91,13 +91,13 @@ const plugin: PluginDefinition = {
       },
       {
         name: "describe_dataset",
-        description: "Instances of the active document, at most 50 per schema. An instance that has a name shows its `reference` (the name as short as it stays unambiguous; `qualified_name` when scopes are needed) instead of an id, and relations to it use that reference; the others show their id. `document_notes` gives in full and in order the notes about the whole document: its context. It describes one level: without `scope` the scope of current_context (the global scope when there is none), else the scope given by name, with its actors, their held items, transformations and flows; the scopes just below are listed in `scopes_below` and read with a new call, so a deeper level is read on demand.",
+        description: "Instances of the active document, at most 50 per schema. An instance that has a name shows its `reference` (the name as short as it stays unambiguous; qualified with `/` when names are shared) instead of an id, and relations to it use that reference; the others show their id. `document_notes` gives in full and in order the notes about the whole document: its context. Without `scope`, the whole model, or what the actor of the current graph holds; with `scope`, the actors of that scope with their held items, transformations and flows.",
         kind: "read",
         parameters: {
           type: "object",
           properties: {
             schemas: { type: "array", items: { type: "string" }, description: "Only these schemas; omit for all" },
-            scope: { type: "string", description: "The scope to describe, by name as short as it stays unambiguous, or with its places and `/`; omit for the scope of the context" },
+            scope: { type: "string", description: "The scope to describe, by name; omit for the context of the current graph" },
           },
         },
         execute: async ({ schemas, scope }) => {

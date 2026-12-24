@@ -3,12 +3,12 @@
  * an actor is its level, computed from the depth of the edges (the one the flow
  * layout gets), unless a cell gives it; a row orders the actors of a column. The
  * lane of an actor stays the one of its scope, and the content of a container
- * moves with it. The page of an interior with no lane is laid out as one network
- * instead: its actors, and the items and transformations of its owner.
+ * moves with it. The graph of an actor is laid out as one network instead: its
+ * held items and transformations.
  */
 import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
-import { graphScopeOf, nodeLanes } from "./context";
+import { graphActorOf, nodeLanes } from "./context";
 import { projectEdges } from "./edges";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
@@ -23,11 +23,11 @@ type Row = Record<string, unknown>;
 const ENTRY = "entry";
 
 /**
- * The positions of the first-level nodes of the page of an interior, by dagre over the edges drawn between them, kept
- * where the page stands. Physical and service flows follow the direction of the graph; a page that moves nothing
+ * The positions of the nodes of the graph of an actor, by dagre over the edges drawn between them, kept where the
+ * graph stands. Physical and service flows follow the direction of the graph; a page that moves nothing
  * physical reads the other way, as information goes back up the chain.
  */
-function layInterior(
+function layInside(
   top: GraphNodeView[], sizes: ReadonlyMap<string, { width: number; height: number }>, views: GraphNodeView[],
   edges: ReadonlyArray<{ source: string; target: string; domain?: string }>, rightToLeft: boolean,
 ): Map<string, { x: number; y: number }> {
@@ -77,7 +77,7 @@ export async function actorLinks(mcl: MclAccess, locator: string, graphId: strin
   const rootActor = (id: string) => {
     let node = byId.get(id);
     while (node?.parentId && byId.has(node.parentId)) node = byId.get(node.parentId);
-    return node?.kind === "scope" ? `scope:${node.scopeId}` : node?.actorId;
+    return node?.actorId;
   };
   return (await projectEdges(mcl, locator, graphId, "en", nodes)).flatMap((edge) => {
     const source = rootActor(edge.source), target = rootActor(edge.target);
@@ -168,9 +168,8 @@ export async function arrangeFirstNetwork(mcl: MclAccess, locator: string, graph
 /** Places the first-level actors of a graph; `cells` fix the column or the row of some of them. */
 export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: string, cells: readonly ArrangeCell[] = []): Promise<{ nodes: number }> {
   const views = await projectNodes(mcl, locator, graphId, "en");
-  // A scope node is placed like an actor, under the key `scope:<id>`, with the edges that reach it.
-  const keyOf = (node: GraphNodeView) => (node.kind === "scope" ? `scope:${node.scopeId}` : node.actorId!);
-  const roots = views.filter((node) => (node.kind === "scope" && node.scopeId) || (node.kind === "actor" && !node.parentId && node.actorId));
+  const keyOf = (node: GraphNodeView) => node.actorId!;
+  const roots = views.filter((node) => node.kind === "actor" && !node.parentId && node.actorId);
   const actorIds = roots.map(keyOf);
   const columns = new Map<string, number>();
   const rows = new Map<string, number>();
@@ -200,15 +199,12 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const snap = (value: number) => (grid.enabled ? Math.round(value / grid.cellSize) * grid.cellSize : value);
   const rightToLeft = await graphDirection(mcl, locator, graphId) === "right-to-left";
   const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
-  const [lanes, scopes] = await Promise.all([
-    run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
-    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
-  ]);
+  const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   // Cells speak of actors and their levels: with them, the columns stay the ones they name.
-  if (!lanes.length && !cells.length && (await graphScopeOf(mcl, locator, graphId)).ownerActorId) {
+  if (!cells.length && await graphActorOf(mcl, locator, graphId)) {
     const top = views.filter((node) => !node.parentId);
     const sizes = new Map(top.map((node) => [node.id, { width: extent(node, "x", "width"), height: extent(node, "y", "height") }]));
-    const at = layInterior(top, sizes, views, await projectEdges(mcl, locator, graphId, "en", views), rightToLeft);
+    const at = layInside(top, sizes, views, await projectEdges(mcl, locator, graphId, "en", views), rightToLeft);
     for (const node of top) {
       const to = snapPoint(at.get(node.id)!, grid);
       for (const record of records.filter((entry) => rootOf.get(String(entry.id)) === node.id)) {

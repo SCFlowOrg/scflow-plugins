@@ -27,11 +27,5 @@ export function refusalMessage(error: unknown): string {
   if (e.code === "rule_violation" && details.rule === "name_scope") {
     return nameTakenMessage(/the name "(.*?)" is also used/.exec(message)?.[1], typeof details.schema === "string" ? details.schema : "item");
   }
-  const text = message.replace(UUID, "…");
-  // A move across levels: the rule names the flows or the legs, the sentence says what to do.
-  if (details.rule === "flow_stays_in_level" || details.rule === "route_leg_in_level" || /flow_stays_in_level|route_leg_in_level/.test(message)) return `${text} ${LEVEL_ADVICE}`;
-  return text;
+  return message.replace(UUID, "…");
 }
-
-/** What to do when a flow or a leg of a route would leave its level. */
-export const LEVEL_ADVICE = "To move this actor, hold an item at the owner of the interior and link the flows through it, or move the flows first.";

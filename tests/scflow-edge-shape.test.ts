@@ -64,7 +64,7 @@ test("emptying a number with a default restores the default", async () => {
   expect((await query("graph.graph_edge", id)).layout_levels).toBe(1);
 
   await core.runModelAction("doc", "scflow/create_scope", { name: "North" });
-  const scope = ((await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as Row[]).find((row) => row.parent_scope)!;
+  const scope = ((await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.scope" } as never)).after as Row[])[0]!;
   const [lane] = await addScopeLanes(core.mcl, locator, graph, [String(scope.id)], { x: 0, y: 0 });
   await core.runModelAction("doc", "graph/set_lane_group", { graph, id: String(scope.id), group: "G", group_index: 3 });
   await writer.setProperty("doc", "graph.graph_lane", lane!, "group_index", undefined);

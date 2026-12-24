@@ -13,7 +13,7 @@ import { applyLaneMoves, laneGroupOf, settleLanes, type LaneBox } from "./laneGr
 export { arrangeLaneGroups, settleLaneGeometry, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition, type LaneBox } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
-import { graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, pageOf, scopesBelow, type Page } from "./context";
+import { graphActorOf, graphPaletteContext, nodeLanes, pageOf, scopeLaneOf, type Page } from "./context";
 import { conversionViewId, flowViewId, lineViewId } from "./edgeGroups";
 export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, withFlowCount, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
@@ -21,7 +21,6 @@ export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNod
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
-import { baseScopeOf, containerOf, interiorOf, isLaneScope } from "./hierarchy";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
 import { productGraphIds, productItemsOf, productNodes } from "./productGraph";
 export { productGraphIds, productItemsOf, productLineage, productViewOf } from "./productGraph";
@@ -38,11 +37,10 @@ export { showEntities, hideEntities, setActorContent, ensureNodeRecord, type Con
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
-export { qualifiedScopeName, viewKeyOfScope, scopeToOpen, createInterior, scopeOfDropTarget, nodeUnder, moveActorsIntoScope, holdItemsAtOwner, SCOPE_NODE_FLOW_REFUSAL, NO_OWNER_REFUSAL } from "./pages";
-import { SCOPE_NODE_FLOW_REFUSAL } from "./pages";
-export { containerOf, interiorOf, isLaneScope, ownerOfScope } from "./hierarchy";
+export { viewKeyOfActor, ACTOR_GRAPH_REFUSAL } from "./pages";
+import { ACTOR_GRAPH_REFUSAL } from "./pages";
 export { assistantContext, findScope, readScope, type PageSelection, type ScopeReading } from "./assistantContext";
-export { graphContext, graphPaletteContext, graphScopeOf, nearestScopeLane, nodeLanes, scopesBelow, setGraphScope } from "./context";
+export { graphActorOf, graphContext, graphPaletteContext, nodeLanes, scopeLaneOf } from "./context";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
   scalar_types: Record<string, unknown>[];
@@ -85,9 +83,9 @@ function namesOf(map: unknown): Record<string, string> {
 
 /**
  * The graph shown by default: the first flow_graph that is not of a product, created when none exists. With `items`,
- * the graph of a view that follows them: it is the page of no scope.
+ * the graph of a view that follows them. With `actor`, a graph that shows the inside of that actor.
  */
-export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string, scope?: string, items: readonly string[] = []): Promise<string> {
+export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string, actor?: string, items: readonly string[] = []): Promise<string> {
   const existing = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" });
   const products = await productGraphIds(mcl, locator);
   const matching = viewKey ? existing.find((graph) => graph.view_key === viewKey) : items.length ? undefined : existing.find((graph) => !products.has(String(graph.id)));
@@ -95,16 +93,14 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
   // Adopt an unassigned legacy graph for the first view only; later views start empty.
   const legacy = !items.length && viewKey?.endsWith(":1") ? existing.find((graph) => !graph.view_key) : undefined;
   if (legacy) {
-    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey, ...(scope ? { scope } : {}) } });
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey, ...(actor ? { actor } : {}) } });
     return String(legacy.id);
   }
-  // A graph is the page of one scope: the one given, else the global scope.
-  const pageScope = items.length ? undefined : scope ?? refId((await run(mcl, locator, { kind: "query", schema: "scflow.global_scope" }))[0]);
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.flow_graph",
     // A new graph has its grid on, without dots; the graphs already there keep theirs.
-    input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(pageScope ? { scope: pageScope } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
+    input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(actor && !items.length ? { actor } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   for (const item of items) await run(mcl, locator, { kind: "create", schema: "graph.graph_product", input: { graph: String(created.id), item } });
@@ -149,9 +145,8 @@ export async function toggleGraphDirection(mcl: MclAccess, locator: string, grap
 }
 
 /**
- * Gives an actor the scope of a lane; `null` detaches it from its scope.
- * No-op when the actor already has that scope. A lane always has a scope:
- * a lane without one is ignored.
+ * Gives an actor the scope of a lane; `null`, out of every lane, removes its scope. No-op when the actor already has
+ * that scope. A lane always has a scope: a lane without one is ignored.
  */
 export async function syncActorScope(
   mcl: MclAccess,
@@ -162,12 +157,8 @@ export async function syncActorScope(
   const laneScope = laneId ? await scopeOfLane(mcl, locator, laneId) : null;
   if (laneId && !laneScope) return;
   const [actor] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
-  if (!actor) return;
-  // Leaving a lane puts the actor in the level of that lane (the global scope or an interior); it never leaves its level.
-  const scopes = new Map((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).map((s) => [String(s.id), s]));
-  const scopeId = laneScope ?? (isLaneScope(scopes.get(refId(actor.scope) ?? "")) ? baseScopeOf(refId(actor.scope), scopes) : undefined);
-  if (!scopeId || refId(actor.scope) === scopeId) return;
-  await executeModelAction(mcl, locator, "scflow/update_actor", { id: actorId, scope: scopeId });
+  if (!actor || (refId(actor.scope) ?? null) === (laneScope ?? null)) return;
+  await executeModelAction(mcl, locator, "scflow/update_actor", { id: actorId, scope: laneScope ?? null });
 }
 
 /**
@@ -221,7 +212,7 @@ export async function removeNodes(mcl: MclAccess, locator: string, graphId: stri
 
 /**
  * Cascade removal of lanes from their graph only: the lanes, and the nodes of
- * the actors of their scopes (and of nested actors) with the held-item and
+ * the actors of their scopes with the held-item and
  * transformation nodes inside them. Business records (scope, actors, flows,
  * items) stay in the model.
  */
@@ -230,34 +221,21 @@ export async function removeLanes(mcl: MclAccess, locator: string, laneIds: stri
   const laneSet = new Set(laneIds);
   const lanes = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane" })).filter((l) => laneSet.has(String(l.id)));
   if (!lanes.length) return;
-  const [actors, scopeRows, held, transformations] = await Promise.all([
+  const [actors, held, transformations] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
   ]);
-  const containers = containerOf(actors, scopeRows);
   for (const graphId of new Set(lanes.map((l) => refId(l.graph) ?? "").filter(Boolean))) {
     const own = lanes.filter((l) => refId(l.graph) === graphId);
     const scopes = new Set(own.map((l) => refId(l.scope)).filter(Boolean));
     const actorSet = new Set(actors.filter((a) => scopes.has(refId(a.scope))).map((a) => String(a.id)));
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const a of actors) {
-        const id = String(a.id);
-        if (!actorSet.has(id) && actorSet.has(containers.get(id) ?? "")) { actorSet.add(id); grew = true; }
-      }
-    }
     const heldSet = new Set(held.filter((h) => actorSet.has(refId(h.actor) ?? "")).map((h) => String(h.id)));
     const trSet = new Set(transformations.filter((t) => actorSet.has(refId(t.actor) ?? "")).map((t) => String(t.id)));
     const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
     const doomed = nodes.filter((n) => actorSet.has(refId(n.actor) ?? "")
       || heldSet.has(refId(n.item_at_actor) ?? "") || trSet.has(refId(n.transformation) ?? "")).map((n) => String(n.id));
     await removeNodes(mcl, locator, graphId, doomed);
-    // A node that stays no longer names a lane the graph has not.
-    for (const node of nodes.filter((n) => !doomed.includes(String(n.id)) && scopes.has(refId(n.lane)))) {
-      await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input: { lane: null } });
-    }
     await run(mcl, locator, { kind: "delete", schema: "graph.graph_lane", filters: { or: own.map((l) => ({ id: String(l.id) })) } });
   }
 }
@@ -351,9 +329,7 @@ export async function defaultTransformationType(mcl: MclAccess, locator: string,
  * was created; a flow is named `flow~<id>`, drawn by its own line, a group or a leg.
  */
 export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string, flowTypeId?: string): Promise<string[]> {
-  // A flow ends at a held item, and a scope node has none.
   const ends = (await projectNodes(mcl, locator, graphId, "en")).filter((n) => n.id === source || n.id === target);
-  if (ends.some((n) => n.kind === "scope")) throw new Error(SCOPE_NODE_FLOW_REFUSAL);
   const created = await createOfGesture(mcl, locator, graphId, source, target, flowTypeId);
   if (created.length) await showOpenContent(mcl, locator, graphId, ends.flatMap((n) => n.actorId ?? n.ownerActorId ?? []));
   return created;
@@ -529,23 +505,20 @@ export interface GraphNodeView {
   fontSize?: number;
   id: string;
   /** `boundary`: in the graph of a product only, an open or declared side of a held item. */
-  kind: "actor" | "item_at_actor" | "transformation" | "scope" | "boundary";
+  kind: "actor" | "item_at_actor" | "transformation" | "boundary";
   /** Boundary node: the held item node it stands by, which side, and whether nothing declares it. */
   boundaryOf?: string;
   direction?: "in" | "out";
   missing?: boolean;
   /** Actor shown by an actor node. */
   actorId?: string;
-  /** Closed scope drawn by a scope node, and the number of actors it holds at any depth. */
-  scopeId?: string;
-  actorCount?: number;
   /** Holder of an item or transformation node. */
   ownerActorId?: string;
   itemAtActorId?: string;
   /** Item held by an item_at_actor node. */
   itemId?: string;
   transformationId?: string;
-  /** The node of the actor that holds an item or transformation node; none for an actor and for what the owner of the page holds. */
+  /** The node of the actor that holds an item or transformation node; none for an actor and on the graph of an actor. */
   parentId?: string;
   label: string;
   style: NodeStyle;
@@ -561,8 +534,6 @@ export interface GraphNodeView {
   laneId?: string;
 }
 
-/** A scope node: the color and the icon are the ones of the lane of its scope, so a type without an icon shows none. */
-export const SCOPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", shape: "round-rectangle" };
 export const ITEM_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", shape: "rectangle" };
 export const TRANSFORMATION_NODE_STYLE: NodeStyle = { color: "#f59e0b", icon: "", shape: "ellipse" };
 /** Palette tile of a route type or a route without a look of their own. */
@@ -570,16 +541,15 @@ export const FLOW_TYPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", sha
 export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", shape: "hexagon" };
 
 /**
- * Nodes of a graph with labels resolved in `language`: the actors of its page, never one inside another. The held
- * items and transformations of an actor get its node as `parentId`; those of the owner of the page are free nodes.
+ * Nodes of a graph with labels resolved in `language`: its actors, never one inside another. The held items and
+ * transformations of an actor get its node as `parentId`; on the graph of an actor they are free nodes.
  * Item and transformation nodes are hidden when their actor has no node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
   const product = await productNodes(mcl, locator, graphId);
-  const [nodes, actors, scopeRows, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows, scopeTypes] = await Promise.all([
+  const [nodes, actors, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows] = await Promise.all([
     product ? product.records : run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
@@ -587,11 +557,9 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation_type" }),
     optionalGraphRows(mcl, locator, "graph.tag_node_style"),
-    scopeTypesById(mcl, locator),
   ]);
   const tagStyles = tagStyleMap(tagStyleRows);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
-  const scopeById = new Map(scopeRows.map((s) => [String(s.id), s]));
   const laneRows = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const laneOfScope = new Map(laneRows.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
@@ -606,17 +574,14 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   // orphan presentation records without writing during a background read,
   // so undo restores the original node and its position in every graph.
   const page = await pageOf(mcl, locator, graphId);
-  // A node is drawn when what it shows is on the page: an actor of its scope or of a lane, what such an actor
-  // holds, and the held items of the owner of the page. A closed scope is drawn by its own node.
-  /** The scopes drawn as scope nodes: those just below a lane of the page, which is the first level that is closed. */
-  const closedScopes = new Set(scopeRows.filter((s) => page.lanes.has(refId(s.parent_scope) ?? "")).map((s) => String(s.id)));
-  const owned = (n: Row) => refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) === page.ownerActorId;
+  // A node is drawn when the graph can draw what it shows: an actor and what it holds on a graph of the network, what
+  // its actor holds on the graph of an actor.
+  const drawable = (actorId: string) => page.actors.has(actorId) || page.actorId === actorId;
   // The graph of a product computes its nodes from the model: every one of them is drawn.
   const live = product ? nodes : nodes.filter((n) =>
-    n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "") && (page.actors.has(refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) ?? "") || (!!page.ownerActorId && owned(n)))
-    : n.kind === "transformation" ? page.actors.has(refId(transformationById.get(refId(n.transformation) ?? "")?.actor) ?? "") || (!!page.ownerActorId && refId(transformationById.get(refId(n.transformation) ?? "")?.actor) === page.ownerActorId)
+    n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "") && drawable(refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) ?? "")
+    : n.kind === "transformation" ? drawable(refId(transformationById.get(refId(n.transformation) ?? "")?.actor) ?? "")
     : n.kind === "actor" || !n.kind ? page.actors.has(refId(n.actor) ?? "")
-    : n.kind === "scope" ? closedScopes.has(refId(n.scope) ?? "")
     : false);
   const nodeOfActor = new Map<string, string>();
   for (const n of live) if ((n.kind ?? "actor") === "actor") nodeOfActor.set(refId(n.actor)!, String(n.id));
@@ -637,18 +602,6 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       });
       continue;
     }
-    if (kind === "scope") {
-      const scopeId = refId(n.scope)!;
-      const scope = scopeById.get(scopeId)!;
-      const inside = scopesBelow(scopeRows, actors, scopeId);
-      const actorCount = actors.filter((a) => inside.has(refId(a.scope) ?? "")).length;
-      views.push({
-        ...base, scopeId, actorCount, label: `${pick(scope.name, language)} (${actorCount})`,
-        style: { ...SCOPE_NODE_STYLE, ...toLaneStyle(scope, scopeTypes.get(refId(scope.type) ?? "")) },
-        laneId: laneOfScope.get(refId(scope.parent_scope) ?? ""),
-      });
-      continue;
-    }
     if (kind === "actor") {
       const actorId = refId(n.actor)!;
       const actor = byId.get(actorId)!;
@@ -656,14 +609,14 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
       const hasContent = held.some((h) => refId(h.actor) === actorId) || transformations.some((t) => refId(t.actor) === actorId);
-      views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: nearestScopeLane(actorId, byId, laneOfScope, scopeById), ...(product?.parentOfActor.has(actorId) ? { parentId: product.parentOfActor.get(actorId) } : {}), ...(hasContent ? { hasContent } : {}), ...(n.closed === true ? { closed: true } : {}) });
+      views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: scopeLaneOf(actorId, byId, laneOfScope), ...(hasContent ? { hasContent } : {}), ...(n.closed === true ? { closed: true } : {}) });
       continue;
     }
     const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
     const owner = refId(content.actor);
-    // What an actor holds is drawn in its node; what the owner of the page holds or transforms is free, in the lane it names.
+    // What an actor holds is drawn in its node; on the graph of the actor it is free.
     const parentId = owner ? nodeOfActor.get(owner) : undefined;
-    if (!owner || (!parentId && owner !== page.ownerActorId)) continue;
+    if (!owner || (!parentId && owner !== page.actorId)) continue;
     const item = kind === "item_at_actor" ? itemById.get(refId(content.item) ?? "") : undefined;
     const heldName = kind === "item_at_actor" ? pick(content.name, language) : "";
     const label = item ? (parentId || !heldName ? pick(item.name, language) : `${pick(item.name, language)} (${heldName})`) : kind === "item_at_actor" ? "" : pick(content.name, language);
@@ -674,7 +627,6 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const style = toStyle(tagStyle, typeStyle, true);
     views.push({
       ...base, ownerActorId: owner, parentId, label,
-      ...(!parentId && refId(n.lane) ? { laneId: laneOfScope.get(refId(n.lane)!) } : {}),
       itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
       itemId: item ? String(item.id) : undefined,
       transformationId: kind === "transformation" ? String(content.id) : undefined,
@@ -700,17 +652,14 @@ export async function createActorsFromTypes(
   position: { x: number; y: number },
   laneId?: string | null,
 ): Promise<string[]> {
+  if (await graphActorOf(mcl, locator, graphId)) throw new Error(ACTOR_GRAPH_REFUSAL);
   const actorIds: string[] = [];
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
     if (!type) continue;
-    const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : (await graphScopeOf(mcl, locator, graphId)).scopeId;
-    const scopes = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-    // Names are unique in a level: the global one, or the interior of an actor, lanes included.
-    const level = (scopeId ? scopes.find((s) => s.id === scopeId) : scopes.find((s) => !refId(s.parent_scope) && !refId(s.owner_actor)))?.level;
-    const levelOf = new Map(scopes.map((s) => [String(s.id), refId(s.level)]));
-    const name = await uniqueNameOf(mcl, locator, "scflow.actor", type, "Actor", (row) => levelOf.get(refId(row.scope) ?? "") === refId(level));
-    // The scope defaults to the global scope; a drop on a lane gives its scope.
+    const scopeId = laneId ? await scopeOfLane(mcl, locator, laneId) : undefined;
+    const name = await uniqueNameOf(mcl, locator, "scflow.actor", type, "Actor");
+    // A drop on a lane gives its scope; out of every lane the actor has none.
     const actor = await executeModelAction(mcl, locator, "scflow/create_actor", { name: name, type: typeId, ...(scopeId ? { scope: scopeId } : {}) });
     actorIds.push(String(actor.id));
   }
@@ -726,7 +675,7 @@ export const DEFAULT_LANE_STYLE: LaneStyle = { color: "#64748b" };
 
 /**
  * The look of the lane of a scope: the color of its own style wins over the one of its type, and the icon is the
- * one of the type. A scope with neither has the default color and no icon; an interior has no type.
+ * one of the type. A scope with neither has the default color and no icon.
  */
 function toLaneStyle(source: Row | undefined, type?: Row): LaneStyle & { icon: string } {
   const own = source ? styleFields(source) : {};
@@ -843,6 +792,7 @@ export async function addScopeLanes(
   position: { x: number; y: number },
   { settle = true, sizeOf }: { settle?: boolean; sizeOf?: (scope: string) => { width: number; height: number } | undefined } = {},
 ): Promise<string[]> {
+  if (scopeIds.length && await graphActorOf(mcl, locator, graphId)) throw new Error(ACTOR_GRAPH_REFUSAL);
   const lanes = await pruneLanes(mcl, locator, graphId);
   const laned = new Set(lanes.map((l) => refId(l.scope)).filter(Boolean));
   const scopes = await pageLaneSet(mcl, locator, graphId);
@@ -981,8 +931,7 @@ export async function projectScopeTypePalette(mcl: MclAccess, locator: string, l
 
 /**
  * Creates one scope of each type given and draws it as a lane of the graph, the lanes side by side from `position`.
- * A scope is created in the scope of the page: a lane of the global scope, or a lane of the interior of the actor
- * whose page it is. A new scope is named after its type, then "Type 2", ... when the name is taken.
+ * A new scope is named after its type, then "Type 2", ... when the name is taken.
  * Returns the ids of the new scopes, in the order of the types.
  */
 export async function createScopesFromTypes(
@@ -992,17 +941,12 @@ export async function createScopesFromTypes(
   typeIds: string[],
   position: { x: number; y: number },
   language: string,
-  under: { laneId?: string | null; nodeId?: string | null } = {},
 ): Promise<string[]> {
-  const [types, scopes, { scopeId: pageScope }] = await Promise.all([
+  if (await graphActorOf(mcl, locator, graphId)) throw new Error(ACTOR_GRAPH_REFUSAL);
+  const [types, scopes] = await Promise.all([
     scopeTypesById(mcl, locator),
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
-    graphScopeOf(mcl, locator, graphId),
   ]);
-  // The type goes into what is under the drop point: a scope node, else a lane, else the page.
-  const [node] = under.nodeId ? await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { id: under.nodeId } }) : [];
-  const laneScope = under.laneId ? await scopeOfLane(mcl, locator, under.laneId) : undefined;
-  const parent = (node?.kind === "scope" ? refId(node.scope) : undefined) ?? laneScope ?? pageScope;
   const taken = new Set(scopes.map((s) => pick(s.name, language)));
   const created: string[] = [];
   for (const typeId of typeIds) {
@@ -1012,17 +956,10 @@ export async function createScopesFromTypes(
     let name = base;
     for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
     taken.add(name);
-    const scope = await executeModelAction(mcl, locator, "scflow/create_scope", { name: { [language]: name }, type: typeId, ...(parent ? { parent_scope: parent } : {}) });
+    const scope = await executeModelAction(mcl, locator, "scflow/create_scope", { name: { [language]: name }, type: typeId });
     created.push(String(scope.id));
   }
-  if (!created.length) return created;
-  // A scope of the page is a lane; one inside a lane is closed and drawn as a scope node where it was dropped.
-  if (parent === pageScope) await addScopeLanes(mcl, locator, graphId, created, position);
-  else if (parent === laneScope) {
-    const grid = await graphGridOf(mcl, locator, graphId);
-    const input = created.map((id, i) => ({ graph: graphId, kind: "scope", scope: id, ...snapPoint({ x: position.x + i * 24, y: position.y + i * 24 }, grid) }));
-    await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input });
-  }
+  if (created.length) await addScopeLanes(mcl, locator, graphId, created, position);
   return created;
 }
 
@@ -1141,11 +1078,9 @@ export async function placeInGraph(
   const placed = new Set(nodes.map((n) => refId(n.actor)).filter(Boolean));
   const wantedActors = new Set(added.actors ?? []);
   const joined = new Set(added.joined ?? added.actors ?? []);
-  // The page draws the actors of its scope and of its lanes: an actor of another level has no node here.
+  // The graph of an actor draws no actor.
   const fresh = allActors.filter((a) => wantedActors.has(String(a.id)) && !placed.has(String(a.id)) && page.actors.has(String(a.id)));
-  const allScopeRows = await run(mcl, locator, { kind: "query", schema: "scflow.scope" });
-  const scopeById = new Map(allScopeRows.map((s) => [String(s.id), s]));
-  const allScopes = allScopeRows.filter((s) => page.lanes.has(String(s.id)));
+  const allScopes = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).filter((s) => page.lanes.has(String(s.id)));
   const actorsById = new Map(allActors.map((a) => [String(a.id), a]));
   /** The scope of the lane an actor is drawn in: its own scope when the page has a lane for it. */
   const laneScopeOfActor = (id: string | undefined): string | undefined => {
@@ -1185,8 +1120,8 @@ export async function placeInGraph(
   const laneIds = new Map(lanes.flatMap((lane) => {
     const scope = refId(lane.scope); return scope ? [[scope, String(lane.id)] as [string, string]] : [];
   }));
-  /** The lane the actor of a node is drawn in when it is outside every container. */
-  const laneOfNode = (node: Row) => nearestScopeLane(refId(node.actor) ?? "", actorById, laneIds, scopeById);
+  /** The lane the actor of a node is drawn in. */
+  const laneOfNode = (node: Row) => scopeLaneOf(refId(node.actor) ?? "", actorById, laneIds);
   const bottom = lanes.length ? Math.max(...lanes.map((l) => Number(l.y) + Number(l.height))) : null;
   let freeY = bottom !== null ? bottom + grid.padding : 0;
   const columnX = nodes.length ? Math.max(...nodes.map((n) => Number(n.x))) + stepX : grid.padding;
@@ -1613,78 +1548,61 @@ export async function placeInGraph(
   }
   // Containers outside the lanes this call fitted, and the ones that only receive content.
   await placeContentOf(currentNodes.filter((n) => n.kind === "actor"));
-  const ownerNodes = page.ownerActorId ? await placeOwnerContent(mcl, locator, graphId, page, added.held ?? [], added.transformations ?? [], currentNodes, lanes, drawnLane, { stepX, stepY, grid: snapGrid }) : [];
-  return [...createdNodes.map((n) => String(n.id)), ...contentNodes, ...ownerNodes];
+  const freeNodes = page.actorId ? await placeActorContent(mcl, locator, graphId, page.actorId, added.held ?? [], added.transformations ?? [], currentNodes, { stepX, stepY, grid: snapGrid }) : [];
+  return [...createdNodes.map((n) => String(n.id)), ...contentNodes, ...freeNodes];
 }
 
 /**
- * Draws what the owner of an interior holds and transforms as free nodes on its page, placed by the levels of their
- * flows: an item that only goes out (a source) in the first column, one that only comes in (an end) in the last, the
- * others between their neighbours, then each transformation between the items of its lines. A node goes in a lane when
- * all its neighbours are in the same one. Nothing already placed moves.
+ * Draws what the actor of a graph holds and transforms as free nodes, placed by the links between them: an item that
+ * only goes out in the first column, one that only comes in in the last, the others between, then each transformation
+ * between the items of its lines. Nothing already placed moves.
  */
-async function placeOwnerContent(
-  mcl: MclAccess, locator: string, graphId: string, page: Page, held: Row[], transformations: Row[], nodes: Row[],
-  lanes: Row[], laneOf: (node: Row) => string | undefined, size: { stepX: number; stepY: number; grid: Parameters<typeof snapPoint>[1] },
+async function placeActorContent(
+  mcl: MclAccess, locator: string, graphId: string, actorId: string, held: Row[], transformations: Row[], nodes: Row[],
+  size: { stepX: number; stepY: number; grid: Parameters<typeof snapPoint>[1] },
 ): Promise<string[]> {
-  const owner = page.ownerActorId!;
   const shown = new Set(nodes.map((n) => refId(n.item_at_actor)).filter(Boolean));
-  const fresh = held.filter((h) => refId(h.actor) === owner && !shown.has(String(h.id)));
+  const fresh = held.filter((h) => refId(h.actor) === actorId && !shown.has(String(h.id)));
   const drawnTransformations = new Set(nodes.map((n) => refId(n.transformation)).filter(Boolean));
-  const freshTransformations = transformations.filter((t) => refId(t.actor) === owner && !drawnTransformations.has(String(t.id)));
+  const freshTransformations = transformations.filter((t) => refId(t.actor) === actorId && !drawnTransformations.has(String(t.id)));
   if (!fresh.length && !freshTransformations.length) return [];
-  const [flows, allHeld, lines] = await Promise.all([
-    run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
+  const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
+  const [flows, conversions, lines, allTransformations, allHeld] = await Promise.all([
+    query("scflow.flow"), query("scflow.conversion"), query("scflow.transformation_line"), query("scflow.transformation"), query("scflow.item_at_actor"),
   ]);
-  const ownTransformations = new Set(transformations.filter((t) => refId(t.actor) === owner).map((t) => String(t.id)));
+  const ownTransformations = new Set(allTransformations.filter((t) => refId(t.actor) === actorId).map((t) => String(t.id)));
   const ownLines = lines.filter((line) => ownTransformations.has(refId(line.transformation) ?? ""));
-  const actorOfHeld = new Map(allHeld.map((h) => [String(h.id), refId(h.actor) ?? ""]));
-  const nodeOfActor = new Map(nodes.filter((n) => n.kind === "actor").map((n) => [refId(n.actor) ?? "", n]));
-  const placed = nodes.filter((n) => n.kind === "actor");
-  const xs = placed.map((n) => Number(n.x)), ys = placed.map((n) => Number(n.y));
-  // With no actor on the page, a column is left between the sources and the ends for the transformations.
-  const firstX = xs.length ? Math.min(...xs) - size.stepX : 0, lastX = xs.length ? Math.max(...xs) + size.stepX : size.stepX * (ownLines.length ? 2 : 1);
-  const filled = new Map<number, number>();
+  const own = new Set(allHeld.filter((h) => refId(h.actor) === actorId).map((h) => String(h.id)));
+  // The links between two held items of the actor: its internal flows and its conversions.
+  const links = [...flows, ...conversions].filter((link) => own.has(refId(link.from_held_item) ?? "") && own.has(refId(link.to_held_item) ?? ""));
+  const xs = nodes.map((n) => Number(n.x)), ys = nodes.map((n) => Number(n.y));
+  // A column is left between the sources and the ends for the transformations.
+  const firstX = xs.length ? Math.min(...xs) : 0, lastX = Math.max(xs.length ? Math.max(...xs) : 0, firstX + size.stepX * (ownLines.length ? 2 : 1));
+  const occupied = nodes.map((n) => ({ x: Number(n.x), y: Number(n.y) }));
   const mean = (values: number[], fallback: number) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : fallback);
-  const scopeOfLane = new Map(lanes.map((l) => [String(l.id), refId(l.scope) ?? ""]));
-  const laneIdOfNode = (node: Row | undefined) => (node ? laneOf(node) : undefined);
-  const inputs = fresh.map((h, index) => {
+  const free = (x: number, y: number) => {
+    let at = snapPoint({ x, y }, size.grid);
+    while (occupied.some((p) => Math.abs(p.x - at.x) < size.stepX && Math.abs(p.y - at.y) < size.stepY)) at = snapPoint({ x: at.x, y: at.y + size.stepY }, size.grid);
+    occupied.push(at);
+    return at;
+  };
+  const inputs = fresh.map((h) => {
     const id = String(h.id);
-    // Only the flows the page draws count: the ones that come from the level above, or go to it, are not drawn.
-    const drawn = (other: string | undefined) => nodeOfActor.has(actorOfHeld.get(other ?? "") ?? "");
-    const incoming = flows.filter((f) => refId(f.to_held_item) === id && drawn(refId(f.from_held_item)));
-    const outgoing = flows.filter((f) => refId(f.from_held_item) === id && drawn(refId(f.to_held_item)));
-    const neighbours = [...incoming.map((f) => refId(f.from_held_item)), ...outgoing.map((f) => refId(f.to_held_item))]
-      .map((other) => nodeOfActor.get(actorOfHeld.get(other ?? "") ?? "")).filter((n): n is Row => !!n);
-    const lanes = new Set(neighbours.map(laneIdOfNode));
-    const lane = neighbours.length && lanes.size === 1 ? [...lanes][0] : undefined;
-    // A line of a transformation of the owner counts as a flow: what it consumes goes out, what it produces comes in.
+    // A line of a transformation counts as a link: what it consumes goes out, what it produces comes in.
     const roles = ownLines.filter((line) => refId(line.held_item) === id).map((line) => line.role);
-    const goesOut = outgoing.length > 0 || roles.includes("consumed"), comesIn = incoming.length > 0 || roles.includes("produced");
-    const x = !comesIn && goesOut ? firstX : comesIn && !goesOut ? lastX : mean(neighbours.map((n) => Number(n.x)), ownLines.length ? (firstX + lastX) / 2 : firstX);
-    const row = xs.length ? index : filled.get(x) ?? 0;
-    filled.set(x, row + 1);
-    const y = mean(neighbours.map((n) => Number(n.y)), (ys.length ? Math.max(...ys) : 0) + size.stepY) + row * size.stepY;
-    return { graph: graphId, kind: "item_at_actor", item_at_actor: id, ...(lane && scopeOfLane ? { lane: scopeOfLane.get(lane) } : {}), ...snapPoint({ x, y }, size.grid) };
+    const goesOut = links.some((link) => refId(link.from_held_item) === id) || roles.includes("consumed");
+    const comesIn = links.some((link) => refId(link.to_held_item) === id) || roles.includes("produced");
+    const x = goesOut && !comesIn ? firstX : comesIn && !goesOut ? lastX : (firstX + lastX) / 2;
+    return { graph: graphId, kind: "item_at_actor", item_at_actor: id, ...free(x, ys.length ? Math.min(...ys) : 0) };
   });
   const created = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs }) : [];
   if (!freshTransformations.length) return created.map((n) => String(n.id));
   const all = [...nodes, ...created];
-  // Every node with a place of its own: what a box holds is inside the box.
-  const occupied = all.map((n) => ({ x: Number(n.x), y: Number(n.y) }));
-  const laneScopeOf = (node: Row) => (node.kind === "item_at_actor" && refId(node.lane) ? refId(node.lane) : scopeOfLane.get(laneOf(node) ?? ""));
   const transformationInputs = freshTransformations.map((transformation) => {
     const items = new Set(lines.filter((line) => refId(line.transformation) === String(transformation.id)).map((line) => refId(line.held_item) ?? ""));
     const neighbours = all.filter((n) => n.kind === "item_at_actor" && items.has(refId(n.item_at_actor) ?? ""));
-    const scopes = new Set(neighbours.map(laneScopeOf));
-    const lane = neighbours.length && scopes.size === 1 ? [...scopes][0] : undefined;
-    const x = mean(neighbours.map((n) => Number(n.x)), firstX);
-    let at = snapPoint({ x, y: mean(neighbours.map((n) => Number(n.y)), (ys.length ? Math.max(...ys) : 0) + size.stepY) }, size.grid);
-    while (occupied.some((p) => Math.abs(p.x - at.x) < size.stepX && Math.abs(p.y - at.y) < size.stepY)) at = snapPoint({ x: at.x, y: at.y + size.stepY }, size.grid);
-    occupied.push(at);
-    return { graph: graphId, kind: "transformation", transformation: String(transformation.id), ...(lane ? { lane } : {}), ...at };
+    const at = free(mean(neighbours.map((n) => Number(n.x)), (firstX + lastX) / 2), mean(neighbours.map((n) => Number(n.y)), ys.length ? Math.min(...ys) : 0));
+    return { graph: graphId, kind: "transformation", transformation: String(transformation.id), ...at };
   });
   const drawn = await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: transformationInputs });
   return [...created, ...drawn].map((n) => String(n.id));
@@ -1716,11 +1634,13 @@ export interface Container {
 }
 
 /**
- * The actor that receives a drop on `targetNodeId`: the node's actor, the
- * holder of an item/transformation node, and the parent of a nested actor
- * (one level of nesting per graph). Null when nothing is under the drop.
+ * The actor that receives a drop on `targetNodeId`: the node's actor, or the
+ * actor whose box holds the item or transformation node. On the graph of an actor, that actor, with no node.
+ * Null when nothing is under the drop on a graph of the network.
  */
 export async function resolveContainer(mcl: MclAccess, locator: string, graphId: string, targetNodeId?: string | null): Promise<Container | null> {
+  const graphActor = await graphActorOf(mcl, locator, graphId);
+  if (graphActor) return { nodeId: "", actorId: graphActor };
   if (!targetNodeId) return null;
   const nodes = await projectNodes(mcl, locator, graphId, "en");
   let node = nodes.find((n) => n.id === targetNodeId);

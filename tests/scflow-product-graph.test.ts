@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { writeRecords } from "./helpers/records";
-import { createTestDocument, ensureDefaultScopeType } from "./helpers/runtime";
+import { createTestDocument } from "./helpers/runtime";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 import { GRAPH_SCHEMAS, ensureGraph, findGraph, lineageOf, projectEdges, projectNodes, type LineageModel } from "scflow-graph-core";
 
@@ -47,8 +47,8 @@ describe("lineage of a product", () => {
 });
 
 /**
- * A plant makes a product, and so does a subcontractor, inside its line, from the raw material the plant sends it; the
- * plant also makes another product, and sells the finished one.
+ * A plant makes a product, and so does the line of a subcontractor, from the raw material the plant sends the
+ * subcontractor; the plant also makes another product, and sells the finished one.
  */
 async function setup() {
   const { mcl, locator } = await createTestDocument(ALL as never);
@@ -57,11 +57,9 @@ async function setup() {
   const plantType = await create("scflow.actor_type", { name: { en: "Plant" }, domains: ["physical"] });
   const itemType = await create("scflow.item_type", { name: { en: "Part" }, domain: "physical" });
   const assembly = await create("scflow.transformation_type", { name: { en: "Assembly" } });
-  await ensureDefaultScopeType(mcl, locator);
-  const actor = (name: string, scope?: string) => create("scflow.actor", { name, type: plantType, ...(scope ? { scope } : {}) });
+  const actor = (name: string) => create("scflow.actor", { name, type: plantType });
   const [supplier, plant, sub, shop] = [await actor("Supplier"), await actor("Plant"), await actor("Subcontractor"), await actor("Shop")];
-  const interior = String((await executeModelAction(mcl, locator, "scflow/create_scope", { name: "Subcontractor", owner_actor: sub })).id);
-  const line = await actor("Line", interior);
+  const line = await actor("Line");
   const [rm, fg, other] = [await create("scflow.item", { name: "RM", type: itemType }), await create("scflow.item", { name: "FG", type: itemType }), await create("scflow.item", { name: "Other", type: itemType })];
   const hold = (at: string, item: string) => create("scflow.item_at_actor", { actor: at, item });
   const held = {
@@ -89,13 +87,13 @@ async function setup() {
 }
 
 describe("graph of a product", () => {
-  test("shows both ways of making it, the interior inside its owner, and writes no node", async () => {
+  test("shows both ways of making it, no actor inside another, and writes no node", async () => {
     const s = await setup();
     const graph = String((await s.open()).graph);
     const nodes = await projectNodes(s.mcl, s.locator, graph, "en");
     const actors = new Map(nodes.filter((n) => n.kind === "actor").map((n) => [n.actorId, n]));
     expect([...actors.keys()].sort()).toEqual([s.supplier, s.plant, s.sub, s.line, s.shop].sort());
-    expect(actors.get(s.line)!.parentId).toBe(actors.get(s.sub)!.id);
+    expect(actors.get(s.line)!.parentId).toBeUndefined();
     expect(nodes.filter((n) => n.kind === "transformation").map((n) => n.label).sort()).toEqual(["Make", "Subcontract"]);
     // The co-product stays out.
     expect(nodes.some((n) => n.itemAtActorId === s.held.plantOther)).toBe(false);

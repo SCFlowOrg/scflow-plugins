@@ -30,7 +30,6 @@ const RULES: Record<string, string> = {
   conversion_item_domain: "the two items of a conversion must be of the same domain",
   flow_same_item: "the two held items of a flow must carry the same item",
   flow_distinct_held_items: "a flow must link two different held items",
-  flow_stays_in_level: "the two actors of a flow must be in the same level, or one of them must own an interior that is the level of the other",
   conversion_same_actor: "the two held items of a conversion must belong to the same actor",
   conversion_distinct_held_items: "a conversion must link two different held items",
 };
