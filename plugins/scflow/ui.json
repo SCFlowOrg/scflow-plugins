@@ -1746,6 +1746,7 @@
           "ref": "graphLanes"
         },
         "legend": {
+          "defaultVisible": false,
           "title": "legend.title",
           "sections": {
             "ref": "graphLegend"
