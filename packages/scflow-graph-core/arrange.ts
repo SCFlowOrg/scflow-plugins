@@ -3,10 +3,12 @@
  * an actor is its level, computed from the depth of the edges (the one the flow
  * layout gets), unless a cell gives it; a row orders the actors of a column. The
  * lane of an actor stays the one of its scope, and the content of a container
- * moves with it.
+ * moves with it. The page of an interior with no lane is laid out as one network
+ * instead: its actors, and the items and transformations of its owner.
  */
+import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
-import { nodeLanes } from "./context";
+import { graphScopeOf, nodeLanes } from "./context";
 import { projectEdges } from "./edges";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
@@ -16,6 +18,45 @@ import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, laneBand, materialLevels, NODE_STEP, type LaneBand, type LevelLink } from "./placement";
 
 type Row = Record<string, unknown>;
+
+/** The source of every node that receives nothing, so that dagre ranks what comes in in the first column. */
+const ENTRY = "entry";
+
+/**
+ * The positions of the first-level nodes of the page of an interior, by dagre over the edges drawn between them, kept
+ * where the page stands. Physical and service flows follow the direction of the graph; a page that moves nothing
+ * physical reads the other way, as information goes back up the chain.
+ */
+function layInterior(
+  top: GraphNodeView[], sizes: ReadonlyMap<string, { width: number; height: number }>, views: GraphNodeView[],
+  edges: ReadonlyArray<{ source: string; target: string; domain?: string }>, rightToLeft: boolean,
+): Map<string, { x: number; y: number }> {
+  if (!top.length) return new Map();
+  const parent = new Map(views.map((node) => [node.id, node.parentId]));
+  const rootOf = (id: string) => {
+    let at = id;
+    while (parent.get(at)) at = parent.get(at)!;
+    return at;
+  };
+  const physical = edges.some((edge) => edge.domain === "physical" || edge.domain === "service");
+  const layout = new dagre.graphlib.Graph({ multigraph: true });
+  layout.setGraph({ rankdir: physical === rightToLeft ? "RL" : "LR", nodesep: NODE_STEP.y - NODE_SIZE.height, ranksep: NODE_STEP.x - NODE_SIZE.width });
+  layout.setDefaultEdgeLabel(() => ({}));
+  for (const node of top) layout.setNode(node.id, { ...sizes.get(node.id)! });
+  const receives = new Set<string>();
+  edges.forEach((edge, index) => {
+    const from = rootOf(edge.source), to = rootOf(edge.target);
+    if (from === to || !layout.hasNode(from) || !layout.hasNode(to)) return;
+    receives.add(to);
+    layout.setEdge(from, to, {}, String(index));
+  });
+  layout.setNode(ENTRY, { width: 1, height: 1 });
+  for (const node of top) if (!receives.has(node.id)) layout.setEdge(ENTRY, node.id, { weight: 100 }, `${ENTRY}:${node.id}`);
+  dagre.layout(layout);
+  const dx = Math.min(...top.map((node) => node.x)) - Math.min(...top.map((node) => layout.node(node.id).x));
+  const dy = Math.min(...top.map((node) => node.y)) - Math.min(...top.map((node) => layout.node(node.id).y));
+  return new Map(top.map((node) => [node.id, { x: Math.round(layout.node(node.id).x + dx), y: Math.round(layout.node(node.id).y + dy) }]));
+}
 
 /** A cell of the logical grid of a graph: a column along its direction, a row across it. */
 export interface ArrangeCell {
@@ -163,6 +204,20 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
   ]);
+  // Cells speak of actors and their levels: with them, the columns stay the ones they name.
+  if (!lanes.length && !cells.length && (await graphScopeOf(mcl, locator, graphId)).ownerActorId) {
+    const top = views.filter((node) => !node.parentId);
+    const sizes = new Map(top.map((node) => [node.id, { width: extent(node, "x", "width"), height: extent(node, "y", "height") }]));
+    const at = layInterior(top, sizes, views, await projectEdges(mcl, locator, graphId, "en", views), rightToLeft);
+    for (const node of top) {
+      const to = snapPoint(at.get(node.id)!, grid);
+      for (const record of records.filter((entry) => rootOf.get(String(entry.id)) === node.id)) {
+        const input = record.id === node.id ? to : { x: Number(record.x ?? 0) + to.x - node.x, y: Number(record.y ?? 0) + to.y - node.y };
+        await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(record.id) }, input });
+      }
+    }
+    return { nodes: top.length };
+  }
   const groupOf = (lane: Row) => laneGroupOf(lane);
   // The lanes keep their order across the graph; the lanes of a group stay together, by their position in it.
   const cross = horizontal ? "y" : "x";
