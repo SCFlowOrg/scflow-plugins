@@ -168,7 +168,8 @@ test("arrange keeps the order of a column, mirrors right to left and follows the
   let at = await xy();
   expect(at.B![0]).toBe(at.C![0]);
   expect(at.C![1]).toBeLessThan(at.B![1]);
-  expect(at.D![0]).toBeGreaterThan(at.B![0]);
+  // With a physical network, the information flow gives no column: D stands with B, whom it exchanges with.
+  expect(at.D![0]).toBe(at.B![0]);
 
   // Only physical flows give columns: the information flow to D no longer pushes it.
   await f.assistant("graph/set_main_domain", { main_domain: "physical" });

@@ -27,7 +27,8 @@ import { productGraphIds, productItemsOf, productNodes } from "./productGraph";
 export { productGraphIds, productItemsOf, productLineage, productViewOf } from "./productGraph";
 export { lineageOf, type Lineage, type LineageModel, type LineageView } from "./lineage";
 import { contentLayout, type ContentFlows, type ContentLayout } from "./contentLayout";
-import { actorLevels, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
+import { arrangeGraph, hasLanesBesideTheChain } from "./arrange";
+import { actorLevels, materialLinks, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 import { alignStacks, orderStacks, type PlacedStack } from "./stackOrder";
@@ -1067,6 +1068,8 @@ export async function addCreatedToGraph(
   const endpointIds = new Set(flows.flatMap((f) => [refId(f.source), refId(f.destination)]).filter((id): id is string => !!id));
   const endpoints = allActors.filter((a) => endpointIds.has(String(a.id)) && before.actors.has(String(a.id)) && (!context || context.actors.has(String(a.id))));
   const newScopes = (await query("scope")).filter((s) => !before.scopes.has(String(s.id)) && (!context || context.scopes.has(String(s.id))));
+  const drawn = (schema: string) => run(mcl, locator, { kind: "query", schema, filters: { graph: graphId } });
+  const empty = !(await drawn("graph.graph_node")).length && !(await drawn("graph.graph_lane")).length;
   const nodes = await placeInGraph(mcl, locator, graphId, {
     actors: [...actors, ...endpoints].map((a) => String(a.id)),
     joined: endpoints.map((a) => String(a.id)),
@@ -1076,6 +1079,8 @@ export async function addCreatedToGraph(
     conversions: (await query("conversion")).filter((c) => !before.conversions?.has(String(c.id))),
     flows,
   });
+  // A first network with lanes beside its physical chain is laid out as a whole.
+  if (empty && nodes.length && await hasLanesBesideTheChain(mcl, locator, graphId)) await arrangeGraph(mcl, locator, graphId);
   return { nodes };
 }
 
@@ -1153,13 +1158,13 @@ export async function placeInGraph(
   // New lanes follow the flow between their scopes: upstream first, which is on the side the graph flows from.
   const direction = await graphDirection(mcl, locator, graphId);
   const scopeOfActor = laneScopeOfActor;
-  const depthOf = await flowDepths(mcl, locator, graphId);
+  const { depthOf, domainOf, mainDomain } = await flowDepths(mcl, locator, graphId);
   const scopeLinks = allFlows.flatMap((f) => {
     const source = scopeOfActor(refId(f.source)), target = scopeOfActor(refId(f.destination));
-    return source && target && source !== target ? [{ source, target, depth: depthOf(f) }] : [];
+    return source && target && source !== target ? [{ source, target, depth: depthOf(f), domain: domainOf(f) }] : [];
   });
   const wantedIds = new Set(wanted.map((s) => String(s.id)));
-  const alongFlow = scopesAlongFlow(allScopes.map((s) => String(s.id)), scopeLinks).filter((id) => wantedIds.has(id));
+  const alongFlow = scopesAlongFlow(allScopes.map((s) => String(s.id)), materialLinks(scopeLinks, mainDomain)).filter((id) => wantedIds.has(id));
   if (direction === "right-to-left") alongFlow.reverse();
   const scopes = alongFlow.map((id) => wanted.find((s) => String(s.id) === id)!);
   const unlaned = scopes.map((s) => String(s.id)).filter((id) => !lanes.some((l) => refId(l.scope) === id));
@@ -1317,6 +1322,7 @@ export async function placeInGraph(
   // The levels come from the edges as they are drawn, with the depth the layout gives them. A child counts as its container.
   const drawnLinks = (createdNodes.length ? await actorLinks(mcl, locator, graphId) : [])
     .filter((link) => link.source !== link.target);
+  const levelLinks = materialLinks(drawnLinks, mainDomain);
   /** The same links, pointing the way they push. */
   const links = forwardLinks(drawnLinks);
   const leftToRight = direction !== "right-to-left";
@@ -1334,7 +1340,7 @@ export async function placeInGraph(
     for (const region of [...lanes.map((l) => String(l.id)), ""]) {
       const members = currentNodes.filter((n) => n.kind === "actor" && (region ? drawnLane(n) === region : !laneOfNode(n)));
       if (!members.some((n) => freshIds.has(String(n.id)))) continue;
-      const levels = actorLevels(members.map(actorOf).filter(Boolean), drawnLinks);
+      const levels = actorLevels(members.map(actorOf).filter(Boolean), levelLinks);
       for (const n of members) {
         const level = levels.get(actorOf(n)) ?? 0, key = `${region}|${level}`;
         if (!freshIds.has(String(n.id))) { held.add(key); continue; }
@@ -1526,7 +1532,7 @@ export async function placeInGraph(
     const members = currentNodes.filter((n) => n.kind === "actor" && drawnLane(n) === String(lane.id));
     const fresh = members.filter((n) => freshIds.has(String(n.id)));
     if (!fresh.length) continue;
-    const levels = actorLevels(members.map(actorOf).filter(Boolean), drawnLinks);
+    const levels = actorLevels(members.map(actorOf).filter(Boolean), levelLinks);
     const maxLevel = Math.max(0, ...fresh.map((n) => levels.get(actorOf(n)) ?? 0));
     const spans = levelSpans(members, levels);
     const before = (level: number) => sum(spans.slice(0, level));
@@ -1596,7 +1602,7 @@ export async function placeInGraph(
     const originX = settled.length ? Math.min(...settled.map((n) => Number(n.x))) : grid.padding + NODE_SIZE.width / 2;
     const originY = Math.max(belowLanes, settled.length ? Math.min(...settled.map((n) => Number(n.y))) : 0);
     // Nodes already there count in the levels and pull their successors away from them.
-    const levels = actorLevels(loose.map(actorOf).filter(Boolean), drawnLinks);
+    const levels = actorLevels(loose.map(actorOf).filter(Boolean), levelLinks);
     const maxLevel = Math.max(0, ...looseFresh.map((n) => levels.get(actorOf(n)) ?? 0));
     const spans = levelSpans(loose, levels);
     // Every node already in the graph, and the new ones just placed in a lane.
@@ -1657,7 +1663,7 @@ async function placeOwnerHeld(
  * The depth the layout of a graph gives to a flow, from the direction of its type
  * and the main domain of the graph, before any edge draws it.
  */
-async function flowDepths(mcl: MclAccess, locator: string, graphId: string): Promise<(flow: Row) => number> {
+async function flowDepths(mcl: MclAccess, locator: string, graphId: string): Promise<{ depthOf: (flow: Row) => number; domainOf: (flow: Row) => string; mainDomain: string }> {
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema: `scflow.${schema}` });
   const [[graph], types, items, itemTypes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
@@ -1665,11 +1671,10 @@ async function flowDepths(mcl: MclAccess, locator: string, graphId: string): Pro
   ]);
   const byId = (rows: Row[]) => new Map(rows.map((row) => [String(row.id), row]));
   const typeById = byId(types), itemById = byId(items), itemTypeById = byId(itemTypes);
-  return (flow) => {
-    const type = typeById.get(refId(flow.type) ?? "");
-    const domain = String(type?.domain ?? itemTypeById.get(refId(itemById.get(refId(flow.item) ?? "")?.type) ?? "")?.domain ?? "");
-    return layoutDepth({ domain, mainDomain: String(graph?.main_domain ?? ""), direction: type?.direction as FlowTypeDirection | undefined });
-  };
+  const mainDomain = String(graph?.main_domain ?? "");
+  const domainOf = (flow: Row) => String(typeById.get(refId(flow.type) ?? "")?.domain ?? itemTypeById.get(refId(itemById.get(refId(flow.item) ?? "")?.type) ?? "")?.domain ?? "");
+  const depthOf = (flow: Row) => layoutDepth({ domain: domainOf(flow), mainDomain, direction: typeById.get(refId(flow.type) ?? "")?.direction as FlowTypeDirection | undefined });
+  return { depthOf, domainOf, mainDomain };
 }
 
 // ---- containers: drops onto an actor create its content --------------------

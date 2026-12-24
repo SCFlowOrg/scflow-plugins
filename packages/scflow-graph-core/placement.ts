@@ -50,6 +50,66 @@ export interface LevelLink {
   source: string;
   target: string;
   depth?: number;
+  /** Flow domain of the link; absent when unknown. */
+  domain?: string;
+}
+
+/** The domains along which goods and work move; the others come back against them. */
+const MATERIAL = new Set(["physical", "service"]);
+
+/**
+ * The links that give the levels: once something physical moves, the physical and service ones only, because
+ * information and money flow both ways and close cycles. A main domain chosen on the graph already gives no
+ * level to the others, so every link is kept then.
+ */
+export function materialLinks<T extends LevelLink>(links: readonly T[], mainDomain = ""): readonly T[] {
+  if (mainDomain || !links.some((link) => link.domain === "physical" && link.depth !== 0)) return links;
+  return links.filter((link) => MATERIAL.has(link.domain ?? ""));
+}
+
+/**
+ * Levels from the material links (`materialLinks`). A node on none of them takes the mean level of the nodes it
+ * exchanges with.
+ */
+export function materialLevels(ids: string[], links: readonly LevelLink[], mainDomain = "", fixed: ReadonlyMap<string, number> = new Map()): Map<string, number> {
+  const core = materialLinks(links, mainDomain);
+  const levels = actorLevels(ids, core, fixed);
+  if (core === links) return levels;
+  const anchored = new Set([...core.flatMap(({ source, target }) => [source, target]), ...fixed.keys()]);
+  const pending = new Set(ids.filter((id) => !anchored.has(id)));
+  // Those next to the chain first, then those next to them.
+  for (let grew = true; grew;) {
+    const found = [...pending].flatMap((id) => {
+      const near = links.flatMap(({ source, target }) => {
+        const other = source === id ? target : target === id ? source : undefined;
+        return other !== undefined && anchored.has(other) ? [levels.get(other) ?? 0] : [];
+      });
+      return near.length ? [[id, Math.round(near.reduce((a, b) => a + b, 0) / near.length)] as const] : [];
+    });
+    for (const [id, level] of found) {
+      levels.set(id, level);
+      anchored.add(id);
+      pending.delete(id);
+    }
+    grew = found.length > 0;
+  }
+  return levels;
+}
+
+/** Where the lane of a scope goes: in the chain of the material flows, or beside it. */
+export type LaneBand = "above" | "chain" | "below";
+
+/**
+ * A scope whose actors move nothing physical, in a network that does, sits beside the chain: below when it mostly
+ * exchanges money, above when it mostly exchanges information.
+ */
+export function laneBand(members: readonly string[], links: readonly LevelLink[]): LaneBand {
+  const own = new Set(members);
+  if (!links.some((link) => link.domain === "physical")) return "chain";
+  const mine = links.filter(({ source, target }) => own.has(source) || own.has(target));
+  if (!mine.length || mine.some((link) => MATERIAL.has(link.domain ?? ""))) return "chain";
+  const count = (domain: string) => mine.filter((link) => link.domain === domain).length;
+  return count("financial") >= count("information") && count("financial") > 0 ? "below" : "above";
 }
 
 /**

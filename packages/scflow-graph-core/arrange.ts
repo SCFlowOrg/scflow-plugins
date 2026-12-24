@@ -13,7 +13,7 @@ import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeV
 import { laneGroupOf } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
 import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
-import { actorLevels, DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, NODE_STEP, type LevelLink } from "./placement";
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, laneBand, materialLevels, NODE_STEP, type LaneBand, type LevelLink } from "./placement";
 
 type Row = Record<string, unknown>;
 
@@ -40,7 +40,7 @@ export async function actorLinks(mcl: MclAccess, locator: string, graphId: strin
   };
   return (await projectEdges(mcl, locator, graphId, "en", nodes)).flatMap((edge) => {
     const source = rootActor(edge.source), target = rootActor(edge.target);
-    return source && target && source !== target ? [{ source, target, depth: edge.depth }] : [];
+    return source && target && source !== target ? [{ source, target, depth: edge.depth, domain: edge.domain }] : [];
   });
 }
 
@@ -94,6 +94,17 @@ function assignSlots(placed: Placed[], links: readonly LevelLink[], rows: Readon
   }
 }
 
+/** Whether a lane of the graph goes beside the chain of the material flows (`laneBand`). */
+export async function hasLanesBesideTheChain(mcl: MclAccess, locator: string, graphId: string): Promise<boolean> {
+  const [views, links, { laneOf }] = await Promise.all([projectNodes(mcl, locator, graphId, "en"), actorLinks(mcl, locator, graphId), nodeLanes(mcl, locator, graphId)]);
+  const members = new Map<string, string[]>();
+  for (const node of views) {
+    const lane = laneOf.get(node.id);
+    if (lane && node.kind === "actor" && !node.parentId && node.actorId) members.set(lane, [...(members.get(lane) ?? []), node.actorId]);
+  }
+  return [...members.values()].some((actors) => laneBand(actors, links) !== "chain");
+}
+
 /** Places the first-level actors of a graph; `cells` fix the column or the row of some of them. */
 export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: string, cells: readonly ArrangeCell[] = []): Promise<{ nodes: number }> {
   const views = await projectNodes(mcl, locator, graphId, "en");
@@ -109,7 +120,8 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     if (cell.row !== undefined) rows.set(cell.actor, cell.row);
   }
   const links = await actorLinks(mcl, locator, graphId, views);
-  const levels = actorLevels(actorIds, links, columns);
+  const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
+  const levels = materialLevels(actorIds, links, String(graph?.main_domain ?? ""), columns);
   const { nodes: records, laneOf, rootOf } = await nodeLanes(mcl, locator, graphId);
   const placed: Placed[] = roots.map((node) => ({ actor: keyOf(node), node, region: laneOf.get(node.id) ?? "", level: levels.get(keyOf(node)) ?? 0, slot: 0 }));
   assignSlots(placed, links, rows);
@@ -166,6 +178,9 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     }
   };
 
+  // A lane of a group stays in the chain, where its group is.
+  const bandOf = (lane: Row): LaneBand => (groupOf(lane).group ? "chain" : laneBand(membersOf(String(lane.id)).map((entry) => entry.actor), links));
+
   const boxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
   let bottom = top;
   let previous: string | undefined;
@@ -173,7 +188,8 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     // Rows: every lane has the same left edge and width, so the columns run through all of them.
     const width = snapSize(Math.max(HORIZONTAL_LANE_LENGTH, spanX(0, maxLevel)), grid);
     let y = top;
-    for (const lane of ordered) {
+    const rank = { above: 0, chain: 1, below: 2 };
+    for (const lane of [...ordered].sort((a, b) => rank[bandOf(a)] - rank[bandOf(b)])) {
       if (previous !== undefined && previous !== blockOf(lane)) y += gap;
       previous = blockOf(lane);
       const members = membersOf(String(lane.id));
@@ -185,9 +201,14 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     bottom = y;
   } else {
     // Columns side by side: each lane holds its own levels, and all share one height.
-    const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, ...ordered.map((lane) => spanY(highestSlot(membersOf(String(lane.id)))))), grid);
+    const beside = ordered.filter((lane) => bandOf(lane) !== "chain");
+    // With no chain to sit beside, every lane is side by side.
+    const chain = beside.length < ordered.length ? ordered.filter((lane) => !beside.includes(lane)) : ordered;
+    const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, ...chain.map((lane) => spanY(highestSlot(membersOf(String(lane.id)))))), grid);
     let x = left;
-    for (const lane of ordered) {
+    /** Where each level of the chain stands. */
+    const columnAt = new Map<number, number>();
+    for (const lane of chain) {
       if (previous !== undefined && previous !== blockOf(lane)) x += gap;
       previous = blockOf(lane);
       const members = membersOf(String(lane.id));
@@ -196,9 +217,27 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
       const width = snapSize(Math.max(DEFAULT_LANE_WIDTH, spanX(low, high)), grid);
       boxes.push({ id: String(lane.id), x, y: top, width, height });
       lay(members, x, top, low, high);
+      for (const entry of members) columnAt.set(entry.level, positions.get(entry.node.id)!.x);
       x += width;
     }
     if (ordered.length) bottom = top + height;
+    // The other lanes go above and below, over the column of their level, a further row when one is taken.
+    for (const lane of beside.filter((lane) => !chain.includes(lane))) {
+      const members = membersOf(String(lane.id));
+      const low = Math.min(...members.map((entry) => entry.level));
+      const high = Math.max(...members.map((entry) => entry.level));
+      const width = snapSize(spanX(low, high), grid);
+      const tall = snapSize(spanY(highestSlot(members)), grid);
+      const level = Math.round(members.reduce((total, entry) => total + entry.level, 0) / members.length);
+      const near = [...columnAt.keys()].sort((a, b) => Math.abs(a - level) - Math.abs(b - level))[0];
+      const at = snap(near === undefined ? left : columnAt.get(near)! - NODE_GAP - NODE_SIZE.width / 2);
+      const above = bandOf(lane) === "above";
+      let y = above ? top - gap - tall : top + height + gap;
+      while (boxes.some((box) => at < box.x + box.width && box.x < at + width && y < box.y + box.height && box.y < y + tall)) y += above ? -(tall + gap) : tall + gap;
+      boxes.push({ id: String(lane.id), x: at, y, width, height: tall });
+      lay(members, at, y, low, high);
+      bottom = Math.max(bottom, y + tall);
+    }
   }
   const loose = membersOf("");
   lay(loose, left, lanes.length ? bottom + gap : top, 0, maxLevel, false);
