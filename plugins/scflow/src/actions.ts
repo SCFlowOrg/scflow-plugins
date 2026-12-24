@@ -48,6 +48,13 @@ async function showCreated(mcl: MclAccess, locator: string, before: ModelSnapsho
 }
 
 /**
+ * The actions the graphs follow: those of the business model, and the looks an assistant gives the types in the same
+ * batch. A look writes nothing to place, but run as a plain action of a module it would have the graph follow the
+ * batch before its actors and flows are there.
+ */
+export const followsGraph = (action: DeclaredAction): boolean => action.id.startsWith("scflow/") || action.id.startsWith("graph/style_");
+
+/**
  * Wrap model actions so scopes, actors, flows, transformations and newly held items also land in the
  * document's graph, inside the same transaction (one undo step). A document
  * without a graph yet (a new document) gets one as soon as something is created.

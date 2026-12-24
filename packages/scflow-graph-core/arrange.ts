@@ -192,8 +192,16 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     const reach = content.map((entry) => 2 * Math.abs(Number(entry[along] ?? 0) - Number(record?.[along] ?? 0)) + (along === "x" ? NODE_SIZE.width : NODE_SIZE.height));
     return Math.max(node[size] ?? 0, ...reach);
   };
-  const stepX = Math.max(NODE_STEP.x, ...roots.map((node) => extent(node, "x", "width") + NODE_GAP));
-  const stepY = Math.max(NODE_STEP.y, ...roots.map((node) => extent(node, "y", "height") + NODE_GAP));
+  /** The room a node takes: the standard one, or around what it shows in its box. */
+  const boxOf = (node: GraphNodeView) => {
+    const content = records.filter((entry) => entry.id !== node.id && rootOf.get(String(entry.id)) === node.id);
+    if (!content.length) return { x: node.x - NODE_SIZE.width / 2, y: node.y - NODE_SIZE.height / 2, width: NODE_SIZE.width, height: NODE_SIZE.height };
+    const xs = content.map((entry) => Number(entry.x ?? 0)), ys = content.map((entry) => Number(entry.y ?? 0));
+    const across = NODE_SIZE.width / 2 + NODE_GAP, down = NODE_SIZE.height / 2 + NODE_GAP;
+    const x = Math.min(...xs) - across, y = Math.min(...ys) - down;
+    return { x, y, width: Math.max(...xs) + across - x, height: Math.max(...ys) + down - y };
+  };
+  const sizes = new Map(roots.map((node) => [node.id, boxOf(node)]));
 
   const grid = await graphGridOf(mcl, locator, graphId);
   const snap = (value: number) => (grid.enabled ? Math.round(value / grid.cellSize) * grid.cellSize : value);
@@ -233,18 +241,27 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const top = snap(origin("y", NODE_GAP));
   const gap = snapSize(LANE_GAP, grid);
   // A node is placed by its centre, and a lane keeps its margin below its header.
-  const spanX = (low: number, high: number) => (horizontal ? LANE_HEADER : 0) + NODE_GAP * 2 + NODE_SIZE.width + (high - low) * stepX;
-  const spanY = (slot: number) => (horizontal ? 0 : LANE_HEADER) + NODE_GAP * 2 + NODE_SIZE.height + slot * stepY;
   const maxLevel = Math.max(0, ...placed.map((entry) => entry.level));
   const membersOf = (region: string) => placed.filter((entry) => entry.region === region);
-  const highestSlot = (members: Placed[]) => Math.max(0, ...members.map((entry) => entry.slot));
+  // A column is as wide as its widest node in any lane, so the levels line up; a row of a lane as tall as its tallest.
+  const widths = Array.from({ length: maxLevel + 1 }, (_, level) => Math.max(NODE_SIZE.width, ...placed.filter((entry) => entry.level === level).map((entry) => sizes.get(entry.node.id)!.width)));
+  const rowsOf = (members: Placed[]) => Array.from({ length: Math.max(0, ...members.map((entry) => entry.slot)) + 1 }, (_, slot) => Math.max(NODE_SIZE.height, ...members.filter((entry) => entry.slot === slot).map((entry) => sizes.get(entry.node.id)!.height)));
+  const total = (spans: number[]) => spans.reduce((sum, span) => sum + span, 0) + Math.max(0, spans.length - 1) * NODE_GAP;
+  const spanX = (low: number, high: number) => (horizontal ? LANE_HEADER : 0) + NODE_GAP * 2 + total(widths.slice(low, high + 1));
+  const spanY = (members: Placed[]) => (horizontal ? 0 : LANE_HEADER) + NODE_GAP * 2 + total(rowsOf(members));
   const positions = new Map<string, { x: number; y: number }>();
   /** The nodes of one region from `x`/`y`, its columns counted from `low` to `high`. */
   const lay = (members: Placed[], x: number, y: number, low: number, high: number, header = true) => {
     const headerX = header && horizontal ? LANE_HEADER : 0, headerY = header && !horizontal ? LANE_HEADER : 0;
+    const heights = rowsOf(members);
     for (const entry of members) {
-      const column = rightToLeft ? high - entry.level : entry.level - low;
-      positions.set(entry.node.id, snapPoint({ x: x + headerX + NODE_GAP + NODE_SIZE.width / 2 + column * stepX, y: y + headerY + NODE_GAP + NODE_SIZE.height / 2 + entry.slot * stepY }, grid));
+      // The columns between the node and the edge the levels start from.
+      const before = rightToLeft ? widths.slice(entry.level + 1, high + 1) : widths.slice(low, entry.level);
+      const above = heights.slice(0, entry.slot);
+      positions.set(entry.node.id, snapPoint({
+        x: x + headerX + NODE_GAP + NODE_SIZE.width / 2 + total(before) + (before.length ? NODE_GAP : 0),
+        y: y + headerY + NODE_GAP + NODE_SIZE.height / 2 + total(above) + (above.length ? NODE_GAP : 0),
+      }, grid));
     }
   };
 
@@ -263,7 +280,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
       if (previous !== undefined && previous !== blockOf(lane)) y += gap;
       previous = blockOf(lane);
       const members = membersOf(String(lane.id));
-      const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, spanY(highestSlot(members))), grid);
+      const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, spanY(members)), grid);
       boxes.push({ id: String(lane.id), x: left, y, width, height });
       lay(members, left, y, 0, maxLevel);
       y += height;
@@ -274,7 +291,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     const beside = ordered.filter((lane) => bandOf(lane) !== "chain");
     // With no chain to sit beside, every lane is side by side.
     const chain = beside.length < ordered.length ? ordered.filter((lane) => !beside.includes(lane)) : ordered;
-    const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, ...chain.map((lane) => spanY(highestSlot(membersOf(String(lane.id)))))), grid);
+    const height = snapSize(Math.max(DEFAULT_LANE_HEIGHT, ...chain.map((lane) => spanY(membersOf(String(lane.id))))), grid);
     let x = left;
     /** Where each level of the chain stands. */
     const columnAt = new Map<number, number>();
@@ -297,7 +314,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
       const low = Math.min(...members.map((entry) => entry.level));
       const high = Math.max(...members.map((entry) => entry.level));
       const width = snapSize(spanX(low, high), grid);
-      const tall = snapSize(spanY(highestSlot(members)), grid);
+      const tall = snapSize(spanY(members), grid);
       const level = Math.round(members.reduce((total, entry) => total + entry.level, 0) / members.length);
       const near = [...columnAt.keys()].sort((a, b) => Math.abs(a - level) - Math.abs(b - level))[0];
       const at = snap(near === undefined ? left : columnAt.get(near)! - NODE_GAP - NODE_SIZE.width / 2);
@@ -319,7 +336,9 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   for (const root of roots) {
     const to = positions.get(root.id);
     if (!to) continue;
-    const dx = to.x - root.x, dy = to.y - root.y;
+    // The content moves as far as the corner of its box.
+    const box = sizes.get(root.id)!;
+    const dx = to.x - NODE_SIZE.width / 2 - box.x, dy = to.y - NODE_SIZE.height / 2 - box.y;
     for (const record of records.filter((entry) => rootOf.get(String(entry.id)) === root.id)) {
       const input = record.id === root.id ? to : { x: Number(record.x ?? 0) + dx, y: Number(record.y ?? 0) + dy };
       await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(record.id) }, input });
