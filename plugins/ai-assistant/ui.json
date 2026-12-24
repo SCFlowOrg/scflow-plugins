@@ -3,11 +3,13 @@
   "messages": {
     "en": {
       "name": "AI model assistant",
-      "panel.title": "Model assistant"
+      "panel.title": "Model assistant",
+      "panel.noDocument": "Open or create a document to use the assistant."
     },
     "fr": {
       "name": "Assistant IA du modèle",
-      "panel.title": "Assistant du modèle"
+      "panel.title": "Assistant du modèle",
+      "panel.noDocument": "Ouvrez ou créez un document pour utiliser l’assistant."
     }
   }
 }

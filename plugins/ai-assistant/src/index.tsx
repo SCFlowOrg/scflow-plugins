@@ -156,6 +156,9 @@ const plugin: PluginDefinition = {
       scripts: true,
       // Conversations about a live document must not survive a reload.
       persist: false,
+      // Without a document, no message reaches the model.
+      available: () => (activeDoc() ? { ok: true } : { ok: false, reason: ctx.i18n.t("panel.noDocument") }),
+      subscribeAvailability: (listener) => docs.model.subscribe(listener),
     });
 
     ctx.on<{ id?: string }>("plugins/deactivated", (event) => {
