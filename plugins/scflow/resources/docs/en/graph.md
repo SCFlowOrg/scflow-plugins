@@ -111,6 +111,15 @@ flows, conversions and transformations. Co-products and the other uses of a
 component are left out. Actors are boxes around what they hold, the interior of
 an actor inside its box.
 
+The list of the toolbar picks **Upstream**, **Downstream** or both. The cut is
+where the product appears: where it is made, where a source brings it in or,
+with neither, where nothing does.
+
+A red marker shows what is missing: **Missing source** for a held product with
+no entry, **Missing destination** with no exit. It goes once the model says where
+the product comes from or goes to: a flow, a transformation, or a declared
+source or demand, drawn in grey.
+
 Its content and layout follow the model: edit the model, not this drawing, whose
 nodes do not move.
 

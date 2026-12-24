@@ -1,11 +1,16 @@
 /**
  * The graph of a product: a graph with `graph_product` records follows those items. Its content is the lineage of the
  * items and its positions come from dagre, both computed from the model at each read: it has no node record.
+ *
+ * A held item of the lineage gets a marker on each side where the model leaves it open (no entry, no exit) or
+ * declares the outside (a source, a demand). The balance is judged on the whole model, so a branch that is not
+ * drawn never opens one.
  */
 import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
+import { balanceOf } from "@scfloworg/module-scflow-core";
 import { optionalGraphRows, refId } from "./index";
-import { lineageOf, type Lineage } from "./lineage";
+import { lineageOf, type Lineage, type LineageView } from "./lineage";
 import { readWithEnds, runRecords as run } from "./modelActions";
 import { NODE_SIZE } from "./placement";
 
@@ -27,26 +32,62 @@ const query = async (mcl: MclAccess, locator: string, schema: string) => {
   return readWithEnds(mcl, locator, command, (await mcl.runCommand(locator, command as never)).after as Row[]);
 };
 
-/** The lineage a graph of a product draws; undefined for any other graph. */
-export async function productLineage(mcl: MclAccess, locator: string, graphId: string): Promise<Lineage | undefined> {
+/** Which way the graph of a product looks; both when it says nothing. */
+export async function productViewOf(mcl: MclAccess, locator: string, graphId: string): Promise<LineageView> {
+  const view = (await query(mcl, locator, "graph.flow_graph")).find((g) => g.id === graphId)?.product_view;
+  return view === "upstream" || view === "downstream" ? view : "both";
+}
+
+/** A side of a held item that leads outside what is modelled: declared, or missing. */
+export interface Boundary {
+  held: string;
+  direction: "in" | "out";
+  missing: boolean;
+}
+
+/** The lineage a graph of a product draws, and the open or declared sides of its held items. */
+async function productContent(mcl: MclAccess, locator: string, graphId: string): Promise<{ lineage: Lineage; boundaries: Boundary[] } | undefined> {
   const items = await productItemsOf(mcl, locator, graphId);
   if (!items.length) return undefined;
-  const [held, flows, conversions, lines, itemRows, itemTypes] = await Promise.all(
-    ["scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.item", "scflow.item_type"]
+  const [held, flows, conversions, lines, itemRows, itemTypes, sources, demands] = await Promise.all(
+    ["scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.item", "scflow.item_type", "scflow.source", "scflow.demand"]
       .map((schema) => query(mcl, locator, schema)),
-  ) as [Row[], Row[], Row[], Row[], Row[], Row[]];
+  ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const typeOfItem = new Map(itemRows.map((i) => [String(i.id), refId(i.type) ?? ""]));
   const domainOfType = new Map(itemTypes.map((t) => [String(t.id), String(t.domain ?? "")]));
   const ends = (row: Row) => ({ id: String(row.id), from: refId(row.from_held_item) ?? "", to: refId(row.to_held_item) ?? "" });
-  return lineageOf({
+  const onHeld = (row: Row) => ({ held_item: refId(row.held_item) ?? "" });
+  const model = {
     held: held.map((h) => ({ id: String(h.id), item: refId(h.item) ?? "" })),
     flows: flows.map((f) => ({ ...ends(f), bidirectional: f.bidirectional === true })),
     conversions: conversions.map(ends),
     lines: lines.map((l) => ({
       id: String(l.id), transformation: refId(l.transformation) ?? "", role: l.role === "produced" ? "produced" as const : "consumed" as const, held: refId(l.held_item) ?? "",
     })),
-    domainOf: (item) => domainOfType.get(typeOfItem.get(item) ?? "") ?? "",
-  }, items);
+    domainOf: (item: string) => domainOfType.get(typeOfItem.get(item) ?? "") ?? "",
+    sources: sources.map((s) => onHeld(s).held_item),
+  };
+  const lineage = lineageOf(model, items, await productViewOf(mcl, locator, graphId));
+  const open = new Map(balanceOf({
+    heldItems: held.map((h) => ({ id: String(h.id), actor: refId(h.actor) ?? "", item: refId(h.item) ?? "" })),
+    flows: model.flows.map((f) => ({ from_held_item: f.from, to_held_item: f.to, bidirectional: f.bidirectional })),
+    conversions: model.conversions.map((c) => ({ from_held_item: c.from, to_held_item: c.to })),
+    lines: model.lines.map((l) => ({ held_item: l.held, role: l.role })),
+    sources: sources.map(onHeld),
+    demands: demands.map(onHeld),
+  }).map((h) => [h.id, h.missing]));
+  const supplied = new Set(model.sources);
+  const consumed = new Set(demands.map((d) => onHeld(d).held_item));
+  const boundaries = [...lineage.held].flatMap((id): Boundary[] => [
+    ...(open.get(id)?.includes("entry") || supplied.has(id) ? [{ held: id, direction: "in" as const, missing: !supplied.has(id) }] : []),
+    ...(open.get(id)?.includes("exit") || consumed.has(id) ? [{ held: id, direction: "out" as const, missing: !consumed.has(id) }] : []),
+  ]);
+  return { lineage, boundaries };
+}
+
+/** The lineage a graph of a product draws; undefined for any other graph. */
+export async function productLineage(mcl: MclAccess, locator: string, graphId: string): Promise<Lineage | undefined> {
+  return (await productContent(mcl, locator, graphId))?.lineage;
 }
 
 /** The nodes of a graph of a product, shaped as node records, and the node that holds each actor node. */
@@ -62,8 +103,9 @@ const actorNodeId = (id: string) => `product:actor:${id}`;
  * inside its box. Dagre places the whole, along the reading direction of the graph.
  */
 export async function productNodes(mcl: MclAccess, locator: string, graphId: string): Promise<ProductNodes | undefined> {
-  const lineage = await productLineage(mcl, locator, graphId);
-  if (!lineage) return undefined;
+  const content = await productContent(mcl, locator, graphId);
+  if (!content) return undefined;
+  const { lineage } = content;
   const [graphs, held, flows, conversions, lines, transformations, actors, scopes] = await Promise.all(
     ["graph.flow_graph", "scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.transformation", "scflow.actor", "scflow.scope"]
       .map((schema) => query(mcl, locator, schema)),
@@ -106,6 +148,11 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
     layout.setParent(leaf.id, actorNodeId(leaf.actor));
   }
   for (const [actor, parent] of parentOfActor) layout.setParent(actorNodeId(actor), parent);
+  // Outside every actor: what a marker stands for is not in the model, or not inside the network.
+  const markers = content.boundaries
+    .filter((b) => layout.hasNode(`product:held:${b.held}`))
+    .map((b) => ({ ...b, id: `product:${b.direction}:${b.held}` }));
+  for (const marker of markers) layout.setNode(marker.id, { ...NODE_SIZE });
   const heldNode = (id: unknown) => `product:held:${refId(id)}`;
   const link = (from: string, to: string, name: string) => {
     if (from !== to && layout.hasNode(from) && layout.hasNode(to)) layout.setEdge(from, to, {}, name);
@@ -119,12 +166,17 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
     const [from, to] = line.role === "produced" ? [ends[1], ends[0]] : ends;
     link(from, to, String(line.id));
   }
+  for (const marker of markers) {
+    const held = `product:held:${marker.held}`;
+    link(...(marker.direction === "in" ? [marker.id, held] : [held, marker.id]) as [string, string], marker.id);
+  }
   dagre.layout(layout);
 
   const at = (id: string) => ({ x: Math.round(layout.node(id).x), y: Math.round(layout.node(id).y) });
   const records: Row[] = [
     ...[...boxes].map((actor) => ({ id: actorNodeId(actor), kind: "actor", actor, ...at(actorNodeId(actor)) })),
     ...leaves.map((leaf) => ({ id: leaf.id, ...leaf.record, ...at(leaf.id) })),
+    ...markers.map((m) => ({ id: m.id, kind: "boundary", item_at_actor: m.held, direction: m.direction, missing: m.missing, ...at(m.id) })),
   ];
   return { records, parentOfActor };
 }

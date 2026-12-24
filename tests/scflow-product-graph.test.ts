@@ -126,4 +126,37 @@ describe("graph of a product", () => {
     expect(await findGraph(s.mcl, s.locator)).toBe(whole);
     await expect(executeModelAction(s.mcl, s.locator, "graph/show", { graph: product, actors: [s.shop] })).rejects.toThrow("computed");
   });
+
+  const boundaries = async (s: Awaited<ReturnType<typeof setup>>, graph: string) =>
+    (await projectNodes(s.mcl, s.locator, graph, "en")).filter((n) => n.kind === "boundary")
+      .map((n) => ({ held: n.boundaryOf!.split(":")[2]!, direction: n.direction, missing: n.missing }));
+
+  test("marks what nothing brings in or takes out, until a source or a demand says so", async () => {
+    const s = await setup();
+    const graph = String((await s.open()).graph);
+    expect(await boundaries(s, graph)).toEqual(expect.arrayContaining([
+      { held: s.held.supplier, direction: "in", missing: true },
+      { held: s.held.shop, direction: "out", missing: true },
+    ]));
+    expect(await boundaries(s, graph)).toHaveLength(2);
+    await s.create("scflow.source", { held_item: s.held.supplier });
+    await s.create("scflow.demand", { held_item: s.held.shop });
+    expect((await boundaries(s, graph)).map((b) => b.missing)).toEqual([false, false]);
+    const nodes = await projectNodes(s.mcl, s.locator, graph, "en");
+    const links = (await projectEdges(s.mcl, s.locator, graph, "en", nodes)).filter((e) => e.kind === "boundary");
+    expect(links).toHaveLength(2);
+    expect(links.every((e) => e.lineStyle === "dashed")).toBe(true);
+  });
+
+  test("looks upstream or downstream of the places where the product is made", async () => {
+    const s = await setup();
+    const graph = String((await s.open()).graph);
+    const held = async () => (await projectNodes(s.mcl, s.locator, graph, "en")).flatMap((n) => n.itemAtActorId ?? []).sort();
+    await executeModelAction(s.mcl, s.locator, "graph/set_product_view", { graph, product_view: "downstream" });
+    expect(await held()).toEqual([s.held.lineFg, s.held.subFg, s.held.plantFg, s.held.shop].sort());
+    // The raw material is left out, and no branch left out reads as a gap.
+    expect(await boundaries(s, graph)).toEqual([{ held: s.held.shop, direction: "out", missing: true }]);
+    await executeModelAction(s.mcl, s.locator, "graph/set_product_view", { graph, product_view: "upstream" });
+    expect(await held()).toEqual([s.held.supplier, s.held.plantRm, s.held.subRm, s.held.lineRm, s.held.lineFg, s.held.subFg, s.held.plantFg].sort());
+  });
 });

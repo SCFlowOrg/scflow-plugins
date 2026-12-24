@@ -120,6 +120,15 @@ conversions et les transformations. Les coproduits et les autres usages d'un
 composant n'y sont pas. Les acteurs sont des boîtes autour de ce qu'ils
 détiennent, l'intérieur d'un acteur dans sa boîte.
 
+La liste de la barre choisit **Amont**, **Aval** ou les deux. La coupure se fait
+là où le produit apparaît : où il est fabriqué, où une source l'apporte ou, à
+défaut, où rien ne l'amène.
+
+Un marqueur rouge signale ce qui manque : **Source manquante** pour un produit
+détenu sans entrée, **Destination manquante** sans sortie. Il disparaît quand le
+modèle dit d'où vient le produit ou où il va : un flux, une transformation, ou
+une source ou une demande déclarée, dessinée en gris.
+
 Son contenu et sa disposition suivent le modèle : on modifie le modèle, pas ce
 dessin, dont les nœuds ne se déplacent pas.
 

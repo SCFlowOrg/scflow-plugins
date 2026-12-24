@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 5.5.0
+version: 5.6.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -23,6 +23,11 @@ scalar_types:
     extends: string
     # vertical: lanes are columns and the flows run left to right; horizontal: lanes are rows.
     enum: [vertical, horizontal]
+
+  - name: graph_product_view
+    extends: string
+    # Which way the graph of a product looks from the places where its items appear.
+    enum: [both, upstream, downstream]
 
   - name: graph_node_kind
     extends: string
@@ -137,6 +142,9 @@ schemas:
       - name: lane_orientation
         type: graph_lane_orientation
         default_value: vertical
+      - name: product_view
+        type: graph_product_view
+        default_value: both
       - name: main_domain
         type: graph_main_domain
         default_value: ""
@@ -928,6 +936,22 @@ actions:
           enum: [left-to-right, right-to-left]
       required:
         - orientation
+      additionalProperties: false
+  - id: graph/set_product_view
+    title: Set the view of a product graph
+    description: Sets whether the graph of a product shows what is upstream of its items, downstream, or both.
+    kind: action
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+        product_view:
+          type: string
+          enum: [both, upstream, downstream]
+      required:
+        - product_view
       additionalProperties: false
   - id: graph/set_lane_orientation
     title: Set lane orientation

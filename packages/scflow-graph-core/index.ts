@@ -24,8 +24,8 @@ import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { baseScopeOf, containerOf, interiorOf, isLaneScope } from "./hierarchy";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
 import { productGraphIds, productItemsOf, productNodes } from "./productGraph";
-export { productGraphIds, productItemsOf, productLineage } from "./productGraph";
-export { lineageOf, type Lineage, type LineageModel } from "./lineage";
+export { productGraphIds, productItemsOf, productLineage, productViewOf } from "./productGraph";
+export { lineageOf, type Lineage, type LineageModel, type LineageView } from "./lineage";
 import { contentLayout, type ContentFlows, type ContentLayout } from "./contentLayout";
 import { actorLevels, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
@@ -527,7 +527,12 @@ export interface GraphNodeView {
   /** Label size set on this node; the graph default when absent. */
   fontSize?: number;
   id: string;
-  kind: "actor" | "item_at_actor" | "transformation" | "scope";
+  /** `boundary`: in the graph of a product only, an open or declared side of a held item. */
+  kind: "actor" | "item_at_actor" | "transformation" | "scope" | "boundary";
+  /** Boundary node: the held item node it stands by, which side, and whether nothing declares it. */
+  boundaryOf?: string;
+  direction?: "in" | "out";
+  missing?: boolean;
   /** Actor shown by an actor node. */
   actorId?: string;
   /** Closed scope drawn by a scope node, and the number of actors it holds at any depth. */
@@ -621,6 +626,16 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       id: String(n.id), kind, x: Number(n.x ?? 0), y: Number(n.y ?? 0),
       width: Number(n.width) > 0 ? Number(n.width) : undefined, height: Number(n.height) > 0 ? Number(n.height) : undefined, fontSize: Number(n.font_size) > 0 ? Number(n.font_size) : undefined,
     };
+    if (kind === "boundary") {
+      const direction = n.direction === "out" ? "out" as const : "in" as const;
+      const missing = n.missing === true;
+      views.push({
+        ...base, direction, missing, boundaryOf: `product:held:${n.item_at_actor}`,
+        label: BOUNDARY_LABEL[direction][missing ? 1 : 0],
+        style: { color: BOUNDARY_COLOR[missing ? "missing" : "declared"], icon: "", shape: missing ? "round-rectangle" : "ellipse" },
+      });
+      continue;
+    }
     if (kind === "scope") {
       const scopeId = refId(n.scope)!;
       const scope = scopeById.get(scopeId)!;
@@ -669,6 +684,11 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   }
   return views;
 }
+
+/** A missing side is loud, a declared one quiet. */
+const BOUNDARY_COLOR = { missing: "#dc2626", declared: "#94a3b8" };
+/** English words of a boundary node; an interface gives its own from `direction` and `missing`. */
+const BOUNDARY_LABEL = { in: ["Source", "Missing source"], out: ["Demand", "Missing destination"] } as const;
 
 /** Creates one actor per type (named after the type, numbered if taken) and places each in the graph. */
 export async function createActorsFromTypes(
