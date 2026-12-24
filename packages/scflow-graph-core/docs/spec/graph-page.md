@@ -141,6 +141,8 @@ A page draws only the flows between its own nodes. On the page of an interior, t
 Nodes are placed before lanes, as today, and lanes are fitted around what they receive.
 
 - The levels of the placement are computed on the nodes of the page after the fall back above, so a scope node takes part with the edges that reach it.
+- **The chain gives the levels.** Once the page has a physical flow and no main domain is chosen, only the physical and service edges give levels and order the new lanes, because information and money flow both ways. An actor on none of them takes the mean level of those it exchanges with.
+- **Lanes beside the chain.** A lane whose actors move nothing physical sits below the chain when it mostly exchanges money, above when it mostly exchanges information, over the column of its level. Horizontal lanes are ordered above, chain, below. A lane of a group stays in the chain. The arrange command does this, and so does the creation of the first network of a graph; what is added afterwards goes through the ordinary placement.
 - A lane takes the nodes of its scope, and is sized to hold them. The step between two levels no longer takes the width of the widest container, which no longer exists.
 - A held item of the owner is placed with the others and then put in a lane as [Held Items Of The Owner](#held-items-of-the-owner) says.
 - A position once set stays, as before. The placement of a created node writes nothing in the business model.
