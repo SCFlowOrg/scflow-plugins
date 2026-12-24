@@ -1363,11 +1363,11 @@ export async function placeInGraph(
   const contentNodes: string[] = [];
   const contentDone = new Set<string>();
   /** The centres of what this call placed in containers already in the graph, and the far edges reached in each lane. */
-  const addedCentres: Array<{ x: number; y: number }> = [];
+  const addedCentres: Array<{ x: number; y: number; lane: string | undefined }> = [];
   const reached = new Map<string, { right: number; bottom: number }>();
   const reach = (root: Row, at: { x: number; y: number }) => {
-    addedCentres.push(at);
     const laneId = drawnLane(root);
+    addedCentres.push({ ...at, lane: laneId });
     if (!laneId) return;
     const far = reached.get(laneId) ?? { right: -Infinity, bottom: -Infinity };
     reached.set(laneId, {
@@ -1376,13 +1376,21 @@ export async function placeInGraph(
     });
   };
   /**
+   * What a box of `root` must not cover: the nodes of its lane (or those outside every lane) and what this call added
+   * there. The other lanes are pushed away by the one that grows.
+   */
+  const obstaclesOf = (root: Row, ignored: Set<string>) => [
+    ...currentNodes.filter((n) => n.id !== root.id && !ignored.has(String(n.id)) && drawnLane(n) === drawnLane(root)).map((n) => ({ x: Number(n.x), y: Number(n.y) })),
+    ...addedCentres.filter((centre) => centre.lane === drawnLane(root)),
+  ];
+  /**
    * The first free case of a container already in the graph, from its top left corner, row by row: clear of every
    * node there (its neighbours stay where they are) and inside the width of its lane. Nothing moves, so the
    * container grows downward.
    */
   const freeCase = (root: Row, columns: number, ignored: Set<string>) => {
     const lane = lanes.find((l) => String(l.id) === drawnLane(root));
-    const others = [...currentNodes.filter((n) => n.id !== root.id && !ignored.has(String(n.id))).map((n) => ({ x: Number(n.x), y: Number(n.y) })), ...addedCentres];
+    const others = obstaclesOf(root, ignored);
     const left = lane ? Number(lane.x) + grid.padding + NODE_SIZE.width / 2 : -Infinity;
     const right = lane ? Number(lane.x) + Number(lane.width) - grid.padding - NODE_SIZE.width / 2 : Infinity;
     for (let row = 0; row < 200; row++) {
@@ -1417,8 +1425,9 @@ export async function placeInGraph(
     const inner = layout.width - 2 * NODE_GAP;
     let x = Number(root.x) - centre.x;
     if (lane) x = Math.max(left + NODE_SIZE.width / 2, Math.min(x, right - inner + NODE_SIZE.width / 2));
-    const others = [...currentNodes.filter((n) => n.id !== root.id && !ignored.has(String(n.id))).map((n) => ({ x: Number(n.x), y: Number(n.y) })), ...addedCentres];
-    let origin = snapPoint({ x, y: Number(root.y) - centre.y }, snapGrid);
+    const others = obstaclesOf(root, ignored);
+    const top = lane ? Number(lane.y) + marginTop + NODE_SIZE.height / 2 : -Infinity;
+    let origin = snapPoint({ x, y: Math.max(top, Number(root.y) - centre.y) }, snapGrid);
     const node = centred ? origin : undefined;
     const covers = () => others.some((p) => p.x - origin.x > -stepX && p.x - origin.x < layout.width - NODE_SIZE.width + stepX
       && p.y - origin.y > -stepY && p.y - origin.y < layout.height - NODE_SIZE.height + stepY);

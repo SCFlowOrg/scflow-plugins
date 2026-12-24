@@ -26,6 +26,7 @@ A **lane** of a network graph is drawn for a scope. **An actor is never drawn as
 - A lane holds the nodes of the actors of its scope, with their held items and transformations.
 - A graph has at most one lane per scope, as it has at most one node per actor.
 - A new lane is placed along the flows between its scope and the others.
+- A lane that grows pushes the lanes it would newly cover, with their nodes: a lane that was entirely below a vertical lane goes further down, the others go further right. Horizontal lanes are the transpose.
 - A lane has the look of its scope: the facet `graph_lane_style` of the scope gives the color, and the icon is the one of its scope type, when it has one.
 - When a scope is deleted, its lanes leave with it; its actors stay, outside every lane.
 
@@ -63,7 +64,7 @@ A box **first drawn**, when its actor opens or its content is shown again, place
 - The order comes from the conversions and transformation lines of the actor, and from its flows with the outside. A flow with no level (depth 0) gives none; a reverse one is read backwards.
 - What only comes in goes in the first column, what only goes out in the last, and what both comes in and goes out without a conversion or a line in the middle.
 - What nothing orders takes the free places. A box with nothing to order is a grid, as square as possible.
-- **Nothing outside the box moves.** What would cover a node goes further down. Its lane grows to hold it; where another lane lies beyond a vertical lane, that lane keeps its width and the columns wrap, in reading order.
+- **Nothing outside the box moves.** What would cover a node of its lane goes further down; the nodes of the other lanes do not count, as a lane that grows pushes them away. It stays under the header of its lane. Its lane grows to hold it; where another lane lies beyond a vertical lane, that lane keeps its width and the columns wrap, in reading order.
 - A box already drawn is not laid out again: what is added to it takes the first free place.
 
 ## Closed Actors

@@ -74,9 +74,10 @@ const overlaps = (a: LaneBox, b: LaneBox) => a.x < b.x + b.width && b.x < a.x + 
 /**
  * The geometry the lanes of a graph take after a change: each group touching
  * (`arrangeLaneGroups`), horizontal lanes with one left edge and one length, and
- * the lanes that a changed lane would newly cover pushed after it along the
- * stacking direction (right for vertical lanes, down for horizontal ones), a
- * group moving as a whole. `before` is the geometry before the change; a lane
+ * the lanes that a changed lane would newly cover pushed away, a group moving as a
+ * whole: a lane that was entirely below a vertical lane (right of a horizontal one)
+ * goes further that way, the others go after it along the stacking direction (right
+ * for vertical lanes, down for horizontal ones). `before` is the geometry before the change; a lane
  * absent from it is new. Returns the lanes that differ from the ones given; `dx`
  * and `dy` are how far the content of a lane moves: an edge moved to align the
  * lanes moves no content.
@@ -111,6 +112,28 @@ export function settleLaneGeometry(lanes: readonly GroupLane[], horizontal: bool
   const start = (block: typeof work) => Math.min(...block.map((lane) => lane[along]));
   // At one position, the lanes that were there stay and new ones go after them.
   const added = (block: typeof work) => Number(block.every((lane) => !before.has(lane.id) || lane.joining));
+  // A lane beside another across the stacking stays beside it: it moves across, not along.
+  const across = horizontal ? "x" : "y";
+  const depth = horizontal ? "width" : "height";
+  const beyondBefore = (lower: GroupLane, upper: GroupLane) => {
+    const first = before.get(lower.id), second = before.get(upper.id);
+    return !!first && !!second && first[across] >= second[across] + second[depth];
+  };
+  // Lanes only move one way, so this ends.
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const lane of work) {
+      for (const other of work) {
+        if (!overlaps(lane, other) || !beyondBefore(lane, other)) continue;
+        const shift = other[across] + other[depth] + LANE_GAP - lane[across];
+        for (const member of blocks.get(lane.group || `lane:${lane.id}`)!) {
+          member[across] += shift;
+          member[horizontal ? "dx" : "dy"] += shift;
+        }
+        moved = true;
+      }
+    }
+  }
   const settled: typeof work = [];
   for (const block of [...blocks.values()].sort((a, b) => start(a) - start(b) || added(a) - added(b))) {
     // Pushing a block past one lane may put it over another one: until nothing is newly covered.
