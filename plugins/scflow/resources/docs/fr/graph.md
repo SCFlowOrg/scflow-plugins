@@ -136,6 +136,9 @@ la demande. Depuis les propriétés d'un item détenu, dans n'importe quel graph
 les boutons de **Hors du réseau** ouvrent les mêmes listes ; **Ajouter** déclare
 la première.
 
+Un produit sélectionné chez un acteur, dans n'importe quel graphe, **Ouvrir**
+(la loupe) ouvre le graphe de ce produit, ou revient à celui qui existe.
+
 Son contenu et sa disposition suivent le modèle : on modifie le modèle, pas ce
 dessin, dont les nœuds ne se déplacent pas.
 

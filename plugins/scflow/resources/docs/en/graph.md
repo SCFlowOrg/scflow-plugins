@@ -126,6 +126,9 @@ the list is empty; adding a row declares the source or the demand. From the
 properties of a held item, in any graph, the buttons of **Outside the network**
 open the same lists; **Add** declares the first one.
 
+With a product selected at an actor, in any graph, **Open** (the magnifier) opens
+the graph of that product, or returns to the one there is.
+
 Its content and layout follow the model: edit the model, not this drawing, whose
 nodes do not move.
 

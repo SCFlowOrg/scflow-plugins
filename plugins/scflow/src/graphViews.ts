@@ -5,7 +5,7 @@ import { defaultOrientation } from "./settings";
 
 /** Move detail tabs below the source group only after document publication. */
 export function registerDetailGraphs(ctx: PluginContext) {
-  const pending = new Map<string, { sourceTabId: string; scopeId: string }>();
+  const pending = new Map<string, { sourceTabId: string }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let disposed = false;
   const schedule = (docId: string, key: string, sourceTabId: string) => {
@@ -29,14 +29,14 @@ export function registerDetailGraphs(ctx: PluginContext) {
     schedule(payload.docId, payload.key, request.sourceTabId);
   });
   return {
-    /** Opens the page of a scope: the tab of its graph when it has one, else a new view whose graph is made at once. */
-    open(docId: string, scopeId: string, sourceTabId: string | undefined, existingKey?: string) {
+    /** Opens the page of a scope or of a product: the tab of its graph when it has one, else a new view for `page` (a scope id, or an item), whose graph is made at once. */
+    open(docId: string, page: string | { itemId: string }, sourceTabId: string | undefined, existingKey?: string) {
       if (existingKey) {
         ctx.emit("documents/view.open", { docId, key: existingKey });
         if (sourceTabId) schedule(docId, existingKey, sourceTabId);
       } else {
-        if (sourceTabId) pending.set(docId, { sourceTabId, scopeId });
-        ctx.emit("documents/view.create", { docId, typeId: "graph", params: { contextScope: scopeId } });
+        if (sourceTabId) pending.set(docId, { sourceTabId });
+        ctx.emit("documents/view.create", { docId, typeId: "graph", params: typeof page === "string" ? { contextScope: page } : page });
       }
     },
     dispose() {

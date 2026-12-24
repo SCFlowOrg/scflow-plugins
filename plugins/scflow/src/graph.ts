@@ -437,7 +437,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       },
       graphOpenState: {
         subscribe,
-        get: (context: unknown) => ({ enabled: ctx.selection.getAll(context as never).some((e) => e.kind === SCOPE_SELECTION || e.kind === ACTOR_SELECTION) }),
+        get: (context: unknown) => ({ enabled: !!productToOpenOf(context) || ctx.selection.getAll(context as never).some((e) => e.kind === SCOPE_SELECTION || e.kind === ACTOR_SELECTION) }),
       },
       orientationState: {
         subscribe,
@@ -684,6 +684,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await refresh(docId);
     return interior;
   };
+  /** The product a command "Open" shows: that of the held items selected, when they hold one item and nothing else is to open. */
+  const productToOpenOf = (source: unknown): string | undefined => {
+    const entries = ctx.selection.getAll(source as never);
+    if (entries.some((entry) => entry.kind === SCOPE_SELECTION || entry.kind === ACTOR_SELECTION)) return undefined;
+    const ids = entries.find((entry) => entry.kind === ITEM_AT_ACTOR_SELECTION)?.context?.["itemIds"];
+    return Array.isArray(ids) && ids.length === 1 ? String(ids[0]) : undefined;
+  };
   // "Hide content" and "Show content": the level of detail of one graph, one undo step each.
   const setContent = async (payload: Payload, shown: boolean) => {
     const docId = docOf(payload);
@@ -703,6 +710,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !docs) return;
+    const itemId = productToOpenOf(payload);
+    if (itemId) {
+      // The graph of a product: the view that names it, else a new one, as from the list of graphs.
+      const view = docs.model.get().documents.find((doc) => doc.id === docId)?.views?.find((entry) => entry.params?.["itemId"] === itemId);
+      if (view || !core.isReadOnly(docId)) detailGraphs.open(docId, { itemId }, payload.context?.tabId ?? payload.tabId, view?.key);
+      return;
+    }
     const scopeId = await scopeToOpenOf(payload, docId);
     if (!scopeId) return;
     const existing = await viewKeyOfScope(core.mcl, core.locatorOf(docId), scopeId);
