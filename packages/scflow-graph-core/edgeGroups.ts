@@ -18,12 +18,9 @@ export interface DrawnFlow {
   flowId: string;
   source: string;
   target: string;
-  /** The entities at the two ends: the actor, or the closed scope that holds it. */
+  /** The actors at the two ends. */
   sourceActor: string;
   targetActor: string;
-  /** An end is a scope node: its entity is a scope, not an actor. */
-  sourceIsScope?: boolean;
-  targetIsScope?: boolean;
   /** An end is the box of the carried item. */
   onItem: boolean;
   routeId?: string;
@@ -41,12 +38,9 @@ export interface RouteFacts {
 }
 
 export interface GroupKey {
-  /** The two ends, actors or scopes, in the order of their ids. */
+  /** The two actors, in the order of their ids. */
   actor: string;
   otherActor: string;
-  /** An end is a scope (a scope node), not an actor. */
-  actorIsScope?: boolean;
-  otherIsScope?: boolean;
   flowTypeId?: string;
   /** Domain of untyped flows, `""` when they carry no item either. */
   domain: string;
@@ -104,7 +98,7 @@ export function withFlowCount(label: string, count: number): string {
 export function groupFlows(
   flows: readonly DrawnFlow[],
   routes: readonly RouteFacts[],
-  /** Visible node of an actor: its own, else that of the closed scope that holds it, up the containers. */
+  /** Visible node of an actor. */
   actorNode: (actorId: string) => string | undefined,
 ): EdgeGrouping {
   const legs: RouteLeg[] = [];
@@ -143,12 +137,8 @@ export function groupFlows(
       lines.push(flow);
       continue;
     }
-    const ends = [{ id: flow.sourceActor, scope: !!flow.sourceIsScope }, { id: flow.targetActor, scope: !!flow.targetIsScope }].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    const [actor, otherActor] = [ends[0]!.id, ends[1]!.id];
-    const key: GroupKey = {
-      actor, otherActor, flowTypeId: flow.flowTypeId, domain: flow.flowTypeId ? "" : flow.domain,
-      ...(ends[0]!.scope ? { actorIsScope: true } : {}), ...(ends[1]!.scope ? { otherIsScope: true } : {}),
-    };
+    const [actor, otherActor] = [flow.sourceActor, flow.targetActor].sort() as [string, string];
+    const key: GroupKey = { actor, otherActor, flowTypeId: flow.flowTypeId, domain: flow.flowTypeId ? "" : flow.domain };
     const id = groupViewId(key);
     (members.get(id) ?? members.set(id, { key, flows: [] }).get(id)!).flows.push(flow);
   }

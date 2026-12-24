@@ -171,11 +171,9 @@ export async function describeDataset(
   return description;
 }
 
-/** One level of the model, as a business plugin reads it. */
+/** A part of the model, as a business plugin reads it: one scope when it is named, else what its context shows. */
 export interface ScopeReading {
-  scope: string;
-  owner?: string;
-  scopes_below: { scope: string; kind: string }[];
+  scope?: string;
   select(schema: string, rows: Row[]): Row[];
 }
 
@@ -183,19 +181,19 @@ export interface ScopeReading {
 export interface ContextProvider {
   /** The context of the active document, computed when it is called. */
   current(locator: string): Promise<Row>;
-  /** One level of the model by scope name; without a name, the scope of the context. Throws when the scope does not exist. */
+  /** The model of one scope by name; without a name, what the context shows. Throws when the scope does not exist. */
   readScope?(locator: string, scope?: string): Promise<ScopeReading>;
 }
 
 /** The result of `current_context`: what the provider says, and the notes of the document, in full. */
 export async function currentContext(mcl: MclAccess, locator: string, provider?: ContextProvider): Promise<Row> {
-  const provided = provider ? await provider.current(locator) : { scope: "global scope" };
+  const provided = provider ? await provider.current(locator) : {};
   const notes = (await describeDataset(mcl, locator, [DOCUMENT_NOTE_SCHEMA], 50)).document_notes;
   return { ...provided, document_notes: notes ?? [] };
 }
 
 /**
- * `describe_dataset` by scope: one level of the model when the provider reads by scope, else the whole dataset.
+ * `describe_dataset` by scope: what the provider selects when it reads by scope, else the whole dataset.
  * A scope that does not exist is refused with the names of the scopes.
  */
 export async function describeByScope(
@@ -216,7 +214,7 @@ export async function describeByScope(
     return { error: error instanceof Error ? error.message : String(error) };
   }
   const data = await describeDataset(mcl, locator, schemaNames, 50, scopes, reading.select);
-  return { scope: reading.scope, ...(reading.owner ? { owner: reading.owner } : {}), scopes_below: reading.scopes_below, ...data } as never;
+  return { ...(reading.scope ? { scope: reading.scope } : {}), ...data } as never;
 }
 
 export type ScriptStep = Row & { kind?: string; schema?: string; as?: string; input?: unknown; filters?: unknown };
@@ -315,8 +313,8 @@ export function summariseScript(commands: ScriptStep[], language = "en"): string
 export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
     "You help the user build and modify a model in natural language.",
-    "Begin each turn by calling current_context: it gives the page the user is looking at (its scope, its owner, its lanes, the selection), the notes of the document, the outline of the tree of scopes and the shared vocabulary. Then call describe_model, then describe_dataset, before proposing changes.",
-    "The scope of the current page is the default, never a limit: create and read there when the request names no scope, and anywhere else when it does. describe_dataset reads one level at a time; give its `scope` to read another, and read the scopes below on demand.",
+    "Begin each turn by calling current_context: it gives the graph the user is looking at (the whole network, or the inside of one actor) with the selection, the notes of the document, the scopes and the shared vocabulary. Then call describe_model, then describe_dataset, before proposing changes.",
+    "The current graph is the default, never a limit: on the graph of an actor, create and read inside that actor when the request names no other. describe_dataset reads the whole model, or that actor on its graph; give its `scope` to read the actors of one scope only.",
     "The document_notes that describe_dataset returns are the context of the document, such as its purpose and its assumptions: read them before answering, and follow them.",
     "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas.",
     "Each action call is one approved, undoable step. Whenever a request needs more than one change, call actions_batch once with all of them, never several action tools in the same answer: the user approves one card and the whole change is one undo step.",
@@ -324,7 +322,7 @@ export function buildSystemPrompt(guidelines: string[] = []): string {
     "A reference such as `${name}` or `${name.path}` is only for the result of a step; name anything that existed before the request by its name.",
     "When a tool returns an error, read it, fix the arguments and retry; quote the error to the user if you cannot fix it.",
     "localized_string / localized_markdown values are maps keyed by language, e.g. { en: 'Plant', fr: 'Usine' }.",
-    "Designate an entity by its name, as short as it stays unambiguous (`Line 1`), or with its scopes and `/` when two share it (`Lyon / Line 1`): the `reference` that describe_dataset and the actions return. Names are unique among siblings (describe_model gives each schema's name_scope), and a name cannot contain `/`. When a name is ambiguous the error lists the candidates: pick one. Never show an id to the user, and never invent one: only the entities without a name (a flow, a conversion, a held item, a stop of a route, a note) are given by the id that describe_dataset or an earlier action returned.",
+    "Designate an entity by its name, as short as it stays unambiguous (`Line 1`), or qualified with `/` when two share it (`Lyon / Assembly`): the `reference` that describe_dataset and the actions return. Names are unique among siblings (describe_model gives each schema's name_scope), and a name cannot contain `/`. When a name is ambiguous the error lists the candidates: pick one. Never show an id to the user, and never invent one: only the entities without a name (a flow, a conversion, a held item, a stop of a route, a note) are given by the id that describe_dataset or an earlier action returned.",
     "If no action can make the requested change, say so instead of approximating it.",
     "If the request is ambiguous, ask a question instead of acting.",
     "Project specific instructions, when given, take priority over these generic rules and the domain guidelines if they conflict.",

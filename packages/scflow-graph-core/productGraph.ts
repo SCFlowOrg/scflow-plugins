@@ -93,51 +93,31 @@ export async function productLineage(mcl: MclAccess, locator: string, graphId: s
 /** The nodes of a graph of a product, shaped as node records, and the node that holds each actor node. */
 export interface ProductNodes {
   records: Row[];
-  parentOfActor: Map<string, string>;
 }
 
 const actorNodeId = (id: string) => `product:actor:${id}`;
 
 /**
- * The actors that hold the lineage are boxes around their held items and transformations, the interior of an actor
- * inside its box. Dagre places the whole, along the reading direction of the graph.
+ * The actors that hold the lineage are boxes around their held items and transformations. Dagre places the whole,
+ * along the reading direction of the graph.
  */
 export async function productNodes(mcl: MclAccess, locator: string, graphId: string): Promise<ProductNodes | undefined> {
   const content = await productContent(mcl, locator, graphId);
   if (!content) return undefined;
   const { lineage } = content;
-  const [graphs, held, flows, conversions, lines, transformations, actors, scopes] = await Promise.all(
-    ["graph.flow_graph", "scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.transformation", "scflow.actor", "scflow.scope"]
+  const [graphs, held, flows, conversions, lines, transformations, actors] = await Promise.all(
+    ["graph.flow_graph", "scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.transformation", "scflow.actor"]
       .map((schema) => query(mcl, locator, schema)),
-  ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
+  ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const rankdir = graphs.find((g) => g.id === graphId)?.orientation === "right-to-left" ? "RL" : "LR";
   const actorById = new Map(actors.map((a) => [String(a.id), a]));
-  const scopeById = new Map(scopes.map((s) => [String(s.id), s]));
-  /** The actor whose interior holds this one, through the scopes of that interior. */
-  const ownerAbove = (actorId: string): string | undefined => {
-    const seen = new Set<string>();
-    for (let id = refId(actorById.get(actorId)?.scope); id && !seen.has(id); id = refId(scopeById.get(id)?.parent_scope)) {
-      seen.add(id);
-      const owner = refId(scopeById.get(id)?.owner_actor);
-      if (owner) return owner;
-    }
-    return undefined;
-  };
 
   const leaves = [
     ...held.filter((h) => lineage.held.has(String(h.id))).map((h) => ({ id: `product:held:${h.id}`, actor: refId(h.actor) ?? "", record: { kind: "item_at_actor", item_at_actor: String(h.id) } })),
     ...transformations.filter((t) => lineage.transformations.has(String(t.id))).map((t) => ({ id: `product:transformation:${t.id}`, actor: refId(t.actor) ?? "", record: { kind: "transformation", transformation: String(t.id) } })),
   ].filter((leaf) => actorById.has(leaf.actor));
 
-  const boxes = new Set<string>();
-  const parentOfActor = new Map<string, string>();
-  for (const leaf of leaves) {
-    for (let actor: string | undefined = leaf.actor; actor && !boxes.has(actor); actor = ownerAbove(actor)) {
-      boxes.add(actor);
-      const owner = ownerAbove(actor);
-      if (owner) parentOfActor.set(actor, actorNodeId(owner));
-    }
-  }
+  const boxes = new Set(leaves.map((leaf) => leaf.actor));
 
   const layout = new dagre.graphlib.Graph({ compound: true, multigraph: true });
   layout.setGraph({ rankdir, nodesep: 30, ranksep: 60, edgesep: 20 });
@@ -147,7 +127,6 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
     layout.setNode(leaf.id, { ...NODE_SIZE });
     layout.setParent(leaf.id, actorNodeId(leaf.actor));
   }
-  for (const [actor, parent] of parentOfActor) layout.setParent(actorNodeId(actor), parent);
   // Outside every actor: what a marker stands for is not in the model, or not inside the network.
   const markers = content.boundaries
     .filter((b) => layout.hasNode(`product:held:${b.held}`))
@@ -178,5 +157,5 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
     ...leaves.map((leaf) => ({ id: leaf.id, ...leaf.record, ...at(leaf.id) })),
     ...markers.map((m) => ({ id: m.id, kind: "boundary", item_at_actor: m.held, direction: m.direction, missing: m.missing, ...at(m.id) })),
   ];
-  return { records, parentOfActor };
+  return { records };
 }

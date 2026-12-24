@@ -94,7 +94,7 @@ test("a module kept out of spreadsheets has no sheet and adds no column, and its
   expect(await runtime.importSheets("a", [old])).toMatchObject({ ok: true, created: 0, updated: 0 });
 });
 
-test("the tree of scopes travels in the scope sheet", async () => {
+test("the scopes travel in the scope sheet with their type", async () => {
   const source = createModulesRuntime();
   await source.createDocument("a", ["scflow:core"], ENVELOPE);
   await source.runModelAction("a", "scflow/create_scope_type", { name: "Région" });
@@ -104,7 +104,7 @@ test("the tree of scopes travels in the scope sheet", async () => {
 
   const { sheets } = await source.exportSheets("a");
   const scope = sheets.find((sheet) => sheet.name === "scope")!;
-  expect(scope.columns).toEqual(expect.arrayContaining(["parent_scope"]));
+  expect(scope.columns).toEqual(expect.arrayContaining(["type"]));
   expect(scope.columns).not.toEqual(expect.arrayContaining(["group", "group_index"]));
 
   const target = createModulesRuntime();
@@ -115,6 +115,6 @@ test("the tree of scopes travels in the scope sheet", async () => {
   await target.history.commit("b");
   const scopes = (await target.mcl.runCommand(target.locatorOf("b"), { kind: "query", schema: "scflow.scope" } as never)).after as Record<string, unknown>[];
   const byName = Object.fromEntries(scopes.map((row) => [String((row.name as Record<string, string>).fr ?? (row.name as Record<string, string>).en ?? row.name), row]));
-  expect(scopes).toHaveLength(4);
-  for (const name of ["Nord", "Sud", "Asie"]) expect(byName[name]!.parent_scope).toEqual(scopes.find((row) => row.parent_scope == null)!.id);
+  expect(scopes).toHaveLength(3);
+  for (const name of ["Nord", "Sud", "Asie"]) expect(byName[name]!.type).toBeTruthy();
 });

@@ -25,7 +25,7 @@ test("the panel of an actor on a graph shows four fields until its details are a
   const s = setup();
   expect(s.keys("actor", graph)).toEqual(["name", "type", "scope", "tags", "details"]);
   s.handlers.get("scflow/actorPanel.set")!({ payload: { key: "details", value: true } });
-  expect(s.keys("actor", graph)).toEqual(["name", "type", "scope", "tags", "details", "description", "interior", "location", "held_items", "transformations"]);
+  expect(s.keys("actor", graph)).toEqual(["name", "type", "scope", "tags", "details", "description", "location", "held_items", "transformations"]);
   expect(s.panels.values["actorPanelValues"]!.get(graph)).toEqual([{ id: "a1", name: "A", details: true }]);
   // Nothing was written, and a folded field is still committed as any property.
   expect(s.emitted).toEqual([]);

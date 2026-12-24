@@ -16,7 +16,6 @@ import {
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
 import { productLineage } from "./productGraph";
 import { defaultRoutings } from "./routing";
-import { containerOf } from "./hierarchy";
 
 type Row = Record<string, unknown>;
 
@@ -152,10 +151,8 @@ export function recordOfView(records: readonly Row[], view: KeyedView): Row | un
     const key = view.groupKey;
     if (!key) return undefined;
     return same.find((r) => {
-      // An end is an actor, or a scope when the edge reaches a scope node.
-      const ends = [{ id: refId(r.actor) ?? refId(r.scope) ?? "", scope: !refId(r.actor) }, { id: refId(r.other_actor) ?? refId(r.other_scope) ?? "", scope: !refId(r.other_actor) }]
-        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-      if (ends[0]!.id !== key.actor || ends[1]!.id !== key.otherActor || ends[0]!.scope !== !!key.actorIsScope || ends[1]!.scope !== !!key.otherIsScope) return false;
+      const ends = [refId(r.actor) ?? "", refId(r.other_actor) ?? ""].sort();
+      if (ends[0] !== key.actor || ends[1] !== key.otherActor) return false;
       return key.flowTypeId ? refId(r.flow_type) === key.flowTypeId : !refId(r.flow_type) && r.domain === (key.domain || "none");
     });
   }
@@ -170,7 +167,7 @@ function recordKey(view: KeyedView): Row {
   if (view.kind === "flow_group") {
     const key = view.groupKey!;
     return {
-      [key.actorIsScope ? "scope" : "actor"]: key.actor, [key.otherIsScope ? "other_scope" : "other_actor"]: key.otherActor,
+      actor: key.actor, other_actor: key.otherActor,
       ...(key.flowTypeId ? { flow_type: key.flowTypeId } : { domain: key.domain || "none" }),
     };
   }
@@ -226,10 +223,10 @@ function closest(boxes: GraphNodeView[], to: GraphNodeView | undefined): GraphNo
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string, shown?: GraphNodeView[]): Promise<GraphEdgeView[]> {
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
   const nodes = shown ?? await projectNodes(mcl, locator, graphId, language);
-  const [graphs, records, actors, scopes, allFlows, flowTypes, items, itemTypes, allRoutes, routeTypes, routeStops, allConversions, allLines, held, tagStyleRows] = await Promise.all([
+  const [graphs, records, allFlows, flowTypes, items, itemTypes, allRoutes, routeTypes, routeStops, allConversions, allLines, held, tagStyleRows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } }),
-    query("scflow.actor"), query("scflow.scope"), query("scflow.flow"), query("scflow.flow_type"), query("scflow.item"), query("scflow.item_type"),
+    query("scflow.flow"), query("scflow.flow_type"), query("scflow.item"), query("scflow.item_type"),
     query("scflow.route"), query("scflow.route_type"), query("scflow.route_stop"), query("scflow.conversion"),
     query("scflow.transformation_line"), query("scflow.item_at_actor"),
     optionalGraphRows(mcl, locator, "graph.tag_edge_style"),
@@ -262,34 +259,12 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
 
   // ---- flows, resolved to the nodes they are drawn between ----
   const actorNodes = new Map(nodes.flatMap((n) => (n.kind === "actor" && n.actorId ? [[n.actorId, n] as const] : [])));
-  const scopeNodes = new Map(nodes.flatMap((n) => (n.kind === "scope" && n.scopeId ? [[n.scopeId, n] as const] : [])));
-  const actorRows = byId(actors), scopeRows = byId(scopes);
-  /**
-   * The node an end falls back to: the node of the actor; else the scope node that holds it, going up through the
-   * containers (a scope in a scope, the actor that owns an interior). An end that reaches no node is not drawn.
-   */
-  const actorNode = (actorId: string | undefined, seen = new Set<string>()): GraphNodeView | undefined => {
-    const id = actorId ?? "";
-    if (actorNodes.has(id)) return actorNodes.get(id);
-    if (!id || seen.has(id)) return undefined;
-    seen.add(id);
-    return scopeNode(refId(actorRows.get(id)?.scope), seen);
-  };
-  const scopeNode = (scopeId: string | undefined, seen: Set<string>): GraphNodeView | undefined => {
-    for (let id = scopeId; id && !seen.has(`scope:${id}`); ) {
-      seen.add(`scope:${id}`);
-      if (scopeNodes.has(id)) return scopeNodes.get(id);
-      const scope = scopeRows.get(id);
-      const owner = refId(scope?.owner_actor);
-      if (owner) return actorNode(owner, seen);
-      id = refId(scope?.parent_scope);
-    }
-    return undefined;
-  };
+  /** The node of an actor. An end that reaches no node is not drawn. */
+  const actorNode = (actorId: string | undefined): GraphNodeView | undefined => actorNodes.get(actorId ?? "");
   /** The boxes of a held item: it may be drawn several times. */
   const heldBoxes = (heldId: string | undefined) => nodes.filter((n) => n.kind === "item_at_actor" && !!heldId && n.itemAtActorId === heldId);
-  /** The entity at an end of an edge: an actor, or a scope for a scope node. */
-  const entityOfNode = (node: GraphNodeView) => (node.kind === "actor" ? node.actorId! : node.kind === "scope" ? node.scopeId! : node.ownerActorId!);
+  /** The actor at an end of an edge. */
+  const entityOfNode = (node: GraphNodeView) => (node.kind === "actor" ? node.actorId! : node.ownerActorId!);
   const typeOfFlow = (flow: Row) => flowTypeById.get(refId(flow.type) ?? "");
   const drawn = flows.flatMap((flow): DrawnFlow[] => {
     const from = refId(flow.source) ?? "", to = refId(flow.destination) ?? "";
@@ -308,8 +283,6 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       target: target.id,
       sourceActor: entityOfNode(source),
       targetActor: entityOfNode(target),
-      ...(source.kind === "scope" ? { sourceIsScope: true } : {}),
-      ...(target.kind === "scope" ? { targetIsScope: true } : {}),
       onItem: !!(sourceBox || targetBox),
       routeId: routeId && routeById.has(routeId) ? routeId : undefined,
       flowTypeId: type ? String(type.id) : undefined,

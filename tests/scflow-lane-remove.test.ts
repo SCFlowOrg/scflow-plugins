@@ -27,6 +27,6 @@ test("removing a lane from the graph cascades to its actors' nodes, keeping the 
 
   expect((await run(mcl, locator, { kind: "query", schema: "graph.graph_lane" })).map((l) => String(l.id))).toEqual([asiaLane!]);
   expect((await run(mcl, locator, { kind: "query", schema: "graph.graph_node" })).map((n) => String(n.id))).toEqual([nb!]);
-  expect((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).length).toBe(3);
+  expect((await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).length).toBe(2);
   expect((await run(mcl, locator, { kind: "query", schema: "scflow.actor" })).length).toBe(2);
 });

@@ -81,7 +81,6 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
     if (!docId || !payload?.nodeId || !text) return;
     const node = sources.nodes(payload).find((n) => n.id === payload.nodeId);
     if (node?.kind === "actor" && node.actorId) await rename(docId, "actor", node.actorId, text);
-    else if (node?.kind === "scope" && node.scopeId) await rename(docId, "scope", node.scopeId, text);
   });
 
   // The title of a lane is the name of its scope. Unless the lane has a label of

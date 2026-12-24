@@ -7,7 +7,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { namedReferences, nameScopesOf } from "names-core";
 import { projectEdges, type GraphEdgeView } from "./edges";
-import { graphScopeOf } from "./context";
+import { graphActorOf } from "./context";
 import { graphGridOf } from "./grid";
 import { projectLanes, projectNodes, refId, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
@@ -59,14 +59,14 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
   const scopeOfLane = new Map(laneViews.map((lane) => [lane.id, lane.scopeId]));
 
   const grid = await graphGridOf(mcl, locator, graphId);
-  const { scopeId, ownerActorId } = await graphScopeOf(mcl, locator, graphId);
+  const actorId = await graphActorOf(mcl, locator, graphId);
   const others = (await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" })).filter((row) => row.id !== graphId);
   const nameOf = (row: Row) => (typeof row.name === "object" && row.name ? (row.name as Record<string, string>)[language] ?? Object.values(row.name as Record<string, string>)[0] : row.name);
   return {
     graph: {
       id: graphId, name: nameOf(graph), orientation: graph.orientation, lane_orientation: graph.lane_orientation,
       main_domain: graph.main_domain || "all", flow_labels: graph.flow_labels, route_labels: graph.route_labels,
-      grid: grid.enabled, scope: named(scopeId ?? ""), ...(ownerActorId ? { owner: named(ownerActorId) } : {}),
+      grid: grid.enabled, ...(actorId ? { actor: named(actorId) } : {}),
       ...(others.length ? { other_graphs: others.map((row) => ({ id: row.id, name: nameOf(row) })) } : {}),
     },
     lanes: laneViews.map((lane) => ({

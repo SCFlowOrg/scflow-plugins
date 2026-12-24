@@ -36,8 +36,8 @@ the same model, each with its own layout, and a new graph starts empty.
   horizontal lanes share one left edge and one length, and a lane that grows
   pushes the lanes below it down. The lanes of one group always touch.
 - A new graph has its grid on, with cells of 20.
-- An actor never contains other actors. The actors inside it are its
-  **interior**, shown on a page of its own: see [[scflow-plugin/graph-pages]].
+- An actor never contains other actors. **Open** on an actor shows its inside on
+  a graph of its own: see [[scflow-plugin/graph-pages]].
 - An actor **opens** when it transforms items, or when you drop an item on it:
   its box then shows every item it holds that a flow or a transformation uses.
   An item you dropped stays even when nothing uses it yet. Other actors stay
@@ -56,7 +56,7 @@ the same model, each with its own layout, and a new graph starts empty.
   a node selects one object: its **Look on this graph** (text size) is a section
   of its properties, and a product in an actor also shows its item.
 - The panel of an actor shows its name, type, scope and tags. Check **Details**
-  for its description, location, interior, held items, transformations and its
+  for its description, location, held items, transformations and its
   text size on this graph.
 - The panel of an edge shows its line, label placement and text size in this
   graph. Check **Advanced** for the elbow direction, the order of parallel edges,
@@ -108,8 +108,7 @@ the same model, each with its own layout, and a new graph starts empty.
 The **New graph of a product…** button of the Documents panel asks for an item
 and creates its graph: where the product comes from and where it goes, through
 flows, conversions and transformations. Co-products and the other uses of a
-component are left out. Actors are boxes around what they hold, the interior of
-an actor inside its box.
+component are left out. Actors are boxes around what they hold.
 
 The list of the toolbar picks **Upstream**, **Downstream** or both. The cut is
 where the product appears: where it is made, where a source brings it in or,
@@ -141,5 +140,5 @@ nodes do not move.
   lays the graph out again by columns and rows, each actor in the lane of its
   scope. This moves the nodes you had placed by hand; undo brings them back.
 
-Pages, scope nodes, interiors and examples are in [[scflow-plugin/graph-pages]].
+The graph of an actor, lanes and examples are in [[scflow-plugin/graph-pages]].
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.

@@ -4,7 +4,7 @@
  */
 import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { assistantContext, graphScopeOf, readScope, type PageSelection } from "scflow-graph-core";
+import { assistantContext, graphActorOf, readScope, type PageSelection } from "scflow-graph-core";
 import { activeGraph, activeGraphViewKey } from "./graphViews";
 import { ACTOR_SELECTION, EDGE_SELECTION, ITEM_AT_ACTOR_SELECTION, ITEM_SELECTION, SCOPE_SELECTION, TRANSFORMATION_SELECTION } from "./graph";
 
@@ -31,10 +31,10 @@ export function contextProvider(ctx: PluginContext, core: CorePluginApi, docs: D
       const graph = await activeGraph(core, docs, locator, ctx.views);
       return assistantContext(core.mcl, locator, graph, ctx.i18n.locale, selectionOf(ctx, docs, docOf(locator)));
     },
-    /** Without a name, the scope of the page of the active graph. */
+    /** Without a name, the whole model, or what the actor of the active graph holds. */
     async readScope(locator: string, scope?: string) {
       const graph = scope ? undefined : await activeGraph(core, docs, locator, ctx.views);
-      const fallback = graph ? (await graphScopeOf(core.mcl, locator, graph)).scopeId : undefined;
+      const fallback = graph ? await graphActorOf(core.mcl, locator, graph) : undefined;
       return readScope(core.mcl, locator, ctx.i18n.locale, scope, fallback);
     },
   };

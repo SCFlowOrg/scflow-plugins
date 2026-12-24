@@ -80,15 +80,6 @@ test("the marker of the icon of a lane is not part of the name", async () => {
   expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s9", key: "name", value: { fr: "Nord" } } }]);
 });
 
-test("a scope node renames its scope", async () => {
-  const { run, emitted } = setup(
-    { "scflow.scope": [{ id: "s1", name: "Europe" }] },
-    { nodes: () => [{ id: "n1", kind: "scope", scopeId: "s1" } as never] },
-  );
-  await run("scflow/graph.node.text", { nodeId: "n1", text: "Europe du Nord" });
-  expect(emitted).toEqual([{ event: "core-plugin/row.update", payload: { docId: "doc", schema: "scope", rowId: "s1", key: "name", value: { fr: "Europe du Nord" } } }]);
-});
-
 test("a note is updated for the current language only, and never emptied", async () => {
   const { run, emitted } = setup({}, { annotations: () => [{ id: "an1", noteId: "note1" }] as never });
   await run("scflow/graph.annotation.text", { annotationId: "an1", text: "À vérifier" });

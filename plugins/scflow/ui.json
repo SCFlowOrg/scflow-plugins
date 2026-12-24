@@ -442,9 +442,6 @@
       "demand.description": "Description",
       "item_at_actor.demands": "Demands",
       "demand.empty": "No row.",
-      "scope.parent_scope": "Lane of",
-      "scope.owner_actor": "Interior of",
-      "actor.interior": "Interior",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (multiple)",
       "transformation.actor": "Actor",
@@ -896,9 +893,6 @@
       "demand.description": "Description",
       "item_at_actor.demands": "Demandes",
       "demand.empty": "Aucune ligne.",
-      "scope.parent_scope": "Dans le périmètre",
-      "scope.owner_actor": "Intérieur de",
-      "actor.interior": "Intérieur",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (plusieurs)",
       "transformation.actor": "Acteur",
@@ -1049,7 +1043,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -1208,7 +1202,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -1282,7 +1276,8 @@
             "key": "scope",
             "type": "core-plugin:relation",
             "config": {
-              "targetSchema": "scope"
+              "targetSchema": "scope",
+              "optional": true
             },
             "title": "actor.scope",
             "editable": true,
@@ -1365,7 +1360,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -1506,7 +1501,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -1697,7 +1692,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -1838,37 +1833,14 @@
             "order": 20
           },
           {
-            "key": "parent_scope",
-            "type": "core-plugin:relation",
-            "config": {
-              "targetSchema": "scope",
-              "optional": true
-            },
-            "title": "scope.parent_scope",
-            "editable": true,
-            "order": 15
-          },
-          {
             "key": "type",
             "type": "core-plugin:relation",
             "config": {
-              "targetSchema": "scope_type",
-              "optional": true
+              "targetSchema": "scope_type"
             },
             "title": "scope.type",
             "editable": true,
             "order": 16
-          },
-          {
-            "key": "owner_actor",
-            "type": "core-plugin:relation",
-            "config": {
-              "targetSchema": "actor",
-              "optional": true
-            },
-            "title": "scope.owner_actor",
-            "editable": true,
-            "order": 17
           },
           {
             "key": "tags",
@@ -1947,7 +1919,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -2084,7 +2056,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -2221,7 +2193,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -2346,7 +2318,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -2570,7 +2542,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -2733,7 +2705,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -2876,7 +2848,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -3064,7 +3036,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -3220,7 +3192,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -3402,7 +3374,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "global_scope",
+                  "schema": "scope",
                   "key": "tags"
                 },
                 {
@@ -3999,7 +3971,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -4144,7 +4116,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -4201,17 +4173,6 @@
           "type": "core-plugin:relation",
           "label": "actor.scope",
           "order": 40,
-          "config": {
-            "targetSchema": "scope"
-          }
-        },
-        {
-          "key": "interior",
-          "type": "core-plugin:relation",
-          "label": "actor.interior",
-          "order": 45,
-          "readonly": true,
-          "generated": false,
           "config": {
             "targetSchema": "scope",
             "optional": true
@@ -4293,7 +4254,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -4412,7 +4373,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "global_scope",
+                      "schema": "scope",
                       "key": "tags"
                     },
                     {
@@ -4544,7 +4505,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "global_scope",
+                      "schema": "scope",
                       "key": "tags"
                     },
                     {
@@ -4693,7 +4654,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -4842,7 +4803,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -4993,7 +4954,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -5197,7 +5158,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "global_scope",
+                      "schema": "scope",
                       "key": "tags"
                     },
                     {
@@ -5347,7 +5308,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "global_scope",
+                      "schema": "scope",
                       "key": "tags"
                     },
                     {
@@ -5404,33 +5365,12 @@
           "order": 20
         },
         {
-          "key": "parent_scope",
-          "type": "core-plugin:relation",
-          "label": "scope.parent_scope",
-          "order": 15,
-          "config": {
-            "targetSchema": "scope",
-            "optional": true
-          }
-        },
-        {
           "key": "type",
           "type": "core-plugin:relation",
           "label": "scope.type",
           "order": 16,
           "config": {
-            "targetSchema": "scope_type",
-            "optional": true
-          }
-        },
-        {
-          "key": "owner_actor",
-          "type": "core-plugin:relation",
-          "label": "scope.owner_actor",
-          "order": 17,
-          "config": {
-            "targetSchema": "actor",
-            "optional": true
+            "targetSchema": "scope_type"
           }
         },
         {
@@ -5509,7 +5449,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -5869,7 +5809,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -5988,7 +5928,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -6097,7 +6037,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -6319,7 +6259,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -6518,7 +6458,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -6685,7 +6625,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -6827,7 +6767,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "global_scope",
+                      "schema": "scope",
                       "key": "tags"
                     },
                     {
@@ -7018,7 +6958,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -7185,7 +7125,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {
@@ -7394,7 +7334,7 @@
                 "key": "tags"
               },
               {
-                "schema": "global_scope",
+                "schema": "scope",
                 "key": "tags"
               },
               {

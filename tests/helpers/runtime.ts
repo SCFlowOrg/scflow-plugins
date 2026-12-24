@@ -35,11 +35,11 @@ export async function withDefaultItem(mcl: any, locator: string, params: Record<
 }
 
 /**
- * A lane always has a scope type. A test that has no use for one gets a default scope type, created on first use,
- * so that the fixtures keep to what they exercise. The interior of an actor has none.
+ * A scope always has a scope type. A test that has no use for one gets a default scope type, created on first use,
+ * so that the fixtures keep to what they exercise.
  */
 export async function withDefaultScopeType(mcl: any, locator: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
-  if (params.type || params.owner_actor) return params;
+  if (params.type) return params;
   return { ...params, type: await ensureDefaultScopeType(mcl, locator) };
 }
 

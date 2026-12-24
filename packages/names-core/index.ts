@@ -19,7 +19,7 @@ export function nameScopesOf(modules: readonly { manifest: { namespace?: unknown
 }
 
 /**
- * The value of a scope relation of a row: a property, or a path of relations such as `scope.level.owner_actor`,
+ * The value of a scope relation of a row: a property, or a path of relations such as `transformation.actor`,
  * followed through `byId`, the rows of the dataset by id. Undefined when the path leaves the rows.
  */
 function relationValue(row: Row, relation: string, byId?: ReadonlyMap<string, Row>): unknown {
@@ -139,7 +139,7 @@ function scopeKeyOf(row: Row, scope: readonly string[], byId?: ReadonlyMap<strin
 export function nameConflict(rows: readonly Row[], scope: readonly string[], candidate: Row, related: readonly Row[] = []): string | undefined {
   const mine = textsOf(candidate.name);
   if (mine.length === 0) return undefined;
-  // A relation of the scope can be a path, such as `scope.level.owner_actor`: `related` holds the rows it goes through.
+  // A relation of the scope can be a path, such as `transformation.actor`: `related` holds the rows it goes through.
   const byId = new Map([...related, ...rows].map((row) => [String(row.id), row] as const));
   const key = scopeKeyOf(candidate, scope, byId);
   for (const row of rows) {

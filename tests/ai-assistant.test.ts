@@ -52,19 +52,20 @@ test("the system prompt gives project specific instructions priority", async () 
 test("describeDataset names entities by their shortest unambiguous reference, never by id", async () => {
   const { mcl, locator, model, runtime } = await setup();
   const [type] = (await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Site" }, domains: ["physical"] } })).after as { id: string }[];
-  const make = async (name: string, parent?: string) =>
-    ((await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name, type: type!.id, ...(parent ? { inside: parent } : {}) } })).after as { id: string }[])[0]!.id;
+  const make = async (name: string) =>
+    ((await writeRecords(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name, type: type!.id } })).after as { id: string }[])[0]!.id;
   const lyon = await make("Lyon");
   const paris = await make("Paris");
-  await make("Line 1", lyon);
-  await make("Line 1", paris);
-  await make("Assembly", paris);
-  const data = await describeDataset(mcl, locator, ["scflow.actor"], 50, nameScopesOf(await runtime.installedManifests() as never));
-  const rows = data.instances["scflow.actor"]!;
-  expect(rows.map((r) => r.reference).sort()).toEqual(["Assembly", "Lyon", "Lyon / Line 1", "Paris", "Paris / Line 1"]);
+  const [work] = (await writeRecords(mcl, locator, { kind: "create", schema: "scflow.transformation_type", input: { name: { en: "Work" } } })).after as { id: string }[];
+  for (const [name, actor] of [["Assembly", lyon], ["Assembly", paris], ["Packing", paris]]) {
+    await writeRecords(mcl, locator, { kind: "create", schema: "scflow.transformation", input: { name, actor, type: work!.id } });
+  }
+  const data = await describeDataset(mcl, locator, ["scflow.transformation"], 50, nameScopesOf(await runtime.installedManifests() as never));
+  const rows = data.instances["scflow.transformation"]!;
+  expect(rows.map((r) => r.reference).sort()).toEqual(["Lyon / Assembly", "Packing", "Paris / Assembly"]);
   expect(rows.every((r) => r.id === undefined)).toBe(true);
-  expect(rows.find((r) => r.reference === "Lyon / Line 1")).toMatchObject({ name: "Line 1", type: "Site" });
-  expect(model.schemas.find((s) => s.name === "scflow.actor")?.name_scope).toEqual(["scope.level.owner_actor"]);
+  expect(rows.find((r) => r.reference === "Lyon / Assembly")).toMatchObject({ name: "Assembly", actor: "Lyon" });
+  expect(model.schemas.find((s) => s.name === "scflow.transformation")?.name_scope).toEqual(["actor"]);
 });
 
 test("describeDataset gives the document notes in full and in order, apart from the instances", async () => {

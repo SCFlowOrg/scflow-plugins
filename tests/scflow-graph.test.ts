@@ -60,7 +60,7 @@ describe("scflow-graph-core", () => {
     expect(a.name).toBe("Plant");
     expect((await projectNodes(mcl, locator, g, "fr"))[0]).toMatchObject({ actorId, label: "Plant", x: 40, y: 40 });
   });
-  test("a lane gives its scope to actors created, dropped or moved into it; leaving every lane puts it in the global scope", async () => {
+  test("a lane gives its scope to actors created, dropped or moved into it; leaving every lane removes it", async () => {
     const { mcl, locator } = await createTestDocument(ALL as never);
     const scopeOf = async (actorId: string) => {
       const [a] = await run(mcl, locator, { kind: "query", schema: "scflow.actor", filters: { id: actorId } });
@@ -82,9 +82,7 @@ describe("scflow-graph-core", () => {
     await syncActorScope(mcl, locator, String(a.id), asiaLane!);
     expect(await scopeOf(String(a.id))).toBe(String(asia.id));
     await syncActorScope(mcl, locator, String(a.id), null);
-    // Out of every lane, an actor is in the global scope.
-    const global = (await run(mcl, locator, { kind: "query", schema: "scflow.scope" })).find((scope) => !scope.parent_scope && !scope.owner_actor);
-    expect(await scopeOf(String(a.id))).toBe(global.id);
+    expect(await scopeOf(String(a.id))).toBeNull();
   });
   test("actor type extension defaults and updates are shared by nodes in every graph", async () => {
     const { mcl, locator, actorId } = await withActor();
@@ -250,22 +248,19 @@ describe("scflow-graph-core lanes", () => {
     expect(lanes.map((l) => l.scopeId)).toEqual([scopeIds[0]]);
   });
 
-  test("a node is drawn in the lane of the scope of its actor, and what is inside an actor is not on the page", async () => {
+  test("a node is drawn in the lane of the scope of its actor", async () => {
     const { mcl, locator, graph, scopeIds } = await withScopes();
     const [northLane] = await addScopeLanes(mcl, locator, graph, scopeIds, { x: 0, y: 0 });
     const [t] = await run(mcl, locator, { kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
     const [a] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Lyon", type: t.id, scope: scopeIds[0] } });
     const [b] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Nice", type: t.id } });
-    const [child] = await run(mcl, locator, { kind: "create", schema: "scflow.actor", input: { name: "Line", type: t.id, inside: a.id } });
-    await placeActors(mcl, locator, graph, [String(a.id), String(b.id), String(child.id)], { x: 10, y: 10 });
+    await placeActors(mcl, locator, graph, [String(a.id), String(b.id)], { x: 10, y: 10 });
     expect((await projectNodes(mcl, locator, graph, "en")).map((n) => n.actorId)).toEqual([String(a.id), String(b.id)]);
     const laneOf = async (id: string) => (await projectNodes(mcl, locator, graph, "en")).find((n) => n.actorId === id)?.laneId;
     expect(await laneOf(String(a.id))).toBe(northLane);
     expect(await laneOf(String(b.id))).toBeUndefined();
     const { laneOf: lanes, nodes } = await nodeLanes(mcl, locator, graph);
-    expect(nodes.map((n) => lanes.get(String(n.id)))).toEqual([northLane, undefined, undefined]);
-    // Nothing about lanes is stored on these nodes: the lane of a node is derived from the model.
-    for (const node of await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })) expect(node.lane ?? null).toBeNull();
+    expect(nodes.map((n) => lanes.get(String(n.id)))).toEqual([northLane, undefined]);
   });
 
   test("dropping a scope draws the nodes of its actors in the new lane", async () => {
