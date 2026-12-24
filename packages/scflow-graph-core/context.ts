@@ -147,7 +147,7 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     } else if ((root.kind ?? "actor") === "actor") {
       const lane = nearestScopeLane(refId(root.actor) ?? "", byId, laneOfScope, scopeById);
       if (lane) laneOf.set(String(node.id), lane);
-    } else if (root.kind === "item_at_actor" && refId(root.lane)) {
+    } else if ((root.kind === "item_at_actor" || root.kind === "transformation") && refId(root.lane)) {
       const lane = laneOfScope.get(refId(root.lane)!);
       if (lane) laneOf.set(String(node.id), lane);
     }

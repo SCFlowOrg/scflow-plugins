@@ -134,6 +134,12 @@ A page draws only the flows between its own nodes. On the page of an interior, t
 - `show_external` of `flow_graph` is removed with `context_actor`: no page shows the actors of another level.
 - The only trace of those flows is the mark of [Held Items Of The Owner](#not-yet-specified), for a later version.
 
+## Transformations Of The Owner
+
+*Feature.*
+
+The transformations of the owner of an interior are free nodes on its page, as its held items are, linked to them by their lines. Each is placed between the items of its lines, and goes in a lane when they are all in it. Opening the page also draws the transformations of its actors, which opens them; an actor the user closed stays closed.
+
 ## Placement
 
 *Feature.*
