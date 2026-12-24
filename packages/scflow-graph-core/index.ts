@@ -1633,15 +1633,20 @@ async function placeOwnerContent(
   const drawnTransformations = new Set(nodes.map((n) => refId(n.transformation)).filter(Boolean));
   const freshTransformations = transformations.filter((t) => refId(t.actor) === owner && !drawnTransformations.has(String(t.id)));
   if (!fresh.length && !freshTransformations.length) return [];
-  const [flows, allHeld] = await Promise.all([
+  const [flows, allHeld, lines] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
   ]);
+  const ownTransformations = new Set(transformations.filter((t) => refId(t.actor) === owner).map((t) => String(t.id)));
+  const ownLines = lines.filter((line) => ownTransformations.has(refId(line.transformation) ?? ""));
   const actorOfHeld = new Map(allHeld.map((h) => [String(h.id), refId(h.actor) ?? ""]));
   const nodeOfActor = new Map(nodes.filter((n) => n.kind === "actor").map((n) => [refId(n.actor) ?? "", n]));
   const placed = nodes.filter((n) => n.kind === "actor");
   const xs = placed.map((n) => Number(n.x)), ys = placed.map((n) => Number(n.y));
-  const firstX = xs.length ? Math.min(...xs) - size.stepX : 0, lastX = xs.length ? Math.max(...xs) + size.stepX : size.stepX;
+  // With no actor on the page, a column is left between the sources and the ends for the transformations.
+  const firstX = xs.length ? Math.min(...xs) - size.stepX : 0, lastX = xs.length ? Math.max(...xs) + size.stepX : size.stepX * (ownLines.length ? 2 : 1);
+  const filled = new Map<number, number>();
   const mean = (values: number[], fallback: number) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : fallback);
   const scopeOfLane = new Map(lanes.map((l) => [String(l.id), refId(l.scope) ?? ""]));
   const laneIdOfNode = (node: Row | undefined) => (node ? laneOf(node) : undefined);
@@ -1655,13 +1660,17 @@ async function placeOwnerContent(
       .map((other) => nodeOfActor.get(actorOfHeld.get(other ?? "") ?? "")).filter((n): n is Row => !!n);
     const lanes = new Set(neighbours.map(laneIdOfNode));
     const lane = neighbours.length && lanes.size === 1 ? [...lanes][0] : undefined;
-    const x = !incoming.length && outgoing.length ? firstX : incoming.length && !outgoing.length ? lastX : mean(neighbours.map((n) => Number(n.x)), firstX);
-    const y = mean(neighbours.map((n) => Number(n.y)), (ys.length ? Math.max(...ys) : 0) + size.stepY) + index * size.stepY;
+    // A line of a transformation of the owner counts as a flow: what it consumes goes out, what it produces comes in.
+    const roles = ownLines.filter((line) => refId(line.held_item) === id).map((line) => line.role);
+    const goesOut = outgoing.length > 0 || roles.includes("consumed"), comesIn = incoming.length > 0 || roles.includes("produced");
+    const x = !comesIn && goesOut ? firstX : comesIn && !goesOut ? lastX : mean(neighbours.map((n) => Number(n.x)), ownLines.length ? (firstX + lastX) / 2 : firstX);
+    const row = xs.length ? index : filled.get(x) ?? 0;
+    filled.set(x, row + 1);
+    const y = mean(neighbours.map((n) => Number(n.y)), (ys.length ? Math.max(...ys) : 0) + size.stepY) + row * size.stepY;
     return { graph: graphId, kind: "item_at_actor", item_at_actor: id, ...(lane && scopeOfLane ? { lane: scopeOfLane.get(lane) } : {}), ...snapPoint({ x, y }, size.grid) };
   });
   const created = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs }) : [];
   if (!freshTransformations.length) return created.map((n) => String(n.id));
-  const lines = await run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" });
   const all = [...nodes, ...created];
   // Every node with a place of its own: what a box holds is inside the box.
   const occupied = all.map((n) => ({ x: Number(n.x), y: Number(n.y) }));
