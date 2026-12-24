@@ -448,7 +448,12 @@
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (multiple)",
       "transformation.actor": "Actor",
-      "graphLook.title": "Look on this graph"
+      "graphLook.title": "Look on this graph",
+      "declaration.outside": "Outside the network",
+      "declaration.held": "Held item",
+      "declaration.add": "Add",
+      "declaration.open": "Open",
+      "declaration.refused": "Change refused"
     },
     "fr": {
       "name": "SCFLOW",
@@ -889,7 +894,7 @@
       "source.empty": "Aucune ligne.",
       "demand.tags": "Tags",
       "demand.description": "Description",
-      "item_at_actor.demands": "Demands",
+      "item_at_actor.demands": "Demandes",
       "demand.empty": "Aucune ligne.",
       "scope.parent_scope": "Dans le périmètre",
       "scope.owner_actor": "Intérieur de",
@@ -897,7 +902,12 @@
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (plusieurs)",
       "transformation.actor": "Acteur",
-      "graphLook.title": "Apparence sur ce graphe"
+      "graphLook.title": "Apparence sur ce graphe",
+      "declaration.outside": "Hors du réseau",
+      "declaration.held": "Item détenu",
+      "declaration.add": "Ajouter",
+      "declaration.open": "Ouvrir",
+      "declaration.refused": "Modification refusée"
     }
   },
   "views": [
@@ -1736,6 +1746,7 @@
           "ref": "graphLanes"
         },
         "legend": {
+          "defaultVisible": false,
           "title": "legend.title",
           "sections": {
             "ref": "graphLegend"
@@ -5025,21 +5036,92 @@
           "readonly": true
         },
         {
-          "key": "sources",
+          "key": "item",
+          "type": "core-plugin:relation",
+          "label": "item_at_actor.item",
+          "order": 20,
+          "readonly": true,
+          "config": {
+            "targetSchema": "item"
+          }
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "label": "item_at_actor.name",
+          "order": 30
+        }
+      ]
+    },
+    {
+      "id": "held_declarations",
+      "generated": false,
+      "selection": "core-plugin:item_at_actor",
+      "title": "declaration.outside",
+      "titleMany": "declaration.outside",
+      "order": 22,
+      "values": {
+        "ref": "heldDeclarationValues"
+      },
+      "event": "scflow/declaration.open",
+      "commitOn": "change",
+      "fields": [
+        {
+          "key": "source",
+          "type": "scflow:declaration_button",
+          "label": "graph.source",
+          "order": 10
+        },
+        {
+          "key": "demand",
+          "type": "scflow:declaration_button",
+          "label": "graph.demand",
+          "order": 20
+        }
+      ]
+    },
+    {
+      "id": "source_side",
+      "generated": false,
+      "selection": "scflow:source_side",
+      "title": "graph.source",
+      "titleMany": "graph.source",
+      "order": 23,
+      "values": {
+        "ref": "sourcePanelValues"
+      },
+      "event": "scflow/source.create",
+      "commitOn": "change",
+      "fields": [
+        {
+          "key": "held",
+          "type": "text",
+          "label": "declaration.held",
+          "readonly": true,
+          "order": 10
+        },
+        {
+          "key": "declare",
+          "type": "scflow:declaration_button",
+          "label": "graph.source",
+          "order": 15
+        },
+        {
+          "key": "declarations",
           "type": "table",
           "label": "item_at_actor.sources",
           "multi": false,
-          "order": 1000,
+          "order": 20,
           "config": {
             "rows": {
-              "ref": "core-plugin:children__source__held_item"
+              "ref": "sourceRows"
             },
             "creatable": true,
             "deletable": true,
             "emptyText": "source.empty",
-            "createEvent": "core-plugin/children.source.held_item.create",
-            "commitEvent": "core-plugin/children.source.held_item.update",
-            "deleteEvent": "core-plugin/children.source.held_item.delete",
+            "createEvent": "scflow/source.create",
+            "commitEvent": "scflow/source.commit",
+            "deleteEvent": "scflow/source.delete",
             "columns": [
               {
                 "key": "tags",
@@ -5145,23 +5227,51 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "demand_side",
+      "generated": false,
+      "selection": "scflow:demand_side",
+      "title": "graph.demand",
+      "titleMany": "graph.demand",
+      "order": 24,
+      "values": {
+        "ref": "demandPanelValues"
+      },
+      "event": "scflow/demand.create",
+      "commitOn": "change",
+      "fields": [
+        {
+          "key": "held",
+          "type": "text",
+          "label": "declaration.held",
+          "readonly": true,
+          "order": 10
         },
         {
-          "key": "demands",
+          "key": "declare",
+          "type": "scflow:declaration_button",
+          "label": "graph.demand",
+          "order": 15
+        },
+        {
+          "key": "declarations",
           "type": "table",
           "label": "item_at_actor.demands",
           "multi": false,
-          "order": 1000,
+          "order": 20,
           "config": {
             "rows": {
-              "ref": "core-plugin:children__demand__held_item"
+              "ref": "demandRows"
             },
             "creatable": true,
             "deletable": true,
             "emptyText": "demand.empty",
-            "createEvent": "core-plugin/children.demand.held_item.create",
-            "commitEvent": "core-plugin/children.demand.held_item.update",
-            "deleteEvent": "core-plugin/children.demand.held_item.delete",
+            "createEvent": "scflow/demand.create",
+            "commitEvent": "scflow/demand.commit",
+            "deleteEvent": "scflow/demand.delete",
             "columns": [
               {
                 "key": "tags",
@@ -5267,22 +5377,6 @@
               }
             ]
           }
-        },
-        {
-          "key": "item",
-          "type": "core-plugin:relation",
-          "label": "item_at_actor.item",
-          "order": 20,
-          "readonly": true,
-          "config": {
-            "targetSchema": "item"
-          }
-        },
-        {
-          "key": "name",
-          "type": "text",
-          "label": "item_at_actor.name",
-          "order": 30
         }
       ]
     },

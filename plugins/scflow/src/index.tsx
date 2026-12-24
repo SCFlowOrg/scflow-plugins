@@ -21,6 +21,7 @@ import { registerOverrideType } from "./override";
 import { registerDomainIconType, useDomainIconCells } from "./domainIcon";
 import { registerContextBadgeType } from "./contextBadge";
 import { registerProductViewType } from "./productViewType";
+import { registerDeclarationButtonType } from "./declarationButtonType";
 import { setReact } from "../../_runtime/react";
 
 const DOC_TYPE = "scflow-model";
@@ -73,6 +74,7 @@ const plugin: PluginDefinition = {
     registerDomainIconType(ctx);
     registerContextBadgeType(ctx);
     registerProductViewType(ctx);
+    registerDeclarationButtonType(ctx);
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
 

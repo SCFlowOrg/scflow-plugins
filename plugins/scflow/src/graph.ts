@@ -11,6 +11,7 @@ import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerProductViews } from "./productViews";
+import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./declarations";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
@@ -398,6 +399,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     notify: () => listeners.forEach((l) => l()),
   });
 
+  // Sources and demands of held items: their panels and handlers, bound with the rest below.
+  const declarations = registerDeclarations(ctx, core, {
+    docOf: (source) => docOf(source as Payload),
+    subscribe,
+    notify: () => listeners.forEach((l) => l()),
+  });
+
   // Geometry of the selected edges: its property form and handler, bound with the rest below.
   const geometry = registerEdgeGeometry(ctx, core, {
     docOf: (source) => docOf(source as Payload),
@@ -411,7 +419,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   ctx.ui.define({
     icons,
-    tables: groups.tables,
+    tables: { ...groups.tables, ...declarations.tables },
     states: {
       ...(groups.states as unknown as Record<string, never>),
       laneOrientationState: {
@@ -429,7 +437,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       },
       graphOpenState: {
         subscribe,
-        get: (context: unknown) => ({ enabled: ctx.selection.getAll(context as never).some((e) => e.kind === SCOPE_SELECTION || e.kind === ACTOR_SELECTION) }),
+        get: (context: unknown) => ({ enabled: !!productToOpenOf(context) || ctx.selection.getAll(context as never).some((e) => e.kind === SCOPE_SELECTION || e.kind === ACTOR_SELECTION) }),
       },
       orientationState: {
         subscribe,
@@ -444,6 +452,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     values: {
       ...(facetValues as Record<string, never>),
       ...(groups.values as unknown as Record<string, never>),
+      ...(declarations.values as unknown as Record<string, never>),
       paletteSelectedIds: {
         subscribe,
         get: (context: unknown) => {
@@ -585,6 +594,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               if (selection.kind === ITEM_AT_ACTOR_SELECTION && n.itemAtActorId && ids.has(n.itemAtActorId)) out.add(n.id);
               if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
               if (selection.kind === ACTOR_SELECTION && n.actorId && ids.has(n.actorId)) out.add(n.id);
+              const side = n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION;
+              if (selection.kind === side && n.boundaryOf && ids.has(heldOfMarker(n.boundaryOf))) out.add(n.id);
             }
           }
           return [...out];
@@ -673,6 +684,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await refresh(docId);
     return interior;
   };
+  /** The product a command "Open" shows: that of the held items selected, when they hold one item and nothing else is to open. */
+  const productToOpenOf = (source: unknown): string | undefined => {
+    const entries = ctx.selection.getAll(source as never);
+    if (entries.some((entry) => entry.kind === SCOPE_SELECTION || entry.kind === ACTOR_SELECTION)) return undefined;
+    const ids = entries.find((entry) => entry.kind === ITEM_AT_ACTOR_SELECTION)?.context?.["itemIds"];
+    return Array.isArray(ids) && ids.length === 1 ? String(ids[0]) : undefined;
+  };
   // "Hide content" and "Show content": the level of detail of one graph, one undo step each.
   const setContent = async (payload: Payload, shown: boolean) => {
     const docId = docOf(payload);
@@ -692,6 +710,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !docs) return;
+    const itemId = productToOpenOf(payload);
+    if (itemId) {
+      // The graph of a product: the view that names it, else a new one, as from the list of graphs.
+      const view = docs.model.get().documents.find((doc) => doc.id === docId)?.views?.find((entry) => entry.params?.["itemId"] === itemId);
+      if (view || !core.isReadOnly(docId)) detailGraphs.open(docId, { itemId }, payload.context?.tabId ?? payload.tabId, view?.key);
+      return;
+    }
     const scopeId = await scopeToOpenOf(payload, docId);
     if (!scopeId) return;
     const existing = await viewKeyOfScope(core.mcl, core.locatorOf(docId), scopeId);
@@ -1104,6 +1129,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await applyNodePositions(docId, payload, payload.layout.nodePositions);
   });
 
+  // The held item a marker stands by, from the id of its node.
+  const heldOfMarker = (boundaryOf: string) => boundaryOf.slice("product:held:".length);
+
   // Node tap: the actors of the tapped nodes become the selection, so the
   // shared properties panel edits them. Empty canvas clears it.
   const selectNodes = async (payload: Payload) => {
@@ -1122,6 +1150,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         heldIds: [...new Set(picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
+        sourceIds: picked.flatMap((n) => n.boundaryOf && n.direction === "in" ? [heldOfMarker(n.boundaryOf)] : []),
+        demandIds: picked.flatMap((n) => n.boundaryOf && n.direction === "out" ? [heldOfMarker(n.boundaryOf)] : []),
       };
     };
     let mapped = actorsOf();
@@ -1132,12 +1162,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     }
     const viewKey = docId ? graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) : undefined;
     // One object per node: the look of the node and the item a product holds are sections of it (graphSections.ts).
-    const contextOf = (schema: string) => ({ docId: docId!, schema, graphNodeIds: ids, params: { docId: docId!, viewKey } });
+    const contextOf = (schema: string) => ({ docId: docId!, schema, graphNodeIds: ids, tabId, params: { docId: docId!, viewKey } });
     const entries = docId ? [
       ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: contextOf("scflow.actor") }] : []),
       ...(mapped.scopeIds.length ? [{ kind: SCOPE_SELECTION, ids: mapped.scopeIds, context: contextOf("scflow.scope") }] : []),
       ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { ...contextOf("scflow.item_at_actor"), itemIds: mapped.itemIds } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: contextOf("scflow.transformation") }] : []),
+      ...(mapped.sourceIds.length ? [{ kind: SOURCE_SELECTION, ids: mapped.sourceIds, context: contextOf("scflow.source") }] : []),
+      ...(mapped.demandIds.length ? [{ kind: DEMAND_SELECTION, ids: mapped.demandIds, context: contextOf("scflow.demand") }] : []),
     ] : [];
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };
@@ -1378,5 +1410,5 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   });
 
   offSections = registerGraphSections(ctx, core, { subscribe, nodesOf }, fold);
-  return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); disposeProductView(); groups.dispose(); };
+  return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); disposeProductView(); groups.dispose(); declarations.dispose(); };
 }
