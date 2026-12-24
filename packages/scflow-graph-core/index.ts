@@ -27,7 +27,7 @@ import { productGraphIds, productItemsOf, productNodes } from "./productGraph";
 export { productGraphIds, productItemsOf, productLineage, productViewOf } from "./productGraph";
 export { lineageOf, type Lineage, type LineageModel, type LineageView } from "./lineage";
 import { contentLayout, type ContentFlows, type ContentLayout } from "./contentLayout";
-import { arrangeGraph, hasLanesBesideTheChain } from "./arrange";
+import { arrangeFirstNetwork, arrangeGraph } from "./arrange";
 import { actorLevels, materialLinks, contentGrid, contentSlot, forwardLinks, scopesAlongFlow, DEFAULT_LANE_WIDTH, DEFAULT_LANE_HEIGHT, HORIZONTAL_LANE_LENGTH, LANE_GAP, LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
@@ -1080,7 +1080,7 @@ export async function addCreatedToGraph(
     flows,
   });
   // A first network with lanes beside its physical chain is laid out as a whole.
-  if (empty && nodes.length && await hasLanesBesideTheChain(mcl, locator, graphId)) await arrangeGraph(mcl, locator, graphId);
+  if (empty && nodes.length) await arrangeFirstNetwork(mcl, locator, graphId);
   return { nodes };
 }
 
