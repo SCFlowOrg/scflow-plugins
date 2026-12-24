@@ -93,7 +93,15 @@ export async function fillPage(mcl: MclAccess, locator: string, graphId: string,
   const held = page.ownerActorId ? await run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor", filters: { actor: page.ownerActorId } }) : [];
   const shownHeld = new Set(drawn.flatMap((node) => refId(node.item_at_actor) ?? []));
   const items = held.filter((row) => !shownHeld.has(String(row.id))).map((row) => ({ actor: page.ownerActorId!, item: refId(row.item)! }));
-  const added = await showEntities(mcl, locator, graphId, { scopes: [...page.lanes.keys(), ...closed], actors: [...page.actors], items });
+  // The transformations of the page's actors and of its owner: an actor the user closed stays closed.
+  const closedActors = new Set(drawn.filter((node) => node.closed === true).map((node) => refId(node.actor)));
+  const transformations = (await rowsOf(mcl, locator, "scflow.transformation"))
+    .filter((row) => {
+      const actor = refId(row.actor) ?? "";
+      return (page.actors.has(actor) && !closedActors.has(actor)) || actor === page.ownerActorId;
+    })
+    .map((row) => String(row.id));
+  const added = await showEntities(mcl, locator, graphId, { scopes: [...page.lanes.keys(), ...closed], actors: [...page.actors], items, transformations });
   if (empty && added.length) await arrangeGraph(mcl, locator, graphId);
 }
 
