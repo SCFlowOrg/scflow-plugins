@@ -44,4 +44,7 @@ The plugin `ai-assistant` holds no business content. A business plugin gives it 
 - A new flow is created between actors, and the action holds the held items that are missing, including those of an owner.
 - The assistant says in its answer where it created what it created: its scope and, for an interior, its owner.
 - The guidelines of the assistant say **when to open an interior**: an actor is given an interior when it has parts that flow among themselves, not only because it is large. Else the actor stays a node.
+- The guidelines say that an actor created outside an interior belongs to a **scope with a meaning**, by default its SCOR process (Plan, Source, Make, Deliver, Return, in English in every language), unless the user asks for no scope. A scope named by the request or given by the page wins.
+- The guidelines say that an actor type or an item type created by the assistant gets an **icon**, that an actor type is drawn as its icon alone, and that an item type says what the item is, not only its flow domain.
+- The guidelines give the **French words** of the glossary for an answer in French.
 - The assistant never sets coordinates, as today.
