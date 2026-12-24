@@ -82,3 +82,27 @@ test("a projected edge follows its nodes until it is shaped", async () => {
   await shapeEdge(core.mcl, locator, graph, group, { gap: 4 });
   expect(await view()).toMatchObject({ routing: "straight", gap: 4 });
 });
+
+// Finance below the chain, at the left of Source; Make lies between them.
+const lanes = [
+  { x: 0, y: 0, width: 400, height: 600 },
+  { x: 400, y: 0, width: 300, height: 600 },
+  { x: 700, y: 0, width: 300, height: 600 },
+  { x: 100, y: 700, width: 200, height: 200 },
+];
+const finance = node("finance", 200, 800);
+const source = node("source", 800, 100);
+
+test("an edge goes round a lane it would cross, the same way for both directions", () => {
+  const out = Object.fromEntries(defaultRoutings(
+    [edge("there", "finance", "source"), edge("back", "source", "finance")], [finance, source], "left-to-right", lanes,
+  ));
+  // Along the level of the finance first, then up inside the lane of the source.
+  expect(out.there).toEqual({ routing: "taxi", taxiTurn: 1, taxiDirection: "horizontal" });
+  expect(out.back).toEqual({ routing: "taxi", taxiTurn: 0, taxiDirection: "horizontal" });
+});
+
+test("an edge that crosses nothing keeps its shape", () => {
+  expect(Object.fromEntries(defaultRoutings([edge("e", "a", "b")], [node("a", 0, 0), node("b", 200, 150)], "left-to-right", [])).e)
+    .toEqual({ routing: "taxi", taxiTurn: 0.5 });
+});
