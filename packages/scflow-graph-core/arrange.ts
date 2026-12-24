@@ -10,7 +10,7 @@ import { nodeLanes } from "./context";
 import { projectEdges } from "./edges";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
-import { laneGroupOf } from "./laneGroups";
+import { laneGroupOf, nameGroupsOfGesture, writeLaneGroup } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
 import { LANE_HEADER, NODE_GAP, NODE_SIZE } from "./placement";
 import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_GAP, laneBand, materialLevels, NODE_STEP, type LaneBand, type LevelLink } from "./placement";
@@ -94,15 +94,34 @@ function assignSlots(placed: Placed[], links: readonly LevelLink[], rows: Readon
   }
 }
 
-/** Whether a lane of the graph goes beside the chain of the material flows (`laneBand`). */
-export async function hasLanesBesideTheChain(mcl: MclAccess, locator: string, graphId: string): Promise<boolean> {
-  const [views, links, { laneOf }] = await Promise.all([projectNodes(mcl, locator, graphId, "en"), actorLinks(mcl, locator, graphId), nodeLanes(mcl, locator, graphId)]);
+/**
+ * Lays out the first network of a graph as a whole when a lane goes beside the chain of the material flows
+ * (`laneBand`): the lanes of the chain are grouped, when there are several, then the graph is arranged.
+ */
+export async function arrangeFirstNetwork(mcl: MclAccess, locator: string, graphId: string): Promise<void> {
+  const [views, links, { laneOf }, lanes, horizontal] = await Promise.all([
+    projectNodes(mcl, locator, graphId, "en"),
+    actorLinks(mcl, locator, graphId),
+    nodeLanes(mcl, locator, graphId),
+    run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
+    laneOrientationOf(mcl, locator, graphId).then((orientation) => orientation === "horizontal"),
+  ]);
   const members = new Map<string, string[]>();
   for (const node of views) {
     const lane = laneOf.get(node.id);
     if (lane && node.kind === "actor" && !node.parentId && node.actorId) members.set(lane, [...(members.get(lane) ?? []), node.actorId]);
   }
-  return [...members.values()].some((actors) => laneBand(actors, links) !== "chain");
+  const held = lanes.filter((lane) => members.has(String(lane.id)));
+  const chain = held.filter((lane) => laneBand(members.get(String(lane.id))!, links) === "chain");
+  if (chain.length === held.length) return;
+  if (chain.length > 1) {
+    const along = horizontal ? "y" : "x";
+    const [group] = (await nameGroupsOfGesture(mcl, locator, graphId, ["chain"])).values();
+    for (const [index, lane] of [...chain].sort((a, b) => Number(a[along]) - Number(b[along])).entries()) {
+      await writeLaneGroup(mcl, locator, String(lane.id), { group, group_index: index + 1 });
+    }
+  }
+  await arrangeGraph(mcl, locator, graphId);
 }
 
 /** Places the first-level actors of a graph; `cells` fix the column or the row of some of them. */

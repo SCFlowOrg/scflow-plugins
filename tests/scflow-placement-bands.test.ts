@@ -36,6 +36,10 @@ test("the first network of a graph lays the physical chain side by side, informa
   expect(at("Supplier").x).toBeLessThan(at("Plant").x);
   expect(at("Plant").x).toBeLessThan(at("Customer").x);
   expect([lane("Source").y, lane("Deliver").y]).toEqual([lane("Make").y, lane("Make").y]);
+  // The chain is one group, its lanes touching in the order of the flows; the others stay out of it.
+  expect(["Source", "Make", "Deliver", "Plan", "Finance"].map((name) => lane(name).group)).toEqual(["G1", "G1", "G1", "", ""]);
+  expect(lane("Make").x).toBe(lane("Source").x + lane("Source").width);
+  expect(lane("Deliver").x).toBe(lane("Make").x + lane("Make").width);
   expect(lane("Plan").y + lane("Plan").height).toBeLessThanOrEqual(lane("Make").y);
   expect(lane("Finance").y).toBeGreaterThanOrEqual(lane("Make").y + lane("Make").height);
 });
