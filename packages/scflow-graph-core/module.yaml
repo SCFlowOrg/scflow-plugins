@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 6.0.0
+version: 6.1.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -983,6 +983,28 @@ actions:
           enum: [all, physical, information, financial, service]
       required:
         - main_domain
+      additionalProperties: false
+  - id: graph/set_domains
+    title: Set the flow domains shown
+    description: >-
+      Chooses the flow domains a graph shows: flows and held items of the others are hidden, and so are the
+      actors with nothing in the shown ones. Nothing moves and the model is unchanged. An empty list is the
+      default: every domain, or those of its items for the graph of a product.
+    kind: action
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+        domains:
+          type: array
+          items:
+            type: string
+            enum: [physical, information, financial, service]
+          uniqueItems: true
+      required:
+        - domains
       additionalProperties: false
   - id: graph/set_grid
     title: Set the grid of a graph

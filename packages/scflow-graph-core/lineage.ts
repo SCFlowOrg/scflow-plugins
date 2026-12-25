@@ -59,10 +59,10 @@ function cutsOf(model: LineageModel, items: readonly string[]): string[] {
   });
 }
 
-/** The lineage of `items`, kept in the flow domains of those items. */
-export function lineageOf(model: LineageModel, items: readonly string[], view: LineageView = "both"): Lineage {
+/** The lineage of `items`, kept in the flow domains of those items and those of `also`. */
+export function lineageOf(model: LineageModel, items: readonly string[], view: LineageView = "both", also: readonly string[] = []): Lineage {
   const followed = new Set(items);
-  const domains = new Set(items.map(model.domainOf));
+  const domains = new Set([...items.map(model.domainOf), ...also]);
   const allowed = new Set(model.held.filter((h) => domains.has(model.domainOf(h.item))).map((h) => h.id));
   const usable = (key: string) => key.startsWith("t:") || allowed.has(key);
   const arcs: Arc[] = [

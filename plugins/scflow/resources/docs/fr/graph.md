@@ -69,6 +69,17 @@ disposition, et un nouveau graphe commence vide.
   des liens parallèles, l'écart et la correction du placement. Le coude et la
   courbure se règlent en faisant glisser la poignée du lien.
 
+## Domaines de flux
+
+La barre d'outils d'un graphe a un bouton par domaine de flux du modèle :
+**physique**, **information**, **financier**, **service**. Tous sont actifs au
+départ ; désactivez-en un pour masquer ses flux et ses items détenus. Une
+transformation reste tant qu'un de ses liens est affiché, un acteur sans rien
+dans les domaines affichés est masqué, et les couloirs restent. Rien ne bouge :
+seul un nouveau rangement du graphe dispose ce qui est affiché. Le choix est
+enregistré avec chaque graphe. Le graphe d'un produit part du seul domaine de ses
+items.
+
 ## Flux entre deux acteurs, et routes
 
 - Les flux sans route d'**un même type de flux** entre deux acteurs sont tracés

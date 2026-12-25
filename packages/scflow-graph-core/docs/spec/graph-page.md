@@ -106,6 +106,19 @@ A flow is drawn between the two nodes where its ends **fall back**: the held ite
 - An edge has a record, with its geometry, only after the first edit of its geometry.
 - **An edge with no record takes its shape from the positions**, and follows the nodes. Conversions and transformation lines are straight. Any other edge is first given a shape by the places of its two nodes (straight when they are aligned or when it goes against the direction of the graph, else a taxi). It then takes another one, straight or a taxi turning at the source, halfway or at the target, only if that one **crosses fewer lanes and nodes**, its ends and their lanes not counted. The edges between the same two nodes keep one shape.
 
+## Domain Filters
+
+*Feature.*
+
+A graph shows some flow domains. The choice is `flow_graph.domains`, saved with the graph; empty, it is every domain, or the domains of its items for the graph of a product.
+
+- **The toolbar** has one toggle button per domain the model has, through its item, flow and route types. The last domain shown cannot be turned off.
+- A domain off hides its flows, routes and held items, with their conversions and transformation lines.
+- **A transformation** stays while one of its lines is shown; one with no line stays.
+- **An actor** with nothing in the shown domains is hidden: no held item, flow or route stop in them. An actor with none of these is judged on the domains of its type. **Lanes stay.** In the graph of a product, an actor stays while its box shows something.
+- **Filtering moves nothing.** Only arranging lays out again, over what is shown. The graph of a product is placed with every domain, so that its nodes keep their places.
+- The network graph, the graph of an actor and the graph of a product are filtered alike. `graph/set_domains` writes the choice, and `graph/describe_graph` describes what is shown.
+
 ## Placement
 
 *Feature.*

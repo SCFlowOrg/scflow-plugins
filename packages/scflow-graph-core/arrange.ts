@@ -9,7 +9,8 @@
 import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
 import { graphActorOf, nodeLanes } from "./context";
-import { projectEdges } from "./edges";
+import { projectShown } from "./domains";
+import { projectEdges, type GraphEdgeView } from "./edges";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
 import { laneGroupOf, nameGroupsOfGesture, writeLaneGroup } from "./laneGroups";
@@ -70,7 +71,7 @@ export interface ArrangeCell {
  * The links between the first-level actors of a graph, as its edges are drawn,
  * each with the depth the layout gives it.
  */
-export async function actorLinks(mcl: MclAccess, locator: string, graphId: string, shown?: GraphNodeView[]): Promise<LevelLink[]> {
+export async function actorLinks(mcl: MclAccess, locator: string, graphId: string, shown?: GraphNodeView[], drawn?: GraphEdgeView[]): Promise<LevelLink[]> {
   const nodes = shown ?? await projectNodes(mcl, locator, graphId, "en");
   const byId = new Map(nodes.map((node) => [node.id, node]));
   /** The actor of the first-level node that holds a node. */
@@ -79,7 +80,7 @@ export async function actorLinks(mcl: MclAccess, locator: string, graphId: strin
     while (node?.parentId && byId.has(node.parentId)) node = byId.get(node.parentId);
     return node?.actorId;
   };
-  return (await projectEdges(mcl, locator, graphId, "en", nodes)).flatMap((edge) => {
+  return (drawn ?? await projectEdges(mcl, locator, graphId, "en", nodes)).flatMap((edge) => {
     const source = rootActor(edge.source), target = rootActor(edge.target);
     return source && target && source !== target ? [{ source, target, depth: edge.depth, domain: edge.domain }] : [];
   });
@@ -167,7 +168,9 @@ export async function arrangeFirstNetwork(mcl: MclAccess, locator: string, graph
 
 /** Places the first-level actors of a graph; `cells` fix the column or the row of some of them. */
 export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: string, cells: readonly ArrangeCell[] = []): Promise<{ nodes: number }> {
-  const views = await projectNodes(mcl, locator, graphId, "en");
+  // Only what the graph shows is laid out.
+  const { nodes: views, edges } = await projectShown(mcl, locator, graphId, "en");
+  const shownIds = new Set(views.map((node) => node.id));
   const keyOf = (node: GraphNodeView) => node.actorId!;
   const roots = views.filter((node) => node.kind === "actor" && !node.parentId && node.actorId);
   const actorIds = roots.map(keyOf);
@@ -178,7 +181,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     if (cell.column !== undefined) columns.set(cell.actor, cell.column);
     if (cell.row !== undefined) rows.set(cell.actor, cell.row);
   }
-  const links = await actorLinks(mcl, locator, graphId, views);
+  const links = await actorLinks(mcl, locator, graphId, views, edges);
   const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
   const levels = materialLevels(actorIds, links, String(graph?.main_domain ?? ""), columns);
   const { nodes: records, laneOf, rootOf } = await nodeLanes(mcl, locator, graphId);
@@ -188,13 +191,13 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   // A container takes the room of its content, so the spacing follows the largest one.
   const extent = (node: GraphNodeView, along: "x" | "y", size: "width" | "height") => {
     const record = records.find((entry) => entry.id === node.id);
-    const content = records.filter((entry) => entry.id !== node.id && rootOf.get(String(entry.id)) === node.id);
+    const content = records.filter((entry) => entry.id !== node.id && shownIds.has(String(entry.id)) && rootOf.get(String(entry.id)) === node.id);
     const reach = content.map((entry) => 2 * Math.abs(Number(entry[along] ?? 0) - Number(record?.[along] ?? 0)) + (along === "x" ? NODE_SIZE.width : NODE_SIZE.height));
     return Math.max(node[size] ?? 0, ...reach);
   };
   /** The room a node takes: the standard one, or around what it shows in its box. */
   const boxOf = (node: GraphNodeView) => {
-    const content = records.filter((entry) => entry.id !== node.id && rootOf.get(String(entry.id)) === node.id);
+    const content = records.filter((entry) => entry.id !== node.id && shownIds.has(String(entry.id)) && rootOf.get(String(entry.id)) === node.id);
     if (!content.length) return { x: node.x - NODE_SIZE.width / 2, y: node.y - NODE_SIZE.height / 2, width: NODE_SIZE.width, height: NODE_SIZE.height };
     const xs = content.map((entry) => Number(entry.x ?? 0)), ys = content.map((entry) => Number(entry.y ?? 0));
     const across = NODE_SIZE.width / 2 + NODE_GAP, down = NODE_SIZE.height / 2 + NODE_GAP;
@@ -212,7 +215,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   if (!cells.length && await graphActorOf(mcl, locator, graphId)) {
     const top = views.filter((node) => !node.parentId);
     const sizes = new Map(top.map((node) => [node.id, { width: extent(node, "x", "width"), height: extent(node, "y", "height") }]));
-    const at = layInside(top, sizes, views, await projectEdges(mcl, locator, graphId, "en", views), rightToLeft);
+    const at = layInside(top, sizes, views, edges, rightToLeft);
     for (const node of top) {
       const to = snapPoint(at.get(node.id)!, grid);
       for (const record of records.filter((entry) => rootOf.get(String(entry.id)) === node.id)) {

@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectEdges, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, filterPaletteByDomains, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -16,7 +16,7 @@ import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphPaletteContext, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
+import { graphContext, graphPaletteContext, graphDomains, modelDomains, projectShown, toggledDomains, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
@@ -40,7 +40,6 @@ export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
 export const CONVERSION_SELECTION = "core-plugin:conversion";
 export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:flow_type", "core-plugin:route_type", "core-plugin:route", "core-plugin:scope", "core-plugin:scope_type", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
 export const SCOPE_SELECTION = "core-plugin:scope";
-export const FLOW_DOMAINS = ["physical", "information", "financial", "service"] as const;
 export const TRANSFORMATION_LINE_SELECTION = "core-plugin:transformation_line";
 
 type Payload = Record<string, unknown> & {
@@ -182,6 +181,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Checked palette domain filters (session only, all checked by default).
   let paletteDomains: string[] = [...FLOW_DOMAINS];
   const directions = new Map<string, FlowDirection>();
+  // The domain buttons of each view: what the model has, and what its graph shows.
+  const domainButtons = new Map<string, { present: string[]; shown: string[] }>();
   // Notified after a refresh, so auto-layout notices orientation or edge depth edits.
   const layoutListeners = new Set<() => void>();
   const fitRequests = new Map<string, number>();
@@ -230,6 +231,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       tagEdgeStylePalette.delete(docId);
       entitySections.delete(docId);
       directions.delete(docId);
+      for (const key of [...domainButtons.keys()]) if (graphContexts.get(key)?.docId === docId) domainButtons.delete(key);
       return;
     }
     projectedLocale.set(docId, ctx.i18n.locale);
@@ -256,8 +258,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         productKeys.delete(key);
         productViewsOfGraphs.delete(key);
       }
-      const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale) : [];
-      const edges = graphId ? await projectEdges(core.mcl, locator, graphId, ctx.i18n.locale, nodes) : [];
+      const { nodes, edges } = graphId ? await projectShown(core.mcl, locator, graphId, ctx.i18n.locale) : { nodes: [], edges: [] };
+      domainButtons.set(key, { present: await modelDomains(core.mcl, locator), shown: graphId ? await graphDomains(core.mcl, locator, graphId) : [...FLOW_DOMAINS] });
       const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
       const grid = graphId ? await graphGridOf(core.mcl, locator, graphId) : NO_GRID;
       cache.set(key, nodes);
@@ -416,6 +418,20 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     fold,
   });
 
+  /** A domain button: there when the model has the domain, pressed when the graph shows it. */
+  const domainState = (domain: string) => ({
+    subscribe,
+    get: (context: unknown) => {
+      const docId = docOf(context as Record<string, unknown>);
+      const buttons = docId ? domainButtons.get(keyOf(context)) : undefined;
+      if (!buttons?.present.includes(domain)) return { visible: false };
+      const checked = buttons.shown.includes(domain);
+      // The last domain shown cannot be turned off.
+      const last = checked && buttons.present.filter((other) => buttons.shown.includes(other)).length === 1;
+      return { visible: true, checked, enabled: !last && !core.isReadOnly(docId!) };
+    },
+  });
+
   ctx.ui.define({
     icons,
     tables: { ...groups.tables, ...declarations.tables },
@@ -425,6 +441,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         subscribe,
         get: (context: unknown) => ({ icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
       },
+      ...Object.fromEntries(FLOW_DOMAINS.map((domain) => [`domain${domain[0]!.toUpperCase()}${domain.slice(1)}State`, domainState(domain)])),
       // One button: it shows while a selected actor is closed, and hides once all of them are open.
       toggleContentState: {
         subscribe,
@@ -797,6 +814,20 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await toggleGraphDirection(core.mcl, locator, graphId);
     await refresh(docId);
   });
+
+  // A domain button: the choice is saved on the graph, one undo step.
+  for (const domain of FLOW_DOMAINS) {
+    ctx.registerHandler<Payload>(`scflow/graph.domain.${domain}`, async ({ payload }) => {
+      const docId = docOf(payload);
+      if (!docId || core.isReadOnly(docId)) return;
+      const graphId = await graphOf(docId, payload, true);
+      if (!graphId) return;
+      const domains = await toggledDomains(core.mcl, core.locatorOf(docId), graphId, domain);
+      if (!domains) return;
+      await core.runModelAction(docId, "graph/set_domains", { graph: graphId, domains });
+      await refresh(docId);
+    });
+  }
 
   // Lane orientation per view: UI state saved in the document's "scflow-ui"
   // section (not in the model, not in undo). Default: vertical lanes.
