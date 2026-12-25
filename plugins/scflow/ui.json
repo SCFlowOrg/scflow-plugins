@@ -457,7 +457,8 @@
       "graph.addProduct": "Add a product",
       "graph.removeProduct": "Remove a product",
       "graph.removeFromGraph": "Remove from graph",
-      "command.deleteFromModel": "Delete from model"
+      "command.deleteFromModel": "Delete from model",
+      "graph.openActor": "Open the graph of"
     },
     "fr": {
       "name": "SCFLOW",
@@ -915,7 +916,8 @@
       "graph.addProduct": "Ajouter un produit",
       "graph.removeProduct": "Retirer un produit",
       "graph.removeFromGraph": "Retirer du graphe",
-      "command.deleteFromModel": "Supprimer du modèle"
+      "command.deleteFromModel": "Supprimer du modèle",
+      "graph.openActor": "Ouvrir le graphe de"
     }
   },
   "views": [

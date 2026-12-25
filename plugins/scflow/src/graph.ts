@@ -16,7 +16,7 @@ import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, projectShown, toggledDomains, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
+import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
@@ -118,7 +118,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   /** Which way each graph of a product looks, mirrored from its graph. */
   const productViewsOfGraphs = new Map<string, LineageView>();
   /** The words of a marker of the graph of a product, in the locale of the interface. */
-  const inLocale = (node: GraphNodeView): GraphNodeView => node.kind !== "boundary" ? node
+  const inLocale = (node: GraphNodeView): GraphNodeView => node.kind !== "boundary" || node.linkedActors ? node
     : { ...node, label: ctx.i18n.t(node.direction === "in" ? (node.missing ? "graph.missingSource" : "graph.source") : (node.missing ? "graph.missingDestination" : "graph.demand")) };
   const productViews = registerProductViews(ctx, core, docs);
   // Detail tabs are named after their actor once, unless the user renamed them.
@@ -264,7 +264,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         productKeys.delete(key);
         productViewsOfGraphs.delete(key);
       }
-      const { nodes, edges } = graphId ? await projectShown(core.mcl, locator, graphId, ctx.i18n.locale) : { nodes: [], edges: [] };
+      const drawing = graphId ? await projectShown(core.mcl, locator, graphId, ctx.i18n.locale) : { nodes: [], edges: [] };
+      const marks = graphId ? await actorMarks(core.mcl, locator, graphId, drawing.nodes, ctx.i18n.locale) : { nodes: [], edges: [] };
+      const nodes = [...drawing.nodes, ...marks.nodes], edges = [...drawing.edges, ...marks.edges];
       domainButtons.set(key, { present: await modelDomains(core.mcl, locator), shown: graphId ? await graphDomains(core.mcl, locator, graphId) : [...FLOW_DOMAINS] });
       const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
       const grid = graphId ? await graphGridOf(core.mcl, locator, graphId) : NO_GRID;
@@ -705,7 +707,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
               if (selection.kind === ACTOR_SELECTION && n.actorId && ids.has(n.actorId)) out.add(n.id);
               const side = n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION;
-              if (selection.kind === side && n.boundaryOf && ids.has(heldOfMarker(n.boundaryOf))) out.add(n.id);
+              if (selection.kind === side && !n.linkedActors && n.boundaryHeld && ids.has(n.boundaryHeld)) out.add(n.id);
             }
           }
           return [...out];
@@ -810,7 +812,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !docs) return;
-    const itemId = productToOpenOf(payload);
+    // A payload that names an actor wins over what is selected.
+    const itemId = (payload as { actorId?: string }).actorId ? undefined : productToOpenOf(payload);
     if (itemId) {
       // The graph of a product: the view that names it, else a new one, as from the list of graphs.
       const view = docs.model.get().documents.find((doc) => doc.id === docId)?.views?.find((entry) => entry.params?.["itemId"] === itemId);
@@ -1207,7 +1210,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const applyNodePositions = async (docId: string, source: Payload, positions?: Array<{ id: string; position: { x: number; y: number } }>) => {
     if (!positions?.length) return;
     const graphId = await graphOf(docId, source);
-    if (graphId) await placeNodes(docId, graphId, positions);
+    // A mark is computed: it has no position to save.
+    const marks = new Set((cache.get(keyOf(source)) ?? []).filter((node) => node.kind === "boundary").map((node) => node.id));
+    const moved = positions.filter((entry) => !marks.has(entry.id));
+    if (graphId && moved.length) await placeNodes(docId, graphId, moved);
   };
   const laneGeometry = (docId: string, payload: Payload, id: string, at: { x: number; y: number }): LaneGeometry => {
     const lane = (laneCache.get(keyOf(payload)) ?? []).find((l) => l.id === id);
@@ -1254,9 +1260,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await applyNodePositions(docId, payload, payload.layout.nodePositions);
   });
 
-  // The held item a marker stands by, from the id of its node.
-  const heldOfMarker = (boundaryOf: string) => boundaryOf.slice("product:held:".length);
-
   // Node tap: the actors of the tapped nodes become the selection, so the
   // shared properties panel edits them. Empty canvas clears it.
   const selectNodes = async (payload: Payload) => {
@@ -1274,8 +1277,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         heldIds: [...new Set(picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
-        sourceIds: picked.flatMap((n) => n.boundaryOf && n.direction === "in" ? [heldOfMarker(n.boundaryOf)] : []),
-        demandIds: picked.flatMap((n) => n.boundaryOf && n.direction === "out" ? [heldOfMarker(n.boundaryOf)] : []),
+        sourceIds: picked.flatMap((n) => !n.linkedActors && n.boundaryHeld && n.direction === "in" ? [n.boundaryHeld] : []),
+        demandIds: picked.flatMap((n) => !n.linkedActors && n.boundaryHeld && n.direction === "out" ? [n.boundaryHeld] : []),
       };
     };
     let mapped = actorsOf();
@@ -1296,7 +1299,23 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ] : [];
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };
-  ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload }) => selectNodes(payload));
+
+  /** A click on the mark of other actors opens the graph of the one named, asked when they are several. */
+  const openLinkedActor = async (payload: Payload, dialogs: DialogService | undefined): Promise<boolean> => {
+    const ids = payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []);
+    const actors = ids.length === 1 ? (cache.get(keyOf(payload)) ?? []).find((node) => node.id === ids[0])?.linkedActors : undefined;
+    if (!actors?.length) return false;
+    const actorId = actors.length === 1 ? actors[0]!.id : await dialogs?.choose({
+      title: ctx.i18n.t("graph.openActor"),
+      message: actors.map((actor) => `• ${actor.name}`).join("\n"),
+      choices: [...actors.map((actor) => ({ id: actor.id, label: actor.name })), { id: "cancel", label: ctx.i18n.t("delete.cancel") }],
+    });
+    if (actorId && actorId !== "cancel") ctx.emit("scflow/graph.open", { ...payload, actorId }, { origin: "ui" });
+    return true;
+  };
+  ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload, services }) => {
+    if (!await openLinkedActor(payload, services?.dialogs)) await selectNodes(payload);
+  });
 
   // Taxi bend or curve handle dragged: the geometry is saved on the graph edge (per graph), created on this first edit.
   ctx.registerHandler<Payload & { edgeId?: string; taxiTurn?: number; curveDistance?: number; route?: { taxiTurn?: number; curveDistance?: number } }>("scflow/graph.edge.route", async ({ payload }) => {
@@ -1364,7 +1383,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Resize handles: the shell reports the release only; centre and size are stored as is.
   ctx.registerHandler<Payload & { x?: number; y?: number; width?: number; height?: number }>("scflow/graph.node.resize", async ({ payload }) => {
     const docId = docOf(payload);
-    if (!docId || !payload?.nodeId || isProduct(payload)) return;
+    if (!docId || !payload?.nodeId || isProduct(payload) || payload.nodeId.startsWith("mark:")) return;
     const { x, y, width, height } = payload;
     if (![x, y, width, height].every((v) => typeof v === "number" && Number.isFinite(v)) || width! <= 0 || height! <= 0) return;
     const graphId = await graphOf(docId, payload);

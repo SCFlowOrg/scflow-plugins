@@ -87,6 +87,11 @@ sélectionnés : le modèle les garde. **Supprimer du modèle** (corbeille) les
 supprime partout, après confirmation ; sur le graphe d'un acteur ou d'un
 produit, la touche Suppr fait cela. **Réorganiser** dispose à nouveau le graphe.
 
+**Les repères du graphe d'un acteur** disent d'où vient chaque item et où il
+va : un autre acteur (son nom, ou un nombre et les noms ; un clic ouvre son
+graphe), une source ou une demande, ou un manque en rouge quand rien ne le fait
+entrer ou sortir.
+
 ## Domaines de flux
 
 La barre d'outils d'un graphe a un bouton par domaine de flux du modèle :
