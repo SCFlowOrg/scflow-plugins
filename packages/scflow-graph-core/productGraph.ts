@@ -158,11 +158,15 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
   const at = (id: string) => ({ x: Math.round(layout.node(id).x), y: Math.round(layout.node(id).y) });
   // Placed with everything, drawn with the lineage in the shown domains.
   const drawn = new Set([...lineage.held].map((id) => `product:held:${id}`).concat([...lineage.transformations].map((id) => `product:transformation:${id}`)));
-  const shownLeaves = leaves.filter((leaf) => drawn.has(leaf.id));
+  // A closed actor keeps its place and draws nothing of what it holds.
+  const closed = new Set((await optionalGraphRows(mcl, locator, "graph.graph_node"))
+    .filter((row) => refId(row.graph) === graphId && row.closed === true).map((row) => refId(row.actor) ?? ""));
+  const inLineage = leaves.filter((leaf) => drawn.has(leaf.id));
+  const shownLeaves = inLineage.filter((leaf) => !closed.has(leaf.actor));
   const records: Row[] = [
-    ...[...new Set(shownLeaves.map((leaf) => leaf.actor))].map((actor) => ({ id: actorNodeId(actor), kind: "actor", actor, ...at(actorNodeId(actor)) })),
+    ...[...new Set(inLineage.map((leaf) => leaf.actor))].map((actor) => ({ id: actorNodeId(actor), kind: "actor", actor, ...(closed.has(actor) ? { closed: true } : {}), ...at(actorNodeId(actor)) })),
     ...shownLeaves.map((leaf) => ({ id: leaf.id, ...leaf.record, ...at(leaf.id) })),
-    ...markers.filter((m) => drawn.has(`product:held:${m.held}`)).map((m) => ({ id: m.id, kind: "boundary", item_at_actor: m.held, direction: m.direction, missing: m.missing, ...at(m.id) })),
+    ...markers.filter((m) => shownLeaves.some((leaf) => leaf.id === `product:held:${m.held}`)).map((m) => ({ id: m.id, kind: "boundary", item_at_actor: m.held, direction: m.direction, missing: m.missing, ...at(m.id) })),
   ];
   return { records };
 }

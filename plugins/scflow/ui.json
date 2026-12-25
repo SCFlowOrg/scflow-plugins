@@ -208,8 +208,6 @@
       "delete.title": "Delete",
       "delete.targets": "Delete:",
       "delete.alsoDeleted": "This also deletes:",
-      "delete.graphOnly": "Remove from this graph only (keep in the model)",
-      "delete.graphOnlyMessage": "Remove the selected elements from this graph?",
       "delete.confirm": "Delete",
       "delete.cancel": "Cancel",
       "delete.impact.actors": "actor(s)",
@@ -454,7 +452,12 @@
       "graph.domain.physical": "Physical flows",
       "graph.domain.information": "Information flows",
       "graph.domain.financial": "Financial flows",
-      "graph.domain.service": "Service flows"
+      "graph.domain.service": "Service flows",
+      "graph.arrange": "Rearrange",
+      "graph.addProduct": "Add a product",
+      "graph.removeProduct": "Remove a product",
+      "graph.removeFromGraph": "Remove from graph",
+      "command.deleteFromModel": "Delete from model"
     },
     "fr": {
       "name": "SCFLOW",
@@ -663,8 +666,6 @@
       "delete.title": "Supprimer",
       "delete.targets": "Supprimer :",
       "delete.alsoDeleted": "Ceci supprime aussi :",
-      "delete.graphOnly": "Retirer de ce graphe seulement (garder dans le modèle)",
-      "delete.graphOnlyMessage": "Retirer les éléments sélectionnés de ce graphe ?",
       "delete.confirm": "Supprimer",
       "delete.cancel": "Annuler",
       "delete.impact.actors": "acteur(s)",
@@ -909,7 +910,12 @@
       "graph.domain.physical": "Flux physiques",
       "graph.domain.information": "Flux d'information",
       "graph.domain.financial": "Flux financiers",
-      "graph.domain.service": "Flux de service"
+      "graph.domain.service": "Flux de service",
+      "graph.arrange": "Réorganiser",
+      "graph.addProduct": "Ajouter un produit",
+      "graph.removeProduct": "Retirer un produit",
+      "graph.removeFromGraph": "Retirer du graphe",
+      "command.deleteFromModel": "Supprimer du modèle"
     }
   },
   "views": [
@@ -3571,9 +3577,12 @@
     },
     {
       "id": "deleteSelection",
-      "title": "command.delete",
+      "title": "command.deleteFromModel",
       "event": "scflow/delete",
-      "icon": "trash"
+      "icon": "trash",
+      "payload": {
+        "ref": "graphTarget"
+      }
     },
     {
       "id": "deletePaletteSelection",
@@ -3638,6 +3647,54 @@
         "ref": "graphTarget"
       },
       "icon": "pencil"
+    },
+    {
+      "id": "graphArrange",
+      "title": "graph.arrange",
+      "event": "scflow/graph.arrange",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "layoutGrid",
+      "state": {
+        "ref": "actorGraphState"
+      }
+    },
+    {
+      "id": "graphAddProduct",
+      "title": "graph.addProduct",
+      "event": "scflow/graph.product.add",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "plus",
+      "state": {
+        "ref": "productGraphState"
+      }
+    },
+    {
+      "id": "graphRemoveProduct",
+      "title": "graph.removeProduct",
+      "event": "scflow/graph.product.remove",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "x",
+      "state": {
+        "ref": "removeProductState"
+      }
+    },
+    {
+      "id": "graphRemove",
+      "title": "graph.removeFromGraph",
+      "event": "scflow/graph.removeSelection",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "x",
+      "state": {
+        "ref": "removeFromGraphState"
+      }
     }
   ],
   "placements": [
@@ -3730,6 +3787,30 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 37
+    },
+    {
+      "commandId": "graphArrange",
+      "toolbar": "view:scflow:graph",
+      "group": "view",
+      "order": 22
+    },
+    {
+      "commandId": "graphAddProduct",
+      "toolbar": "view:scflow:graph",
+      "group": "edit",
+      "order": 38.5
+    },
+    {
+      "commandId": "graphRemoveProduct",
+      "toolbar": "view:scflow:graph",
+      "group": "edit",
+      "order": 39
+    },
+    {
+      "commandId": "graphRemove",
+      "toolbar": "view:scflow:graph",
+      "group": "edit",
+      "order": 39.5
     }
   ],
   "panels": [

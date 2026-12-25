@@ -78,6 +78,7 @@ A user **closes** an actor on one graph with **Hide content**, and opens it agai
 - The plain node takes the middle of the box it had.
 - Showing by name an item or a transformation of a closed actor (`graph/show`) opens it.
 - An actor removed from a graph and shown again is not closed.
+- The graph of a product closes its actors too: the box keeps its place and its flows reach the actor.
 - **Nothing marks a closed actor**: every actor holds items, so a mark would only load the drawing.
 
 ## The Graph Of An Actor

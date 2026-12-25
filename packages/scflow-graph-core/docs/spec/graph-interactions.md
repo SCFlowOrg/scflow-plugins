@@ -22,6 +22,26 @@ A graph opens as a tab **only on an explicit command**.
 
 **Hide content** and **Show content** act on the selected actors of a graph, as [Closed Actors](graph-page.md#closed-actors) says. They are not **Open**, which opens the graph of the actor. Each is one undo step (`graph/set_actor_content`), from one toolbar button with an eye: it shows while a selected actor has content it does not show, and hides, with a crossed eye, once all of them show theirs. It is off otherwise, and its title names the action. The properties of an actor selected on a graph also offer **Show content**, among the look of its node, when the actor has content. The graph has no context menu on nodes.
 
+## The Toolbar Of A Graph
+
+*Feature.*
+
+Each kind of graph has its own buttons, in this order: context, domain filters, view, edit. A button that does not apply to the kind is absent.
+
+| Button | Network | Actor | Product |
+| --- | :-: | :-: | :-: |
+| Context badge, domain filters, fit all, rearrange, flow direction, open, settings | yes | yes | yes |
+| Hide or show content | yes | no | yes |
+| Lane orientation | yes | no | no |
+| Upstream, downstream, both; add or remove a product | no | no | yes |
+| Remove from graph | yes | no | no |
+| Delete from model | yes | yes | yes |
+
+- **Rearrange** is the layout of the application, which moves the nodes inside their lanes; the graph of an actor, which has no lane, has a button of its own that runs the arrange command. The graph of a product is computed, so it is always arranged.
+- **Remove from graph**, and the Delete key, take the selected nodes and lanes off the graph of the network; the model is unchanged.
+- **Delete from model** asks for a confirmation with what goes with it. In the graph of an actor and of a product, the Delete key runs it.
+- The graph of a product follows at least one item.
+
 ## Moving Actors
 
 *Feature.*
@@ -37,7 +57,7 @@ A move changes the `scope` of an actor: into a lane it takes its scope, out of e
 - **A flow** is created between two held items. The gesture between two actors, or between two held items of two actors, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. The gesture between two held items of one actor creates a conversion.
 - **A flow type** dropped on an edge is given to its flows (a line, a group, or the flows of a route leg), in one undo step. While a flow type is selected in the type palette, a flow drawn on the graph or created by dropping an item on an edge takes it; a gesture without an item then picks an item of its domain. A type of another domain is refused with the reason.
 - **An item dropped on the graph of an actor** is held by that actor. On a network graph, an item dropped outside every actor is refused.
-- Deleting a lane asks the impact on the model, as before.
+- Deleting a scope from the model asks the impact; removing its lane from the graph of the network does not.
 
 ## Selection And Properties
 
