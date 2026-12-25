@@ -385,7 +385,9 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   }
 
   // ---- routing of the edges no user has shaped, from the positions (routing.ts) ----
-  const defaults = defaultRoutings(out, nodes, graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right");
+  const lanes = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }))
+    .map((lane) => ({ x: Number(lane.x ?? 0), y: Number(lane.y ?? 0), width: Number(lane.width ?? 0), height: Number(lane.height ?? 0) }));
+  const defaults = defaultRoutings(out, nodes, graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right", lanes);
   return out.map((edge) => {
     const routing = edge.recordId ? undefined : defaults.get(edge.id);
     return routing ? { ...edge, ...routing } : edge;

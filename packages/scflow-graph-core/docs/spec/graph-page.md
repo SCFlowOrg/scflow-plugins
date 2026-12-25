@@ -104,6 +104,7 @@ A flow is drawn between the two nodes where its ends **fall back**: the held ite
 - The flows between the same two nodes, in either direction, of one flow type, or of one domain when they have none, make one edge. All the flows of an edge have the same type, so its look comes from that type.
 - **What an edge shows**: its arrows, one when every flow goes the same way and two otherwise; its label, as the graph chose (the type, the items or nothing); and, when it holds more than one flow, their number, such as `Delivery ×12`. With the items as label, the names of the first two or three, then `+n`.
 - An edge has a record, with its geometry, only after the first edit of its geometry.
+- **An edge with no record takes its shape from the positions**, and follows the nodes. Conversions and transformation lines are straight. Any other edge is first given a shape by the places of its two nodes (straight when they are aligned or when it goes against the direction of the graph, else a taxi). It then takes another one, straight or a taxi turning at the source, halfway or at the target, only if that one **crosses fewer lanes and nodes**, its ends and their lanes not counted. The edges between the same two nodes keep one shape.
 
 ## Placement
 
