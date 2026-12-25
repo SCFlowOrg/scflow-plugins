@@ -69,6 +69,16 @@ disposition, et un nouveau graphe commence vide.
   des liens parallèles, l'écart et la correction du placement. Le coude et la
   courbure se règlent en faisant glisser la poignée du lien.
 
+## Palettes
+
+Les deux palettes, **Types** et **Entités**, suivent le graphe actif : elles
+listent ce qu'on peut y utiliser, dans les domaines qu'il affiche. Le graphe
+d'un acteur ne liste ni acteur, ni périmètre, ni route, et seulement les items
+des domaines de son type. Le graphe d'un produit ne liste ni route ni type de
+périmètre. Un acteur, un item ou une route déjà dessiné porte un **✓**. Avec un
+seul domaine visible, un nouveau type le prend. Sans graphe ouvert, les
+palettes listent tout.
+
 ## Domaines de flux
 
 La barre d'outils d'un graphe a un bouton par domaine de flux du modèle :

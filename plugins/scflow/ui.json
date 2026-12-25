@@ -3742,155 +3742,11 @@
       "palette": {
         "columns": 3,
         "emptyText": "typePalette.empty",
-        "sections": [
-          {
-            "id": "scope_types",
-            "title": "typePalette.scopeTypes",
-            "items": {
-              "ref": "scopeTypePaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/scope_type"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.addScopeType",
-            "textEvent": "scflow/palette.text",
-            "emptyText": "typePalette.scopeTypesEmpty",
-            "translate": false
-          },
-          {
-            "id": "actor_types",
-            "title": "typePalette.actors",
-            "items": {
-              "ref": "paletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/actor_type"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.add",
-            "textEvent": "scflow/palette.text",
-            "translate": false
-          },
-          {
-            "id": "item_types",
-            "title": "typePalette.items",
-            "items": {
-              "ref": "itemTypePaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/item_type"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.add",
-            "textEvent": "scflow/palette.text",
-            "translate": false
-          },
-          {
-            "id": "transformation_types",
-            "title": "typePalette.transformations",
-            "items": {
-              "ref": "transformationTypePaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/transformation_type"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.add",
-            "textEvent": "scflow/palette.text",
-            "translate": false
-          },
-          {
-            "id": "flow_types",
-            "title": "typePalette.flowTypes",
-            "items": {
-              "ref": "flowTypePaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/flow_type"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.add",
-            "textEvent": "scflow/palette.text",
-            "translate": false
-          },
-          {
-            "id": "route_types",
-            "title": "typePalette.routeTypes",
-            "items": {
-              "ref": "routeTypePaletteNodes"
-            },
-            "transfer": {
-              "export": {
-                "kind": "scflow/route_type"
-              }
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.add",
-            "textEvent": "scflow/palette.text",
-            "translate": false
-          },
-          {
-            "id": "tag_node_styles",
-            "title": "typePalette.tagNodeStyles",
-            "items": {
-              "ref": "tagNodeStylePaletteNodes"
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.addTagStyle",
-            "translate": false,
-            "transfer": {
-              "export": {
-                "kind": "scflow/tag_node_style"
-              }
-            }
-          },
-          {
-            "id": "tag_edge_styles",
-            "title": "typePalette.tagEdgeStyles",
-            "items": {
-              "ref": "tagEdgeStylePaletteNodes"
-            },
-            "selectEvent": "scflow/palette.select",
-            "addEvent": "scflow/palette.add",
-            "addTitle": "typePalette.addTagStyle",
-            "translate": false,
-            "transfer": {
-              "export": {
-                "kind": "scflow/tag_edge_style"
-              }
-            }
-          }
-        ],
+        "sections": {
+          "ref": "typePaletteSections"
+        },
         "selectedIds": {
           "ref": "paletteSelectedIds"
-        },
-        "filters": {
-          "options": {
-            "ref": "paletteDomainOptions"
-          },
-          "selectedIds": {
-            "ref": "paletteDomainFilter"
-          },
-          "changeEvent": "scflow/palette.filter",
-          "mode": "multiple"
         }
       },
       "toolbar": "scflow:type_palette"
@@ -3910,16 +3766,6 @@
         },
         "selectedIds": {
           "ref": "paletteSelectedIds"
-        },
-        "filters": {
-          "options": {
-            "ref": "paletteDomainOptions"
-          },
-          "selectedIds": {
-            "ref": "paletteDomainFilter"
-          },
-          "changeEvent": "scflow/palette.filter",
-          "mode": "multiple"
         }
       },
       "toolbar": "scflow:entity_palette"

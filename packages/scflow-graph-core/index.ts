@@ -890,12 +890,12 @@ export interface PaletteNodeView {
 }
 
 /**
- * Palette domain filter: a type with domains shows when one of them is
- * checked; a type without domains (transformations, scopes) always shows.
+ * Domain filter of a list: an entry with domains stays when one of them is
+ * checked; one without (transformations, scopes) always stays.
  */
 export function filterPaletteByDomains<T extends { domains?: string[] }>(nodes: T[], checked: readonly string[]): T[] {
   const active = new Set(checked);
-  return nodes.filter((n) => !n.domains || n.domains.some((d) => active.has(d)));
+  return nodes.filter((n) => !n.domains?.length || n.domains.some((d) => active.has(d)));
 }
 
 /** Actor types laid out on a fixed grid (not persisted), sorted by label. */
@@ -1793,6 +1793,8 @@ export interface EntityPaletteSectionView {
   schema: "actor" | "item" | "route";
   /** Type name in the requested language, shown as the section title. */
   title: string;
+  /** The flow domains of the type of the section. */
+  domains: string[];
   items: PaletteNodeView[];
 }
 
@@ -1845,6 +1847,7 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
           id: `${typeSchema}/${typeId}`,
           schema,
           title: pick(t.name, language) || String(t.name ?? typeId),
+          domains: Array.isArray(t.domains) ? (t.domains as string[]) : t.domain ? [String(t.domain)] : [],
           items: (itemsByType.get(typeId) ?? []).sort((a, b) => a.label.localeCompare(b.label, language)),
         };
       })
@@ -1899,8 +1902,8 @@ export async function createTypeFromPalette(
   locator: string,
   schema: PaletteTypeSchema,
   language: string,
-  /** Domain of a new item, flow or route type; "physical" when omitted. */
-  domain = "physical",
+  /** Domain of a new actor, item, flow or route type; without one, "physical" for the last three. */
+  domain?: string,
 ): Promise<string> {
   // Domain actions require a non-empty name; the palette selects it for editing.
   const base = PALETTE_TYPE_NAMES[schema][language] ?? PALETTE_TYPE_NAMES[schema].en!;
@@ -1908,7 +1911,9 @@ export async function createTypeFromPalette(
   let name = base;
   for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
   const created = await executeModelAction(mcl, locator, `scflow/create_${schema}`, {
-    name: { [language]: name }, ...(schema === "item_type" || schema === "flow_type" || schema === "route_type" ? { domain } : {}),
+    name: { [language]: name },
+    ...(schema === "item_type" || schema === "flow_type" || schema === "route_type" ? { domain: domain ?? "physical" } : {}),
+    ...(schema === "actor_type" && domain ? { domains: [domain] } : {}),
   });
   return String(created.id);
 }
@@ -2140,3 +2145,4 @@ export async function projectLegend(
 export { addRouteStops, createRouteFromGroup, createRouteThroughActors, edgeFlowRows, inspectRoute, routeName, setFlowsRoute, type EdgeFlowRow } from "./routes";
 export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema, type GraphDeleteImpact } from "./delete";
 export * from "./domains";
+export * from "./palette";
