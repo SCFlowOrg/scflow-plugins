@@ -119,7 +119,7 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
   };
   const content = drawing.nodes.filter((node) => node.kind !== "actor" && node.kind !== "boundary" && nodeShown(node));
   const holders = new Set(content.map((node) => node.parentId));
-  const roots = drawing.nodes.filter((node) => node.kind === "actor" && (product.length ? holders.has(node.id) : holders.has(node.id) || actorShown(node.actorId!)));
+  const roots = drawing.nodes.filter((node) => node.kind === "actor" && (product.length ? holders.has(node.id) || (node.closed === true && actorShown(node.actorId!)) : holders.has(node.id) || actorShown(node.actorId!)));
   const kept = new Set([...roots, ...content.filter((node) => !node.parentId || roots.some((root) => root.id === node.parentId))].map((node) => node.id));
   for (const node of drawing.nodes) if (node.kind === "boundary" && kept.has(node.boundaryOf!)) kept.add(node.id);
 

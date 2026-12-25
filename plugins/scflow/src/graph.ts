@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, removeLanes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -194,7 +194,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const shellNodes = new Map<string, ReturnType<typeof toShellNode>[]>();
   /** The selected actors whose box can get content (`shown`), or shows some and can be closed. */
   const actorsWithContent = (source: Payload, shown: boolean): string[] => {
-    if (isProduct(source)) return [];
     const nodes = cache.get(keyOf(source)) ?? [];
     const selected = new Set(ctx.selection.getAll(source as never).filter((entry) => entry.kind === ACTOR_SELECTION).flatMap((entry) => entry.ids));
     return nodes.flatMap((node) => {
@@ -499,23 +498,55 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     },
   });
 
+  /** What kind of graph a toolbar stands over; a graph not prepared yet is one of the network. */
+  const kindOf = (context: unknown) => paletteContexts.get(keyOf(context))?.kind ?? "network";
+  /** A command that the toolbar of some kinds of graph only has. */
+  const onKinds = (kinds: ReadonlyArray<PaletteContext["kind"]>) => ({ subscribe, get: (context: unknown) => ({ visible: kinds.includes(kindOf(context)) }) });
+  /** The nodes and lanes a removal from the graph of the network would take. */
+  const removableOf = (context: unknown) => {
+    const docId = docOf(context as Record<string, unknown>);
+    const entries = ctx.selection.getAll(context as never).filter((entry) => entry.context?.docId === docId);
+    const nodeIds = [...new Set(entries.flatMap((entry) => (Array.isArray(entry.context?.graphNodeIds) ? entry.context.graphNodeIds as string[] : [])))];
+    const known = new Set((cache.get(keyOf(context)) ?? []).map((node) => node.id));
+    const scopes = new Set(entries.filter((entry) => entry.kind === SCOPE_SELECTION).flatMap((entry) => entry.ids));
+    return {
+      nodeIds: nodeIds.filter((id) => known.has(id)),
+      laneIds: (laneCache.get(keyOf(context)) ?? []).filter((lane) => lane.scopeId && scopes.has(lane.scopeId)).map((lane) => lane.id),
+    };
+  };
+
   ctx.ui.define({
     icons,
     tables: { ...groups.tables, ...declarations.tables },
     states: {
       ...(groups.states as unknown as Record<string, never>),
+      actorGraphState: onKinds(["actor"]),
+      productGraphState: onKinds(["product"]),
+      // The last product of a graph cannot be removed.
+      removeProductState: {
+        subscribe,
+        get: (context: unknown) => ({ visible: kindOf(context) === "product", enabled: (contextInfo.get(keyOf(context))?.itemIds?.length ?? 0) > 1 }),
+      },
+      removeFromGraphState: {
+        subscribe,
+        get: (context: unknown) => {
+          const { nodeIds, laneIds } = removableOf(context);
+          return { visible: kindOf(context) === "network", enabled: nodeIds.length + laneIds.length > 0 };
+        },
+      },
       laneOrientationState: {
         subscribe,
-        get: (context: unknown) => ({ icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
+        get: (context: unknown) => ({ visible: kindOf(context) === "network", icon: (docOf(context as Record<string, unknown>) ? laneOrientations.get(keyOf(context)) : undefined) === "horizontal" ? icons.lanesHorizontal : icons.lanesVertical }),
       },
       ...Object.fromEntries(FLOW_DOMAINS.map((domain) => [`domain${domain[0]!.toUpperCase()}${domain.slice(1)}State`, domainState(domain)])),
       // One button: it shows while a selected actor is closed, and hides once all of them are open.
       toggleContentState: {
         subscribe,
         get: (context: unknown) => {
-          if (actorsWithContent(context as Payload, true).length) return { enabled: true, title: ctx.i18n.key("graph.showContent") };
-          if (actorsWithContent(context as Payload, false).length) return { enabled: true, icon: icons.eyeOff, title: ctx.i18n.key("graph.hideContent") };
-          return { enabled: false };
+          if (kindOf(context) === "actor") return { visible: false };
+          if (actorsWithContent(context as Payload, true).length) return { visible: true, enabled: true, title: ctx.i18n.key("graph.showContent") };
+          if (actorsWithContent(context as Payload, false).length) return { visible: true, enabled: true, icon: icons.eyeOff, title: ctx.i18n.key("graph.hideContent") };
+          return { visible: true, enabled: false };
         },
       },
       graphOpenState: {
@@ -829,8 +860,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const disposeProductView = ctx.place({
     id: "graphProductView",
     toolbar: "view:scflow:graph",
-    group: "context",
-    order: 6,
+    group: "view",
+    order: 32,
     widget: {
       valueType: "scflow:product_view",
       commitOn: "change",
@@ -877,6 +908,34 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await toggleGraphDirection(core.mcl, locator, graphId);
     await refresh(docId);
   });
+
+  // The graph of an actor has no lane, so the layout of the shell moves nothing there: the arrange command does.
+  ctx.registerHandler<Payload>("scflow/graph.arrange", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || core.isReadOnly(docId)) return;
+    const graphId = await graphOf(docId, payload);
+    if (!graphId) return;
+    await core.runModelAction(docId, "graph/arrange", { graph: graphId });
+    fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+    await refresh(docId);
+  });
+
+  // The items the graph of a product follows.
+  for (const verb of ["add", "remove"] as const) {
+    ctx.registerHandler<Payload>(`scflow/graph.product.${verb}`, async ({ payload, services }) => {
+      const docId = docOf(payload);
+      if (!docId || core.isReadOnly(docId) || !isProduct(payload)) return;
+      const graphId = await graphOf(docId, payload);
+      if (!graphId) return;
+      const followed = new Set(await productItemsOf(core.mcl, core.locatorOf(docId), graphId));
+      if (verb === "remove" && followed.size < 2) return;
+      const item = await productViews.askItem(docId, services, ctx.i18n.t(`graph.${verb}Product`), (id) => followed.has(id) === (verb === "remove"));
+      if (!item) return;
+      await core.runModelAction(docId, `graph/${verb}_product`, { graph: graphId, item });
+      fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+      await refresh(docId);
+    });
+  }
 
   // A domain button: the choice is saved on the graph, one undo step.
   for (const domain of FLOW_DOMAINS) {
@@ -1347,34 +1406,34 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     annotations: (source) => annotationCache.get(keyOf(source)) ?? [],
   });
 
-  // Delete key / delete command: confirm with the impact, then delete from the model or from this graph only.
-  const confirmDelete = async (dialogs: DialogService | undefined, docId: string, targets: DeleteTarget[], graphOnlyPossible: boolean): Promise<"model" | "graph" | null> => {
+  // Deleting from the model is confirmed with what goes with it; removing from a graph changes no model.
+  const confirmDelete = async (dialogs: DialogService | undefined, docId: string, targets: DeleteTarget[]): Promise<boolean> => {
+    if (!dialogs) return false;
     const t = (key: string) => ctx.i18n.t(key);
-    const locator = core.locatorOf(docId);
-    const impact = targets.length ? await inspectDelete(core.mcl, locator, targets) : null;
-    const names = impact ? impact.targets.map((x) => x.label).join(", ") : "";
-    const lines = impact ? impactLines(impact).map((l) => `${l.count} ${t(l.key)}`) : [];
+    const impact = await inspectDelete(core.mcl, core.locatorOf(docId), targets);
+    const lines = impactLines(impact).map((l) => `${l.count} ${t(l.key)}`);
     const message = [
-      names ? `${t("delete.targets")} ${names}` : t("delete.graphOnlyMessage"),
+      `${t("delete.targets")} ${impact.targets.map((x) => x.label).join(", ")}`,
       ...(lines.length ? [t("delete.alsoDeleted"), ...lines.map((l) => `• ${l}`)] : []),
     ].join("\n");
-    if (!dialogs) return graphOnlyPossible && !targets.length ? "graph" : null;
-    if (!targets.length) {
-      const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "graph", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
-      return choice === "graph" ? "graph" : null;
-    }
-    if (graphOnlyPossible) {
-      // Explicit choice: removing from this graph keeps the model untouched.
-      const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [
-        { id: "graph", label: t("delete.graphOnly") },
-        { id: "model", label: t("delete.confirm"), variant: "destructive" },
-        { id: "cancel", label: t("delete.cancel") },
-      ] });
-      return choice === "graph" || choice === "model" ? choice : null;
-    }
     const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "model", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
-    return choice === "model" ? "model" : null;
+    return choice === "model";
   };
+  /** Takes nodes and lanes off a graph of the network; the model keeps their entities. */
+  const removeFromGraph = async (docId: string, source: Payload, nodeIds: string[], laneIds: string[]) => {
+    const scopes = (laneCache.get(keyOf(source)) ?? []).flatMap((lane) => (laneIds.includes(lane.id) && lane.scopeId ? [lane.scopeId] : []));
+    const hidden: ContentEntities = { ...contentOfNodes(cache.get(keyOf(source)) ?? [], nodeIds), ...(scopes.length ? { scopes } : {}) };
+    const graphId = await graphOf(docId, source);
+    if (!graphId || !Object.keys(hidden).length) return;
+    await graphAction(docId, "graph/hide", { graph: graphId, ...hidden });
+    ctx.selection.set(source as never, null);
+  };
+  ctx.registerHandler<Payload>("scflow/graph.removeSelection", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || core.isReadOnly(docId) || kindOf(payload) !== "network") return;
+    const { nodeIds, laneIds } = removableOf(payload);
+    await removeFromGraph(docId, payload, nodeIds, laneIds);
+  });
 
   ctx.registerHandler<Payload & { edgeIds?: string[]; laneIds?: string[] }>("scflow/graph.remove", async ({ payload, services }) => {
     const docId = docOf(payload);
@@ -1392,30 +1451,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       laneIds = lanes.filter((l) => l.scopeId && scopeIds.has(l.scopeId)).map((l) => l.id);
     }
     if (!nodeIds.length && !edgeIds.length && !laneIds.length) return;
-    const scopeTargets: DeleteTarget[] = lanes.filter((l) => laneIds.includes(l.id) && l.scopeId).map((l) => ({ schema: "scope", ref: l.scopeId ?? "" }));
-    const targets = [...targetsFromGraph(cache.get(keyOf(payload)) ?? [], edgeCache.get(keyOf(payload)) ?? [], nodeIds, edgeIds), ...scopeTargets];
-    // An edge is drawn from the model: it leaves a graph only with its nodes or lanes.
-    const removable = !isProduct(payload) && (nodeIds.length > 0 || laneIds.length > 0);
-    if (!targets.length && !removable) return;
-    // Named while the model still holds the entities.
-    const hidden: ContentEntities = {
-      ...contentOfNodes(cache.get(keyOf(payload)) ?? [], nodeIds),
-      ...(scopeTargets.length ? { scopes: scopeTargets.map((t) => t.ref) } : {}),
-    };
-    const mode = await confirmDelete(services.dialogs, docId, targets, removable);
-    if (!mode) return;
-    const locator = core.locatorOf(docId);
+    // The key removes from the graph of the network; the other graphs only delete from the model.
+    if (kindOf(payload) === "network") return removeFromGraph(docId, payload, nodeIds, laneIds);
+    const targets = targetsFromGraph(cache.get(keyOf(payload)) ?? [], edgeCache.get(keyOf(payload)) ?? [], nodeIds, edgeIds);
+    if (!targets.length || !await confirmDelete(services.dialogs, docId, targets)) return;
     const graphId = await graphOf(docId, payload);
-    if (mode === "graph") {
-      if (graphId && Object.keys(hidden).length) await graphAction(docId, "graph/hide", { graph: graphId, ...hidden });
-    } else {
-      await deleteTargets(core.mcl, locator, targets);
-      // The records left by the deleted entities go with them.
-      await removeLanes(core.mcl, locator, laneIds).catch(() => undefined);
-      if (graphId) await removeNodes(core.mcl, locator, graphId, nodeIds).catch(() => undefined);
-    }
+    await deleteTargets(core.mcl, core.locatorOf(docId), targets);
+    // The records left by the deleted entities go with them.
+    if (graphId) await removeNodes(core.mcl, core.locatorOf(docId), graphId, nodeIds).catch(() => undefined);
     ctx.selection.set(payload as never, null);
-    for (const t of scopeTargets) ctx.selection.prune(SCOPE_SELECTION, [t.ref]);
   });
 
   ctx.registerHandler<Payload>("scflow/delete", async ({ services }) => {
@@ -1424,18 +1468,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!docId) return;
     const targets = targetsFromSelection(entries);
     if (!targets.length) return;
-    // Graph-origin selections carry their node ids: offer removal from this graph only.
-    const nodeIds = [...new Set(entries.flatMap((e) => Array.isArray(e.context?.graphNodeIds) ? e.context.graphNodeIds as string[] : []))];
-    const mode = await confirmDelete(services.dialogs, docId, targets, nodeIds.length > 0);
-    if (!mode) return;
-    const locator = core.locatorOf(docId);
-    if (mode === "model") await deleteTargets(core.mcl, locator, targets);
-    else {
-      const view = entries.find((e) => Array.isArray(e.context?.graphNodeIds));
-      const graphId = await graphOf(docId, view);
-      const hidden = graphId ? contentOfNodes(await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale), nodeIds) : {};
-      if (graphId && Object.keys(hidden).length) await graphAction(docId, "graph/hide", { graph: graphId, ...hidden });
-    }
+    if (!await confirmDelete(services.dialogs, docId, targets)) return;
+    await deleteTargets(core.mcl, core.locatorOf(docId), targets);
     for (const e of entries) ctx.selection.prune(e.kind, e.ids);
   });
 
@@ -1450,7 +1484,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const targets = targetsFromSelection(entries);
     if (!targets.length && !tagEntries.some((e) => e.ids.length)) return;
     if (targets.length) {
-      if (await confirmDelete(services.dialogs, docId, targets, false) !== "model") return;
+      if (!await confirmDelete(services.dialogs, docId, targets)) return;
     } else {
       const t = (key: string) => ctx.i18n.t(key);
       const choice = await services.dialogs?.choose({ title: t("delete.title"), message: t("delete.tagStyleMessage"), choices: [{ id: "model", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });

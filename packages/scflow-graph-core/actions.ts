@@ -183,8 +183,26 @@ const BODIES: Record<string, Body> = {
     const removed = await hideEntities(mcl, locator, graphId, changes(params, CONTENT_KEYS) as ContentEntities);
     return { graph: graphId, removed };
   },
+  async add_product(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const items = await productItemsOf(mcl, locator, graphId);
+    if (!items.length) throw new Error("this graph is not the graph of a product");
+    const item = String(params.item);
+    if (!items.includes(item)) await run(mcl, locator, { kind: "create", schema: "graph.graph_product", input: { graph: graphId, item } });
+    return { graph: graphId, item };
+  },
+  async remove_product(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const items = await productItemsOf(mcl, locator, graphId);
+    const item = String(params.item);
+    if (!items.includes(item)) throw new Error("this graph does not follow this item");
+    if (items.length === 1) throw new Error("the graph of a product follows at least one item");
+    const rows = await run(mcl, locator, { kind: "query", schema: "graph.graph_product", filters: { graph: graphId } });
+    for (const row of rows.filter((entry) => refId(entry.item) === item)) await run(mcl, locator, { kind: "delete", schema: "graph.graph_product", filters: { id: String(row.id) } });
+    return { graph: graphId, item };
+  },
   async set_actor_content(mcl, locator, params) {
-    const graphId = await composedGraphOf(mcl, locator, params.graph);
+    const graphId = await graphOf(mcl, locator, params.graph);
     const changed = await setActorContent(mcl, locator, graphId, params.actors as string[], params.shown === true);
     return { graph: graphId, shown: params.shown === true, changed };
   },

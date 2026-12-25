@@ -6,6 +6,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
 import { LANE_GAP } from "./placement";
+import { productItemsOf } from "./productGraph";
 import { graphActorOf } from "./context";
 import { arrangeGraph } from "./arrange";
 import { addScopeLanes, laneOrientationOf, placeInGraph, refId, removeLanes, removeNodes } from "./index";
@@ -137,6 +138,7 @@ const middle = (values: number[]) => (Math.min(...values) + Math.max(...values))
  * plain node share their centre. The model is unchanged. Returns how many nodes went or came.
  */
 export async function setActorContent(mcl: MclAccess, locator: string, graphId: string, actorIds: readonly string[], shown: boolean): Promise<number> {
+  if ((await productItemsOf(mcl, locator, graphId)).length) return setProductContent(mcl, locator, graphId, actorIds, shown);
   const added = new Set(await showEntities(mcl, locator, graphId, { actors: [...actorIds] }));
   const [held, transformations] = await Promise.all([rowsOf(mcl, locator, "scflow.item_at_actor"), rowsOf(mcl, locator, "scflow.transformation")]);
   const snapGrid = await graphGridOf(mcl, locator, graphId);
@@ -165,6 +167,23 @@ export async function setActorContent(mcl: MclAccess, locator: string, graphId: 
     // The box grows around the place of the plain node.
     await placeInGraph(mcl, locator, graphId, { held: ownHeld, transformations: ownTransformations, open: [actorId], centred: content.length ? [] : [actorId] });
     changed += (await graphNodes(mcl, locator, graphId)).length - nodes.length + partial.length;
+  }
+  return changed;
+}
+
+/**
+ * The same on the graph of a product, whose nodes are computed: a record there only says that an actor is closed.
+ * Returns how many actors changed.
+ */
+async function setProductContent(mcl: MclAccess, locator: string, graphId: string, actorIds: readonly string[], shown: boolean): Promise<number> {
+  const records = await graphNodes(mcl, locator, graphId);
+  let changed = 0;
+  for (const actorId of new Set(actorIds)) {
+    const record = records.find((node) => refId(node.actor) === actorId);
+    if (shown === !record) continue;
+    if (record) await removeNodes(mcl, locator, graphId, [String(record.id)]);
+    else await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: { graph: graphId, kind: "actor", actor: actorId, closed: true } });
+    changed += 1;
   }
   return changed;
 }

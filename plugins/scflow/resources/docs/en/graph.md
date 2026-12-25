@@ -72,6 +72,14 @@ of a product lists no route and no scope type. An actor, item or route already
 drawn has a **✓**. With one domain visible, a new type takes it. With no graph
 open, the palettes list everything.
 
+## The toolbar and removing
+
+A graph has the buttons of its kind. **Remove from graph** (network only, and the
+Delete key) takes the selected actors, items or lanes off this graph: the model
+keeps them. **Delete from model** (trash) removes them everywhere, after a
+confirmation; on the graph of an actor or of a product, the Delete key does that.
+**Rearrange** lays the graph out again.
+
 ## Flow domains
 
 The toolbar of a graph has one button per flow domain of the model: **physical**,
@@ -149,6 +157,9 @@ the graph of that product, or returns to the one there is.
 
 Its content and layout follow the model: edit the model, not this drawing, whose
 nodes do not move.
+
+**Add a product** and **Remove a product** change the items the graph follows.
+**Hide content** closes a box of actor in place.
 
 ## With the assistant
 

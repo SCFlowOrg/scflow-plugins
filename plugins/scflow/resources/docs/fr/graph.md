@@ -79,6 +79,14 @@ périmètre. Un acteur, un item ou une route déjà dessiné porte un **✓**. A
 seul domaine visible, un nouveau type le prend. Sans graphe ouvert, les
 palettes listent tout.
 
+## La barre d'outils et le retrait
+
+Un graphe a les boutons de son genre. **Retirer du graphe** (réseau seulement,
+et la touche Suppr) enlève de ce graphe les acteurs, items ou couloirs
+sélectionnés : le modèle les garde. **Supprimer du modèle** (corbeille) les
+supprime partout, après confirmation ; sur le graphe d'un acteur ou d'un
+produit, la touche Suppr fait cela. **Réorganiser** dispose à nouveau le graphe.
+
 ## Domaines de flux
 
 La barre d'outils d'un graphe a un bouton par domaine de flux du modèle :
@@ -162,6 +170,9 @@ Un produit sélectionné chez un acteur, dans n'importe quel graphe, **Ouvrir**
 
 Son contenu et sa disposition suivent le modèle : on modifie le modèle, pas ce
 dessin, dont les nœuds ne se déplacent pas.
+
+**Ajouter un produit** et **Retirer un produit** changent les items que suit le
+graphe. **Masquer le contenu** ferme sur place la boîte d'un acteur.
 
 ## Avec l'assistant
 

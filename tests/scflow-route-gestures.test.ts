@@ -190,8 +190,13 @@ test("the bend of a group creates its record; deleting a leg shows the flows kep
   const impact = await inspectDelete(s.core.mcl, s.locator, targets);
   expect(impact.targets.map((t) => t.label)).toEqual(["Shuttle"]);
   expect(impactLines(impact)).toEqual([{ key: "delete.impact.routeStops", count: 2 }, { key: "delete.impact.flowsOffRoute", count: 2 }]);
-  // Deleting a leg deletes its route only: the flows are back in a group.
+  // On the network the Delete key removes from the graph, and an edge is drawn from the model: nothing goes.
   await s.invoke("scflow/graph.remove", { edgeIds: [leg.id] });
+  expect(await s.query({ kind: "query", schema: "scflow.route" })).toHaveLength(1);
+  // Deleting a leg from the model deletes its route only: the flows are back in a group.
+  await s.refresh();
+  await s.invoke("scflow/graph.edge.select", { edgeId: leg.id });
+  await s.invoke("scflow/delete", {});
   expect(await s.query({ kind: "query", schema: "scflow.route" })).toEqual([]);
   expect((await projectEdges(s.core.mcl, s.locator, s.graph, "en")).map((e) => e.kind)).toEqual(["flow_group"]);
 });

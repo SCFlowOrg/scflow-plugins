@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 6.1.0
+version: 6.2.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -1203,6 +1203,40 @@ actions:
       required:
         - actors
         - shown
+      additionalProperties: false
+  - id: graph/add_product
+    title: Add a product to a graph
+    description: Makes the graph of a product follow one more item. The model is unchanged.
+    kind: action
+    writes:
+      - graph_product
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+        item:
+          type: string
+          ref: scflow.item
+          description: Id or name of the item.
+      required:
+        - item
+      additionalProperties: false
+  - id: graph/remove_product
+    title: Remove a product from a graph
+    description: Stops the graph of a product following an item; it follows at least one. The model is unchanged.
+    kind: action
+    writes:
+      - graph_product
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+        item:
+          type: string
+          ref: scflow.item
+          description: Id or name of the item.
+      required:
+        - item
       additionalProperties: false
   - id: graph/show_note_annotation
     title: Show note in graph
