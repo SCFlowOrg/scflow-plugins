@@ -52,7 +52,7 @@ async function setup() {
 }
 
 describe("domain filter of a graph", () => {
-  test("every domain is shown at first, and the buttons are the domains of the model", async () => {
+  test("every domain is shown at first", async () => {
     const s = await setup();
     expect(await graphDomains(s.mcl, s.locator, s.graph)).toEqual(["physical", "information", "financial", "service"]);
     expect(await modelDomains(s.mcl, s.locator)).toEqual(["physical", "information"]);
@@ -83,7 +83,7 @@ describe("domain filter of a graph", () => {
     expect(await s.actorsShown()).toEqual(["Bank"]);
   });
 
-  test("turning every domain of the model back on stores the default, and the last one stays on", async () => {
+  test("turning every domain back on stores the default, and the last one stays on", async () => {
     const s = await setup();
     const toggle = async (domain: "physical" | "information") => {
       const next = await toggledDomains(s.mcl, s.locator, s.graph, domain);
@@ -91,8 +91,9 @@ describe("domain filter of a graph", () => {
       return next;
     };
     expect(await toggle("information")).toEqual(["physical", "financial", "service"]);
-    expect(await toggle("physical")).toBeUndefined();
     expect(await toggle("information")).toEqual([]);
+    await s.choose(["service"]);
+    expect(await toggledDomains(s.mcl, s.locator, s.graph, "service")).toBeUndefined();
   });
 
   test("the graph of a product starts with the domains of its items, and filtering moves nothing", async () => {

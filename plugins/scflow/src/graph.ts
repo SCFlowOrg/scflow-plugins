@@ -181,7 +181,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const paletteContexts = new Map<string, PaletteContext>();
   const directions = new Map<string, FlowDirection>();
   // The domain buttons of each view: what the model has, and what its graph shows.
-  const domainButtons = new Map<string, { present: string[]; shown: string[] }>();
+  const domainButtons = new Map<string, string[]>();
   // Notified after a refresh, so auto-layout notices orientation or edge depth edits.
   const layoutListeners = new Set<() => void>();
   const fitRequests = new Map<string, number>();
@@ -267,7 +267,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const drawing = graphId ? await projectShown(core.mcl, locator, graphId, ctx.i18n.locale) : { nodes: [], edges: [] };
       const marks = graphId ? await actorMarks(core.mcl, locator, graphId, drawing.nodes, ctx.i18n.locale) : { nodes: [], edges: [] };
       const nodes = [...drawing.nodes, ...marks.nodes], edges = [...drawing.edges, ...marks.edges];
-      domainButtons.set(key, { present: await modelDomains(core.mcl, locator), shown: graphId ? await graphDomains(core.mcl, locator, graphId) : [...FLOW_DOMAINS] });
+      domainButtons.set(key, graphId ? await graphDomains(core.mcl, locator, graphId) : [...FLOW_DOMAINS]);
       const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
       const grid = graphId ? await graphGridOf(core.mcl, locator, graphId) : NO_GRID;
       cache.set(key, nodes);
@@ -486,16 +486,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     fold,
   });
 
-  /** A domain button: there when the model has the domain, pressed when the graph shows it. */
+  /** A domain button: pressed when the graph shows the domain. */
   const domainState = (domain: string) => ({
     subscribe,
     get: (context: unknown) => {
       const docId = docOf(context as Record<string, unknown>);
-      const buttons = docId ? domainButtons.get(keyOf(context)) : undefined;
-      if (!buttons?.present.includes(domain)) return { visible: false };
-      const checked = buttons.shown.includes(domain);
+      const shown = docId ? domainButtons.get(keyOf(context)) : undefined;
+      if (!shown) return { visible: false };
+      const checked = shown.includes(domain);
       // The last domain shown cannot be turned off.
-      const last = checked && buttons.present.filter((other) => buttons.shown.includes(other)).length === 1;
+      const last = checked && shown.length === 1;
       return { visible: true, checked, enabled: !last && !core.isReadOnly(docId!) };
     },
   });
@@ -1177,8 +1177,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // Entities palette has no "+": actors/items are created from their types.
     if (!docId || !schema || schema === "actor" || schema === "item") return;
     const locator = core.locatorOf(docId);
-    // With one domain visible in the active graph, the new type takes it.
-    const visible = (activeContext(payload)?.domains ?? []).filter((domain) => domainButtons.get(keyOf(payload))?.present.includes(domain));
+    // The new type takes the only domain the active graph shows, or the only one it shows that the model has.
+    const shown = activeContext(payload)?.domains ?? [];
+    const used = await modelDomains(core.mcl, locator);
+    const visible = shown.length === 1 ? shown : shown.filter((domain) => used.includes(domain as (typeof used)[number]));
     const id = schema === "tag_node_style" || schema === "tag_edge_style"
       ? await createTagStyleFromPalette(core.mcl, locator, schema, ctx.i18n.locale)
       : await createTypeFromPalette(core.mcl, locator, schema, ctx.i18n.locale, visible.length === 1 ? visible[0] : undefined);
