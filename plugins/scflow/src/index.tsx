@@ -9,7 +9,7 @@ import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
 import { GRAPH_MODULE, SCFLOW_MODULE, convertLegacyDump, matchesNodeMetrics, type ConvertibleModule } from "scflow-graph-core";
 import { addFacetColumns, columnsByDocument } from "document-runtime-core/facets";
 import uiManifest from "../ui.json";
-import { graphImportFollowUp, withGraphFollowUp, type DeclaredAction } from "./actions";
+import { followsGraph, graphImportFollowUp, withGraphFollowUp, type DeclaredAction } from "./actions";
 import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
 import { createFold, foldPanels } from "./panelFold";
@@ -93,7 +93,7 @@ const plugin: PluginDefinition = {
     disposeGraph = registerGraph(ctx, core, { ...facets.values, ...panels.values }, fold);
     const docs = ctx.useApi("documents");
     const installed = await core.installedManifests();
-    const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter((action) => action.id.startsWith("scflow/"));
+    const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter(followsGraph);
     const graphName = ctx.i18n.t("graph.default");
     const viewKeyOf = (locator: string) => {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
