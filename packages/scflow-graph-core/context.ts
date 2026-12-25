@@ -37,7 +37,7 @@ export async function pageOf(mcl: MclAccess, locator: string, graphId: string): 
   return { lanes: ids(scopes), actors: ids(actors) };
 }
 
-/** Entity and scope palettes use this per-graph mask; type palettes stay unrestricted. A network graph has none. */
+/** The mask of what a placement adds by itself to the graph of an actor. A network graph has none. */
 export async function graphPaletteContext(mcl: MclAccess, locator: string, graphId: string) {
   const actorId = await graphActorOf(mcl, locator, graphId);
   if (!actorId) return undefined;

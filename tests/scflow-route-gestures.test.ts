@@ -196,13 +196,14 @@ test("the bend of a group creates its record; deleting a leg shows the flows kep
   expect((await projectEdges(s.core.mcl, s.locator, s.graph, "en")).map((e) => e.kind)).toEqual(["flow_group"]);
 });
 
-test("the type palette lists route types by domain and creates one in the checked domain", async () => {
+test("the type palette lists route types of the domains of the graph and creates one in the only visible one", async () => {
   const s = await setup();
   await s.act("scflow/create_route_type", { name: "EDI", domain: "information" });
   await s.refresh();
   const tiles = () => (s.bindings().values.routeTypePaletteNodes.get(s.context) as Row[]).map((n) => n.label);
   expect(tiles()).toEqual(["EDI", "Road"]);
-  await s.invoke("scflow/palette.filter", { selectedIds: ["information"] });
+  // The graph shows no physical domain: the palettes follow it.
+  await s.invoke("scflow/graph.domain.physical", {});
   expect(tiles()).toEqual(["EDI"]);
   await s.invoke("scflow/palette.add", { sectionId: "route_types" });
   const created = (await s.query({ kind: "query", schema: "scflow.route_type" })).find((t) => t.name.en === "Route type");

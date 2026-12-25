@@ -63,6 +63,15 @@ the same model, each with its own layout, and a new graph starts empty.
   the gap and the layout correction. The bend and the curve are set by dragging
   the handle of the edge.
 
+## Palettes
+
+Both palettes, **Types** and **Entities**, follow the active graph: they list
+what can be used in it, in the domains it shows. A graph of an actor lists no
+actor, scope or route, and only the items of the domains of its type. The graph
+of a product lists no route and no scope type. An actor, item or route already
+drawn has a **✓**. With one domain visible, a new type takes it. With no graph
+open, the palettes list everything.
+
 ## Flow domains
 
 The toolbar of a graph has one button per flow domain of the model: **physical**,

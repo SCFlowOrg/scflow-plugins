@@ -119,6 +119,28 @@ A graph shows some flow domains. The choice is `flow_graph.domains`, saved with 
 - **Filtering moves nothing.** Only arranging lays out again, over what is shown. The graph of a product is placed with every domain, so that its nodes keep their places.
 - The network graph, the graph of an actor and the graph of a product are filtered alike. `graph/set_domains` writes the choice, and `graph/describe_graph` describes what is shown.
 
+## The Palettes
+
+*Feature.*
+
+The palettes list what can be used in the active graph, whether or not it is drawn there yet.
+
+| Section | Network | Actor | Product |
+| --- | :-: | :-: | :-: |
+| Actors and actor types | yes | no | yes |
+| Items and item types | yes | yes | yes |
+| Transformation types | yes | yes | yes |
+| Flow types | yes | yes | yes |
+| Routes and route types | yes | no | no |
+| Scope types | yes | no | no |
+| Tag styles | yes | yes | yes |
+
+- Only the domains the graph shows are listed. What has no domain (transformation types, scope types, tags) is always listed.
+- On the graph of an actor, only the items of the domains of its type are listed.
+- An actor, item or route the graph draws stays listed, with a mark.
+- With one domain visible, a new type takes it.
+- With no graph open, the palettes list everything.
+
 ## Placement
 
 *Feature.*
