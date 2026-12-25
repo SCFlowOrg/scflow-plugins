@@ -3551,7 +3551,7 @@
       "payload": {
         "ref": "graphTarget"
       },
-      "icon": "handshake",
+      "icon": "wrench",
       "state": {
         "ref": "domainServiceState"
       }
