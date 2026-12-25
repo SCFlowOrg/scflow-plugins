@@ -6,10 +6,11 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { namedReferences, nameScopesOf } from "names-core";
-import { projectEdges, type GraphEdgeView } from "./edges";
+import { graphDomains, projectShown } from "./domains";
+import { type GraphEdgeView } from "./edges";
 import { graphActorOf } from "./context";
 import { graphGridOf } from "./grid";
-import { projectLanes, projectNodes, refId, type GraphNodeView } from "./index";
+import { projectLanes, refId, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
 import { SCFLOW_MODULE } from "./scflowModule";
 import { edgeTargetOf, nodeTargetOf } from "./targets";
@@ -43,8 +44,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
   const scopes = nameScopesOf([SCFLOW_MODULE as never]);
   const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
   if (!graph) throw new Error("there is no such graph");
-  const nodes = await projectNodes(mcl, locator, graphId, language);
-  const edges = await projectEdges(mcl, locator, graphId, language, nodes);
+  const { nodes, edges } = await projectShown(mcl, locator, graphId, language);
   const references = await namedReferences(mcl, locator, scopes);
   const named = (id: string) => references.get(id)?.reference ?? id;
   const namedKey = (key: object) => Object.fromEntries(Object.entries(key).map(([name, value]) => [name, typeof value === "string" ? named(value) : value]));
@@ -66,6 +66,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
     graph: {
       id: graphId, name: nameOf(graph), orientation: graph.orientation, lane_orientation: graph.lane_orientation,
       main_domain: graph.main_domain || "all", flow_labels: graph.flow_labels, route_labels: graph.route_labels,
+      domains: await graphDomains(mcl, locator, graphId),
       grid: grid.enabled, ...(actorId ? { actor: named(actorId) } : {}),
       ...(others.length ? { other_graphs: others.map((row) => ({ id: row.id, name: nameOf(row) })) } : {}),
     },

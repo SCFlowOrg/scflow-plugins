@@ -146,6 +146,12 @@ const BODIES: Record<string, Body> = {
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { main_domain } });
     return { graph: graphId, main_domain: params.main_domain };
   },
+  async set_domains(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const domains = params.domains as string[];
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { domains } });
+    return { graph: graphId, domains };
+  },
   async set_grid(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { grid: params.enabled } });

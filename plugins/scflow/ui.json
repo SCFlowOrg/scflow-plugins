@@ -450,7 +450,11 @@
       "declaration.held": "Held item",
       "declaration.add": "Add",
       "declaration.open": "Open",
-      "declaration.refused": "Change refused"
+      "declaration.refused": "Change refused",
+      "graph.domain.physical": "Physical flows",
+      "graph.domain.information": "Information flows",
+      "graph.domain.financial": "Financial flows",
+      "graph.domain.service": "Service flows"
     },
     "fr": {
       "name": "SCFLOW",
@@ -901,7 +905,11 @@
       "declaration.held": "Item détenu",
       "declaration.add": "Ajouter",
       "declaration.open": "Ouvrir",
-      "declaration.refused": "Modification refusée"
+      "declaration.refused": "Modification refusée",
+      "graph.domain.physical": "Flux physiques",
+      "graph.domain.information": "Flux d'information",
+      "graph.domain.financial": "Flux financiers",
+      "graph.domain.service": "Flux de service"
     }
   },
   "views": [
@@ -3493,6 +3501,54 @@
       "icon": "package"
     },
     {
+      "id": "graphDomainPhysical",
+      "title": "graph.domain.physical",
+      "event": "scflow/graph.domain.physical",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "package",
+      "state": {
+        "ref": "domainPhysicalState"
+      }
+    },
+    {
+      "id": "graphDomainInformation",
+      "title": "graph.domain.information",
+      "event": "scflow/graph.domain.information",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "fileText",
+      "state": {
+        "ref": "domainInformationState"
+      }
+    },
+    {
+      "id": "graphDomainFinancial",
+      "title": "graph.domain.financial",
+      "event": "scflow/graph.domain.financial",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "banknote",
+      "state": {
+        "ref": "domainFinancialState"
+      }
+    },
+    {
+      "id": "graphDomainService",
+      "title": "graph.domain.service",
+      "event": "scflow/graph.domain.service",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "handshake",
+      "state": {
+        "ref": "domainServiceState"
+      }
+    },
+    {
       "id": "graphFitAll",
       "title": "graph.fitAll",
       "event": "scflow/graph.fitAll",
@@ -3585,6 +3641,30 @@
     }
   ],
   "placements": [
+    {
+      "commandId": "graphDomainPhysical",
+      "toolbar": "view:scflow:graph",
+      "group": "domains",
+      "order": 7
+    },
+    {
+      "commandId": "graphDomainInformation",
+      "toolbar": "view:scflow:graph",
+      "group": "domains",
+      "order": 7.25
+    },
+    {
+      "commandId": "graphDomainFinancial",
+      "toolbar": "view:scflow:graph",
+      "group": "domains",
+      "order": 7.5
+    },
+    {
+      "commandId": "graphDomainService",
+      "toolbar": "view:scflow:graph",
+      "group": "domains",
+      "order": 7.75
+    },
     {
       "commandId": "graphFitAll",
       "toolbar": "view:scflow:graph",

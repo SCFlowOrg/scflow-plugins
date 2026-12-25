@@ -63,6 +63,16 @@ the same model, each with its own layout, and a new graph starts empty.
   the gap and the layout correction. The bend and the curve are set by dragging
   the handle of the edge.
 
+## Flow domains
+
+The toolbar of a graph has one button per flow domain of the model: **physical**,
+**information**, **financial**, **service**. All are on at first; turn one off to
+hide its flows and held items. A transformation stays while one of its links is
+shown, an actor with nothing in the shown domains is hidden, and the lanes stay.
+Nothing moves: only arranging the graph again lays out what is shown. The choice
+is saved with each graph. The graph of a product starts with the domain of its
+items only.
+
 ## Flows between two actors, and routes
 
 - The flows without a route of **one flow type** between two actors are drawn as
