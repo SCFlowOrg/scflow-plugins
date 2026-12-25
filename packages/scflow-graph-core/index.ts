@@ -504,10 +504,14 @@ export interface GraphNodeView {
   /** Label size set on this node; the graph default when absent. */
   fontSize?: number;
   id: string;
-  /** `boundary`: in the graph of a product only, an open or declared side of a held item. */
+  /** `boundary`: an open, declared or, on the graph of an actor, linked side of a held item; computed, never stored. */
   kind: "actor" | "item_at_actor" | "transformation" | "boundary";
   /** Boundary node: the held item node it stands by, which side, and whether nothing declares it. */
   boundaryOf?: string;
+  /** Boundary node: the held item it stands by. */
+  boundaryHeld?: string;
+  /** Mark of the graph of an actor: the other actors the held item is linked to on that side. */
+  linkedActors?: Array<{ id: string; name: string }>;
   direction?: "in" | "out";
   missing?: boolean;
   /** Actor shown by an actor node. */
@@ -596,7 +600,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const direction = n.direction === "out" ? "out" as const : "in" as const;
       const missing = n.missing === true;
       views.push({
-        ...base, direction, missing, boundaryOf: `product:held:${n.item_at_actor}`,
+        ...base, direction, missing, boundaryOf: `product:held:${n.item_at_actor}`, boundaryHeld: String(n.item_at_actor),
         label: BOUNDARY_LABEL[direction][missing ? 1 : 0],
         style: { color: BOUNDARY_COLOR[missing ? "missing" : "declared"], icon: "", shape: missing ? "round-rectangle" : "ellipse" },
       });
@@ -2146,3 +2150,4 @@ export { addRouteStops, createRouteFromGroup, createRouteThroughActors, edgeFlow
 export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema, type GraphDeleteImpact } from "./delete";
 export * from "./domains";
 export * from "./palette";
+export * from "./actorMarks";

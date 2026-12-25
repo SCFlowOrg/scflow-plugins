@@ -80,6 +80,10 @@ keeps them. **Delete from model** (trash) removes them everywhere, after a
 confirmation; on the graph of an actor or of a product, the Delete key does that.
 **Rearrange** lays the graph out again.
 
+**The marks of an actor's graph** say where each item comes from and goes to:
+another actor (its name, or a count and the names; click to open its graph), a
+source or a demand, or a red gap when nothing brings it in or takes it out.
+
 ## Flow domains
 
 The toolbar of a graph has one button per flow domain of the model: **physical**,
