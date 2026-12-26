@@ -631,6 +631,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
             items: section.items.map(toItem),
             transfer: { export: { kind: section.schema === "item" ? ITEM_KIND : section.schema === "route" ? ROUTE_KIND : ACTOR_KIND } },
             selectEvent: "scflow/palette.select",
+            openEvent: "scflow/palette.open",
           }));
           // The shell re-renders when the returned reference changes: return the
           // previous array while the content is unchanged, or React loops forever.
@@ -856,11 +857,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !docs) return;
-    // A payload that names an actor or a route wins over what is selected.
-    const named = payload as { actorId?: string; routeId?: string };
+    // A payload that names an actor, a route or an item wins over what is selected.
+    const named = payload as { actorId?: string; routeId?: string; itemId?: string };
     const picked = ctx.selection.getAll(payload as never);
-    const routeId = named.routeId ?? (named.actorId || picked.some((entry) => entry.kind === ACTOR_SELECTION) ? undefined : picked.find((entry) => entry.kind === ROUTE_SELECTION)?.ids[0]);
-    const itemId = named.actorId || routeId ? undefined : productToOpenOf(payload);
+    const routeId = named.routeId ?? (named.actorId || named.itemId || picked.some((entry) => entry.kind === ACTOR_SELECTION) ? undefined : picked.find((entry) => entry.kind === ROUTE_SELECTION)?.ids[0]);
+    const itemId = named.actorId || routeId ? undefined : named.itemId ?? productToOpenOf(payload);
     if (itemId) {
       // The graph of a product: the view that names it, else a new one, as from the list of graphs.
       const view = docs.model.get().documents.find((doc) => doc.id === docId)?.views?.find((entry) => entry.params?.["itemId"] === itemId);
@@ -1258,6 +1259,17 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const docId = docOf(payload);
     const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] ?? sectionSchemaOf(payload.sectionId) : undefined;
     if (docId && schema && payload.id) selectType(payload, docId, schema, payload.id);
+  });
+
+  // Double-click on an entity card: the graph of its actor, route or item, as from the active graph.
+  ctx.registerHandler<Payload & { id?: string; sectionId?: string }>("scflow/palette.open", ({ payload }) => {
+    const docId = docOf(payload);
+    const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] ?? sectionSchemaOf(payload.sectionId) : undefined;
+    const named = schema === "actor" ? "actorId" : schema === "route" ? "routeId" : schema === "item" ? "itemId" : undefined;
+    if (!docId || !named || !payload?.id) return;
+    const viewKey = activeGraphViewKey(docs, docId, ctx.views);
+    const tabId = ctx.views?.capture(docId).tabs.find((tab) => tab.params?.viewKey === viewKey)?.id;
+    ctx.emit("scflow/graph.open", { docId, context: { tabId }, [named]: payload.id });
   });
 
   // Palette "+": a valid named type, selected for editing.
