@@ -113,6 +113,11 @@ labels in several languages returns the label of the active language from its
 items and writes the reported text for that language. Only the label is
 editable, not the description. Dragging and selecting are unchanged.
 
+**Opening a card.** A section may declare `openEvent`: a double-click on a card
+emits `{ id, data, sectionId, context }`, for instance to open the detail of what
+the card stands for. The double-click then no longer edits the label; **F2**
+still does. The two clicks of the double-click emit `selectEvent` as usual.
+
 **Asking for the editor.** A plugin that has just added a card, with the "+" of a
 section, opens the editor on it with the event `shell/palette.editText`,
 payload `{ pluginId, panelId, sectionId, id }`: the panel is addressed as in

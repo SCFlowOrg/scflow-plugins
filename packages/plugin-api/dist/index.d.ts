@@ -1607,6 +1607,11 @@ export interface PaletteSection {
 	 * labels are data; a translated label is a key and stays read-only.
 	 */
 	textEvent?: string;
+	/**
+	 * Double-click on a card emits `{ id, data, sectionId, context }`, instead of
+	 * editing its label (F2 still edits).
+	 */
+	openEvent?: string;
 	/** False displays the title and item labels/descriptions literally; defaults to true. */
 	translate?: boolean;
 }
