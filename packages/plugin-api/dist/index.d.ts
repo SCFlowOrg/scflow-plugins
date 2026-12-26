@@ -1425,7 +1425,8 @@ export interface GraphDefinition {
 	/** Grid source; the owner stores its cell size and switch. */
 	grid?: ValueSource<GraphGrid | null | undefined> | undefined;
 	readonly?: boolean | undefined;
-	emptyText?: string | undefined;
+	/** Shown while the graph is empty; a source may answer differently per graph, "" showing nothing. */
+	emptyText?: string | ValueSource<string | null | undefined> | undefined;
 	className?: string | undefined;
 	/** Emitted with `{ nodeId, position, laneId, parentId, nodePositions }`. */
 	moveEvent?: string | undefined;

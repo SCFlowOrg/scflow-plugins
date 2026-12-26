@@ -183,7 +183,9 @@ graph-lab draws the legend of the open graph and edits it in a table.
   `selectedId`, `readonly`, `emptyText`, `className`, `moveEvent`,
   `createEdgeEvent`, `edgeRouteEvent` and `selectEvent`. Graph data can come from slice paths or
   from named bindings registered with `ctx.ui.define({ graphNodes, graphEdges,
-  graphLanes })`. `grid` is a value source, like `laneOrientation`.
+  graphLanes })`. `grid` is a value source, like `laneOrientation`. `emptyText`,
+  shown while the graph is empty, is an i18n key or a value source of one, for a
+  text that depends on the graph; a source answering `""` shows nothing.
 - Try it: install `/plugins/graph-lab/index.js`, create a graph and add nodes
   and lanes from the graph toolbar; drag from a node to link it to another.
 
