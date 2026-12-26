@@ -147,6 +147,7 @@ The palettes list what can be used in the active graph, whether or not it is dra
 - Only the domains the graph shows are listed. What has no domain (transformation types, scope types, tags) is always listed.
 - On the graph of an actor, only the items of the domains of its type are listed.
 - An actor, item or route the graph draws stays listed, with a mark.
+- On the graph of an actor, of a route or of a product, the palette of entities still lists every actor and route, whatever their domains, for a double-click to open their graph. Dropping one on the graph of an actor or of a route is refused.
 - With one domain visible, a new type takes it.
 - With no graph open, the palettes list everything.
 

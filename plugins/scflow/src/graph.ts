@@ -436,11 +436,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(cache.get(key) ?? []).flatMap((node) => [node.kind === "actor" ? node.actorId : node.itemId]),
       ...(edgeCache.get(key) ?? []).map((edge) => edge.routeId),
     ]);
+    // Outside a graph of the network, actors and routes are not to drop but to open: all stay listed.
+    const toOpen = (schema: PaletteSchema) => !!active && active.kind !== "network" && (schema === "actor" || schema === "route");
     return (entitySections.get(docId) ?? [])
-      .filter((section) => paletteShows(active, `${section.schema}_type` as PaletteSchema, section.domains))
+      .filter((section) => toOpen(section.schema) || paletteShows(active, `${section.schema}_type` as PaletteSchema, section.domains))
       .map((section) => ({
         ...section,
-        items: section.items.filter((item) => paletteShows(active, section.schema, item.domains))
+        items: section.items.filter((item) => toOpen(section.schema) || paletteShows(active, section.schema, item.domains))
           .map((item) => (drawn.has(item.id) ? { ...item, label: `${item.label} ✓` } : item)),
       }));
   };
@@ -1181,6 +1183,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         if (outside && !await routeTakes(docId, insideRoute, itemIds, itemTypeIds)) return refuse(services?.dialogs, "itemDomain");
       }
     }
+    // The graph of an actor shows its inside, and the palette lists actors and routes there only to open them.
+    if ((actorIds.length || routeIds.length) && paletteContexts.get(keyOf(payload))?.kind === "actor") return refuse(services?.dialogs, "insideActor");
     // A flow type only means something on an edge.
     if (flowTypeIds[0] && payload.targetEdgeId && !payload.targetNodeId) return dropFlowType(payload, docId, flowTypeIds[0], services?.dialogs);
     // Over an edge and no node: an item makes a flow there, a route type turns a group into a route.

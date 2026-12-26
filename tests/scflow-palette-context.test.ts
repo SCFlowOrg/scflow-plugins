@@ -90,7 +90,7 @@ test("the palettes of a network graph list everything, what is drawn marked", as
   expect(shown.entities).toEqual(["A ✓", "B ✓", "Bolt", "C ✓"]);
 });
 
-test("the palettes of the graph of an actor list no actor, scope or route, and the items of its domains", async () => {
+test("the palettes of the graph of an actor keep the actors to open, offer no scope or route type, and the items of its domains", async () => {
   const s = await setup();
   const paper = await s.act("scflow/create_item_type", { name: "Paper", domain: "information" });
   await s.act("scflow/create_item", { name: "Order", type: paper.id });
@@ -99,7 +99,7 @@ test("the palettes of the graph of an actor list no actor, scope or route, and t
   const shown = await palettes(s, "graph:2");
   expect(shown.types).toEqual(["item_types", "transformation_types", "flow_types", "tag_node_styles", "tag_edge_styles"]);
   expect(shown.typesOf("item_types")).toEqual(["Part"]);
-  expect(shown.entities).toEqual(["Bolt"]);
+  expect(shown.entities).toEqual(["A", "B", "Bolt", "C"]);
 });
 
 test("an entry without a domain is listed where its schema is", () => {
