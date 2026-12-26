@@ -16,7 +16,7 @@ import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
+import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lackingContent, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
 import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -188,6 +188,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const fitRequests = new Map<string, number>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
+  // What each graph of an actor was last asked to add, so that what cannot be placed is not asked for again.
+  const completed = new Map<string, string>();
   // Language each document was projected in: labels follow the current locale.
   const projectedLocale = new Map<string, string>();
   const legendCache = new Map<string, GraphLegendSectionView[]>();
@@ -267,6 +269,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         legacyLanes.delete(key);
         setTimeout(() => void core.runOutsideHistory(docId, "graph/set_lane_orientation", { graph: graphId, lane_orientation: "horizontal", transpose: false }).then(() => docs?.markDirty(docId)), 0);
       } else if (legacyLanes.has(key)) legacyLanes.delete(key);
+      // A graph of an actor follows the model: it gets what the actor came to hold or transform since it was filled.
+      const lacking = graphId && view.viewKey && !core.isReadOnly(docId) ? (await lackingContent(core.mcl, locator, graphId)).sort().join() : "";
+      if (!lacking) completed.delete(key);
+      else if (completed.get(key) !== lacking) {
+        completed.set(key, lacking);
+        // Deferred: the write waits for the end of the transaction this refresh may run in.
+        setTimeout(() => void core.runOutsideHistory(docId, "graph/ensure_graph", { view_key: view.viewKey, name: ctx.i18n.t("graph.default"), complete: true })
+          .then(() => refresh(docId))
+          .catch((error) => console.error("[scflow] the graph could not be completed", error)), 0);
+      }
       if (graphId && (await productItemsOf(core.mcl, locator, graphId)).length) {
         productKeys.add(key);
         productViewsOfGraphs.set(key, await productViewOf(core.mcl, locator, graphId));

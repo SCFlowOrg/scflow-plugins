@@ -89,6 +89,7 @@ A user **closes** an actor on one graph with **Hide content**, and opens it agai
 - Its transformations are free nodes, linked to the held items by their lines.
 - The conversions and the flows between two of its held items are drawn between their nodes.
 - A flow between the actor and another actor is **not drawn**, since its other end is not on the graph.
+- The graph follows the model: what the actor comes to hold or transform is added to it, where the placement puts it.
 - A position once set stays. Nothing pins a held item.
 
 ### Marks of the links to other actors
