@@ -202,6 +202,11 @@ nodes do not move.
 - Ask it to rearrange a graph, or to put an actor above or beside another: it
   lays the graph out again by columns and rows, each actor in the lane of its
   scope. This moves the nodes you had placed by hand; undo brings them back.
+- A flow it creates between two actors gets a **route**: one that serves them
+  already, or a new one. After its changes it lists the flows still missing a
+  route and proposes to give them one. Ask it for no route to keep bare flows.
+- Ask it what a route holds in transit (a stock in a truck, a queue) or
+  transforms. On the graph of a route, what you ask for applies to that route.
 
 The graph of an actor, lanes and examples are in [[scflow-plugin/graph-pages]].
 See [[scflow/concepts]] for what actors, flows, items and scopes mean.

@@ -4,9 +4,10 @@
  */
 import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { assistantContext, graphActorOf, readScope, type PageSelection } from "scflow-graph-core";
+import { assistantContext, graphContext, readScope, type PageSelection } from "scflow-graph-core";
 import { activeGraph, activeGraphViewKey } from "./graphViews";
 import { ACTOR_SELECTION, EDGE_SELECTION, HELD_ITEM_SELECTION, ITEM_SELECTION, SCOPE_SELECTION, TRANSFORMATION_SELECTION } from "./graph";
+import { ROUTE_SELECTION } from "./edgeGroups";
 
 /** The selection of the tab of the active graph, by kind of entity. */
 export function selectionOf(ctx: PluginContext, docs: DocumentsApi | undefined, docId: string | undefined): PageSelection {
@@ -20,7 +21,7 @@ export function selectionOf(ctx: PluginContext, docs: DocumentsApi | undefined, 
   const ids = (kind: string) => ctx.selection.getAll({ tabId }).filter((entry) => entry.kind === kind).flatMap((entry) => entry.ids);
   return {
     actors: ids(ACTOR_SELECTION), scopes: ids(SCOPE_SELECTION), flows: ids(EDGE_SELECTION), items: ids(ITEM_SELECTION),
-    heldItems: ids(HELD_ITEM_SELECTION), transformations: ids(TRANSFORMATION_SELECTION),
+    heldItems: ids(HELD_ITEM_SELECTION), transformations: ids(TRANSFORMATION_SELECTION), routes: ids(ROUTE_SELECTION),
   };
 }
 
@@ -31,11 +32,11 @@ export function contextProvider(ctx: PluginContext, core: CorePluginApi, docs: D
       const graph = await activeGraph(core, docs, locator, ctx.views);
       return assistantContext(core.mcl, locator, graph, ctx.i18n.locale, selectionOf(ctx, docs, docOf(locator)));
     },
-    /** Without a name, the whole model, or what the actor of the active graph holds. */
+    /** Without a name, the whole model, or what the actor or route of the active graph holds. */
     async readScope(locator: string, scope?: string) {
       const graph = scope ? undefined : await activeGraph(core, docs, locator, ctx.views);
-      const fallback = graph ? await graphActorOf(core.mcl, locator, graph) : undefined;
-      return readScope(core.mcl, locator, ctx.i18n.locale, scope, fallback);
+      const fallback = graph ? await graphContext(core.mcl, locator, graph) : undefined;
+      return readScope(core.mcl, locator, ctx.i18n.locale, scope, fallback?.actorId, fallback?.routeId);
     },
   };
 }
