@@ -160,8 +160,8 @@ test("lane growth translates a neighbour's held item, and a reload keeps the pla
   await f.actor("Neighbour", "Other");
   await f.exec("scflow/create_item_type", { name: "Part", domain: "physical" });
   await f.exec("scflow/create_item", { name: "Part A", type: "Part" });
-  await f.exec("scflow/hold_item", { actor: "Neighbour", item: "Part A" });
-  const before = (await f.query("graph.graph_node")).find((n) => n.kind === "item_at_actor");
+  await f.exec("scflow/hold_item", { holder: "Neighbour", item: "Part A" });
+  const before = (await f.query("graph.graph_node")).find((n) => n.kind === "held_item");
   await f.chain(0, 6);
   const after = (await f.query("graph.graph_node")).find((n) => n.id === before?.id);
   expect(Number(after?.x) - Number(before?.x)).toBe(1140 - DEFAULT_LANE_WIDTH);

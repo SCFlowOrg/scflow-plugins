@@ -76,8 +76,8 @@ test("a note on a conversion targets the conversion edge", async () => {
     const container = (await resolveContainer(core.mcl, locator, graph, actorNode!.id))!;
     const [a, b] = await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [partId, partId] }, container, { x: 0, y: 0 });
     const inner = await projectNodes(core.mcl, locator, graph, "en");
-    const na = inner.find((n) => n.itemAtActorId === a)!.id;
-    const nb = inner.find((n) => n.itemAtActorId === b)!.id;
+    const na = inner.find((n) => n.heldItemId === a)!.id;
+    const nb = inner.find((n) => n.heldItemId === b)!.id;
     expect((await createEdge(core.mcl, locator, graph, na, nb)).length).toBe(1);
     const [conversion] = await query("scflow.conversion");
     const [conversionEdge] = (await projectEdges(core.mcl, locator, graph, "en")).filter((e) => e.kind === "conversion");

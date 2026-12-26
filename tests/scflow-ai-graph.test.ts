@@ -25,18 +25,18 @@ test("script-created held items appear inside their displayed actor once", async
   const { mcl, locator, graph, actor, item } = await heldItemFixture();
   const [actorNode] = await placeActors(mcl, locator, graph, [String(actor.id)], { x: 200, y: 100 });
   const before = await snapshotModel(mcl, locator);
-  const [held] = await run(mcl, locator, { kind: "create", schema: "scflow.item_at_actor", input: { actor: actor.id, item: item.id } });
+  const [held] = await run(mcl, locator, { kind: "create", schema: "scflow.held_item", input: { holder: actor.id, item: item.id } });
   const added = await addCreatedToGraph(mcl, locator, graph, before);
   expect(added.nodes).toHaveLength(1);
   const views = await projectNodes(mcl, locator, graph, "en");
-  expect(views.find((n) => n.itemAtActorId === String(held.id))).toMatchObject({ parentId: actorNode, ownerActorId: String(actor.id), itemId: String(item.id) });
+  expect(views.find((n) => n.heldItemId === String(held.id))).toMatchObject({ parentId: actorNode, ownerActorId: String(actor.id), itemId: String(item.id) });
   expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [] });
 });
 
 test("held items do not add absent actors or floating graph nodes", async () => {
   const { mcl, locator, graph, actor, item } = await heldItemFixture();
   const before = await snapshotModel(mcl, locator);
-  await run(mcl, locator, { kind: "create", schema: "scflow.item_at_actor", input: { actor: actor.id, item: item.id } });
+  await run(mcl, locator, { kind: "create", schema: "scflow.held_item", input: { holder: actor.id, item: item.id } });
   expect(await addCreatedToGraph(mcl, locator, graph, before)).toEqual({ nodes: [] });
   expect(await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph } })).toHaveLength(0);
 });

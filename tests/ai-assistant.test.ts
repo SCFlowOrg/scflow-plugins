@@ -58,14 +58,14 @@ test("describeDataset names entities by their shortest unambiguous reference, ne
   const paris = await make("Paris");
   const [work] = (await writeRecords(mcl, locator, { kind: "create", schema: "scflow.transformation_type", input: { name: { en: "Work" } } })).after as { id: string }[];
   for (const [name, actor] of [["Assembly", lyon], ["Assembly", paris], ["Packing", paris]]) {
-    await writeRecords(mcl, locator, { kind: "create", schema: "scflow.transformation", input: { name, actor, type: work!.id } });
+    await writeRecords(mcl, locator, { kind: "create", schema: "scflow.transformation", input: { name, holder: actor, type: work!.id } });
   }
   const data = await describeDataset(mcl, locator, ["scflow.transformation"], 50, nameScopesOf(await runtime.installedManifests() as never));
   const rows = data.instances["scflow.transformation"]!;
   expect(rows.map((r) => r.reference).sort()).toEqual(["Lyon / Assembly", "Packing", "Paris / Assembly"]);
   expect(rows.every((r) => r.id === undefined)).toBe(true);
-  expect(rows.find((r) => r.reference === "Lyon / Assembly")).toMatchObject({ name: "Assembly", actor: "Lyon" });
-  expect(model.schemas.find((s) => s.name === "scflow.transformation")?.name_scope).toEqual(["actor"]);
+  expect(rows.find((r) => r.reference === "Lyon / Assembly")).toMatchObject({ name: "Assembly", holder: "Lyon" });
+  expect(model.schemas.find((s) => s.name === "scflow.transformation")?.name_scope).toEqual(["holder"]);
 });
 
 test("describeDataset gives the document notes in full and in order, apart from the instances", async () => {

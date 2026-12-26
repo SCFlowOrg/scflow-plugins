@@ -27,11 +27,11 @@ test("a view just created does not take over the graph a deleted view left under
 
 test("the graph of an actor shows its content when it is prepared, and gets what it lacks when it is opened", async () => {
   const f = await site();
-  await f.exec("scflow/hold_item", { actor: "Press", item: "Part A", name: "In" });
+  await f.exec("scflow/hold_item", { holder: "Press", item: "Part A", name: "In" });
   const { graph } = await f.exec("graph/ensure_graph", { view_key: "graph:press", name: "Graph", actor: f.press });
   const count = async () => (await projectNodes(f.mcl, f.locator, graph, "en")).length;
   expect(await count()).toBe(1);
-  await f.exec("scflow/hold_item", { actor: "Press", item: "Part A", name: "Out" });
+  await f.exec("scflow/hold_item", { holder: "Press", item: "Part A", name: "Out" });
   await f.exec("graph/ensure_graph", { view_key: "graph:press", name: "Graph" });
   expect(await count()).toBe(1);
   await f.exec("graph/ensure_graph", { view_key: "graph:press", name: "Graph", complete: true });

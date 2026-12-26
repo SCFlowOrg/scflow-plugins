@@ -14,9 +14,9 @@ async function fixture() {
   await exec("scflow/create_item_type", { name: "Goods", domain: "physical" });
   await exec("scflow/create_item", { type: "Goods", name: "Box" });
   const heldNodeOwners = async () => {
-    const held = new Map((await query("scflow.item_at_actor")).map((h) => [String(h.id), refId(h.actor)]));
+    const held = new Map((await query("scflow.held_item")).map((h) => [String(h.id), refId(h.holder)]));
     const names = new Map((await query("scflow.actor")).map((a) => [String(a.id), a.name as string]));
-    return (await query("graph.graph_node")).filter((n) => n.kind === "item_at_actor").map((n) => names.get(held.get(refId(n.item_at_actor) ?? "") ?? "")).sort();
+    return (await query("graph.graph_node")).filter((n) => n.kind === "held_item").map((n) => names.get(held.get(refId(n.held_item) ?? "") ?? "")).sort();
   };
   return { exec, query, heldNodeOwners };
 }
@@ -26,14 +26,14 @@ test("a flow carrying an item between leaf actors adds no item box", async () =>
   await f.exec("scflow/create_actor", { type: "Plant", name: "A" });
   await f.exec("scflow/create_actor", { type: "Plant", name: "B" });
   await f.exec("scflow/create_flow", { source: "A", destination: "B", item: "Box" });
-  expect((await f.query("scflow.item_at_actor")).length).toBe(2);
+  expect((await f.query("scflow.held_item")).length).toBe(2);
   expect(await f.heldNodeOwners()).toEqual([]);
 });
 
 test("an explicit holding on a leaf actor still shows the item", async () => {
   const f = await fixture();
   await f.exec("scflow/create_actor", { type: "Plant", name: "A" });
-  await f.exec("scflow/hold_item", { actor: "A", item: "Box" });
+  await f.exec("scflow/hold_item", { holder: "A", item: "Box" });
   expect(await f.heldNodeOwners()).toEqual(["A"]);
 });
 
@@ -42,7 +42,7 @@ async function plantModel(f: Awaited<ReturnType<typeof fixture>>, transformation
   for (const name of ["Raw", "Finished 1", "Finished 2"]) await f.exec("scflow/create_item", { type: "Goods", name });
   for (const name of ["Supplier", "Plant", "Centre", "Customer"]) await f.exec("scflow/create_actor", { type: "Plant", name });
   await f.exec("scflow/create_transformation_type", { name: "Assembly" });
-  const transform = () => f.exec("scflow/create_transformation", { name: "Assemble", type: "Assembly", actor: "Plant" });
+  const transform = () => f.exec("scflow/create_transformation", { name: "Assemble", type: "Assembly", holder: "Plant" });
   if (transformationFirst) await transform();
   await f.exec("scflow/create_flow", { source: "Supplier", destination: "Plant", item: "Raw" });
   for (const item of ["Finished 1", "Finished 2"]) {
@@ -64,6 +64,6 @@ test("an item given to a plain actor opens it, and it shows what its flows carry
   await f.exec("scflow/create_item", { type: "Goods", name: "Raw" });
   for (const name of ["A", "B"]) await f.exec("scflow/create_actor", { type: "Plant", name });
   await f.exec("scflow/create_flow", { source: "A", destination: "B", item: "Raw" });
-  await f.exec("scflow/hold_item", { actor: "B", item: "Box" });
+  await f.exec("scflow/hold_item", { holder: "B", item: "Box" });
   expect(await f.heldNodeOwners()).toEqual(["B", "B"]);
 });

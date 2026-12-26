@@ -64,7 +64,7 @@ test("an incompatible item drop fails domain validation and rolls back item crea
     await expect(core.history.prepare("doc")).rejects.toThrow();
     await core.history.rollback("doc");
     expect(await query("scflow.item")).toHaveLength(0);
-    expect(await query("scflow.item_at_actor")).toHaveLength(0);
+    expect(await query("scflow.held_item")).toHaveLength(0);
     expect(await query("graph.graph_node")).toHaveLength(1);
   } finally { await core.disposeDocument("doc"); }
 });

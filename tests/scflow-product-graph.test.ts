@@ -61,13 +61,13 @@ async function setup() {
   const [supplier, plant, sub, shop] = [await actor("Supplier"), await actor("Plant"), await actor("Subcontractor"), await actor("Shop")];
   const line = await actor("Line");
   const [rm, fg, other] = [await create("scflow.item", { name: "RM", type: itemType }), await create("scflow.item", { name: "FG", type: itemType }), await create("scflow.item", { name: "Other", type: itemType })];
-  const hold = (at: string, item: string) => create("scflow.item_at_actor", { actor: at, item });
+  const hold = (at: string, item: string) => create("scflow.held_item", { holder: at, item });
   const held = {
     supplier: await hold(supplier, rm), plantRm: await hold(plant, rm), plantFg: await hold(plant, fg), plantOther: await hold(plant, other),
     subRm: await hold(sub, rm), subFg: await hold(sub, fg), lineRm: await hold(line, rm), lineFg: await hold(line, fg), shop: await hold(shop, fg),
   };
   const transform = async (name: string, at: string, input: string, outputs: string[]) => {
-    const transformation = await create("scflow.transformation", { name, actor: at, type: assembly });
+    const transformation = await create("scflow.transformation", { name, holder: at, type: assembly });
     await executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation, role: "consumed", held_item: input });
     for (const output of outputs) await executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation, role: "produced", held_item: output });
     return transformation;
@@ -96,8 +96,8 @@ describe("graph of a product", () => {
     expect(actors.get(s.line)!.parentId).toBeUndefined();
     expect(nodes.filter((n) => n.kind === "transformation").map((n) => n.label).sort()).toEqual(["Make", "Subcontract"]);
     // The co-product stays out.
-    expect(nodes.some((n) => n.itemAtActorId === s.held.plantOther)).toBe(false);
-    const x = (heldId: string) => nodes.find((n) => n.itemAtActorId === heldId)!.x;
+    expect(nodes.some((n) => n.heldItemId === s.held.plantOther)).toBe(false);
+    const x = (heldId: string) => nodes.find((n) => n.heldItemId === heldId)!.x;
     expect(x(s.held.supplier)).toBeLessThan(x(s.held.plantRm));
     expect(x(s.held.plantFg)).toBeLessThan(x(s.held.shop));
     const edges = await projectEdges(s.mcl, s.locator, graph, "en", nodes);
@@ -149,7 +149,7 @@ describe("graph of a product", () => {
   test("looks upstream or downstream of the places where the product is made", async () => {
     const s = await setup();
     const graph = String((await s.open()).graph);
-    const held = async () => (await projectNodes(s.mcl, s.locator, graph, "en")).flatMap((n) => n.itemAtActorId ?? []).sort();
+    const held = async () => (await projectNodes(s.mcl, s.locator, graph, "en")).flatMap((n) => n.heldItemId ?? []).sort();
     await executeModelAction(s.mcl, s.locator, "graph/set_product_view", { graph, product_view: "downstream" });
     expect(await held()).toEqual([s.held.lineFg, s.held.subFg, s.held.plantFg, s.held.shop].sort());
     // The raw material is left out, and no branch left out reads as a gap.

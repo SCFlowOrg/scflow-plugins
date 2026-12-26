@@ -19,7 +19,7 @@ export function nameScopesOf(modules: readonly { manifest: { namespace?: unknown
 }
 
 /**
- * The value of a scope relation of a row: a property, or a path of relations such as `transformation.actor`,
+ * The value of a scope relation of a row: a property, or a path of relations such as `transformation.holder`,
  * followed through `byId`, the rows of the dataset by id. Undefined when the path leaves the rows.
  */
 function relationValue(row: Row, relation: string, byId?: ReadonlyMap<string, Row>): unknown {
@@ -139,7 +139,7 @@ function scopeKeyOf(row: Row, scope: readonly string[], byId?: ReadonlyMap<strin
 export function nameConflict(rows: readonly Row[], scope: readonly string[], candidate: Row, related: readonly Row[] = []): string | undefined {
   const mine = textsOf(candidate.name);
   if (mine.length === 0) return undefined;
-  // A relation of the scope can be a path, such as `transformation.actor`: `related` holds the rows it goes through.
+  // A relation of the scope can be a path, such as `transformation.holder`: `related` holds the rows it goes through.
   const byId = new Map([...related, ...rows].map((row) => [String(row.id), row] as const));
   const key = scopeKeyOf(candidate, scope, byId);
   for (const row of rows) {
@@ -153,7 +153,7 @@ export function nameConflict(rows: readonly Row[], scope: readonly string[], can
 }
 
 /**
- * The reference of every held item (`item_at_actor`), by id: its actor, its item and its name when it has one,
+ * The reference of every held item (`held_item`), by id: its holder, its item and its name when it has one,
  * joined by ` | `, each part as short as it stays unambiguous (`Lyon | Part A | for Line 1`). It is the text a
  * spreadsheet writes for a held item and the text a table shows for the end of a flow. `references` holds those of
  * the actors and the items, as `referencesOf` computes them.
@@ -165,6 +165,6 @@ export function heldItemReferences(held: readonly Row[], references: ReadonlyMap
   };
   return new Map(held.map((row) => {
     const name = textOf(row.name, languages).trim();
-    return [String(row.id), [part(row.actor), part(row.item), ...(name ? [name] : [])].join(" | ")] as const;
+    return [String(row.id), [part(row.holder), part(row.item), ...(name ? [name] : [])].join(" | ")] as const;
   }));
 }

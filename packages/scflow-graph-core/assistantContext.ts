@@ -22,6 +22,7 @@ export interface PageSelection {
 interface Model {
   scopes: Row[];
   actors: Row[];
+  routes: Row[];
   held: Row[];
   items: Row[];
   transformations: Row[];
@@ -30,10 +31,10 @@ interface Model {
 
 async function loadModel(mcl: MclAccess, locator: string): Promise<Model> {
   const q = (schema: string) => run(mcl, locator, { kind: "query", schema }).catch(() => [] as Row[]);
-  const [scopes, actors, held, items, transformations, flows] = await Promise.all([
-    q("scflow.scope"), q("scflow.actor"), q("scflow.item_at_actor"), q("scflow.item"), q("scflow.transformation"), q("scflow.flow"),
+  const [scopes, actors, routes, held, items, transformations, flows] = await Promise.all([
+    q("scflow.scope"), q("scflow.actor"), q("scflow.route"), q("scflow.held_item"), q("scflow.item"), q("scflow.transformation"), q("scflow.flow"),
   ]);
-  return { scopes, actors, held, items, transformations, flows };
+  return { scopes, actors, routes, held, items, transformations, flows };
 }
 
 const nameIn = (rows: Row[], id: string | undefined, language: string): string | undefined => {
@@ -43,7 +44,7 @@ const nameIn = (rows: Row[], id: string | undefined, language: string): string |
 
 function heldLabel(model: Model, held: Row, language: string): string {
   const own = typeof held.name === "string" && held.name ? ` (${held.name})` : "";
-  return `${nameIn(model.items, refId(held.item), language) ?? ""}${own} at ${nameIn(model.actors, refId(held.actor), language) ?? "?"}`;
+  return `${nameIn(model.items, refId(held.item), language) ?? ""}${own} at ${nameIn([...model.actors, ...model.routes], refId(held.holder), language) ?? "?"}`;
 }
 
 /** Each scope with the number of its actors. */
@@ -64,7 +65,7 @@ export async function assistantContext(mcl: MclAccess, locator: string, graphId:
   const actorId = graphId ? await graphActorOf(mcl, locator, graphId) : undefined;
   const names = (rows: Row[]) => rows.map((r) => pick(r.name, language)).filter(Boolean).sort();
   const types = async (schema: string) => names(await run(mcl, locator, { kind: "query", schema }).catch(() => [] as Row[]));
-  const actorName = (id: string | undefined) => nameIn(model.actors, id, language);
+  const actorName = (id: string | undefined) => nameIn([...model.actors, ...model.routes], id, language);
   const named = (ids: string[], rows: Row[]) => ids.flatMap((id) => nameIn(rows, id, language) ?? []);
   const heldById = (id: string | undefined) => model.held.find((h) => String(h.id) === id);
   const selected = {
@@ -73,14 +74,14 @@ export async function assistantContext(mcl: MclAccess, locator: string, graphId:
     ...(selection.items?.length ? { items: named(selection.items, model.items) } : {}),
     ...(selection.heldItems?.length ? { held_items: selection.heldItems.flatMap((id) => { const h = heldById(id); return h ? [heldLabel(model, h, language)] : []; }) } : {}),
     ...(selection.flows?.length ? { flows: selection.flows.flatMap((id) => { const f = model.flows.find((x) => String(x.id) === id); const a = heldById(refId(f?.from_held_item)); const b = heldById(refId(f?.to_held_item)); return a && b ? [`${heldLabel(model, a, language)} -> ${heldLabel(model, b, language)}`] : []; }) } : {}),
-    ...(selection.transformations?.length ? { transformations: selection.transformations.flatMap((id) => { const t = model.transformations.find((x) => String(x.id) === id); return t ? [`${pick(t.name, language)} of ${actorName(refId(t.actor))}`] : []; }) } : {}),
+    ...(selection.transformations?.length ? { transformations: selection.transformations.flatMap((id) => { const t = model.transformations.find((x) => String(x.id) === id); return t ? [`${pick(t.name, language)} of ${actorName(refId(t.holder))}`] : []; }) } : {}),
   };
   return {
     ...(actorId
       ? {
         graph_of_actor: actorName(actorId),
-        held_items: model.held.filter((h) => refId(h.actor) === actorId).map((h) => heldLabel(model, h, language)),
-        transformations: model.transformations.filter((t) => refId(t.actor) === actorId).map((t) => pick(t.name, language)),
+        held_items: model.held.filter((h) => refId(h.holder) === actorId).map((h) => heldLabel(model, h, language)),
+        transformations: model.transformations.filter((t) => refId(t.holder) === actorId).map((t) => pick(t.name, language)),
       }
       : {
         actors: model.actors.map((a) => {
@@ -132,12 +133,12 @@ export async function readScope(mcl: MclAccess, locator: string, language: strin
   }
   if (!id && !actorId) return { select: (_schema, rows) => rows };
   const actors = new Set(model.actors.filter((a) => (id ? refId(a.scope) === id : String(a.id) === actorId)).map((a) => String(a.id)));
-  const held = new Set(model.held.filter((h) => actors.has(refId(h.actor) ?? "")).map((h) => String(h.id)));
+  const held = new Set(model.held.filter((h) => actors.has(refId(h.holder) ?? "")).map((h) => String(h.id)));
   const keepers: Record<string, (row: Row) => boolean> = {
     "scflow.scope": (r) => (id ? String(r.id) === id : true),
     "scflow.actor": (r) => actors.has(String(r.id)),
-    "scflow.item_at_actor": (r) => held.has(String(r.id)),
-    "scflow.transformation": (r) => actors.has(refId(r.actor) ?? ""),
+    "scflow.held_item": (r) => held.has(String(r.id)),
+    "scflow.transformation": (r) => actors.has(refId(r.holder) ?? ""),
     "scflow.flow": (r) => held.has(refId(r.from_held_item) ?? "") && held.has(refId(r.to_held_item) ?? ""),
     "scflow.conversion": (r) => held.has(refId(r.from_held_item) ?? "") && held.has(refId(r.to_held_item) ?? ""),
   };

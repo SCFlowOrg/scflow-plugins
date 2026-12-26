@@ -27,7 +27,7 @@ async function fixture() {
   await exec("scflow/create_actor", { type: "Plant", name: "Parent", scope: "Middle" });
   await exec("scflow/create_actor", { type: "Plant", name: "Customer", scope: "Downstream" });
   for (const name of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/create_item", { type: "Goods", name });
-  for (const item of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/hold_item", { actor: "Parent", item });
+  for (const item of ["Raw", "Part", "Kit", "Pack", "Spare"]) await exec("scflow/hold_item", { holder: "Parent", item });
   await runtime.history.prepare(docId);
   await runtime.history.commit(docId);
   const size = (row: Record<string, unknown>) => ({ width: Number(row.width) > 0 ? Number(row.width) : NODE.width, height: Number(row.height) > 0 ? Number(row.height) : NODE.height });
@@ -44,7 +44,7 @@ async function fixture() {
 
 test("an actor holding five items shows them side by side, inside its lane", async () => {
   const f = await fixture();
-  const items = (await f.nodes()).filter((n) => n.kind === "item_at_actor").map(f.box);
+  const items = (await f.nodes()).filter((n) => n.kind === "held_item").map(f.box);
   const parent = f.box(await f.actorNode("Parent"));
   expect(items.length).toBe(5);
   // The items sit inside the box of their actor, which the shell sizes around them.
@@ -90,12 +90,12 @@ async function existingParent() {
 test("an existing actor that receives five items shows them clear of its neighbour, inside its lane", async () => {
   const f = await existingParent();
   const [neighbourBefore, parentBefore] = [await f.actorNode("Neighbour"), await f.actorNode("Parent")];
-  for (const item of ["Raw", "Part", "Kit", "Pack", "Spare"]) await f.exec("scflow/hold_item", { actor: "Parent", item });
+  for (const item of ["Raw", "Part", "Kit", "Pack", "Spare"]) await f.exec("scflow/hold_item", { holder: "Parent", item });
   // Nodes already there stay where they were.
   const [neighbour, parent] = [await f.actorNode("Neighbour"), await f.actorNode("Parent")];
   expect([neighbour.x, neighbour.y]).toEqual([neighbourBefore.x, neighbourBefore.y]);
   expect([parent.x, parent.y]).toEqual([parentBefore.x, parentBefore.y]);
-  const items = (await f.query("graph.graph_node")).filter((n) => n.kind === "item_at_actor").map(f.box);
+  const items = (await f.query("graph.graph_node")).filter((n) => n.kind === "held_item").map(f.box);
   // The five given items, and the one the flow of the actor carries: it is open.
   expect(items.length).toBe(6);
   // The items sit inside the box of their actor, which the shell sizes around them; the neighbour stays clear of them.

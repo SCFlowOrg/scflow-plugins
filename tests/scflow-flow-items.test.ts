@@ -18,8 +18,8 @@ async function setup() {
   const [heldA] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(bolt.id)] }, { nodeId: a!, actorId: String(actors[0].id) }, { x: 10, y: 10 });
   const [heldB] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(bolt.id)] }, { nodeId: b!, actorId: String(actors[1].id) }, { x: 10, y: 10 });
   const views = await projectNodes(mcl, locator, graph, "en");
-  const boltA = views.find((n) => n.itemAtActorId === heldA)!.id;
-  const boltB = views.find((n) => n.itemAtActorId === heldB)!.id;
+  const boltA = views.find((n) => n.heldItemId === heldA)!.id;
+  const boltB = views.find((n) => n.heldItemId === heldB)!.id;
   return { mcl, locator, run, graph, a: a!, b: b!, boltA, boltB, bolt: String(bolt.id) };
 }
 
@@ -52,7 +52,7 @@ async function twoItems() {
   const [heldA] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(nut.id)] }, { nodeId: a, actorId: String(actorA.id) }, { x: 20, y: 20 });
   const [heldB] = await addItemsToActor(mcl, locator, graph, { itemIds: [String(nut.id)] }, { nodeId: b, actorId: String(actorB.id) }, { x: 20, y: 20 });
   const views = await projectNodes(mcl, locator, graph, "en");
-  return { ...ctx, nut: String(nut.id), nutA: views.find((n) => n.itemAtActorId === heldA)!.id, nutB: views.find((n) => n.itemAtActorId === heldB)!.id };
+  return { ...ctx, nut: String(nut.id), nutA: views.find((n) => n.heldItemId === heldA)!.id, nutB: views.find((n) => n.heldItemId === heldB)!.id };
 }
 
 test("dragging between two different items across actors is refused", async () => {
@@ -75,9 +75,9 @@ test("a flow line goes to the closest box of its item when the item has several 
   const { mcl, locator, run, graph, a, boltA, boltB } = await setup();
   await createEdge(mcl, locator, graph, boltA, boltB);
   const [actorA] = await run({ kind: "query", schema: "scflow.actor" });
-  const [held] = await run({ kind: "query", schema: "scflow.item_at_actor", filters: { actor: actorA.id } });
+  const [held] = await run({ kind: "query", schema: "scflow.held_item", filters: { holder: actorA.id } });
   await addItemsToActor(mcl, locator, graph, { itemIds: [String(held.item)] }, { nodeId: a, actorId: String(actorA.id) }, { x: 400, y: 400 });
-  const boxes = (await projectNodes(mcl, locator, graph, "en")).filter((n) => n.itemAtActorId === String(held.id));
+  const boxes = (await projectNodes(mcl, locator, graph, "en")).filter((n) => n.heldItemId === String(held.id));
   const second = boxes.find((n) => n.id !== boltA)!.id;
   const [line] = await projectEdges(mcl, locator, graph, "en");
   expect(line).toMatchObject({ kind: "flow", target: boltB });

@@ -122,7 +122,31 @@ function uniqueNames(list: Instance[], info: SchemaInfo | undefined): void {
 type Legacy = NonNullable<LegacyDump["data"]>;
 
 /**
- * Moves a dump from the old shape of the model to the one of `scflow:core` 4, in place: scopes classify actors (a
+ * The names `scflow:core` 5 gave to what a legacy dump holds, in place: a held item (`item_at_actor`) and a
+ * transformation have a `holder`, and a route type has several `domains`.
+ */
+function toHolders(data: Legacy): void {
+  if (data["item_at_actor"]) { data["held_item"] = { ...data["item_at_actor"], ...data["held_item"] }; delete data["item_at_actor"]; }
+  for (const instance of [...Object.values(data["held_item"] ?? {}), ...Object.values(data["transformation"] ?? {})]) {
+    if (instance["actor"] === undefined) continue;
+    instance["holder"] = instance["actor"];
+    delete instance["actor"];
+  }
+  for (const type of Object.values(data["route_type"] ?? {})) {
+    if (type["domain"] === undefined) continue;
+    type["domains"] = [type["domain"]];
+    delete type["domain"];
+  }
+  for (const node of Object.values(data["graph_node"] ?? {})) {
+    if (node["kind"] === "item_at_actor") node["kind"] = "held_item";
+    if (node["item_at_actor"] === undefined) continue;
+    node["held_item"] = node["item_at_actor"];
+    delete node["item_at_actor"];
+  }
+}
+
+/**
+ * Moves a dump from the old shape of the model to the one of `scflow:core` 5, in place: scopes classify actors (a
  * legacy scope takes one scope type), an actor holds no actor, and a flow or a conversion links held items. What the
  * new model cannot hold is reported: the parent of an actor, a flow with no item, or that would link a held item to
  * itself, or that another flow already makes, and what depends on a dropped flow.
@@ -155,13 +179,13 @@ function toHeldItems(data: Legacy, drop: (schema: string, property?: string, cou
   }
   // The held item of an actor for an item, under no name, created when the actor does not hold it yet.
   const heldBy = new Map<string, string>();
-  for (const held of Object.values(data["item_at_actor"] ?? {})) {
-    if (!held["name"]) heldBy.set(`${String(held["actor"])}|${String(held["item"])}`, String(held["id"]));
+  for (const held of Object.values(data["held_item"] ?? {})) {
+    if (!held["name"]) heldBy.set(`${String(held["holder"])}|${String(held["item"])}`, String(held["id"]));
   }
   const heldAt = (actor: unknown, item: unknown): string => {
     const key = `${String(actor)}|${String(item)}`;
     let id = heldBy.get(key);
-    if (!id) { id = create("item_at_actor", { actor, item }); heldBy.set(key, id); }
+    if (!id) { id = create("held_item", { holder: actor, item }); heldBy.set(key, id); }
     return id;
   };
   const links = new Set<string>();
@@ -245,7 +269,10 @@ export function convertLegacyDump(dump: unknown, modules: readonly ConvertibleMo
     entry.count += count;
     dropped.set(key, entry);
   };
-  if (index.has("item_at_actor")) toHeldItems(data, drop);
+  if (index.has("held_item")) {
+    toHolders(data);
+    toHeldItems(data, drop);
+  }
   for (const [schema, byKey] of Object.entries(data)) {
     const list = Object.values(byKey);
     if (list.length === 0) continue;
@@ -265,7 +292,11 @@ export function convertLegacyDump(dump: unknown, modules: readonly ConvertibleMo
       ),
     );
   }
-  for (const [schema, list] of Object.entries(instances)) uniqueNames(list, [...index.values()].find((entry) => entry.qualified === schema));
+  // Actors and routes share their names: the second of the two that have one is renamed.
+  const shared = ["scflow.actor", "scflow.route"];
+  const infoOf = (schema: string) => [...index.values()].find((entry) => entry.qualified === schema);
+  uniqueNames(shared.flatMap((schema) => instances[schema] ?? []), infoOf("scflow.actor"));
+  for (const [schema, list] of Object.entries(instances)) if (!shared.includes(schema)) uniqueNames(list, infoOf(schema));
   return {
     sections: {
       modules: Object.fromEntries(modules.map(({ manifest, digest }) => [manifest.name, { version: manifest.version, digest }])),

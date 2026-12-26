@@ -18,9 +18,9 @@ async function sheetsOfModel() {
   await run("scflow/create_flow", { source: "B", destination: "C" });
   await run("scflow/create_item_type", { name: "Part", domain: "physical" });
   await run("scflow/create_item", { name: "Part A", type: "Part" });
-  await run("scflow/hold_item", { actor: "A", item: "Part A" });
+  await run("scflow/hold_item", { holder: "A", item: "Part A" });
   await run("scflow/create_transformation_type", { name: "Assembly" });
-  await run("scflow/create_transformation", { name: "Assemble", type: "Assembly", actor: "B" });
+  await run("scflow/create_transformation", { name: "Assemble", type: "Assembly", holder: "B" });
   return (await source.exportSheets("source")).sheets;
 }
 
@@ -47,10 +47,10 @@ test("an import that asks for it shows what it created in a graph, with one undo
   const kinds = (kind: string) => nodes.filter((node) => node.kind === kind);
   expect(kinds("actor")).toHaveLength(3);
   // A was given Part A and B transforms: both are open and show what their flows carry. C stays a plain node.
-  const held = await query("scflow.item_at_actor");
-  const ownerName = (node: Record<string, unknown>) => actors.find((a) => a.id === refId(held.find((h) => h.id === refId(node.item_at_actor))?.actor))?.name;
-  expect(new Set(kinds("item_at_actor").map(ownerName))).toEqual(new Set(["A", "B"]));
-  expect(kinds("item_at_actor")).toHaveLength(3);
+  const held = await query("scflow.held_item");
+  const ownerName = (node: Record<string, unknown>) => actors.find((a) => a.id === refId(held.find((h) => h.id === refId(node.held_item))?.holder))?.name;
+  expect(new Set(kinds("held_item").map(ownerName))).toEqual(new Set(["A", "B"]));
+  expect(kinds("held_item")).toHaveLength(3);
   expect(kinds("transformation")).toHaveLength(1);
   // The edges are drawn from the model: none is stored.
   expect(await query("graph.graph_edge")).toHaveLength(0);
@@ -145,14 +145,14 @@ test("an import shows the raw material and the products of a transforming plant,
   await run("scflow/create_flow", { source: "Supplier", destination: "Plant", item: "Raw" });
   for (const item of ["Finished 1", "Finished 2"]) await run("scflow/create_flow", { source: "Plant", destination: "Customer", item });
   await run("scflow/create_transformation_type", { name: "Assembly" });
-  await run("scflow/create_transformation", { name: "Assemble", type: "Assembly", actor: "Plant" });
+  await run("scflow/create_transformation", { name: "Assemble", type: "Assembly", holder: "Plant" });
 
   const { runtime, query } = await target();
   expect((await runtime.importSheets("target", (await source.exportSheets("source")).sheets, { place: true })).ok).toBe(true);
-  const held = await query("scflow.item_at_actor");
+  const held = await query("scflow.held_item");
   const actors = await query("scflow.actor");
-  const shown = (await query("graph.graph_node")).filter((n) => n.kind === "item_at_actor")
-    .map((n) => actors.find((a) => a.id === refId(held.find((h) => h.id === refId(n.item_at_actor))?.actor))?.name);
+  const shown = (await query("graph.graph_node")).filter((n) => n.kind === "held_item")
+    .map((n) => actors.find((a) => a.id === refId(held.find((h) => h.id === refId(n.held_item))?.holder))?.name);
   expect(shown).toEqual(["Plant", "Plant", "Plant"]);
 });
 

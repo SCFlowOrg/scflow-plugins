@@ -22,7 +22,7 @@ const ordered = (domains: Iterable<string>): FlowDomain[] => {
 /** The domains the model has: those of its item types, flow types and route types. */
 export async function modelDomains(mcl: MclAccess, locator: string): Promise<FlowDomain[]> {
   const rows = await Promise.all(["scflow.item_type", "scflow.flow_type", "scflow.route_type"].map((schema) => query(mcl, locator, schema)));
-  return ordered(rows.flat().map((row) => String(row.domain ?? "")));
+  return ordered(rows.flat().flatMap((row) => (Array.isArray(row.domains) ? (row.domains as string[]) : [String(row.domain ?? "")])));
 }
 
 /** The domains of items, through their item types. */
@@ -72,7 +72,7 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
   const shown = new Set<string>(await graphDomains(mcl, locator, graphId));
   if (shown.size === FLOW_DOMAINS.length) return drawing;
   const [actors, actorTypes, held, items, itemTypes, flows, flowTypes, routes, routeTypes, stops, lines, product] = await Promise.all([
-    ...["actor", "actor_type", "item_at_actor", "item", "item_type", "flow", "flow_type", "route", "route_type", "route_stop", "transformation_line"]
+    ...["actor", "actor_type", "held_item", "item", "item_type", "flow", "flow_type", "route", "route_type", "route_stop", "transformation_line"]
       .map((schema) => query(mcl, locator, `scflow.${schema}`)),
     productItemsOf(mcl, locator, graphId),
   ]) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], string[]];
@@ -89,13 +89,16 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
   const reach = (actorId: string | undefined, domain: string) => {
     if (actorId) reached.set(actorId, [...(reached.get(actorId) ?? []), domain]);
   };
-  for (const row of held) reach(refId(row.actor), domainOfItem(refId(row.item)));
+  for (const row of held) reach(refId(row.holder), domainOfItem(refId(row.item)));
   for (const flow of flows) {
     const domain = String(flowTypeById.get(refId(flow.type) ?? "")?.domain ?? domainOfItem(refId(flow.item)));
     reach(refId(flow.source), domain);
     reach(refId(flow.destination), domain);
   }
-  for (const stop of stops) reach(refId(stop.actor), String(routeTypeById.get(refId(routeById.get(refId(stop.route) ?? "")?.route_type) ?? "")?.domain ?? ""));
+  for (const stop of stops) {
+    const domains = routeTypeById.get(refId(routeById.get(refId(stop.route) ?? "")?.route_type) ?? "")?.domains;
+    for (const domain of Array.isArray(domains) ? (domains as string[]) : []) reach(refId(stop.actor), domain);
+  }
   const actorShown = (actorId: string) => {
     const own = reached.get(actorId);
     if (own) return own.some(visible);
@@ -109,7 +112,7 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
     linesOf.set(transformation, [...(linesOf.get(transformation) ?? []), line]);
   }
   const nodeShown = (node: GraphNodeView): boolean => {
-    if (node.kind === "item_at_actor") return visible(domainOfHeld(node.itemAtActorId));
+    if (node.kind === "held_item") return visible(domainOfHeld(node.heldItemId));
     if (node.kind === "transformation") {
       const own = linesOf.get(node.transformationId ?? "") ?? [];
       return !own.length || own.some((line) => visible(domainOfHeld(refId(line.held_item))));
@@ -126,7 +129,7 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
   const nodes = drawing.nodes.filter((node) => kept.has(node.id))
     // A box whose whole content is filtered out has nothing to show or hide.
     .map((node) => (hadContent.has(node.id) && !holders.has(node.id) ? { ...node, hasContent: false } : node));
-  return { nodes, edges: drawing.edges.filter((edge) => visible(edge.domain) && kept.has(edge.source) && kept.has(edge.target)) };
+  return { nodes, edges: drawing.edges.filter((edge) => (edge.domains?.length ? edge.domains.some(visible) : visible(edge.domain)) && kept.has(edge.source) && kept.has(edge.target)) };
 }
 
 /** The nodes and edges a graph draws, in the domains it shows. */

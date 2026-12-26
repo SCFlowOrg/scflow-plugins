@@ -23,15 +23,15 @@ test("hold_item action automatically displays the item inside its actor", async 
   await writeRecords(mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } } as never);
   await execute("scflow/create_actor", { name: "Plant A", type: "Plant" });
   await execute("scflow/create_item", { name: "Part A", type: "Part" });
-  await execute("scflow/hold_item", { actor: "Plant A", item: "Part A" });
+  await execute("scflow/hold_item", { holder: "Plant A", item: "Part A" });
   const graph = await ensureGraph(mcl, locator);
   const views = await projectNodes(mcl, locator, graph, "en");
   const actor = views.find((n) => n.kind === "actor");
   expect(actor).toBeDefined();
-  expect(views.filter((n) => n.kind === "item_at_actor")).toHaveLength(1);
-  expect(views.find((n) => n.kind === "item_at_actor")).toMatchObject({ parentId: actor?.id, label: "Part A" });
-  await execute("scflow/hold_item", { actor: "Plant A", item: "Part A" });
-  expect((await projectNodes(mcl, locator, graph, "en")).filter((n) => n.kind === "item_at_actor")).toHaveLength(1);
+  expect(views.filter((n) => n.kind === "held_item")).toHaveLength(1);
+  expect(views.find((n) => n.kind === "held_item")).toMatchObject({ parentId: actor?.id, label: "Part A" });
+  await execute("scflow/hold_item", { holder: "Plant A", item: "Part A" });
+  expect((await projectNodes(mcl, locator, graph, "en")).filter((n) => n.kind === "held_item")).toHaveLength(1);
 });
 
 test("create_scope action creates a graph and places each new scope right of the previous lane", async () => {

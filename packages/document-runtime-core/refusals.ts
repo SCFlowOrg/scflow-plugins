@@ -21,21 +21,24 @@ export interface RunStep {
 export type ReadById = (schema: string, id: string) => Promise<Row[]>;
 
 const RULES: Record<string, string> = {
-  route_stops_hold_flow_ends: "its route must have a stop at its source and at its destination",
-  route_item_domain: "the domain of the item it carries must be the domain of the type of its route",
+  flow_route_source: "a flow that leaves a route travels on that route and reaches an actor",
+  flow_route_destination: "a flow that reaches a route travels on that route and leaves an actor",
+  route_stops_hold_flow_source: "the actor that a flow on a route leaves must be a stop of that route",
+  route_stops_hold_flow_destination: "the actor that a flow on a route reaches must be a stop of that route",
+  route_item_domain: "the domain of the item it carries must be among the domains of the type of its route",
   flow_item_type_domain: "the domain of the item it carries must be the domain of its flow type",
-  route_flow_type_domain: "the domain of its flow type must be the domain of the type of its route",
-  held_item_domain: "the domain of the item must be among the domains of the type of the actor that holds it",
-  transformation_line_actor: "its held item must be held by the actor of its transformation",
+  route_flow_type_domain: "the domain of its flow type must be among the domains of the type of its route",
+  held_item_domain: "the domain of the item must be among the domains of the type of its holder",
+  transformation_line_holder: "its held item must be held by the holder of its transformation, or, for a route, by an actor of one of its stops",
   conversion_item_domain: "the two items of a conversion must be of the same domain",
   flow_same_item: "the two held items of a flow must carry the same item",
   flow_distinct_held_items: "a flow must link two different held items",
-  conversion_same_actor: "the two held items of a conversion must belong to the same actor",
+  conversion_same_holder: "the two held items of a conversion must belong to the same holder",
   conversion_distinct_held_items: "a conversion must link two different held items",
 };
 
 const NAMED = ["scflow.actor", "scflow.actor_type", "scflow.item", "scflow.item_type", "scflow.scope", "scflow.flow_type", "scflow.route", "scflow.route_type", "scflow.transformation", "scflow.transformation_type", "scflow.location", "graph.flow_graph"];
-const LINKED = ["scflow.flow", "scflow.item_at_actor", "scflow.conversion", "scflow.route_stop", "scflow.transformation_line"];
+const LINKED = ["scflow.flow", "scflow.held_item", "scflow.conversion", "scflow.route_stop", "scflow.transformation_line"];
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const kindOf = (schema: string) => schema.slice(schema.lastIndexOf(".") + 1).replaceAll("_", " ");
@@ -58,11 +61,16 @@ function namer(read: ReadById) {
     const name = id ? textOf((await rowOf(schema, id))?.name) : "";
     return name ? `"${name}"` : "…";
   };
+  /** The quoted name of the actor or route that holds something. */
+  const holderName = async (value: unknown): Promise<string> => {
+    const actor = await nameOf("scflow.actor", value);
+    return actor === "…" ? nameOf("scflow.route", value) : actor;
+  };
   const linked = async (schema: string, row: Row): Promise<string> => {
-    // A flow and a conversion link held items: their actors and items are the ones of these.
+    // A flow and a conversion link held items: their holders and items are the ones of these.
     const heldOf = async (value: unknown): Promise<Row | undefined> => {
       const id = keyOf(value);
-      return id ? await rowOf("scflow.item_at_actor", id) : undefined;
+      return id ? await rowOf("scflow.held_item", id) : undefined;
     };
     if (schema === "scflow.flow") {
       const [from, to] = [await heldOf(row.from_held_item), await heldOf(row.to_held_item)];
@@ -71,12 +79,12 @@ function namer(read: ReadById) {
         ...(keyOf(from?.item) ? [`item ${await nameOf("scflow.item", from?.item)}`] : []),
         ...(keyOf(row.route) ? [`route ${await nameOf("scflow.route", row.route)}`] : []),
       ];
-      return `the flow from ${await nameOf("scflow.actor", from?.actor)} to ${await nameOf("scflow.actor", to?.actor)}${details.length ? ` (${details.join(", ")})` : ""}`;
+      return `the flow from ${await holderName(from?.holder)} to ${await holderName(to?.holder)}${details.length ? ` (${details.join(", ")})` : ""}`;
     }
-    if (schema === "scflow.item_at_actor") return `the item ${await nameOf("scflow.item", row.item)} held by ${await nameOf("scflow.actor", row.actor)}`;
+    if (schema === "scflow.held_item") return `the item ${await nameOf("scflow.item", row.item)} held by ${await holderName(row.holder)}`;
     if (schema === "scflow.conversion") {
       const [from, to] = [await heldOf(row.from_held_item), await heldOf(row.to_held_item)];
-      return `the conversion of ${await nameOf("scflow.item", from?.item)} into ${await nameOf("scflow.item", to?.item)} at ${await nameOf("scflow.actor", from?.actor)}`;
+      return `the conversion of ${await nameOf("scflow.item", from?.item)} into ${await nameOf("scflow.item", to?.item)} at ${await holderName(from?.holder)}`;
     }
     if (schema === "scflow.route_stop") return `the stop of route ${await nameOf("scflow.route", row.route)} at ${await nameOf("scflow.actor", row.actor)}`;
     if (schema === "scflow.transformation_line") return `a line of transformation ${await nameOf("scflow.transformation", row.transformation)}`;

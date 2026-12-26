@@ -42,10 +42,10 @@ describe("content of an actor on a graph", () => {
     expect(await setActorContent(s.mcl, s.locator, s.graph, [s.site], false)).toBe(2);
     expect(await s.content()).toEqual([]);
     expect(await s.siteView()).toMatchObject({ closed: true, hasContent: true });
-    expect(await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item_at_actor" })).toHaveLength(1);
+    expect(await run(s.mcl, s.locator, { kind: "query", schema: "scflow.held_item" })).toHaveLength(1);
     expect(await run(s.mcl, s.locator, { kind: "query", schema: "scflow.transformation" })).toHaveLength(1);
     expect(await setActorContent(s.mcl, s.locator, s.graph, [s.site], true)).toBe(2);
-    expect((await s.content()).map((n) => n.kind).sort()).toEqual(["item_at_actor", "transformation"]);
+    expect((await s.content()).map((n) => n.kind).sort()).toEqual(["held_item", "transformation"]);
     expect((await s.siteView()).closed).toBeUndefined();
   });
 
@@ -71,10 +71,10 @@ describe("content of an actor on a graph", () => {
     expect(await s.content()).toEqual([]);
     const [item] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item" });
     for (const [actor, id] of [[s.site, item!.id], [shop, item!.id]] as const) {
-      await run(s.mcl, s.locator, { kind: "create", schema: "scflow.item_at_actor", input: { actor, item: id } }).catch(() => undefined);
+      await run(s.mcl, s.locator, { kind: "create", schema: "scflow.held_item", input: { holder: actor, item: id } }).catch(() => undefined);
     }
-    const held = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item_at_actor" });
-    const of = (actor: string) => held.find((h) => h.item === item!.id && h.actor === actor)!.id;
+    const held = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.held_item" });
+    const of = (actor: string) => held.find((h) => h.item === item!.id && h.holder === actor)!.id;
     await run(s.mcl, s.locator, { kind: "create", schema: "scflow.flow", input: { from_held_item: of(s.site), to_held_item: of(shop) } });
     expect(await s.content()).toEqual([]);
     const edges = await projectEdges(s.mcl, s.locator, s.graph, "en");
@@ -86,7 +86,7 @@ describe("content of an actor on a graph", () => {
     await setActorContent(s.mcl, s.locator, s.graph, [s.site], false);
     const [item] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item" });
     await showEntities(s.mcl, s.locator, s.graph, { items: [{ actor: s.site, item: String(item!.id) }] });
-    expect((await s.content()).some((n) => n.kind === "item_at_actor")).toBe(true);
+    expect((await s.content()).some((n) => n.kind === "held_item")).toBe(true);
     expect((await s.siteView()).closed).toBeUndefined();
   });
 

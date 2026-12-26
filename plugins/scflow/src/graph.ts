@@ -34,7 +34,7 @@ export const FLOW_TYPE_KIND = "scflow/flow_type";
 export const ROUTE_KIND = "scflow/route";
 /** Merged type palette: one kind, the node id carries the schema (`actor_type/<id>`). */
 export const TYPE_KIND = "scflow/type";
-export const ITEM_AT_ACTOR_SELECTION = "core-plugin:item_at_actor";
+export const HELD_ITEM_SELECTION = "core-plugin:held_item";
 export const ITEM_SELECTION = "core-plugin:item";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
 export const CONVERSION_SELECTION = "core-plugin:conversion";
@@ -670,7 +670,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       graphSelectedIds: {
         subscribe,
         get: (context: unknown) => {
-          // Compound selections (item + item_at_actor, flow + graph_edge): highlight from every entry.
+          // Compound selections (item + held_item, flow + graph_edge): highlight from every entry.
           const out = new Set<string>();
           const all = ctx.selection.getAll(context as never);
           // Edges tapped in the graph: highlight exactly those views, never every
@@ -703,7 +703,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
             const pickedNodes = Array.isArray(graphNodeIds) ? new Set(graphNodeIds) : undefined;
             for (const n of nodesOf(context)) {
               if (pickedNodes && !pickedNodes.has(n.id)) continue;
-              if (selection.kind === ITEM_AT_ACTOR_SELECTION && n.itemAtActorId && ids.has(n.itemAtActorId)) out.add(n.id);
+              if (selection.kind === HELD_ITEM_SELECTION && n.heldItemId && ids.has(n.heldItemId)) out.add(n.id);
               if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
               if (selection.kind === ACTOR_SELECTION && n.actorId && ids.has(n.actorId)) out.add(n.id);
               const side = n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION;
@@ -790,7 +790,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const productToOpenOf = (source: unknown): string | undefined => {
     const entries = ctx.selection.getAll(source as never);
     if (entries.some((entry) => entry.kind === ACTOR_SELECTION)) return undefined;
-    const ids = entries.find((entry) => entry.kind === ITEM_AT_ACTOR_SELECTION)?.context?.["itemIds"];
+    const ids = entries.find((entry) => entry.kind === HELD_ITEM_SELECTION)?.context?.["itemIds"];
     return Array.isArray(ids) && ids.length === 1 ? String(ids[0]) : undefined;
   };
   // "Hide content" and "Show content": the level of detail of one graph, one undo step each.
@@ -1276,7 +1276,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         known: ids.every((id) => byNode.has(id)),
         actorIds: [...new Set(picked.flatMap((n) => n.kind === "actor" && n.actorId ? [n.actorId] : []))],
         nodeIds: picked.map((n) => n.id),
-        heldIds: [...new Set(picked.flatMap((n) => n.itemAtActorId ? [n.itemAtActorId] : []))],
+        heldIds: [...new Set(picked.flatMap((n) => n.heldItemId ? [n.heldItemId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
         sourceIds: picked.flatMap((n) => !n.linkedActors && n.boundaryHeld && n.direction === "in" ? [n.boundaryHeld] : []),
@@ -1294,7 +1294,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const contextOf = (schema: string) => ({ docId: docId!, schema, graphNodeIds: ids, tabId, params: { docId: docId!, viewKey } });
     const entries = docId ? [
       ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: contextOf("scflow.actor") }] : []),
-      ...(mapped.heldIds.length ? [{ kind: ITEM_AT_ACTOR_SELECTION, ids: mapped.heldIds, context: { ...contextOf("scflow.item_at_actor"), itemIds: mapped.itemIds } }] : []),
+      ...(mapped.heldIds.length ? [{ kind: HELD_ITEM_SELECTION, ids: mapped.heldIds, context: { ...contextOf("scflow.held_item"), itemIds: mapped.itemIds } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: contextOf("scflow.transformation") }] : []),
       ...(mapped.sourceIds.length ? [{ kind: SOURCE_SELECTION, ids: mapped.sourceIds, context: contextOf("scflow.source") }] : []),
       ...(mapped.demandIds.length ? [{ kind: DEMAND_SELECTION, ids: mapped.demandIds, context: contextOf("scflow.demand") }] : []),

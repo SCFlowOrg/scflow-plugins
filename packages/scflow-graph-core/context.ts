@@ -41,8 +41,8 @@ export async function pageOf(mcl: MclAccess, locator: string, graphId: string): 
 export async function graphPaletteContext(mcl: MclAccess, locator: string, graphId: string) {
   const actorId = await graphActorOf(mcl, locator, graphId);
   if (!actorId) return undefined;
-  const held = await rows(mcl, locator, "scflow.item_at_actor");
-  const items = new Set(held.filter((h) => refId(h.actor) === actorId).flatMap((h) => {
+  const held = await rows(mcl, locator, "scflow.held_item");
+  const items = new Set(held.filter((h) => refId(h.holder) === actorId).flatMap((h) => {
     const item = refId(h.item); return item ? [item] : [];
   }));
   return { actors: new Set<string>(), items, scopes: new Set<string>(), internal: new Set<string>() };
@@ -62,7 +62,7 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
     runRecords(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     runRecords(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }),
     rows(mcl, locator, "scflow.actor"),
-    rows(mcl, locator, "scflow.item_at_actor"),
+    rows(mcl, locator, "scflow.held_item"),
     rows(mcl, locator, "scflow.transformation"),
   ]);
   const byId = new Map(actors.map((a) => [String(a.id), a]));
@@ -75,10 +75,10 @@ export async function nodeLanes(mcl: MclAccess, locator: string, graphId: string
   }));
   const holderOf = (n: Row): string | undefined => {
     if ((n.kind ?? "actor") === "actor") return undefined;
-    const content = n.kind === "item_at_actor"
-      ? held.find((h) => h.id === refId(n.item_at_actor))
+    const content = n.kind === "held_item"
+      ? held.find((h) => h.id === refId(n.held_item))
       : transformations.find((t) => t.id === refId(n.transformation));
-    return refId(content?.actor);
+    return refId(content?.holder);
   };
   const laneOf = new Map<string, string>();
   /** The node that draws the actor of each node: itself for an actor, the actor node for what it holds. */

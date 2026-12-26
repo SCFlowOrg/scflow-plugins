@@ -117,12 +117,12 @@
       "settings.defaultOrientation": "Default flow direction for new graphs",
       "settings.ltr": "Left to right",
       "settings.rtl": "Right to left",
-      "item_at_actor.item": "Item",
-      "item_at_actor.actor": "Holding actor",
-      "item_at_actor.properties": "Held item",
-      "item_at_actor.propertiesMany": "Held item (multiple)",
+      "held_item.item": "Item",
+      "held_item.holder": "Holder",
+      "held_item.properties": "Held item",
+      "held_item.propertiesMany": "Held item (multiple)",
       "actor.held_items": "Held items",
-      "item_at_actor.empty": "No row.",
+      "held_item.empty": "No row.",
       "flow.carried_items": "Carried items",
       "transformation.name": "Name",
       "transformation.description": "Description",
@@ -250,7 +250,7 @@
       "transformation_type.tags": "Tags",
       "scope_type.tags": "Tags",
       "scope.tags": "Tags",
-      "item_at_actor.tags": "Tags",
+      "held_item.tags": "Tags",
       "transformation.tags": "Tags",
       "flow.item": "Item",
       "graph.context": "Graph context",
@@ -359,7 +359,7 @@
       "route_type.tags": "Tags",
       "route_type.name": "Name",
       "route_type.description": "Description",
-      "route_type.domain": "Domain",
+      "route_type.domains": "Domains",
       "route_type.properties": "Route type",
       "route_type.propertiesEmpty": "Select a row in the route type table.",
       "route_type.propertiesMany": "Route type (multiple)",
@@ -431,18 +431,18 @@
       "conversion.from_held_item": "From held item",
       "conversion.to_held_item": "To held item",
       "conversion.propertiesEmpty": "Select a row in the conversion table.",
-      "item_at_actor.name": "Name",
+      "held_item.name": "Name",
       "source.tags": "Tags",
       "source.description": "Description",
-      "item_at_actor.sources": "Sources",
+      "held_item.sources": "Sources",
       "source.empty": "No row.",
       "demand.tags": "Tags",
       "demand.description": "Description",
-      "item_at_actor.demands": "Demands",
+      "held_item.demands": "Demands",
       "demand.empty": "No row.",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (multiple)",
-      "transformation.actor": "Actor",
+      "transformation.holder": "Holder",
       "graphLook.title": "Look on this graph",
       "declaration.outside": "Outside the network",
       "declaration.held": "Held item",
@@ -458,7 +458,9 @@
       "graph.removeProduct": "Remove a product",
       "graph.removeFromGraph": "Remove from graph",
       "command.deleteFromModel": "Delete from model",
-      "graph.openActor": "Open the graph of"
+      "graph.openActor": "Open the graph of",
+      "route.held_items": "Held items",
+      "route.transformations": "Transformations"
     },
     "fr": {
       "name": "SCFLOW",
@@ -576,12 +578,12 @@
       "settings.defaultOrientation": "Sens du flot par défaut des nouveaux graphes",
       "settings.ltr": "De gauche à droite",
       "settings.rtl": "De droite à gauche",
-      "item_at_actor.item": "Item",
-      "item_at_actor.actor": "Acteur détenteur",
-      "item_at_actor.properties": "Item détenu",
-      "item_at_actor.propertiesMany": "Item détenu (plusieurs)",
+      "held_item.item": "Item",
+      "held_item.holder": "Détenteur",
+      "held_item.properties": "Item détenu",
+      "held_item.propertiesMany": "Item détenu (plusieurs)",
       "actor.held_items": "Items détenus",
-      "item_at_actor.empty": "Aucune ligne.",
+      "held_item.empty": "Aucune ligne.",
       "flow.carried_items": "Carried items",
       "transformation.name": "Nom",
       "transformation.description": "Description",
@@ -709,7 +711,7 @@
       "transformation_type.tags": "Tags",
       "scope_type.tags": "Tags",
       "scope.tags": "Tags",
-      "item_at_actor.tags": "Tags",
+      "held_item.tags": "Tags",
       "transformation.tags": "Tags",
       "flow.item": "Item",
       "graph.context": "Contexte du graphe",
@@ -818,7 +820,7 @@
       "route_type.tags": "Tags",
       "route_type.name": "Name",
       "route_type.description": "Description",
-      "route_type.domain": "Domain",
+      "route_type.domains": "Domaines",
       "route_type.properties": "Route type",
       "route_type.propertiesEmpty": "Sélectionnez une ligne dans la table.",
       "route_type.propertiesMany": "Route type (plusieurs)",
@@ -890,18 +892,18 @@
       "conversion.from_held_item": "Item détenu consommé",
       "conversion.to_held_item": "Item détenu produit",
       "conversion.propertiesEmpty": "Sélectionnez une ligne dans la table.",
-      "item_at_actor.name": "Nom",
+      "held_item.name": "Nom",
       "source.tags": "Tags",
       "source.description": "Description",
-      "item_at_actor.sources": "Sources",
+      "held_item.sources": "Sources",
       "source.empty": "Aucune ligne.",
       "demand.tags": "Tags",
       "demand.description": "Description",
-      "item_at_actor.demands": "Demandes",
+      "held_item.demands": "Demandes",
       "demand.empty": "Aucune ligne.",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (plusieurs)",
-      "transformation.actor": "Acteur",
+      "transformation.holder": "Détenteur",
       "graphLook.title": "Apparence sur ce graphe",
       "declaration.outside": "Hors du réseau",
       "declaration.held": "Item détenu",
@@ -917,7 +919,9 @@
       "graph.removeProduct": "Retirer un produit",
       "graph.removeFromGraph": "Retirer du graphe",
       "command.deleteFromModel": "Supprimer du modèle",
-      "graph.openActor": "Ouvrir le graphe de"
+      "graph.openActor": "Ouvrir le graphe de",
+      "route.held_items": "Held items",
+      "route.transformations": "Transformations"
     }
   },
   "views": [
@@ -1015,7 +1019,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -1174,7 +1178,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -1332,7 +1336,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -1473,7 +1477,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -1568,7 +1572,7 @@
             "key": "from_held_item",
             "type": "core-plugin:relation",
             "config": {
-              "targetSchema": "item_at_actor"
+              "targetSchema": "held_item"
             },
             "title": "flow.from_held_item",
             "editable": true,
@@ -1578,7 +1582,7 @@
             "key": "to_held_item",
             "type": "core-plugin:relation",
             "config": {
-              "targetSchema": "item_at_actor"
+              "targetSchema": "held_item"
             },
             "title": "flow.to_held_item",
             "editable": true,
@@ -1664,7 +1668,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -1891,7 +1895,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -2028,7 +2032,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -2165,7 +2169,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -2290,7 +2294,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -2514,7 +2518,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -2677,7 +2681,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -2746,7 +2750,7 @@
             "key": "from_held_item",
             "type": "core-plugin:relation",
             "config": {
-              "targetSchema": "item_at_actor"
+              "targetSchema": "held_item"
             },
             "title": "conversion.from_held_item",
             "editable": true,
@@ -2756,7 +2760,7 @@
             "key": "to_held_item",
             "type": "core-plugin:relation",
             "config": {
-              "targetSchema": "item_at_actor"
+              "targetSchema": "held_item"
             },
             "title": "conversion.to_held_item",
             "editable": true,
@@ -2820,7 +2824,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -3008,7 +3012,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -3164,7 +3168,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -3346,7 +3350,7 @@
                   "key": "tags"
                 },
                 {
-                  "schema": "item_at_actor",
+                  "schema": "held_item",
                   "key": "tags"
                 },
                 {
@@ -3426,8 +3430,8 @@
             "order": 30
           },
           {
-            "key": "domain",
-            "type": "enum",
+            "key": "domains",
+            "type": "core-plugin:enum_set",
             "config": {
               "options": [
                 {
@@ -3448,7 +3452,7 @@
                 }
               ]
             },
-            "title": "route_type.domain",
+            "title": "route_type.domains",
             "editable": true,
             "order": 40
           }
@@ -3936,7 +3940,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -4081,7 +4085,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -4219,7 +4223,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -4299,14 +4303,14 @@
           "order": 1000,
           "config": {
             "rows": {
-              "ref": "core-plugin:children__item_at_actor__actor"
+              "ref": "core-plugin:children__held_item__holder"
             },
             "creatable": true,
             "deletable": true,
-            "emptyText": "item_at_actor.empty",
-            "createEvent": "core-plugin/children.item_at_actor.actor.create",
-            "commitEvent": "core-plugin/children.item_at_actor.actor.update",
-            "deleteEvent": "core-plugin/children.item_at_actor.actor.delete",
+            "emptyText": "held_item.empty",
+            "createEvent": "core-plugin/children.held_item.holder.create",
+            "commitEvent": "core-plugin/children.held_item.holder.update",
+            "deleteEvent": "core-plugin/children.held_item.holder.delete",
             "columns": [
               {
                 "key": "tags",
@@ -4338,7 +4342,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "item_at_actor",
+                      "schema": "held_item",
                       "key": "tags"
                     },
                     {
@@ -4399,7 +4403,7 @@
                     }
                   ]
                 },
-                "title": "item_at_actor.tags",
+                "title": "held_item.tags",
                 "editable": true,
                 "order": 10
               },
@@ -4409,14 +4413,14 @@
                 "config": {
                   "targetSchema": "item"
                 },
-                "title": "item_at_actor.item",
+                "title": "held_item.item",
                 "editable": true,
                 "order": 20
               },
               {
                 "key": "name",
                 "type": "text",
-                "title": "item_at_actor.name",
+                "title": "held_item.name",
                 "editable": true,
                 "order": 30
               }
@@ -4431,14 +4435,14 @@
           "order": 1000,
           "config": {
             "rows": {
-              "ref": "core-plugin:children__transformation__actor"
+              "ref": "core-plugin:children__transformation__holder"
             },
             "creatable": true,
             "deletable": true,
             "emptyText": "transformation.empty",
-            "createEvent": "core-plugin/children.transformation.actor.create",
-            "commitEvent": "core-plugin/children.transformation.actor.update",
-            "deleteEvent": "core-plugin/children.transformation.actor.delete",
+            "createEvent": "core-plugin/children.transformation.holder.create",
+            "commitEvent": "core-plugin/children.transformation.holder.update",
+            "deleteEvent": "core-plugin/children.transformation.holder.delete",
             "columns": [
               {
                 "key": "tags",
@@ -4470,7 +4474,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "item_at_actor",
+                      "schema": "held_item",
                       "key": "tags"
                     },
                     {
@@ -4619,7 +4623,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -4707,7 +4711,7 @@
           "label": "flow.from_held_item",
           "order": 30,
           "config": {
-            "targetSchema": "item_at_actor"
+            "targetSchema": "held_item"
           }
         },
         {
@@ -4716,7 +4720,7 @@
           "label": "flow.to_held_item",
           "order": 40,
           "config": {
-            "targetSchema": "item_at_actor"
+            "targetSchema": "held_item"
           }
         }
       ]
@@ -4768,7 +4772,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -4838,7 +4842,7 @@
           "label": "conversion.from_held_item",
           "order": 30,
           "config": {
-            "targetSchema": "item_at_actor"
+            "targetSchema": "held_item"
           },
           "readonly": true
         },
@@ -4848,7 +4852,7 @@
           "label": "conversion.to_held_item",
           "order": 40,
           "config": {
-            "targetSchema": "item_at_actor"
+            "targetSchema": "held_item"
           },
           "readonly": true
         }
@@ -4919,7 +4923,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -4984,11 +4988,11 @@
       ]
     },
     {
-      "id": "item_at_actor",
+      "id": "held_item",
       "generated": false,
-      "selection": "core-plugin:item_at_actor",
-      "title": "item_at_actor.properties",
-      "titleMany": "item_at_actor.propertiesMany",
+      "selection": "core-plugin:held_item",
+      "title": "held_item.properties",
+      "titleMany": "held_item.propertiesMany",
       "order": 21,
       "values": {
         "ref": "core-plugin:selectedRows"
@@ -4996,19 +5000,19 @@
       "event": "core-plugin/property.set",
       "fields": [
         {
-          "key": "actor",
+          "key": "holder",
           "type": "core-plugin:relation",
-          "label": "item_at_actor.actor",
+          "label": "held_item.holder",
           "order": 10,
           "config": {
-            "targetSchema": "actor"
+            "targetSchema": "holder"
           },
           "readonly": true
         },
         {
           "key": "item",
           "type": "core-plugin:relation",
-          "label": "item_at_actor.item",
+          "label": "held_item.item",
           "order": 20,
           "readonly": true,
           "config": {
@@ -5018,7 +5022,7 @@
         {
           "key": "name",
           "type": "text",
-          "label": "item_at_actor.name",
+          "label": "held_item.name",
           "order": 30
         }
       ]
@@ -5026,7 +5030,7 @@
     {
       "id": "held_declarations",
       "generated": false,
-      "selection": "core-plugin:item_at_actor",
+      "selection": "core-plugin:held_item",
       "title": "declaration.outside",
       "titleMany": "declaration.outside",
       "order": 22,
@@ -5079,7 +5083,7 @@
         {
           "key": "declarations",
           "type": "table",
-          "label": "item_at_actor.sources",
+          "label": "held_item.sources",
           "multi": false,
           "order": 20,
           "config": {
@@ -5123,7 +5127,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "item_at_actor",
+                      "schema": "held_item",
                       "key": "tags"
                     },
                     {
@@ -5229,7 +5233,7 @@
         {
           "key": "declarations",
           "type": "table",
-          "label": "item_at_actor.demands",
+          "label": "held_item.demands",
           "multi": false,
           "order": 20,
           "config": {
@@ -5273,7 +5277,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "item_at_actor",
+                      "schema": "held_item",
                       "key": "tags"
                     },
                     {
@@ -5414,7 +5418,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -5774,7 +5778,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -5893,7 +5897,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -6002,7 +6006,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -6224,7 +6228,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -6423,7 +6427,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -6590,7 +6594,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -6686,6 +6690,277 @@
           }
         },
         {
+          "key": "held_items",
+          "type": "table",
+          "label": "route.held_items",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__held_item__holder"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "held_item.empty",
+            "createEvent": "core-plugin/children.held_item.holder.create",
+            "commitEvent": "core-plugin/children.held_item.holder.update",
+            "deleteEvent": "core-plugin/children.held_item.holder.delete",
+            "columns": [
+              {
+                "key": "tags",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "held_item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "source",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "demand",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
+                    }
+                  ]
+                },
+                "title": "held_item.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "item",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "item"
+                },
+                "title": "held_item.item",
+                "editable": true,
+                "order": 20
+              },
+              {
+                "key": "name",
+                "type": "text",
+                "title": "held_item.name",
+                "editable": true,
+                "order": 30
+              }
+            ]
+          }
+        },
+        {
+          "key": "transformations",
+          "type": "table",
+          "label": "route.transformations",
+          "multi": false,
+          "order": 1000,
+          "config": {
+            "rows": {
+              "ref": "core-plugin:children__transformation__holder"
+            },
+            "creatable": true,
+            "deletable": true,
+            "emptyText": "transformation.empty",
+            "createEvent": "core-plugin/children.transformation.holder.create",
+            "commitEvent": "core-plugin/children.transformation.holder.update",
+            "deleteEvent": "core-plugin/children.transformation.holder.delete",
+            "columns": [
+              {
+                "key": "tags",
+                "type": "core-plugin:tag_set",
+                "config": {
+                  "sources": [
+                    {
+                      "schema": "actor_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "actor",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "flow",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "held_item",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "transformation_line",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "conversion",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "source",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "demand",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "route_stop",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope_type",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "scope",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "location",
+                      "key": "tags"
+                    },
+                    {
+                      "schema": "tag_node_style",
+                      "key": "tag"
+                    },
+                    {
+                      "schema": "tag_edge_style",
+                      "key": "tag"
+                    }
+                  ]
+                },
+                "title": "transformation.tags",
+                "editable": true,
+                "order": 10
+              },
+              {
+                "key": "name",
+                "type": "text",
+                "title": "transformation.name",
+                "editable": true,
+                "order": 20
+              },
+              {
+                "key": "description",
+                "type": "core-plugin:localized_markdown",
+                "title": "transformation.description",
+                "editable": true,
+                "order": 30
+              },
+              {
+                "key": "type",
+                "type": "core-plugin:relation",
+                "config": {
+                  "targetSchema": "transformation_type"
+                },
+                "title": "transformation.type",
+                "editable": true,
+                "order": 40
+              }
+            ]
+          }
+        },
+        {
           "key": "stops",
           "type": "table",
           "label": "route.stops",
@@ -6732,7 +7007,7 @@
                       "key": "tags"
                     },
                     {
-                      "schema": "item_at_actor",
+                      "schema": "held_item",
                       "key": "tags"
                     },
                     {
@@ -6923,7 +7198,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -7090,7 +7365,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {
@@ -7165,9 +7440,9 @@
           "order": 30
         },
         {
-          "key": "domain",
-          "type": "enum",
-          "label": "route_type.domain",
+          "key": "domains",
+          "type": "core-plugin:enum_set",
+          "label": "route_type.domains",
           "order": 40,
           "config": {
             "options": [
@@ -7258,12 +7533,12 @@
           "readonly": true
         },
         {
-          "key": "actor",
+          "key": "holder",
           "type": "core-plugin:relation",
-          "label": "transformation.actor",
+          "label": "transformation.holder",
           "order": 40,
           "config": {
-            "targetSchema": "actor"
+            "targetSchema": "holder"
           },
           "readonly": true
         },
@@ -7299,7 +7574,7 @@
                 "key": "tags"
               },
               {
-                "schema": "item_at_actor",
+                "schema": "held_item",
                 "key": "tags"
               },
               {

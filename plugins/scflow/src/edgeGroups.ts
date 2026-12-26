@@ -70,7 +70,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
   const routesOfDomain = (docId: string, domain: string) => {
     const entry = catalog.get(docId);
     if (!entry) void loadCatalog(docId);
-    const types = (entry?.types ?? []).filter((type) => !domain || type.domain === domain);
+    const types = (entry?.types ?? []).filter((type) => !domain || (Array.isArray(type.domains) && type.domains.includes(domain)));
     const typeIds = new Set(types.map((type) => String(type.id)));
     return { types, routes: (entry?.routes ?? []).filter((m) => typeIds.has(refId(m.route_type) ?? "")) };
   };

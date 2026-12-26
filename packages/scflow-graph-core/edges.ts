@@ -73,6 +73,8 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   stopActors?: [string, string];
   /** Flow domain of the edge, `""` when unknown. */
   domain: string;
+  /** Leg: the domains of the type of its route, shown while one of them is. `domain` is the one the layout reads. */
+  domains?: string[];
   conversionId?: string;
   /** Item of a line on an item box. */
   itemId?: string;
@@ -219,6 +221,12 @@ function closest(boxes: GraphNodeView[], to: GraphNodeView | undefined): GraphNo
   return boxes.reduce((best, box) => (distance(box) < distance(best) ? box : best));
 }
 
+const domainsOf = (type: Row | undefined): string[] => (Array.isArray(type?.domains) ? (type.domains as string[]) : []);
+
+/** The domain of several that gives the depth of an edge: the main domain of the graph, else a physical or service one. */
+const levelDomain = (domains: readonly string[], mainDomain: string): string =>
+  [mainDomain, "physical", "service"].find((domain) => domains.includes(domain)) ?? domains[0] ?? "";
+
 /** The edges of a graph. `shown` gives its projected nodes when the caller already has them. */
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string, shown?: GraphNodeView[]): Promise<GraphEdgeView[]> {
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
@@ -228,7 +236,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } }),
     query("scflow.flow"), query("scflow.flow_type"), query("scflow.item"), query("scflow.item_type"),
     query("scflow.route"), query("scflow.route_type"), query("scflow.route_stop"), query("scflow.conversion"),
-    query("scflow.transformation_line"), query("scflow.item_at_actor"),
+    query("scflow.transformation_line"), query("scflow.held_item"),
     optionalGraphRows(mcl, locator, "graph.tag_edge_style"),
   ]);
   const graph = graphs[0];
@@ -262,7 +270,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   /** The node of an actor. An end that reaches no node is not drawn. */
   const actorNode = (actorId: string | undefined): GraphNodeView | undefined => actorNodes.get(actorId ?? "");
   /** The boxes of a held item: it may be drawn several times. */
-  const heldBoxes = (heldId: string | undefined) => nodes.filter((n) => n.kind === "item_at_actor" && !!heldId && n.itemAtActorId === heldId);
+  const heldBoxes = (heldId: string | undefined) => nodes.filter((n) => n.kind === "held_item" && !!heldId && n.heldItemId === heldId);
   /** The actor at an end of an edge. */
   const entityOfNode = (node: GraphNodeView) => (node.kind === "actor" ? node.actorId! : node.ownerActorId!);
   const typeOfFlow = (flow: Row) => flowTypeById.get(refId(flow.type) ?? "");
@@ -341,7 +349,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     out.push(finish({
       id: leg.id, kind: "route_leg", source: leg.source, target: leg.target,
       routeId: leg.routeId, routeTypeId: type ? String(type.id) : undefined, routeStopId: leg.routeStopId, stopActors: leg.stopActors,
-      domain: String(type?.domain ?? ""),
+      domains: domainsOf(type), domain: levelDomain(domainsOf(type), mainDomain),
       flowIds: flows.filter((f) => refId(f.route) === leg.routeId).map((f) => String(f.id)),
       memberIds: leg.flowIds.map(flowViewId), memberFlowIds: leg.flowIds,
       label, bidirectional: leg.bidirectional,
@@ -353,8 +361,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const domainOfItem = (itemId: string | undefined) => String(itemTypeById.get(refId(itemById.get(itemId ?? "")?.type) ?? "")?.domain ?? "");
   for (const conversion of conversions) {
     // A conversion links two held items; one held item may be drawn in several boxes.
-    const from = nodes.filter((n) => n.kind === "item_at_actor" && n.itemAtActorId === refId(conversion.from_held_item));
-    const to = nodes.filter((n) => n.kind === "item_at_actor" && n.itemAtActorId === refId(conversion.to_held_item));
+    const from = nodes.filter((n) => n.kind === "held_item" && n.heldItemId === refId(conversion.from_held_item));
+    const to = nodes.filter((n) => n.kind === "held_item" && n.heldItemId === refId(conversion.to_held_item));
     const source = closest(from, to[0]);
     const target = closest(to, source);
     if (!source || !target || source.id === target.id) continue;
@@ -368,7 +376,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   for (const line of lines) {
     const heldId = refId(line.held_item) ?? "";
     const transformation = nodes.find((n) => n.kind === "transformation" && n.transformationId === refId(line.transformation));
-    const box = closest(nodes.filter((n) => n.itemAtActorId === heldId), transformation);
+    const box = closest(nodes.filter((n) => n.heldItemId === heldId), transformation);
     if (!transformation || !box) continue;
     const [source, target] = line.role === "produced" ? [transformation, box] : [box, transformation];
     out.push(finish({

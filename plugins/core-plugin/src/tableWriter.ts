@@ -24,7 +24,11 @@ export function createTableWriter(runtime: Runtime) {
     const scopes = nameScopesOf((await runtime.installedManifests()) as never);
     const qualified = Object.keys(scopes).find((name) => name === schema || name.endsWith(`.${schema}`));
     if (!qualified) return;
-    const rows = (await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: qualified } as never)).after as Row[];
+    // Actors and routes share their names (`holder`).
+    const holders = ["scflow.actor", "scflow.route"];
+    const peers = holders.includes(qualified) ? holders : [qualified];
+    const rows = (await Promise.all(peers.map(async (name) =>
+      (await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: name } as never)).after as Row[]))).flat();
     // The rows the scope of a name goes through, such as the scopes of an actor.
     const related = (await Promise.all(Object.keys(scopes).filter((name) => name !== qualified).map(async (name) =>
       (await runtime.mcl.runCommand(runtime.locatorOf(docId), { kind: "query", schema: name } as never)).after as Row[]))).flat();

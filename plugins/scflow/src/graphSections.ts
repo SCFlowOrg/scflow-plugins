@@ -19,8 +19,8 @@ type Payload = { key?: string; value?: unknown; context?: Record<string, unknown
 
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 /** Selection kinds whose graph node has a look. */
-const LOOK_KINDS = ["core-plugin:actor", "core-plugin:scope", "core-plugin:item_at_actor", "core-plugin:transformation"];
-const HELD_KIND = "core-plugin:item_at_actor";
+const LOOK_KINDS = ["core-plugin:actor", "core-plugin:scope", "core-plugin:held_item", "core-plugin:transformation"];
+const HELD_KIND = "core-plugin:held_item";
 const ACTOR_KIND = "core-plugin:actor";
 
 export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, source: Source, fold: Fold = createFold()): () => void {

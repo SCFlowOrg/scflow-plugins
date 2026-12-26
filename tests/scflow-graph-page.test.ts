@@ -32,7 +32,7 @@ test("describe_graph gives the actor of the graph, the lanes, the nodes and the 
   await f.exec("scflow/create_item", { name: "Part A", type: "Part" });
   const network = await ensureGraph(f.mcl, f.locator);
   const lyon = await f.exec("scflow/create_actor", { type: "Plant", name: "Lyon" });
-  await f.exec("scflow/hold_item", { actor: "Lyon", item: "Part A" });
+  await f.exec("scflow/hold_item", { holder: "Lyon", item: "Part A" });
   const inside = await ensureGraph(f.mcl, f.locator, "Lyon", "left-to-right", "graph:2", String(lyon.id));
   await f.show(network, inside);
   const page = await describeGraph(f.mcl, f.locator, inside);

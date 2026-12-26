@@ -9,7 +9,7 @@ const STYLED = new Set(["scflow.actor_type", "scflow.item_type", "scflow.transfo
 
 async function create(mcl: any, locator: string, schema: string, input: Row): Promise<Row> {
   // A held item has no generated create: `crud.create` of its schema is scflow/hold_item.
-  if (schema === "scflow.item_at_actor") return executeModelAction<Row>(mcl, locator, "scflow/hold_item", input);
+  if (schema === "scflow.held_item") return executeModelAction<Row>(mcl, locator, "scflow/hold_item", input);
   // A flow always carries an item: a fixture that names none gets the default one.
   if (schema === "scflow.flow") return (await runRecords(mcl, locator, { kind: "create", schema, input: await withDefaultItem(mcl, locator, input) }))[0] as Row;
   // A lane always has a scope type: a fixture that names none gets the default one.

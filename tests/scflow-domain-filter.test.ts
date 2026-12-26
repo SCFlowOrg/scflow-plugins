@@ -32,12 +32,12 @@ async function setup() {
     await create("scflow.item", { name: "Product", type: goods }),
     await create("scflow.item", { name: "Order", type: paper }),
   ];
-  const hold = (at: string, item: string) => create("scflow.item_at_actor", { actor: at, item });
+  const hold = (at: string, item: string) => create("scflow.held_item", { holder: at, item });
   const held = {
     supplierPart: await hold(supplier, part), plantPart: await hold(plant, part), plantProduct: await hold(plant, product),
     plantOrder: await hold(plant, order), shopOrder: await hold(shop, order),
   };
-  const making = await create("scflow.transformation", { name: "Assembly", actor: plant, type: make });
+  const making = await create("scflow.transformation", { name: "Assembly", holder: plant, type: make });
   for (const [role, item] of [["consumed", held.plantPart], ["produced", held.plantProduct]] as const) {
     await executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation: making, role, held_item: item });
   }

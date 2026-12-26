@@ -46,7 +46,7 @@ test("a rule checked at the end of a batch names the step, the instances and the
     ["scflow/create_flow", { source: "Laboratoire", destination: "ANSM", item: "Courrier" }],
     ["scflow/create_actor", { name: "Imprimerie", type: "Site" }],
   ]);
-  expect(refusal?.message).toStartWith('The batch is refused when it is checked, after its 4 step(s): the item "Courrier" held by "Laboratoire" breaks the rule "held_item_domain": the domain of the item must be among the domains of the type of the actor that holds it');
+  expect(refusal?.message).toStartWith('The batch is refused when it is checked, after its 4 step(s): the item "Courrier" held by "Laboratoire" breaks the rule "held_item_domain": the domain of the item must be among the domains of the type of its holder');
   expect(refusal?.message).toEndWith("Nothing was created or changed: the whole batch is undone.");
   expect(refusal?.message).not.toMatch(UUID);
   expect((refusal as Error & { code?: string }).code).toBe("rule_violation");

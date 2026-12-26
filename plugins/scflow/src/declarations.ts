@@ -8,7 +8,7 @@ import { refId } from "scflow-graph-core";
 
 export const SOURCE_SELECTION = "scflow:source_side";
 export const DEMAND_SELECTION = "scflow:demand_side";
-const HELD_SELECTION = "core-plugin:item_at_actor";
+const HELD_SELECTION = "core-plugin:held_item";
 
 type Side = "source" | "demand";
 const SIDES: Record<Side, string> = { source: SOURCE_SELECTION, demand: DEMAND_SELECTION };
@@ -38,10 +38,10 @@ export function registerDeclarations(ctx: PluginContext, core: CorePluginApi, de
   const query = async (docId: string, schema: string) =>
     [...(await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: `scflow.${schema}` } as never)).after] as Row[];
   const read = async (docId: string): Promise<Catalog> => {
-    const [held, actors, items, source, demand] = await Promise.all(
-      ["item_at_actor", "actor", "item", "source", "demand"].map((schema) => query(docId, schema)),
+    const [held, actors, routes, items, source, demand] = await Promise.all(
+      ["held_item", "actor", "route", "item", "source", "demand"].map((schema) => query(docId, schema)),
     );
-    return { held: held!, actors: actors!, items: items!, source: source!, demand: demand! };
+    return { held: held!, actors: [...actors!, ...routes!], items: items!, source: source!, demand: demand! };
   };
   const load = async (docId: string, attempt = 0): Promise<void> => {
     if (!core.isOpen(docId)) { catalog.delete(docId); return; }
@@ -71,7 +71,7 @@ export function registerDeclarations(ctx: PluginContext, core: CorePluginApi, de
     if (!held) return "";
     const named = (rows: Row[], ref: unknown) => pick(rows.find((r) => String(r.id) === refId(ref))?.name);
     const name = pick(held.name);
-    return `${named(entry.items, held.item)}${name ? ` (${name})` : ""} @ ${named(entry.actors, held.actor)}`;
+    return `${named(entry.items, held.item)}${name ? ` (${name})` : ""} @ ${named(entry.actors, held.holder)}`;
   };
   const declarationsOf = (entry: Catalog, side: Side, heldIds: string[]) =>
     entry[side].filter((row) => heldIds.includes(refId(row.held_item) ?? ""));
@@ -117,9 +117,9 @@ export function registerDeclarations(ctx: PluginContext, core: CorePluginApi, de
   };
 
   const add = async (docId: string, side: Side, heldId: string) => {
-    const [held] = (await query(docId, "item_at_actor")).filter((h) => String(h.id) === heldId);
+    const [held] = (await query(docId, "held_item")).filter((h) => String(h.id) === heldId);
     if (!held) return;
-    await core.runModelAction(docId, `scflow/add_${side}`, { actor: refId(held.actor), item: refId(held.item), name: held.name ?? "" });
+    await core.runModelAction(docId, `scflow/add_${side}`, { holder: refId(held.holder), item: refId(held.item), name: held.name ?? "" });
   };
   const report = (error: unknown) => {
     void ctx.getServices().notifications.notify(ctx.i18n.t("declaration.refused"), String((error as Error)?.message ?? error));

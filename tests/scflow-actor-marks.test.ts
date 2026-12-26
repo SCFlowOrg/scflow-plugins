@@ -15,9 +15,9 @@ test("the graph of an actor marks where its held items come from and go to", asy
   const supplier = await actor("Supplier"), other = await actor("Other supplier"), plant = await actor("Plant");
   for (const source of [supplier, other]) await act("scflow/create_flow", await withDefaultItem(core.mcl, locator, { source, destination: plant }));
   const graph = await ensureGraph(core.mcl, locator, "Plant", "left-to-right", "graph:2", plant);
-  await act("graph/show", { graph, items: (await query("scflow.item_at_actor")).filter((row) => row.actor === plant).map((row) => ({ actor: plant, item: row.item })) });
+  await act("graph/show", { graph, items: (await query("scflow.held_item")).filter((row) => row.holder === plant).map((row) => ({ actor: plant, item: row.item })) });
   const { nodes } = await projectShown(core.mcl, locator, graph, "en");
-  const held = nodes.find((node) => node.itemAtActorId)!;
+  const held = nodes.find((node) => node.heldItemId)!;
   const all = await actorMarks(core.mcl, locator, graph, nodes, "en");
   const found = all.nodes.filter((mark) => mark.boundaryOf === held.id);
   // Two suppliers: one mark with their count, upstream of the item; nothing takes it out: a gap, downstream.
@@ -28,7 +28,7 @@ test("the graph of an actor marks where its held items come from and go to", asy
   expect(found[0]!.linkedActors?.map((linked) => linked.id)).toEqual([other, supplier]);
   expect(all.edges.filter((edge) => edge.source === held.id || edge.target === held.id)).toHaveLength(2);
   // A demand replaces the gap with its own mark.
-  await act("scflow/add_demand", { actor: plant, item: held.itemId });
+  await act("scflow/add_demand", { holder: plant, item: held.itemId });
   const after = await actorMarks(core.mcl, locator, graph, nodes, "en");
   expect(after.nodes.find((mark) => mark.boundaryOf === held.id && mark.direction === "out")).toMatchObject({ label: "Demand", missing: false });
   // Nothing is stored, and the network has no mark.

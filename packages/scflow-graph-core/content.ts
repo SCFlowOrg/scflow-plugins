@@ -34,7 +34,7 @@ const rowsOf = (mcl: MclAccess, locator: string, schema: string) => run(mcl, loc
 const graphNodes = (mcl: MclAccess, locator: string, graphId: string) => run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
 
 async function heldIdOf(mcl: MclAccess, locator: string, held: readonly Row[], target: HeldTarget): Promise<string> {
-  const found = held.find((row) => refId(row.actor) === target.actor && refId(row.item) === target.item);
+  const found = held.find((row) => refId(row.holder) === target.actor && refId(row.item) === target.item);
   if (!found) throw new Error("this actor does not hold this item: hold it first (scflow/hold_item)");
   return String(found.id);
 }
@@ -44,12 +44,12 @@ async function heldIdOf(mcl: MclAccess, locator: string, held: readonly Row[], t
  * is. A held item or a transformation brings its actor. Returns the new nodes.
  */
 export async function showEntities(mcl: MclAccess, locator: string, graphId: string, entities: ContentEntities): Promise<string[]> {
-  const [held, transformations] = await Promise.all(["scflow.item_at_actor", "scflow.transformation"].map((schema) => rowsOf(mcl, locator, schema))) as [Row[], Row[]];
+  const [held, transformations] = await Promise.all(["scflow.held_item", "scflow.transformation"].map((schema) => rowsOf(mcl, locator, schema))) as [Row[], Row[]];
   const heldIds = await Promise.all((entities.items ?? []).map((target) => heldIdOf(mcl, locator, held, target)));
   const transformationIds = entities.transformations ?? [];
   const owners = [
     ...(entities.items ?? []).map((target) => target.actor),
-    ...transformationIds.flatMap((id) => refId(transformations.find((row) => row.id === id)?.actor) ?? []),
+    ...transformationIds.flatMap((id) => refId(transformations.find((row) => row.id === id)?.holder) ?? []),
   ];
   const before = await graphNodes(mcl, locator, graphId);
   const shown = new Set(before.flatMap((node) => refId(node.actor) ?? []));
@@ -79,8 +79,8 @@ export async function fillPage(mcl: MclAccess, locator: string, graphId: string,
   const drawn = await graphNodes(mcl, locator, graphId);
   const empty = !drawn.length;
   if (!empty && !complete) return;
-  const [held, transformations] = await Promise.all(["scflow.item_at_actor", "scflow.transformation"].map((schema) => run(mcl, locator, { kind: "query", schema, filters: { actor: actorId } }))) as [Row[], Row[]];
-  const shownHeld = new Set(drawn.flatMap((node) => refId(node.item_at_actor) ?? []));
+  const [held, transformations] = await Promise.all(["scflow.held_item", "scflow.transformation"].map((schema) => run(mcl, locator, { kind: "query", schema, filters: { holder: actorId } }))) as [Row[], Row[]];
+  const shownHeld = new Set(drawn.flatMap((node) => refId(node.held_item) ?? []));
   // Each held item is drawn, two of one item included: they are given by their rows, not by actor and item.
   await placeInGraph(mcl, locator, graphId, { held: held.filter((row) => !shownHeld.has(String(row.id))), transformations });
   if (empty && (await graphNodes(mcl, locator, graphId)).length) await arrangeGraph(mcl, locator, graphId);
@@ -103,21 +103,21 @@ async function freeCorner(mcl: MclAccess, locator: string, graphId: string): Pro
  */
 export async function hideEntities(mcl: MclAccess, locator: string, graphId: string, entities: ContentEntities): Promise<number> {
   const before = await graphNodes(mcl, locator, graphId);
-  const held = await rowsOf(mcl, locator, "scflow.item_at_actor");
+  const held = await rowsOf(mcl, locator, "scflow.held_item");
   const items = await Promise.all((entities.items ?? []).map(async (target) => ({ target, id: await heldIdOf(mcl, locator, held, target) })));
   const heldIds = new Set(items.flatMap(({ target, id }) => (target.occurrence === undefined ? [id] : [])));
   // An occurrence counts among the nodes as they are before anything is removed.
   const occurrences = new Set(items.flatMap(({ target, id }) => {
-    const node = target.occurrence === undefined ? undefined : before.filter((entry) => refId(entry.item_at_actor) === id)[target.occurrence - 1];
+    const node = target.occurrence === undefined ? undefined : before.filter((entry) => refId(entry.held_item) === id)[target.occurrence - 1];
     return node ? [String(node.id)] : [];
   }));
   const actorIds = new Set(entities.actors ?? []);
   const transformationIds = new Set(entities.transformations ?? []);
   const transformations = await rowsOf(mcl, locator, "scflow.transformation");
-  const contentOf = (node: Row) => refId(held.find((row) => row.id === refId(node.item_at_actor))?.actor)
-    ?? refId(transformations.find((row) => row.id === refId(node.transformation))?.actor);
+  const contentOf = (node: Row) => refId(held.find((row) => row.id === refId(node.held_item))?.holder)
+    ?? refId(transformations.find((row) => row.id === refId(node.transformation))?.holder);
   const doomed = before.filter((node) => actorIds.has(refId(node.actor) ?? "")
-    || heldIds.has(refId(node.item_at_actor) ?? "")
+    || heldIds.has(refId(node.held_item) ?? "")
     || occurrences.has(String(node.id))
     || transformationIds.has(refId(node.transformation) ?? "")
     || actorIds.has(contentOf(node) ?? ""));
@@ -140,17 +140,17 @@ const middle = (values: number[]) => (Math.min(...values) + Math.max(...values))
 export async function setActorContent(mcl: MclAccess, locator: string, graphId: string, actorIds: readonly string[], shown: boolean): Promise<number> {
   if ((await productItemsOf(mcl, locator, graphId)).length) return setProductContent(mcl, locator, graphId, actorIds, shown);
   const added = new Set(await showEntities(mcl, locator, graphId, { actors: [...actorIds] }));
-  const [held, transformations] = await Promise.all([rowsOf(mcl, locator, "scflow.item_at_actor"), rowsOf(mcl, locator, "scflow.transformation")]);
+  const [held, transformations] = await Promise.all([rowsOf(mcl, locator, "scflow.held_item"), rowsOf(mcl, locator, "scflow.transformation")]);
   const snapGrid = await graphGridOf(mcl, locator, graphId);
   let changed = 0;
   for (const actorId of new Set(actorIds)) {
     const nodes = await graphNodes(mcl, locator, graphId);
     const root = nodes.find((node) => refId(node.actor) === actorId);
     if (!root) throw new Error("this graph cannot draw this actor");
-    const ownHeld = held.filter((row) => refId(row.actor) === actorId);
-    const ownTransformations = transformations.filter((row) => refId(row.actor) === actorId);
+    const ownHeld = held.filter((row) => refId(row.holder) === actorId);
+    const ownTransformations = transformations.filter((row) => refId(row.holder) === actorId);
     const heldIds = new Set(ownHeld.map((row) => String(row.id))), transformationIds = new Set(ownTransformations.map((row) => String(row.id)));
-    const content = nodes.filter((node) => heldIds.has(refId(node.item_at_actor) ?? "") || transformationIds.has(refId(node.transformation) ?? ""));
+    const content = nodes.filter((node) => heldIds.has(refId(node.held_item) ?? "") || transformationIds.has(refId(node.transformation) ?? ""));
     const move = (at: { x: number; y: number }) => run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: root.id }, input: { closed: !shown, ...snapPoint(at, snapGrid) } });
     const at = { x: Number(root.x), y: Number(root.y) };
     if (!shown) {
@@ -198,8 +198,8 @@ export async function ensureNodeRecord(mcl: MclAccess, locator: string, graphId:
     const nodes = await graphNodes(mcl, locator, graphId);
     if (target.transformation) return nodes.filter((node) => refId(node.transformation) === target.transformation);
     if (!target.item) return nodes.filter((node) => refId(node.actor) === target.actor);
-    const heldId = await heldIdOf(mcl, locator, await rowsOf(mcl, locator, "scflow.item_at_actor"), { actor: target.actor!, item: target.item });
-    return nodes.filter((node) => refId(node.item_at_actor) === heldId);
+    const heldId = await heldIdOf(mcl, locator, await rowsOf(mcl, locator, "scflow.held_item"), { actor: target.actor!, item: target.item });
+    return nodes.filter((node) => refId(node.held_item) === heldId);
   };
   let found = await find();
   if (!found.length) {

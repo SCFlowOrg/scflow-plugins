@@ -16,7 +16,7 @@ test("the graph of an actor draws its transformation linked to its items, and no
   for (const name of ["Raw", "Part"]) await exec("scflow/create_item", { name, type: "Good" });
   await exec("scflow/create_actor", { type: "Site", name: "Plant" });
   await exec("scflow/create_transformation_type", { name: "Make" });
-  await exec("scflow/define_process", { actor: "Plant", transformation_type: "Make", name: "Work of Plant", consumed_items: ["Raw"], produced_items: ["Part"] });
+  await exec("scflow/define_process", { holder: "Plant", transformation_type: "Make", name: "Work of Plant", consumed_items: ["Raw"], produced_items: ["Part"] });
   const plant = (await query("scflow.actor"))[0]!;
 
   const graph = await ensureGraph(mcl, locator, "Inside", "left-to-right", "graph:2", String(plant.id));
@@ -47,7 +47,7 @@ test("the graph of an actor with information alone reads against the graph, with
   await exec("scflow/create_actor", { type: "Department", name: "Planning" });
   await exec("scflow/create_transformation_type", { name: "Plan" });
   const define = (name: string, consumed_items: string[], produced: string) =>
-    exec("scflow/define_process", { actor: "Planning", transformation_type: "Plan", name, consumed_items, produced_items: [produced] });
+    exec("scflow/define_process", { holder: "Planning", transformation_type: "Plan", name, consumed_items, produced_items: [produced] });
   await define("Forecasting", ["Order", "History"], "Forecast");
   await define("Purchasing", ["Forecast", "Stock"], "Purchase");
   await define("Releasing", ["Order"], "Work order");
@@ -75,9 +75,9 @@ async function actorGraph() {
   const item = await exec("scflow/create_item", { name: "Part", type: "Good" });
   const plant = await exec("scflow/create_actor", { type: "Site", name: "Plant" });
   await exec("scflow/create_actor", { type: "Site", name: "Shop" });
-  await exec("scflow/hold_item", { actor: "Plant", item: "Part", name: "In" });
-  await exec("scflow/hold_item", { actor: "Plant", item: "Part", name: "Out" });
-  const held = await query("scflow.item_at_actor");
+  await exec("scflow/hold_item", { holder: "Plant", item: "Part", name: "In" });
+  await exec("scflow/hold_item", { holder: "Plant", item: "Part", name: "Out" });
+  const held = await query("scflow.held_item");
   await exec("scflow/create_flow", { from_held_item: held[0]!.id, to_held_item: held[1]!.id });
   await exec("scflow/create_flow", { source: "Plant", destination: "Shop", item: "Part" });
   const graph = await ensureGraph(mcl, locator, "Inside", "left-to-right", "graph:2", String(plant.id));
@@ -88,7 +88,7 @@ test("the graph of an actor draws its held items and internal flows, and no flow
   const f = await actorGraph();
   await fillPage(f.mcl, f.locator, f.graph);
   const nodes = await projectNodes(f.mcl, f.locator, f.graph, "en");
-  expect(nodes.every((node) => node.kind === "item_at_actor" && !node.parentId)).toBe(true);
+  expect(nodes.every((node) => node.kind === "held_item" && !node.parentId)).toBe(true);
   expect(await projectLanes(f.mcl, f.locator, f.graph, "en")).toEqual([]);
   const flows = (await projectEdges(f.mcl, f.locator, f.graph, "en", nodes)).filter((edge) => edge.kind !== "transformation_line");
   expect(flows).toHaveLength(1);
@@ -101,7 +101,7 @@ test("what is dropped on the graph of an actor is held by it, and it takes no ac
   expect(container?.actorId).toBe(f.plant);
   expect(await resolveContainer(f.mcl, f.locator, f.network, undefined)).toBeNull();
   await addItemsToActor(f.mcl, f.locator, f.graph, { itemTypeIds: [(await f.query("scflow.item_type"))[0]!.id] }, container!, { x: 0, y: 0 });
-  expect((await projectNodes(f.mcl, f.locator, f.graph, "en")).map((node) => node.kind)).toEqual(["item_at_actor"]);
+  expect((await projectNodes(f.mcl, f.locator, f.graph, "en")).map((node) => node.kind)).toEqual(["held_item"]);
   await expect(createActorsFromTypes(f.mcl, f.locator, f.graph, [f.type], { x: 0, y: 0 })).rejects.toThrow(ACTOR_GRAPH_REFUSAL);
   const scopeType = await f.exec("scflow/create_scope_type", { name: "Region" });
   await expect(createScopesFromTypes(f.mcl, f.locator, f.graph, [String(scopeType.id)], { x: 0, y: 0 }, "en")).rejects.toThrow(ACTOR_GRAPH_REFUSAL);

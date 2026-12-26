@@ -51,7 +51,7 @@ async function productContent(mcl: MclAccess, locator: string, graphId: string):
   const items = await productItemsOf(mcl, locator, graphId);
   if (!items.length) return undefined;
   const [held, flows, conversions, lines, itemRows, itemTypes, sources, demands] = await Promise.all(
-    ["scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.item", "scflow.item_type", "scflow.source", "scflow.demand"]
+    ["scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.item", "scflow.item_type", "scflow.source", "scflow.demand"]
       .map((schema) => query(mcl, locator, schema)),
   ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const typeOfItem = new Map(itemRows.map((i) => [String(i.id), refId(i.type) ?? ""]));
@@ -73,7 +73,7 @@ async function productContent(mcl: MclAccess, locator: string, graphId: string):
   // The layout covers every domain, so that filtering moves nothing.
   const layout = lineageOf(model, items, view, FLOW_DOMAINS);
   const open = new Map(balanceOf({
-    heldItems: held.map((h) => ({ id: String(h.id), actor: refId(h.actor) ?? "", item: refId(h.item) ?? "" })),
+    heldItems: held.map((h) => ({ id: String(h.id), holder: refId(h.holder) ?? "", item: refId(h.item) ?? "" })),
     flows: model.flows.map((f) => ({ from_held_item: f.from, to_held_item: f.to, bidirectional: f.bidirectional })),
     conversions: model.conversions.map((c) => ({ from_held_item: c.from, to_held_item: c.to })),
     lines: model.lines.map((l) => ({ held_item: l.held, role: l.role })),
@@ -110,15 +110,15 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
   if (!content) return undefined;
   const { lineage, layout: whole } = content;
   const [graphs, held, flows, conversions, lines, transformations, actors] = await Promise.all(
-    ["graph.flow_graph", "scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.transformation", "scflow.actor"]
+    ["graph.flow_graph", "scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.transformation", "scflow.actor"]
       .map((schema) => query(mcl, locator, schema)),
   ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const rankdir = graphs.find((g) => g.id === graphId)?.orientation === "right-to-left" ? "RL" : "LR";
   const actorById = new Map(actors.map((a) => [String(a.id), a]));
 
   const leaves = [
-    ...held.filter((h) => whole.held.has(String(h.id))).map((h) => ({ id: `product:held:${h.id}`, actor: refId(h.actor) ?? "", record: { kind: "item_at_actor", item_at_actor: String(h.id) } })),
-    ...transformations.filter((t) => whole.transformations.has(String(t.id))).map((t) => ({ id: `product:transformation:${t.id}`, actor: refId(t.actor) ?? "", record: { kind: "transformation", transformation: String(t.id) } })),
+    ...held.filter((h) => whole.held.has(String(h.id))).map((h) => ({ id: `product:held:${h.id}`, actor: refId(h.holder) ?? "", record: { kind: "held_item", held_item: String(h.id) } })),
+    ...transformations.filter((t) => whole.transformations.has(String(t.id))).map((t) => ({ id: `product:transformation:${t.id}`, actor: refId(t.holder) ?? "", record: { kind: "transformation", transformation: String(t.id) } })),
   ].filter((leaf) => actorById.has(leaf.actor));
 
   const boxes = new Set(leaves.map((leaf) => leaf.actor));
@@ -166,7 +166,7 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
   const records: Row[] = [
     ...[...new Set(inLineage.map((leaf) => leaf.actor))].map((actor) => ({ id: actorNodeId(actor), kind: "actor", actor, ...(closed.has(actor) ? { closed: true } : {}), ...at(actorNodeId(actor)) })),
     ...shownLeaves.map((leaf) => ({ id: leaf.id, ...leaf.record, ...at(leaf.id) })),
-    ...markers.filter((m) => shownLeaves.some((leaf) => leaf.id === `product:held:${m.held}`)).map((m) => ({ id: m.id, kind: "boundary", item_at_actor: m.held, direction: m.direction, missing: m.missing, ...at(m.id) })),
+    ...markers.filter((m) => shownLeaves.some((leaf) => leaf.id === `product:held:${m.held}`)).map((m) => ({ id: m.id, kind: "boundary", held_item: m.held, direction: m.direction, missing: m.missing, ...at(m.id) })),
   ];
   return { records };
 }

@@ -45,13 +45,14 @@ describe("conversion of a current document", () => {
       const { dropped } = convertLegacyDump(dump, modules);
       const lost = (schema: string) => dropped.filter((entry) => entry.schema === schema).reduce((sum, entry) => sum + entry.count, 0);
       const data = dump.data as Record<string, Record<string, Record<string, unknown>>>;
-      for (const [schema, instances] of Object.entries(data)) {
+      for (const [legacy, instances] of Object.entries(data)) {
+        const schema = legacy === "item_at_actor" ? "held_item" : legacy;
         const count = Object.keys(instances).length;
         if (count === 0 || schema.endsWith("_style")) continue;
         const { after } = await doc.dataset.query({ kind: "query", schema: `${namespaces[schema]}.${schema}` });
         // A flow with no item cannot be held, and what drew it goes with it.
         const expected = schema === "flow" || schema === "graph_edge" || schema === "note" ? count - lost(schema)
-          : schema === "item_at_actor" ? after.length : count;
+          : schema === "held_item" ? after.length : count;
         expect([schema, after.length]).toEqual([schema, expected]);
       }
     });

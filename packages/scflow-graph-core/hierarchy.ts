@@ -5,7 +5,7 @@ const refId = (value: unknown): string | undefined =>
 
 /**
  * The ends of a flow and of a conversion are derived from their held items and never stored: its source, its
- * destination and its item for a flow; its actor, its source item and its target item for a conversion. A row read
+ * destination and its item for a flow; its holder, its source item and its target item for a conversion. A row read
  * from the model carries the two held items only, so the ends are added to it here.
  */
 export function withHeldEnds(rows: Row[], held: Row[], schema: "scflow.flow" | "scflow.conversion"): Row[] {
@@ -13,7 +13,7 @@ export function withHeldEnds(rows: Row[], held: Row[], schema: "scflow.flow" | "
   return rows.map((row) => {
     const from = byId.get(refId(row.from_held_item) ?? ""), to = byId.get(refId(row.to_held_item) ?? "");
     return schema === "scflow.flow"
-      ? { ...row, source: refId(from?.actor), destination: refId(to?.actor), item: refId(from?.item) }
-      : { ...row, actor: refId(from?.actor), from_item: refId(from?.item), to_item: refId(to?.item) };
+      ? { ...row, source: refId(from?.holder), destination: refId(to?.holder), item: refId(from?.item) }
+      : { ...row, holder: refId(from?.holder), from_item: refId(from?.item), to_item: refId(to?.item) };
   });
 }

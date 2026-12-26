@@ -27,9 +27,9 @@ async function fixture(area: string) {
   const north = await create("scflow.scope", { name: { en: "North" }, type: scopeType });
   const line = await create("scflow.actor", { name: "Line 1", type, scope: north });
   const supplier = await create("scflow.actor", { name: "Supplier", type });
-  const plantStock = await create("scflow.item_at_actor", { actor: plant, item: steel });
-  const lineStock = await create("scflow.item_at_actor", { actor: line, item: steel });
-  const supplierStock = await create("scflow.item_at_actor", { actor: supplier, item: steel });
+  const plantStock = await create("scflow.held_item", { holder: plant, item: steel });
+  const lineStock = await create("scflow.held_item", { holder: line, item: steel });
+  const supplierStock = await create("scflow.held_item", { holder: supplier, item: steel });
   await create("scflow.flow", { from_held_item: plantStock, to_held_item: lineStock });
   await create("scflow.flow", { from_held_item: supplierStock, to_held_item: plantStock });
   const graph = await ensureGraph(core.mcl, locator, "Network", "left-to-right", "graph:2");
@@ -91,7 +91,7 @@ test("current_context gives the provider's context and the notes of the document
 test("describe_dataset reads the whole model, the actors of a scope, or the actor of the graph", async () => {
   const f = await fixture("ctx-dataset");
   const scopes = nameScopesOf(await f.core.installedManifests() as never);
-  const names = ["scflow.actor", "scflow.item_at_actor", "scflow.flow", "scflow.scope", "scflow.item"];
+  const names = ["scflow.actor", "scflow.held_item", "scflow.flow", "scflow.scope", "scflow.item"];
   const actorsOf = (d: any) => d.instances["scflow.actor"].map((a: any) => a.reference).sort();
   let active = f.graph;
   const provider = providerOf(f, () => active);
