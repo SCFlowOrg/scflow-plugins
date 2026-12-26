@@ -47,12 +47,12 @@ async function setup() {
   for (const name of ["A", "B", "C"]) actors.push(await act("scflow/create_actor", { name: name, type: plant.id }));
   const graph = await ensureGraph(core.mcl, locator);
   const nodes = await placeActors(core.mcl, locator, graph, actors.map((a) => String(a.id)), { x: 0, y: 0 }) as [string, string, string];
-  const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
+  const road = await act("scflow/create_route_type", { name: "Road", domains: ["physical"] });
   const part = await act("scflow/create_item_type", { name: "Part", domain: "physical" });
   /** A flow carrying a new part from one actor to another. */
   const flow = async (from: number, to: number, name: string) => {
     const item = await act("scflow/create_item", { name: name, type: part.id });
-    for (const a of actors) await act("scflow/hold_item", { actor: a.id, item: item.id });
+    for (const a of actors) await act("scflow/hold_item", { holder: a.id, item: item.id });
     const created = await act("scflow/create_flow", { source: actors[from]!.id, destination: actors[to]!.id, item: item.id });
     return String(created.id);
   };

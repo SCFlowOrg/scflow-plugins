@@ -17,7 +17,7 @@ export interface DocumentContent {
 /** What tells a graph record from the others of its schema; `graph` is kept by id, its `flow_graph` being a record by id. */
 const GRAPH_KEYS: Record<string, readonly string[]> = {
   "graph.graph_lane": ["graph", "scope"],
-  "graph.graph_node": ["graph", "kind", "actor", "item_at_actor", "transformation", "scope"],
+  "graph.graph_node": ["graph", "kind", "actor", "held_item", "transformation", "scope"],
   "graph.graph_edge": ["graph", "kind", "actor", "other_actor", "scope", "other_scope", "flow_type", "domain", "route", "route_stop", "flow", "conversion", "transformation_line"],
   "graph.graph_annotation": ["graph", "note"],
 };

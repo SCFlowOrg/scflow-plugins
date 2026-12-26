@@ -12,7 +12,7 @@ import { activeGraph } from "./graphViews";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
 
 /** Schemas extending `annotable`, in the order a compound selection is searched. */
-const ANNOTABLE = ["conversion", "flow", "actor", "item_at_actor", "transformation", "transformation_line", "item", "scope", "actor_type", "item_type", "transformation_type"];
+const ANNOTABLE = ["conversion", "flow", "actor", "held_item", "transformation", "transformation_line", "item", "scope", "actor_type", "item_type", "transformation_type"];
 const PALETTE_SCOPE = "panel:scflow.type_palette";
 
 interface Entity { docId: string; id: string }

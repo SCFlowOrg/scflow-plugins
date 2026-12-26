@@ -25,7 +25,7 @@ async function setup() {
   const items = new Map<string, string>();
   const item = async (name: string, type: Row) => {
     const created = await act("scflow/create_item", { name: name, type: type.id });
-    for (const a of actors) await act("scflow/hold_item", { actor: a.id, item: created.id });
+    for (const a of actors) await act("scflow/hold_item", { holder: a.id, item: created.id });
     items.set(name, String(created.id));
     return String(created.id);
   };
@@ -127,7 +127,7 @@ test("a route is drawn as its legs and always hides its flows", async () => {
   const { act, flow, drawn, nodes } = await setup();
   const bolt = await flow("A", "B", "Bolt");
   const nut = await flow("A", "B", "Nut");
-  const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
+  const road = await act("scflow/create_route_type", { name: "Road", domains: ["physical"] });
   const shuttle = await act("scflow/create_route_from_flows", { flows: [bolt, nut], route_type: road.id, name: "Shuttle", bidirectional: true });
   const legs = await drawn();
   expect(legs).toHaveLength(1);
@@ -137,7 +137,7 @@ test("a route is drawn as its legs and always hides its flows", async () => {
 
 test("a round trip is a chain of legs", async () => {
   const { act, actors, drawn, nodes } = await setup();
-  const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
+  const road = await act("scflow/create_route_type", { name: "Road", domains: ["physical"] });
   const milkRun = await act("scflow/create_route", { name: "Milk run", route_type: road.id });
   // A -> B, B -> A, then A -> C.
   for (const a of [actors[0], actors[1], actors[0], actors[2]]) await act("scflow/add_route_stop", { route: milkRun.id, actor: a!.id });

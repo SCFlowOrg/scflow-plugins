@@ -35,7 +35,7 @@ describe("graph containers", () => {
     const [held] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part] }, s.container, at);
     const [t] = await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [s.assembly], s.container, at);
     const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
-    expect(nodes.find((n) => n.itemAtActorId === held)).toMatchObject({ kind: "item_at_actor", parentId: s.siteNode, label: "Part" });
+    expect(nodes.find((n) => n.heldItemId === held)).toMatchObject({ kind: "held_item", parentId: s.siteNode, label: "Part" });
     expect(nodes.find((n) => n.transformationId === t)).toMatchObject({ kind: "transformation", parentId: s.siteNode, label: "Assembly" });
   });
 
@@ -45,7 +45,7 @@ describe("graph containers", () => {
     const [t] = await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [s.assembly], s.container, at);
     const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
     const n = (pred: (x: any) => boolean) => nodes.find(pred)!.id;
-    const na = n((x) => x.itemAtActorId === a), nb = n((x) => x.itemAtActorId === b), nt = n((x) => x.transformationId === t);
+    const na = n((x) => x.heldItemId === a), nb = n((x) => x.heldItemId === b), nt = n((x) => x.transformationId === t);
     expect((await createEdge(s.mcl, s.locator, s.graph, na, nt)).length).toBe(1);
     expect((await createEdge(s.mcl, s.locator, s.graph, nt, nb)).length).toBe(1);
     const lines = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.transformation_line" });
@@ -53,8 +53,8 @@ describe("graph containers", () => {
     expect((await createEdge(s.mcl, s.locator, s.graph, na, nb)).length).toBe(1);
     expect((await run(s.mcl, s.locator, { kind: "query", schema: "scflow.transformation" })).length).toBe(1);
     const [conversion] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.conversion" });
-    const [itemA] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item_at_actor", filters: { id: a } });
-    const [itemB] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item_at_actor", filters: { id: b } });
+    const [itemA] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.held_item", filters: { id: a } });
+    const [itemB] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.held_item", filters: { id: b } });
     expect(conversion).toMatchObject({ from_item: itemA!.item, to_item: itemB!.item });
     const edges = await projectEdges(s.mcl, s.locator, s.graph, "en");
     expect(edges.map((e) => e.kind).sort()).toEqual(["conversion", "transformation_line", "transformation_line"]);
@@ -68,7 +68,7 @@ describe("graph containers", () => {
     const [held] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part] }, s.container, at);
     const [t] = await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [s.assembly], s.container, at);
     const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
-    const itemNode = nodes.find((x) => x.itemAtActorId === held)!.id;
+    const itemNode = nodes.find((x) => x.heldItemId === held)!.id;
     const tNode = nodes.find((x) => x.transformationId === t)!.id;
     expect((await createEdge(s.mcl, s.locator, s.graph, itemNode, otherNode!)).length).toBe(1);
     const [flow] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.flow" });
@@ -85,8 +85,8 @@ describe("repeated item drops", () => {
     const [item] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item" });
     const [again] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemIds: [String(item!.id)] }, s.container, at);
     expect(again).toBe(held);
-    expect((await run(s.mcl, s.locator, { kind: "query", schema: "scflow.item_at_actor" })).length).toBe(1);
+    expect((await run(s.mcl, s.locator, { kind: "query", schema: "scflow.held_item" })).length).toBe(1);
     const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
-    expect(nodes.filter((n) => n.itemAtActorId === held).length).toBe(2);
+    expect(nodes.filter((n) => n.heldItemId === held).length).toBe(2);
   });
 });

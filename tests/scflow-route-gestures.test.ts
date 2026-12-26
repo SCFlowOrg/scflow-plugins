@@ -48,12 +48,12 @@ async function setup() {
   for (const name of ["A", "B", "C"]) actors.push(await act("scflow/create_actor", { name: name, type: plant.id }));
   const graph = await ensureGraph(core.mcl, locator);
   const nodes = await placeActors(core.mcl, locator, graph, actors.map((a) => String(a.id)), { x: 0, y: 0 }) as [string, string, string];
-  const road = await act("scflow/create_route_type", { name: "Road", domain: "physical" });
+  const road = await act("scflow/create_route_type", { name: "Road", domains: ["physical"] });
   const part = await act("scflow/create_item_type", { name: "Part", domain: "physical" });
   /** A flow carrying a new part from one actor to another. */
   const flow = async (from: number, to: number, name: string) => {
     const item = await act("scflow/create_item", { name: name, type: part.id });
-    for (const a of actors) await act("scflow/hold_item", { actor: a.id, item: item.id });
+    for (const a of actors) await act("scflow/hold_item", { holder: a.id, item: item.id });
     const created = await act("scflow/create_flow", { source: actors[from]!.id, destination: actors[to]!.id, item: item.id });
     return String(created.id);
   };
@@ -155,7 +155,7 @@ test("a flow created between grouped actors selects that flow and highlights the
   // Two items held by both actors: each gesture carries one, and the second joins the first in one group.
   for (const name of ["Bolt", "Nut"]) {
     const item = await s.act("scflow/create_item", { name, type: s.part.id });
-    for (const a of s.actors) await s.act("scflow/hold_item", { actor: a.id, item: item.id });
+    for (const a of s.actors) await s.act("scflow/hold_item", { holder: a.id, item: item.id });
   }
   await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
   await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
@@ -203,7 +203,7 @@ test("the bend of a group creates its record; deleting a leg shows the flows kep
 
 test("the type palette lists route types of the domains of the graph and creates one in the only visible one", async () => {
   const s = await setup();
-  await s.act("scflow/create_route_type", { name: "EDI", domain: "information" });
+  await s.act("scflow/create_route_type", { name: "EDI", domains: ["information"] });
   await s.refresh();
   const tiles = () => (s.bindings().values.routeTypePaletteNodes.get(s.context) as Row[]).map((n) => n.label);
   expect(tiles()).toEqual(["EDI", "Road"]);
@@ -212,14 +212,14 @@ test("the type palette lists route types of the domains of the graph and creates
   expect(tiles()).toEqual(["EDI"]);
   await s.invoke("scflow/palette.add", { sectionId: "route_types" });
   const created = (await s.query({ kind: "query", schema: "scflow.route_type" })).find((t) => t.name.en === "Route type");
-  expect(created).toMatchObject({ domain: "information" });
+  expect(created).toMatchObject({ domains: ["information"] });
   expect(s.selected()).toEqual([expect.objectContaining({ kind: "core-plugin:route_type", ids: [created!.id] })]);
 });
 
 /** The actor and the item of both ends of a flow, read through its held items. */
 async function heldItemsOf(s: Awaited<ReturnType<typeof setup>>, flow: Row) {
-  const held = await s.query({ kind: "query", schema: "scflow.item_at_actor" });
-  return [flow.from_held_item, flow.to_held_item].map((id) => { const h = held.find((r) => r.id === (typeof id === "object" ? (id as Row).id : id))!; return [h.actor, h.item]; });
+  const held = await s.query({ kind: "query", schema: "scflow.held_item" });
+  return [flow.from_held_item, flow.to_held_item].map((id) => { const h = held.find((r) => r.id === (typeof id === "object" ? (id as Row).id : id))!; return [h.holder, h.item]; });
 }
 
 const itemDrop = (s: Awaited<ReturnType<typeof setup>>, edgeId: string, itemId: string) =>
@@ -271,7 +271,7 @@ test("the context menu of an edge turns a group into a route", async () => {
   const s = await setup();
   await s.flow(0, 1, "Bolt");
   await s.flow(0, 1, "Nut");
-  await s.act("scflow/create_route_type", { name: "EDI", domain: "information" });
+  await s.act("scflow/create_route_type", { name: "EDI", domains: ["information"] });
   await s.refresh();
   const [group] = s.drawn();
   const states = s.bindings().states;
@@ -291,7 +291,7 @@ test("the route pickers of a grouped edge list the route types and routes of its
   const s = await setup();
   await s.flow(0, 1, "Bolt");
   await s.flow(0, 1, "Nut");
-  await s.act("scflow/create_route_type", { name: "EDI", domain: "information" });
+  await s.act("scflow/create_route_type", { name: "EDI", domains: ["information"] });
   await s.refresh();
   const [group] = s.drawn();
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });

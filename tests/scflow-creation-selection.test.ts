@@ -50,14 +50,14 @@ test("each repeated item drop selects only the new representation, with item pro
     await s.invoke("scflow/graph.drop", drop);
     const first = s.highlighted();
     expect(first).toHaveLength(1);
-    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:item_at_actor"]);
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:held_item"]);
     expect(s.selected()[0].context.itemIds).toEqual([item?.id]);
     await s.invoke("scflow/graph.drop", drop);
     const second = s.highlighted();
     expect(second).toHaveLength(1);
     expect(second[0]).not.toBe(first[0]);
-    expect((await projectNodes(s.core.mcl, s.locator, graph, "en")).filter((node) => node.kind === "item_at_actor")).toHaveLength(2);
-    expect(await s.query({ kind: "query", schema: "scflow.item_at_actor" })).toHaveLength(1);
+    expect((await projectNodes(s.core.mcl, s.locator, graph, "en")).filter((node) => node.kind === "held_item")).toHaveLength(2);
+    expect(await s.query({ kind: "query", schema: "scflow.held_item" })).toHaveLength(1);
   } finally { await s.core.disposeDocument("doc"); }
 });
 

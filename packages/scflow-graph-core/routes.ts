@@ -25,9 +25,10 @@ async function nameOf(mcl: MclAccess, locator: string, schema: string, id: strin
   return pick(row?.name, language);
 }
 
-/** The name, suffixed " 2", " 3"... while another route has it: route names are unique. */
+/** The name, suffixed " 2", " 3"... while another route or an actor has it: they share their names. */
 async function freeRouteName(mcl: MclAccess, locator: string, base: string): Promise<string> {
-  const taken = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.route" })).map((r) => String(r.name ?? "").trim()));
+  const holders = await Promise.all(["scflow.route", "scflow.actor"].map((schema) => run(mcl, locator, { kind: "query", schema })));
+  const taken = new Set(holders.flat().map((r) => String(r.name ?? "").trim()));
   let n = 1;
   while (taken.has(n === 1 ? base : `${base} ${n}`)) n++;
   return n === 1 ? base : `${base} ${n}`;
@@ -120,7 +121,7 @@ export async function edgeFlowRows(
     run(mcl, locator, { kind: "query", schema: "scflow.flow", filters: { or: flowIds.map((id) => ({ id })) } }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
   ]);
   const heldName = new Map(held.map((h) => [String(h.id), pick(h.name, language)]));
   /** An end of a flow: its actor, and its held item when that one has a name of its own. */

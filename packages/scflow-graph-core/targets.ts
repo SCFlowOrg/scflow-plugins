@@ -39,7 +39,7 @@ export function nodeTargetOf(view: GraphNodeView, nodes: readonly GraphNodeView[
   if (view.kind === "actor") return view.actorId ? { actor: view.actorId } : undefined;
   if (view.kind === "transformation") return view.transformationId ? { transformation: view.transformationId } : undefined;
   if (!view.ownerActorId || !view.itemId) return undefined;
-  const same = nodes.filter((node) => node.itemAtActorId === view.itemAtActorId);
+  const same = nodes.filter((node) => node.heldItemId === view.heldItemId);
   const occurrence = same.findIndex((node) => node.id === view.id) + 1;
   return { actor: view.ownerActorId, item: view.itemId, ...(occurrence > 1 ? { occurrence } : {}) };
 }

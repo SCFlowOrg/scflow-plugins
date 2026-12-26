@@ -191,7 +191,7 @@ test("show and hide change what a graph draws and never the model", async () => 
   await f.assistant("scflow/create_item", { name: "Vis", type: "P" });
   await f.assistant("scflow/create_actor", { name: "A", type: "T" });
   await f.assistant("scflow/create_actor", { name: "B", type: "T" });
-  await f.assistant("scflow/hold_item", { actor: "A", item: "Vis" });
+  await f.assistant("scflow/hold_item", { holder: "A", item: "Vis" });
   await f.assistant("scflow/create_flow", { source: "A", destination: "B" });
   const labels = async () => (await projectNodes(f.runtime.mcl, f.locator, f.graph, "en")).map((n) => n.label).sort();
 
@@ -207,14 +207,14 @@ test("show and hide change what a graph draws and never the model", async () => 
   await expect(f.assistant("graph/show", { items: [{ actor: "B", item: "Vis" }] })).rejects.toThrow(/does not hold/);
 
   // A second node of a held item is named by its occurrence, and removed alone.
-  const [held] = await f.query("scflow.item_at_actor");
+  const [held] = await f.query("scflow.held_item");
   // The record is written as a second drop of the item writes it.
-  await f.ui("graph/create_graph_node", { graph: f.graph, kind: "item_at_actor", item_at_actor: held!.id, x: 10, y: 10 });
+  await f.ui("graph/create_graph_node", { graph: f.graph, kind: "held_item", held_item: held!.id, x: 10, y: 10 });
   await f.ui("graph/place_node", { actor: "A", item: "Vis", occurrence: 2, x: 77, y: 88 });
-  const second = (await f.query("graph.graph_node")).filter((n) => refId(n.item_at_actor) === held!.id)[1]!;
+  const second = (await f.query("graph.graph_node")).filter((n) => refId(n.held_item) === held!.id)[1]!;
   expect([second.x, second.y]).toEqual([77, 88]);
   await f.ui("graph/hide", { items: [{ actor: "A", item: "Vis", occurrence: 2 }] });
-  expect((await f.query("graph.graph_node")).filter((n) => refId(n.item_at_actor) === held!.id)).toHaveLength(1);
+  expect((await f.query("graph.graph_node")).filter((n) => refId(n.held_item) === held!.id)).toHaveLength(1);
 });
 
 test("an action creates the record it writes: the lane of a scope, the style of a tag", async () => {
@@ -236,7 +236,7 @@ test("an action creates the record it writes: the lane of a scope, the style of 
   expect((await f.query("graph.tag_edge_style"))[0]).toMatchObject({ outline_color: "#1e293b", line_style: "dotted" });
   await expect(f.assistant("graph/style_tag", { tag: "critique", element: "node", outline_color: "#1e293b" })).rejects.toThrow(/no outline_color/);
 
-  await f.assistant("scflow/create_route_type", { name: { fr: "Route" }, domain: "physical" });
+  await f.assistant("scflow/create_route_type", { name: { fr: "Route" }, domains: ["physical"] });
   await f.assistant("graph/style_route_type", { type: "Route", color: "teal", width: 3, outline_color: "#0f172a" });
   expect((await f.query("scflow.route_type"))[0]!.graph).toMatchObject({ color: "teal", width: 3, outline_color: "#0f172a" });
 

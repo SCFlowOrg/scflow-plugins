@@ -223,18 +223,18 @@ export async function removeLanes(mcl: MclAccess, locator: string, laneIds: stri
   if (!lanes.length) return;
   const [actors, held, transformations] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
   ]);
   for (const graphId of new Set(lanes.map((l) => refId(l.graph) ?? "").filter(Boolean))) {
     const own = lanes.filter((l) => refId(l.graph) === graphId);
     const scopes = new Set(own.map((l) => refId(l.scope)).filter(Boolean));
     const actorSet = new Set(actors.filter((a) => scopes.has(refId(a.scope))).map((a) => String(a.id)));
-    const heldSet = new Set(held.filter((h) => actorSet.has(refId(h.actor) ?? "")).map((h) => String(h.id)));
-    const trSet = new Set(transformations.filter((t) => actorSet.has(refId(t.actor) ?? "")).map((t) => String(t.id)));
+    const heldSet = new Set(held.filter((h) => actorSet.has(refId(h.holder) ?? "")).map((h) => String(h.id)));
+    const trSet = new Set(transformations.filter((t) => actorSet.has(refId(t.holder) ?? "")).map((t) => String(t.id)));
     const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
     const doomed = nodes.filter((n) => actorSet.has(refId(n.actor) ?? "")
-      || heldSet.has(refId(n.item_at_actor) ?? "") || trSet.has(refId(n.transformation) ?? "")).map((n) => String(n.id));
+      || heldSet.has(refId(n.held_item) ?? "") || trSet.has(refId(n.transformation) ?? "")).map((n) => String(n.id));
     await removeNodes(mcl, locator, graphId, doomed);
     await run(mcl, locator, { kind: "delete", schema: "graph.graph_lane", filters: { or: own.map((l) => ({ id: String(l.id) })) } });
   }
@@ -260,7 +260,7 @@ export const DEFAULT_NODE_STYLE: NodeStyle = {
 function flowActorOf(node: GraphNodeView | undefined): string | undefined {
   if (!node) return undefined;
   if (node.kind === "actor") return node.actorId;
-  if (node.kind === "item_at_actor") return node.ownerActorId;
+  if (node.kind === "held_item") return node.ownerActorId;
   return undefined;
 }
 
@@ -276,16 +276,16 @@ export function classifyEdge(nodes: GraphNodeView[], source: string, target: str
   const to = nodes.find((n) => n.id === target);
   if (!from || !to) return null;
   const sameOwner = !!from.ownerActorId && from.ownerActorId === to.ownerActorId;
-  if (from.kind === "item_at_actor" && to.kind === "transformation") {
-    return sameOwner ? { kind: "transformation_line", role: "consumed", transformation: to.transformationId!, heldItem: from.itemAtActorId! } : null;
+  if (from.kind === "held_item" && to.kind === "transformation") {
+    return sameOwner ? { kind: "transformation_line", role: "consumed", transformation: to.transformationId!, heldItem: from.heldItemId! } : null;
   }
-  if (from.kind === "transformation" && to.kind === "item_at_actor") {
-    return sameOwner ? { kind: "transformation_line", role: "produced", transformation: from.transformationId!, heldItem: to.itemAtActorId! } : null;
+  if (from.kind === "transformation" && to.kind === "held_item") {
+    return sameOwner ? { kind: "transformation_line", role: "produced", transformation: from.transformationId!, heldItem: to.heldItemId! } : null;
   }
-  if (from.kind === "item_at_actor" && to.kind === "item_at_actor" && sameOwner) {
+  if (from.kind === "held_item" && to.kind === "held_item" && sameOwner) {
     // Two held items: the same item is fine under two names, the same held item twice is not.
-    if (!from.itemAtActorId || !to.itemAtActorId || from.itemAtActorId === to.itemAtActorId) return null;
-    return { kind: "conversion", actor: from.ownerActorId!, fromHeld: from.itemAtActorId, toHeld: to.itemAtActorId };
+    if (!from.heldItemId || !to.heldItemId || from.heldItemId === to.heldItemId) return null;
+    return { kind: "conversion", actor: from.ownerActorId!, fromHeld: from.heldItemId, toHeld: to.heldItemId };
   }
   const a = flowActorOf(from);
   const b = flowActorOf(to);
@@ -293,8 +293,8 @@ export function classifyEdge(nodes: GraphNodeView[], source: string, target: str
   // A flow moves items without changing them: two different items cannot be linked.
   const items = [...new Set([from.itemId, to.itemId].filter((i): i is string => !!i))];
   if (items.length > 1) return null;
-  const held = from.kind === "item_at_actor" && to.kind === "item_at_actor" && from.itemAtActorId && to.itemAtActorId
-    ? { fromHeld: from.itemAtActorId, toHeld: to.itemAtActorId } : {};
+  const held = from.kind === "held_item" && to.kind === "held_item" && from.heldItemId && to.heldItemId
+    ? { fromHeld: from.heldItemId, toHeld: to.heldItemId } : {};
   return items[0] ? { kind: "flow", source: a, destination: b, item: items[0], ...held } : { kind: "flow", source: a, destination: b };
 }
 
@@ -314,7 +314,7 @@ export async function getEdgeDomains(mcl: MclAccess, locator: string, graphId: s
  * the type of the actor's latest transformation, else the first type by name.
  */
 export async function defaultTransformationType(mcl: MclAccess, locator: string, actorId: string): Promise<string | null> {
-  const own = await run(mcl, locator, { kind: "query", schema: "scflow.transformation", filters: { actor: actorId } });
+  const own = await run(mcl, locator, { kind: "query", schema: "scflow.transformation", filters: { holder: actorId } });
   const last = own.length ? refId(own[own.length - 1]!.type) : undefined;
   if (last) return last;
   const types = await run(mcl, locator, { kind: "query", schema: "scflow.transformation_type" });
@@ -381,9 +381,9 @@ async function createOfGesture(mcl: MclAccess, locator: string, graphId: string,
 async function flowExists(mcl: MclAccess, locator: string, intent: Extract<EdgeIntent, { kind: "flow" }>, item: string): Promise<boolean> {
   const [flows, held] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
   ]);
-  const heldOf = (actor: string) => held.find((h) => refId(h.actor) === actor && refId(h.item) === item && !h.name)?.id;
+  const heldOf = (actor: string) => held.find((h) => refId(h.holder) === actor && refId(h.item) === item && !h.name)?.id;
   const [from, to] = intent.fromHeld && intent.toHeld ? [intent.fromHeld, intent.toHeld] : [heldOf(intent.source), heldOf(intent.destination)];
   return !!from && !!to && flows.some((f) => refId(f.from_held_item) === from && refId(f.to_held_item) === to && !refId(f.route));
 }
@@ -397,12 +397,12 @@ async function itemForFlow(mcl: MclAccess, locator: string, source: string, dest
   const [items, types, held, flows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
   ]);
   const carried = new Set(flows.filter((f) => f.source === source && f.destination === destination && !refId(f.route)).map((f) => refId(f.item)));
   const typeDomain = new Map(types.map((t) => [String(t.id), t.domain]));
-  const holders = (itemId: string) => new Set(held.filter((h) => refId(h.item) === itemId).map((h) => refId(h.actor)));
+  const holders = (itemId: string) => new Set(held.filter((h) => refId(h.item) === itemId).map((h) => refId(h.holder)));
   const rank = (item: Row) => { const who = holders(String(item.id)); return (who.has(source) && who.has(destination)) ? 0 : (who.has(source) || who.has(destination)) ? 1 : 2; };
   return items
     .filter((item) => domains.includes(String(typeDomain.get(refId(item.type) ?? ""))) && !carried.has(String(item.id)))
@@ -505,7 +505,7 @@ export interface GraphNodeView {
   fontSize?: number;
   id: string;
   /** `boundary`: an open, declared or, on the graph of an actor, linked side of a held item; computed, never stored. */
-  kind: "actor" | "item_at_actor" | "transformation" | "boundary";
+  kind: "actor" | "held_item" | "transformation" | "boundary";
   /** Boundary node: the held item node it stands by, which side, and whether nothing declares it. */
   boundaryOf?: string;
   /** Boundary node: the held item it stands by. */
@@ -518,8 +518,8 @@ export interface GraphNodeView {
   actorId?: string;
   /** Holder of an item or transformation node. */
   ownerActorId?: string;
-  itemAtActorId?: string;
-  /** Item held by an item_at_actor node. */
+  heldItemId?: string;
+  /** Item held by a held_item node. */
   itemId?: string;
   transformationId?: string;
   /** The node of the actor that holds an item or transformation node; none for an actor and on the graph of an actor. */
@@ -555,7 +555,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     product ? product.records : run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
-    run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item_type" }),
@@ -583,8 +583,8 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   const drawable = (actorId: string) => page.actors.has(actorId) || page.actorId === actorId;
   // The graph of a product computes its nodes from the model: every one of them is drawn.
   const live = product ? nodes : nodes.filter((n) =>
-    n.kind === "item_at_actor" ? heldById.has(refId(n.item_at_actor) ?? "") && drawable(refId(heldById.get(refId(n.item_at_actor) ?? "")?.actor) ?? "")
-    : n.kind === "transformation" ? drawable(refId(transformationById.get(refId(n.transformation) ?? "")?.actor) ?? "")
+    n.kind === "held_item" ? heldById.has(refId(n.held_item) ?? "") && drawable(refId(heldById.get(refId(n.held_item) ?? "")?.holder) ?? "")
+    : n.kind === "transformation" ? drawable(refId(transformationById.get(refId(n.transformation) ?? "")?.holder) ?? "")
     : n.kind === "actor" || !n.kind ? page.actors.has(refId(n.actor) ?? "")
     : false);
   const nodeOfActor = new Map<string, string>();
@@ -600,7 +600,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const direction = n.direction === "out" ? "out" as const : "in" as const;
       const missing = n.missing === true;
       views.push({
-        ...base, direction, missing, boundaryOf: `product:held:${n.item_at_actor}`, boundaryHeld: String(n.item_at_actor),
+        ...base, direction, missing, boundaryOf: `product:held:${n.held_item}`, boundaryHeld: String(n.held_item),
         label: BOUNDARY_LABEL[direction][missing ? 1 : 0],
         style: { color: BOUNDARY_COLOR[missing ? "missing" : "declared"], icon: "", shape: missing ? "round-rectangle" : "ellipse" },
       });
@@ -612,26 +612,26 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
-      const hasContent = held.some((h) => refId(h.actor) === actorId) || transformations.some((t) => refId(t.actor) === actorId);
+      const hasContent = held.some((h) => refId(h.holder) === actorId) || transformations.some((t) => refId(t.holder) === actorId);
       views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: scopeLaneOf(actorId, byId, laneOfScope), ...(hasContent ? { hasContent } : {}), ...(n.closed === true ? { closed: true } : {}) });
       continue;
     }
-    const content = kind === "item_at_actor" ? heldById.get(refId(n.item_at_actor)!)! : transformationById.get(refId(n.transformation)!)!;
-    const owner = refId(content.actor);
+    const content = kind === "held_item" ? heldById.get(refId(n.held_item)!)! : transformationById.get(refId(n.transformation)!)!;
+    const owner = refId(content.holder);
     // What an actor holds is drawn in its node; on the graph of the actor it is free.
     const parentId = owner ? nodeOfActor.get(owner) : undefined;
     if (!owner || (!parentId && owner !== page.actorId)) continue;
-    const item = kind === "item_at_actor" ? itemById.get(refId(content.item) ?? "") : undefined;
-    const heldName = kind === "item_at_actor" ? pick(content.name, language) : "";
-    const label = item ? (parentId || !heldName ? pick(item.name, language) : `${pick(item.name, language)} (${heldName})`) : kind === "item_at_actor" ? "" : pick(content.name, language);
+    const item = kind === "held_item" ? itemById.get(refId(content.item) ?? "") : undefined;
+    const heldName = kind === "held_item" ? pick(content.name, language) : "";
+    const label = item ? (parentId || !heldName ? pick(item.name, language) : `${pick(item.name, language)} (${heldName})`) : kind === "held_item" ? "" : pick(content.name, language);
     const tagStyle = item ? tagStyleOf(item.tags, tagStyles) : undefined;
-    const typeStyle = kind === "item_at_actor"
+    const typeStyle = kind === "held_item"
       ? toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE)
       : toStyle(transformationTypeById.get(refId(content.type) ?? ""), TRANSFORMATION_NODE_STYLE);
     const style = toStyle(tagStyle, typeStyle, true);
     views.push({
       ...base, ownerActorId: owner, parentId, label,
-      itemAtActorId: kind === "item_at_actor" ? String(content.id) : undefined,
+      heldItemId: kind === "held_item" ? String(content.id) : undefined,
       itemId: item ? String(item.id) : undefined,
       transformationId: kind === "transformation" ? String(content.id) : undefined,
       style,
@@ -985,7 +985,7 @@ export interface ModelSnapshot {
 
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema: `scflow.${schema}` })).map((r) => String(r.id)));
-  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("item_at_actor"), conversions: await ids("conversion"), transformations: await ids("transformation") };
+  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("held_item"), conversions: await ids("conversion"), transformations: await ids("transformation") };
 }
 
 /**
@@ -1015,7 +1015,7 @@ export async function addCreatedToGraph(
     actors: [...actors, ...endpoints].map((a) => String(a.id)),
     joined: endpoints.map((a) => String(a.id)),
     scopes: newScopes.map((s) => String(s.id)),
-    held: (await query("item_at_actor")).filter((h) => !before.heldItems.has(String(h.id))),
+    held: (await query("held_item")).filter((h) => !before.heldItems.has(String(h.id))),
     transformations: (await query("transformation")).filter((t) => !before.transformations?.has(String(t.id))),
     conversions: (await query("conversion")).filter((c) => !before.conversions?.has(String(c.id))),
     flows,
@@ -1140,7 +1140,7 @@ export async function placeInGraph(
   const actorOf = (n: Row) => refId(n.actor) ?? "";
   // An actor node is sized on what it holds: its held items and transformations, in a grid of standard nodes.
   const nodeOfActor = new Map(currentNodes.filter((n) => n.kind === "actor").map((n) => [actorOf(n), n]));
-  type Content = { kind: "item_at_actor" | "transformation"; id: string };
+  type Content = { kind: "held_item" | "transformation"; id: string };
   const contentPlan = new Map<string, Content[]>();
   const existingCount = new Map<string, number>();
   const holds = (owner: string) => (existingCount.get(owner) ?? 0) + (contentPlan.get(owner)?.length ?? 0);
@@ -1154,18 +1154,18 @@ export async function placeInGraph(
   const touched = new Set([
     ...createdNodes.map(actorOf),
     ...(added.open ?? []),
-    ...[...(added.held ?? []), ...(added.transformations ?? []), ...(added.conversions ?? [])].map((row) => refId(row.actor) ?? ""),
+    ...[...(added.held ?? []), ...(added.transformations ?? []), ...(added.conversions ?? [])].map((row) => refId(row.holder) ?? ""),
     ...flows.flatMap((f) => [refId(f.source) ?? "", refId(f.destination) ?? ""]),
   ]);
   if (touched.size) {
     const [heldRows, transformationRows, conversionRows, lineRows] = await Promise.all([
-      run(mcl, locator, { kind: "query", schema: "scflow.item_at_actor" }),
+      run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
       run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
       run(mcl, locator, { kind: "query", schema: "scflow.conversion" }),
       run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
     ]);
-    const heldOwner = new Map(heldRows.map((h) => [String(h.id), refId(h.actor) ?? ""]));
-    const transformationOwner = new Map(transformationRows.map((t) => [String(t.id), refId(t.actor) ?? ""]));
+    const heldOwner = new Map(heldRows.map((h) => [String(h.id), refId(h.holder) ?? ""]));
+    const transformationOwner = new Map(transformationRows.map((t) => [String(t.id), refId(t.holder) ?? ""]));
     const counted = (node: Row, owner: string | undefined) => {
       if (!owner) return;
       existingCount.set(owner, (existingCount.get(owner) ?? 0) + 1);
@@ -1178,27 +1178,27 @@ export async function placeInGraph(
       });
     };
     for (const node of nodes) {
-      if (node.kind === "item_at_actor") counted(node, heldOwner.get(refId(node.item_at_actor) ?? ""));
+      if (node.kind === "held_item") counted(node, heldOwner.get(refId(node.held_item) ?? ""));
       else if (node.kind === "transformation") counted(node, transformationOwner.get(refId(node.transformation) ?? ""));
     }
     const planned = (owner: string, entry: Content) => contentPlan.set(owner, [...(contentPlan.get(owner) ?? []), entry]);
     const container = (owner: string) => nodeOfActor.has(owner) && nodeOfActor.get(owner)!.closed !== true;
-    const shown = new Set(nodes.map((n) => refId(n.item_at_actor)));
+    const shown = new Set(nodes.map((n) => refId(n.held_item)));
     // A holding created only because a new flow carries the item does not open its actor: the flow edge reaches
     // the actor itself. An explicit holding does.
     const flowInduced = new Set(flows.flatMap((f) => [refId(f.from_held_item), refId(f.to_held_item)].filter((id): id is string => !!id)));
     for (const held of added.held ?? []) {
       const id = String(held.id);
-      const owner = refId(held.actor) ?? "";
+      const owner = refId(held.holder) ?? "";
       if (flowInduced.has(id)) continue;
       if (!container(owner) || shown.has(id)) continue;
-      planned(owner, { kind: "item_at_actor", id });
+      planned(owner, { kind: "held_item", id });
       shown.add(id);
     }
     // New transformations are shown inside their actor, as held items are.
     const drawn = new Set(nodes.map((n) => refId(n.transformation)));
     for (const transformation of added.transformations ?? []) {
-      const owner = refId(transformation.actor) ?? "";
+      const owner = refId(transformation.holder) ?? "";
       if (!drawn.has(String(transformation.id)) && container(owner)) planned(owner, { kind: "transformation", id: String(transformation.id) });
     }
     // An actor is open when it transforms items or shows one already; it then shows every held item a flow, a
@@ -1210,10 +1210,10 @@ export async function placeInGraph(
     ]);
     for (const held of heldRows) {
       const id = String(held.id);
-      const owner = refId(held.actor) ?? "";
+      const owner = refId(held.holder) ?? "";
       if (!touched.has(owner) || !container(owner) || shown.has(id) || !used.has(id)) continue;
       if (!transforming.has(owner) && !holds(owner)) continue;
-      planned(owner, { kind: "item_at_actor", id });
+      planned(owner, { kind: "held_item", id });
       shown.add(id);
     }
     for (const [owner, plan] of contentPlan) {
@@ -1235,7 +1235,7 @@ export async function placeInGraph(
           return line.role === "produced" ? { source: transformation, target: item } : { source: item, target: transformation };
         }),
       ];
-      const all = [...heldRows.filter((h) => refId(h.actor) === owner), ...transformationRows.filter((t) => refId(t.actor) === owner)].map((row) => String(row.id));
+      const all = [...heldRows.filter((h) => refId(h.holder) === owner), ...transformationRows.filter((t) => refId(t.holder) === owner)].map((row) => String(row.id));
       const inside = new Set(all);
       const flowsOfOwner = { all, inputs, outputs, links: links.filter(({ source, target }) => inside.has(source) && inside.has(target)) };
       flowsOf.set(owner, flowsOfOwner);
@@ -1574,18 +1574,18 @@ async function placeActorContent(
   mcl: MclAccess, locator: string, graphId: string, actorId: string, held: Row[], transformations: Row[], nodes: Row[],
   size: { stepX: number; stepY: number; grid: Parameters<typeof snapPoint>[1] },
 ): Promise<string[]> {
-  const shown = new Set(nodes.map((n) => refId(n.item_at_actor)).filter(Boolean));
-  const fresh = held.filter((h) => refId(h.actor) === actorId && !shown.has(String(h.id)));
+  const shown = new Set(nodes.map((n) => refId(n.held_item)).filter(Boolean));
+  const fresh = held.filter((h) => refId(h.holder) === actorId && !shown.has(String(h.id)));
   const drawnTransformations = new Set(nodes.map((n) => refId(n.transformation)).filter(Boolean));
-  const freshTransformations = transformations.filter((t) => refId(t.actor) === actorId && !drawnTransformations.has(String(t.id)));
+  const freshTransformations = transformations.filter((t) => refId(t.holder) === actorId && !drawnTransformations.has(String(t.id)));
   if (!fresh.length && !freshTransformations.length) return [];
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
   const [flows, conversions, lines, allTransformations, allHeld] = await Promise.all([
-    query("scflow.flow"), query("scflow.conversion"), query("scflow.transformation_line"), query("scflow.transformation"), query("scflow.item_at_actor"),
+    query("scflow.flow"), query("scflow.conversion"), query("scflow.transformation_line"), query("scflow.transformation"), query("scflow.held_item"),
   ]);
-  const ownTransformations = new Set(allTransformations.filter((t) => refId(t.actor) === actorId).map((t) => String(t.id)));
+  const ownTransformations = new Set(allTransformations.filter((t) => refId(t.holder) === actorId).map((t) => String(t.id)));
   const ownLines = lines.filter((line) => ownTransformations.has(refId(line.transformation) ?? ""));
-  const own = new Set(allHeld.filter((h) => refId(h.actor) === actorId).map((h) => String(h.id)));
+  const own = new Set(allHeld.filter((h) => refId(h.holder) === actorId).map((h) => String(h.id)));
   // The links between two held items of the actor: its internal flows and its conversions.
   const links = [...flows, ...conversions].filter((link) => own.has(refId(link.from_held_item) ?? "") && own.has(refId(link.to_held_item) ?? ""));
   const xs = nodes.map((n) => Number(n.x)), ys = nodes.map((n) => Number(n.y));
@@ -1606,14 +1606,14 @@ async function placeActorContent(
     const goesOut = links.some((link) => refId(link.from_held_item) === id) || roles.includes("consumed");
     const comesIn = links.some((link) => refId(link.to_held_item) === id) || roles.includes("produced");
     const x = goesOut && !comesIn ? firstX : comesIn && !goesOut ? lastX : (firstX + lastX) / 2;
-    return { graph: graphId, kind: "item_at_actor", item_at_actor: id, ...free(x, ys.length ? Math.min(...ys) : 0) };
+    return { graph: graphId, kind: "held_item", held_item: id, ...free(x, ys.length ? Math.min(...ys) : 0) };
   });
   const created = inputs.length ? await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input: inputs }) : [];
   if (!freshTransformations.length) return created.map((n) => String(n.id));
   const all = [...nodes, ...created];
   const transformationInputs = freshTransformations.map((transformation) => {
     const items = new Set(lines.filter((line) => refId(line.transformation) === String(transformation.id)).map((line) => refId(line.held_item) ?? ""));
-    const neighbours = all.filter((n) => n.kind === "item_at_actor" && items.has(refId(n.item_at_actor) ?? ""));
+    const neighbours = all.filter((n) => n.kind === "held_item" && items.has(refId(n.held_item) ?? ""));
     const at = free(mean(neighbours.map((n) => Number(n.x)), (firstX + lastX) / 2), mean(neighbours.map((n) => Number(n.y)), ys.length ? Math.min(...ys) : 0));
     return { graph: graphId, kind: "transformation", transformation: String(transformation.id), ...at };
   });
@@ -1670,7 +1670,8 @@ export async function resolveContainer(mcl: MclAccess, locator: string, graphId:
 async function uniqueNameOf(mcl: MclAccess, locator: string, schema: string, type: Row | undefined, fallback: string, sameScope: (row: Row) => boolean = () => true): Promise<string> {
   const base = pick(type?.name, "en") || fallback;
   const taken = new Set<string>();
-  for (const row of await run(mcl, locator, { kind: "query", schema })) {
+  const peers = schema === "scflow.actor" ? await run(mcl, locator, { kind: "query", schema: "scflow.route" }) : [];
+  for (const row of [...await run(mcl, locator, { kind: "query", schema }), ...peers]) {
     if (sameScope(row) && typeof row.name === "string") taken.add(row.name.trim());
   }
   let n = 1;
@@ -1681,10 +1682,10 @@ async function uniqueNameOf(mcl: MclAccess, locator: string, schema: string, typ
 
 /**
  * Shows content nodes in an actor box. Held items may be shown several times
- * (`repeat`: each drop adds a node for the same item_at_actor, e.g. an input
+ * (`repeat`: each drop adds a node for the same held_item, e.g. an input
  * and an output instance); otherwise already shown ids are skipped.
  */
-async function placeContent(mcl: MclAccess, locator: string, graphId: string, kind: "item_at_actor" | "transformation", ids: string[], position: { x: number; y: number }, repeat = false): Promise<string[]> {
+async function placeContent(mcl: MclAccess, locator: string, graphId: string, kind: "held_item" | "transformation", ids: string[], position: { x: number; y: number }, repeat = false): Promise<string[]> {
   const nodes = repeat ? [] : await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   const placed = new Set(nodes.map((n) => refId(n[kind])).filter(Boolean));
   const snapGrid = await graphGridOf(mcl, locator, graphId);
@@ -1695,18 +1696,18 @@ async function placeContent(mcl: MclAccess, locator: string, graphId: string, ki
 }
 
 /** The held items or transformations of the actors a graph shows closed. */
-async function closedContent(mcl: MclAccess, locator: string, graphId: string, kind: "item_at_actor" | "transformation"): Promise<Set<string>> {
+async function closedContent(mcl: MclAccess, locator: string, graphId: string, kind: "held_item" | "transformation"): Promise<Set<string>> {
   const nodes = await run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } });
   const actors = new Set(nodes.flatMap((n) => (n.closed === true ? refId(n.actor) ?? [] : [])));
   if (!actors.size) return new Set();
   const rows = await run(mcl, locator, { kind: "query", schema: `scflow.${kind}` });
-  return new Set(rows.filter((row) => actors.has(refId(row.actor) ?? "")).map((row) => String(row.id)));
+  return new Set(rows.filter((row) => actors.has(refId(row.holder) ?? "")).map((row) => String(row.id)));
 }
 
 /**
  * Drop of items and item types on an actor: each item is held there (an
  * item type first creates an item named after it) and shown in its box.
- * Returns the item_at_actor ids.
+ * Returns the held_item ids.
  */
 export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: string, input: { itemIds?: string[]; itemTypeIds?: string[] }, container: Container, position: { x: number; y: number }): Promise<string[]> {
   const itemIds = [...(input.itemIds ?? [])];
@@ -1718,10 +1719,10 @@ export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: 
   }
   const heldIds: string[] = [];
   for (const itemId of itemIds) {
-    const held = await executeModelAction(mcl, locator, "scflow/hold_item", { actor: container.actorId, item: itemId });
+    const held = await executeModelAction(mcl, locator, "scflow/hold_item", { holder: container.actorId, item: itemId });
     heldIds.push(String(held.id));
   }
-  await placeContent(mcl, locator, graphId, "item_at_actor", heldIds, position, true);
+  await placeContent(mcl, locator, graphId, "held_item", heldIds, position, true);
   await showOpenContent(mcl, locator, graphId, [container.actorId]);
   return heldIds;
 }
@@ -1732,7 +1733,7 @@ export async function addTransformationsFromTypes(mcl: MclAccess, locator: strin
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.transformation_type", filters: { id: typeId } });
     if (!type) continue;
-    const t = await executeModelAction(mcl, locator, "scflow/create_transformation", { name: await uniqueNameOf(mcl, locator, "scflow.transformation", type, "Transformation", (row) => refId(row.actor) === container.actorId), type: typeId, actor: container.actorId });
+    const t = await executeModelAction(mcl, locator, "scflow/create_transformation", { name: await uniqueNameOf(mcl, locator, "scflow.transformation", type, "Transformation", (row) => refId(row.holder) === container.actorId), type: typeId, holder: container.actorId });
     ids.push(String(t.id));
   }
   await placeContent(mcl, locator, graphId, "transformation", ids, position);
@@ -1828,7 +1829,7 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
     for (const r of rows) {
       const typeId = refId(schema === "route" ? r.route_type : r.type) ?? "";
       const type = typeById.get(typeId);
-      const domains = schema === "actor"
+      const domains = schema !== "item"
         ? (Array.isArray(type?.domains) ? (type!.domains as string[]) : [])
         : (type?.domain ? [String(type.domain)] : []);
       const node: PaletteNodeView = {
@@ -1880,7 +1881,7 @@ export async function projectTypePalette(
     return toStyle(type, schema === "item_type" ? ITEM_NODE_STYLE : TRANSFORMATION_NODE_STYLE);
   };
   return types
-    .map((t) => ({ id: String(t.id), label: pick(t.name, language) || String(t.id), names: namesOf(t.name), domains: schema !== "transformation_type" ? (t.domain ? [String(t.domain)] : []) : undefined, style: styleOf(t) }))
+    .map((t) => ({ id: String(t.id), label: pick(t.name, language) || String(t.id), names: namesOf(t.name), domains: schema === "transformation_type" ? undefined : Array.isArray(t.domains) ? (t.domains as string[]) : t.domain ? [String(t.domain)] : [], style: styleOf(t) }))
     .sort((a, b) => a.label.localeCompare(b.label, language))
     .map((t, i) => ({ ...t, x: (i % grid.columns) * grid.cell, y: Math.floor(i / grid.columns) * grid.cell }));
 }
@@ -1916,7 +1917,8 @@ export async function createTypeFromPalette(
   for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
   const created = await executeModelAction(mcl, locator, `scflow/create_${schema}`, {
     name: { [language]: name },
-    ...(schema === "item_type" || schema === "flow_type" || schema === "route_type" ? { domain: domain ?? "physical" } : {}),
+    ...(schema === "item_type" || schema === "flow_type" ? { domain: domain ?? "physical" } : {}),
+    ...(schema === "route_type" ? { domains: [domain ?? "physical"] } : {}),
     ...(schema === "actor_type" && domain ? { domains: [domain] } : {}),
   });
   return String(created.id);
@@ -1984,7 +1986,7 @@ export interface GraphAnnotationView {
  */
 export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: string, entityId: string, shown?: { nodes: GraphNodeView[]; edges: GraphEdgeView[] }): Promise<AnnotationTarget | null> {
   const nodes = shown?.nodes ?? await projectNodes(mcl, locator, graphId, "en");
-  const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.itemAtActorId === entityId || n.transformationId === entityId);
+  const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.heldItemId === entityId || n.transformationId === entityId);
   if (node) return { type: "node", id: node.id };
   const edges = shown?.edges ?? await projectEdges(mcl, locator, graphId, "en", nodes);
   const edge = edges.find((e) => (e.kind === "flow" && e.flowId === entityId) || (e.kind === "flow_group" && e.flowIds?.includes(entityId)) || (e.kind === "conversion" && e.conversionId === entityId));
@@ -2128,7 +2130,7 @@ export async function projectLegend(
       return { id: `type:${String(type.id)}`, label: pick(type.name, language), kind: "edge", color: look.color, lineStyle: look.lineStyle };
     }));
   nodeEntries("actor_types", titles.actorTypes, actorTypes, "actor", DEFAULT_NODE_STYLE);
-  nodeEntries("item_types", titles.itemTypes, itemTypes, "item_at_actor", ITEM_NODE_STYLE);
+  nodeEntries("item_types", titles.itemTypes, itemTypes, "held_item", ITEM_NODE_STYLE);
   nodeEntries("transformation_types", titles.transformationTypes, transformationTypes, "transformation", TRANSFORMATION_NODE_STYLE);
   edgeEntries("flow_types", titles.flowTypes, flowTypes, edges.map((e) => e.flowTypeId));
   edgeEntries("route_types", titles.routeTypes, routeTypes, edges.map((e) => e.routeTypeId));

@@ -47,7 +47,7 @@ export function registerRelationType(ctx: PluginContext, runtime: Runtime, activ
     // A schema with a name scope shows the qualified name when the short one is shared.
     const scopes = nameScopesOf((await runtime.installedManifests()) as never);
     const named = Object.keys(scopes).some((schema) => schema === config.targetSchema || schema.endsWith(`.${config.targetSchema}`));
-    const isHeld = /(^|\.)item_at_actor$/.test(config.targetSchema);
+    const isHeld = /(^|\.)held_item$/.test(config.targetSchema);
     const references = named || isHeld ? await namedReferences(runtime.mcl, locator, scopes, order) : new Map<string, ReferenceOf>();
     // A held item has no name of its own to tell it apart: its actor, its item and its name when it has one do.
     const held = isHeld ? heldItemReferences(result.after as Record<string, unknown>[], references, order) : undefined;

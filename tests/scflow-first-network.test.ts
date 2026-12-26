@@ -25,7 +25,7 @@ test("an assistant batch that gives looks on the way is still laid out as one fi
   for (const [name, scope] of [["Supplier", "Source"], ["Factory", "Make"], ["Treasury", "Finance"]]) {
     await exec("scflow/create_actor", { name, type: "Plant", scope });
   }
-  await exec("scflow/define_process", { actor: "Factory", transformation_type: "Assembly", name: "Assemble", consumed_items: parts.slice(1), produced_items: ["P1"] });
+  await exec("scflow/define_process", { holder: "Factory", transformation_type: "Assembly", name: "Assemble", consumed_items: parts.slice(1), produced_items: ["P1"] });
   for (const item of parts.slice(1)) await exec("scflow/create_flow", { source: "Supplier", destination: "Factory", item });
   await exec("scflow/create_flow", { source: "Treasury", destination: "Supplier", item: "Payment" });
   await runtime.history.prepare(docId);

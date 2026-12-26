@@ -131,7 +131,7 @@ async function setupStyledEdges() {
   await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [String(part.id), String(part.id)] }, container, { x: 10, y: 10 });
   await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [String(assembly.id)], container, { x: 20, y: 20 });
   const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
-  const items = nodes.filter((node) => node.kind === "item_at_actor");
+  const items = nodes.filter((node) => node.kind === "held_item");
   const transformation = nodes.find((node) => node.kind === "transformation");
   const otherActor = nodes.find((node) => node.actorId === s.b);
   const [source, target] = items;

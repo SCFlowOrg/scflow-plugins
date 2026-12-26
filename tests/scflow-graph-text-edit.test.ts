@@ -49,7 +49,7 @@ test("renaming an actor node writes its name as a string", async () => {
 test("an empty text, an item node and a transformation node are not renamed", async () => {
   const { run, emitted } = setup(
     { "scflow.actor": [{ id: "a1", name: "Plant" }] },
-    { nodes: () => [{ id: "n1", kind: "actor", actorId: "a1" }, { id: "n2", kind: "item_at_actor", itemAtActorId: "h1" }, { id: "n3", kind: "transformation", transformationId: "t1" }] as never },
+    { nodes: () => [{ id: "n1", kind: "actor", actorId: "a1" }, { id: "n2", kind: "held_item", heldItemId: "h1" }, { id: "n3", kind: "transformation", transformationId: "t1" }] as never },
   );
   await run("scflow/graph.node.text", { nodeId: "n1", text: "   " });
   await run("scflow/graph.node.text", { nodeId: "n2", text: "Palette" });

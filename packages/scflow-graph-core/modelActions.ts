@@ -97,6 +97,6 @@ export async function runRecords(mcl: MclAccess, locator: string, command: unkno
 export async function readWithEnds(mcl: MclAccess, locator: string, command: unknown, rows: Row[]): Promise<Row[]> {
   const { kind, schema } = command as { kind?: string; schema?: string };
   if (kind !== "query" || (schema !== "scflow.flow" && schema !== "scflow.conversion") || !rows.length) return rows;
-  const { after: held } = await mcl.runCommand(locator, { kind: "query", schema: "scflow.item_at_actor" } as never);
+  const { after: held } = await mcl.runCommand(locator, { kind: "query", schema: "scflow.held_item" } as never);
   return withHeldEnds(rows, held as Row[], schema);
 }

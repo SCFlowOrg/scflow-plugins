@@ -47,9 +47,9 @@ describe("the spreadsheet designates held items, flows and scopes", () => {
     const { sheets, skipped } = await runtime.exportSheets(doc);
     expect(skipped).toEqual([]);
 
-    const held = sheets.find((sheet) => sheet.name === "item_at_actor")!;
-    expect(held.columns).toEqual(expect.arrayContaining(["actor", "item", "name"]));
-    expect(held.rows.filter((row) => row.actor === "Lyon").map((row) => row.name).sort()).toEqual(["for Line 1", "for Line 2"]);
+    const held = sheets.find((sheet) => sheet.name === "held_item")!;
+    expect(held.columns).toEqual(expect.arrayContaining(["holder", "item", "name"]));
+    expect(held.rows.filter((row) => row.holder === "Lyon").map((row) => row.name).sort()).toEqual(["for Line 1", "for Line 2"]);
     const flows = sheets.find((sheet) => sheet.name === "flow")!;
     expect(flows.rows.map((row) => `${row.from_held_item} > ${row.to_held_item}`).sort()).toEqual([
       "Lyon | Part A | for Line 1 > Line 1 | Part A",
@@ -69,7 +69,7 @@ describe("the spreadsheet designates held items, flows and scopes", () => {
     expect(report).toMatchObject({ ok: true, applied: true, refused: 0 });
     expect((await target.exportSheets("b")).sheets).toEqual(sheets);
     expect(await query(target, "b", "scflow.scope")).toHaveLength(1);
-    expect(await query(target, "b", "scflow.item_at_actor")).toHaveLength(5);
+    expect(await query(target, "b", "scflow.held_item")).toHaveLength(5);
     expect(await query(target, "b", "scflow.flow")).toHaveLength(4);
 
     // Importing the same file again changes nothing.
@@ -83,7 +83,7 @@ describe("the spreadsheet designates held items, flows and scopes", () => {
     await target.createDocument("b", ["scflow:core"], ENVELOPE);
     // The actors with their scopes, then the held items and then the flows, each as the CSV of its table.
     const csv = (...names: string[]) => names.map((name) => csvToSheet(name, sheetToCsv(sheets.find((entry) => entry.name === name)!)));
-    for (const step of [["actor_type", "item_type", "scope_type", "item", "scope", "actor"], ["item_at_actor"], ["flow"]]) {
+    for (const step of [["actor_type", "item_type", "scope_type", "item", "scope", "actor"], ["held_item"], ["flow"]]) {
       expect(await importInto(target, "b", csv(...step))).toMatchObject({ ok: true, refused: 0 });
     }
     expect((await target.exportSheets("b")).sheets).toEqual(sheets);
@@ -92,11 +92,11 @@ describe("the spreadsheet designates held items, flows and scopes", () => {
   test("a held item is found by its actor, its item and its name: the same item under another name is another held item", async () => {
     const { runtime, doc } = await plant();
     const { sheets } = await runtime.exportSheets(doc);
-    const held = sheets.find((sheet) => sheet.name === "item_at_actor")!;
+    const held = sheets.find((sheet) => sheet.name === "held_item")!;
     const quarantine = { ...held, rows: [...held.rows, { ...held.rows.find((row) => row.name === "for Line 1")!, name: "quarantine" }] };
     const report = await importInto(runtime, doc, [quarantine]);
     expect(report).toMatchObject({ ok: true, created: 1, unchanged: 5 });
-    expect((await query(runtime, doc, "scflow.item_at_actor")).filter((row) => row.name === "quarantine")).toHaveLength(1);
+    expect((await query(runtime, doc, "scflow.held_item")).filter((row) => row.name === "quarantine")).toHaveLength(1);
   });
 
   test("a flow whose held item does not exist is refused with a reason that names it", async () => {
@@ -114,7 +114,7 @@ describe("the tables and the forms designate held items and scopes", () => {
     const { runtime, doc } = await plant();
     const scopes = nameScopesOf((await runtime.installedManifests()) as never);
     const references = await namedReferences(runtime.mcl, runtime.locatorOf(doc), scopes, ["en"]);
-    const labels = heldItemReferences(await query(runtime, doc, "scflow.item_at_actor"), references, ["en"]);
+    const labels = heldItemReferences(await query(runtime, doc, "scflow.held_item"), references, ["en"]);
     expect([...labels.values()].sort()).toEqual([
       "Line 1 | Part A", "Line 2 | Part A", "Lyon | Part A | for Line 1", "Lyon | Part A | for Line 2", "Supplier | Part A",
     ]);
@@ -129,26 +129,26 @@ describe("the tables and the forms designate held items and scopes", () => {
     const supplier = (await query(runtime, doc, "scflow.actor")).find((row) => row.name === "Supplier")!;
 
     const item = (await query(runtime, doc, "scflow.item"))[0]!;
-    await writer.createRow(doc, "item_at_actor", { actor: supplier.id, item: item.id, name: "quarantine" });
-    const held = (await query(runtime, doc, "scflow.item_at_actor")).find((row) => row.actor === supplier.id && row.name === "quarantine")!;
-    await writer.setProperty(doc, "item_at_actor", held.id, "name", "returns");
-    expect((await query(runtime, doc, "scflow.item_at_actor")).find((row) => row.id === held.id)!.name).toBe("returns");
+    await writer.createRow(doc, "held_item", { holder: supplier.id, item: item.id, name: "quarantine" });
+    const held = (await query(runtime, doc, "scflow.held_item")).find((row) => row.holder === supplier.id && row.name === "quarantine")!;
+    await writer.setProperty(doc, "held_item", held.id, "name", "returns");
+    expect((await query(runtime, doc, "scflow.held_item")).find((row) => row.id === held.id)!.name).toBe("returns");
   });
 
   test("a table creates a flow between two held items, and refuses two held items of two items", async () => {
     const { runtime, run, doc } = await plant();
     await run("scflow/create_item", { name: "Part B", type: "Component" });
     const writer = createTableWriter(runtime);
-    const held = await query(runtime, doc, "scflow.item_at_actor");
+    const held = await query(runtime, doc, "scflow.held_item");
     const actors = await query(runtime, doc, "scflow.actor");
     const idOf = (name: string) => actors.find((row) => row.name === name)!.id;
-    const heldOf = (actor: string, name: string | null = null) => held.find((row) => row.actor === idOf(actor) && (row.name || null) === name)!.id;
+    const heldOf = (actor: string, name: string | null = null) => held.find((row) => row.holder === idOf(actor) && (row.name || null) === name)!.id;
     const before = (await query(runtime, doc, "scflow.flow")).length;
     await writer.createRow(doc, "flow", { from_held_item: heldOf("Line 1"), to_held_item: heldOf("Lyon", "for Line 2") });
     expect(await query(runtime, doc, "scflow.flow")).toHaveLength(before + 1);
 
-    await run("scflow/hold_item", { actor: "Supplier", item: "Part B" });
-    const partB = (await query(runtime, doc, "scflow.item_at_actor")).find((row) => row.actor === idOf("Supplier") && row.item !== held[0]!.item)!;
+    await run("scflow/hold_item", { holder: "Supplier", item: "Part B" });
+    const partB = (await query(runtime, doc, "scflow.held_item")).find((row) => row.holder === idOf("Supplier") && row.item !== held[0]!.item)!;
     await expect(writer.createRow(doc, "flow", { from_held_item: partB.id, to_held_item: heldOf("Line 2") })).rejects.toThrow();
   });
 });
@@ -165,14 +165,14 @@ describe("the declared tables and forms", () => {
   });
 
   test("the form of a held item has its actor, its item and its name, which is editable", () => {
-    const fields = form("item_at_actor").fields;
+    const fields = form("held_item").fields;
     expect(fields.find((f: any) => f.key === "name").readonly).toBeUndefined();
     expect(fields.find((f: any) => f.key === "item").readonly).toBe(true);
-    expect(fields.find((f: any) => f.key === "actor").readonly).toBe(true);
+    expect(fields.find((f: any) => f.key === "holder").readonly).toBe(true);
   });
 
   test("every label has its English text and its French text, the French ones following the glossary", () => {
-    for (const key of ["item_at_actor.name", "item_at_actor.item", "flow.from_held_item", "flow.to_held_item"]) {
+    for (const key of ["held_item.name", "held_item.item", "flow.from_held_item", "flow.to_held_item"]) {
       expect(ui.messages.en[key]).toBeTruthy();
       expect(ui.messages.fr[key]).toBeTruthy();
     }

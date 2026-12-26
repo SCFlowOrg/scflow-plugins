@@ -24,18 +24,18 @@ async function setup() {
   const assembly = await create("scflow.transformation_type", { name: { en: "Assembly" } });
   const [supplier, factory, shop] = [await create("scflow.actor", { name: "Supplier", type: plant }), await create("scflow.actor", { name: "Factory", type: plant }), await create("scflow.actor", { name: "Shop", type: plant })];
   const [product, part, label] = [await create("scflow.item", { name: "Product", type }), await create("scflow.item", { name: "Part", type }), await create("scflow.item", { name: "Label", type })];
-  const hold = (actor: string, item: string) => create("scflow.item_at_actor", { actor, item });
+  const hold = (actor: string, item: string) => create("scflow.held_item", { holder: actor, item });
   const held = { label: await hold(factory, label), product: await hold(factory, product), part: await hold(factory, part) };
-  const transformation = await create("scflow.transformation", { name: "Assembly", actor: factory, type: assembly });
+  const transformation = await create("scflow.transformation", { name: "Assembly", holder: factory, type: assembly });
   await executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation, role: "consumed", held_item: held.part });
   await executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation, role: "produced", held_item: held.product });
   await create("scflow.flow", { from_held_item: await hold(supplier, part), to_held_item: held.part });
   await create("scflow.flow", { from_held_item: held.product, to_held_item: await hold(shop, product) });
   const graph = await ensureGraph(mcl, locator);
   const nodes = () => projectNodes(mcl, locator, graph, "en");
-  const nodeOf = async (match: { actorId?: string; itemAtActorId?: string; transformationId?: string }) =>
-    (await nodes()).find((n) => (match.actorId ? n.actorId === match.actorId && n.kind === "actor" : match.itemAtActorId ? n.itemAtActorId === match.itemAtActorId : n.transformationId === match.transformationId))!;
-  const chain = async () => [await nodeOf({ itemAtActorId: held.part }), await nodeOf({ transformationId: transformation }), await nodeOf({ itemAtActorId: held.product })];
+  const nodeOf = async (match: { actorId?: string; heldItemId?: string; transformationId?: string }) =>
+    (await nodes()).find((n) => (match.actorId ? n.actorId === match.actorId && n.kind === "actor" : match.heldItemId ? n.heldItemId === match.heldItemId : n.transformationId === match.transformationId))!;
+  const chain = async () => [await nodeOf({ heldItemId: held.part }), await nodeOf({ transformationId: transformation }), await nodeOf({ heldItemId: held.product })];
   /** The factory alone on the graph, drawn closed. */
   const closedFactory = async (at = { x: 400, y: 400 }) => {
     await placeActors(mcl, locator, graph, [factory], at);
@@ -55,7 +55,7 @@ describe("content of a box along its flows", () => {
     expect(made!.x).toBeLessThan(product!.x);
     expect(new Set([part!.y, made!.y, product!.y]).size).toBe(1);
     // The label, linked to nothing, takes a free place.
-    const label = await s.nodeOf({ itemAtActorId: s.held.label });
+    const label = await s.nodeOf({ heldItemId: s.held.label });
     expect((await s.chain()).some((n) => n.x === label.x && n.y === label.y)).toBe(false);
   });
 

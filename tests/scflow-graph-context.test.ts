@@ -27,7 +27,7 @@ test("the palettes of the graph of an actor hold what that actor holds, and pers
   const f = await fixture("context-palettes");
   const itemType = await f.create("scflow.item_type", { name: { en: "Material" }, domain: "physical" });
   const item = await f.create("scflow.item", { name: "Steel", type: itemType });
-  await f.create("scflow.item_at_actor", { actor: f.factory, item });
+  await f.create("scflow.held_item", { holder: f.factory, item });
   const inside = await ensureGraph(f.core.mcl, f.locator, "Factory", "left-to-right", "graph:2", f.factory);
   const mask = await graphPaletteContext(f.core.mcl, f.locator, inside);
   expect(mask?.actors).toEqual(new Set());

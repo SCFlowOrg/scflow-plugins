@@ -6,12 +6,12 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 6.2.0
+version: 7.0.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
   - module: scflow:core
-    version: ^4.0
+    version: ^5.0
 
 scalar_types:
   - name: graph_orientation
@@ -31,7 +31,7 @@ scalar_types:
 
   - name: graph_node_kind
     extends: string
-    enum: [actor, item_at_actor, transformation]
+    enum: [actor, held_item, transformation]
 
   - name: graph_edge_kind
     extends: string
@@ -267,8 +267,8 @@ schemas:
         on_delete: cascade
         inverse_name: graph_nodes
         inverse_is_array: true
-      - name: item_at_actor
-        type: scflow.item_at_actor
+      - name: held_item
+        type: scflow.held_item
         on_delete: cascade
         inverse_name: graph_nodes
         inverse_is_array: true
@@ -472,7 +472,7 @@ schemas:
         type: graph_label_position
         default_value: ""
 
-  # Shared look of the item_at_actor nodes whose item has this item type.
+  # Shared look of the held_item nodes whose item has this item type.
   - name: graph_item_style
     description: Shared look of graph item nodes for the items of one item type
     facet_of: scflow.item_type

@@ -32,7 +32,7 @@ export async function actorMarks(
   const out = { nodes: [] as GraphNodeView[], edges: [] as GraphEdgeView[] };
   if (!actorId) return out;
   const [held, flows, conversions, lines, sources, demands, actors, items, itemTypes, flowTypes, graphs] = await Promise.all(
-    ["scflow.item_at_actor", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.source", "scflow.demand", "scflow.actor", "scflow.item", "scflow.item_type", "scflow.flow_type", "graph.flow_graph"]
+    ["scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.source", "scflow.demand", "scflow.actor", "scflow.item", "scflow.item_type", "scflow.flow_type", "graph.flow_graph"]
       .map((schema) => query(mcl, locator, schema)),
   ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const byId = (rows: Row[]) => new Map(rows.map((row) => [String(row.id), row]));
@@ -42,7 +42,7 @@ export async function actorMarks(
   const onHeld = (row: Row) => ({ held_item: refId(row.held_item) ?? "" });
   // Judged on the whole model, so hiding a domain never opens a gap.
   const open = new Map(balanceOf({
-    heldItems: held.map((h) => ({ id: String(h.id), actor: refId(h.actor) ?? "", item: refId(h.item) ?? "" })),
+    heldItems: held.map((h) => ({ id: String(h.id), holder: refId(h.holder) ?? "", item: refId(h.item) ?? "" })),
     flows: flows.map((f) => ({ ...ends(f), bidirectional: f.bidirectional === true })),
     conversions: conversions.map(ends),
     lines: lines.map((l) => ({ held_item: refId(l.held_item) ?? "", role: String(l.role) })),
@@ -58,7 +58,7 @@ export async function actorMarks(
       const { from_held_item: from, to_held_item: to } = ends(flow);
       const [mine, theirs] = direction === "in" ? [to, from] : [from, to];
       const other = mine === heldId ? theirs : flow.bidirectional === true && theirs === heldId ? mine : "";
-      const actor = refId(heldById.get(other)?.actor);
+      const actor = refId(heldById.get(other)?.holder);
       return actor && actor !== actorId && actorById.has(actor) ? [actor] : [];
     });
     return [...new Set(ids)].map((id) => ({ id, name: pick(actorById.get(id)!.name, language) })).sort((a, b) => a.name.localeCompare(b.name));
@@ -66,7 +66,7 @@ export async function actorMarks(
 
   const mirrored = graphs.find((graph) => graph.id === graphId)?.orientation === "right-to-left";
   for (const node of nodes) {
-    const heldId = node.kind === "item_at_actor" ? node.itemAtActorId : undefined;
+    const heldId = node.kind === "held_item" ? node.heldItemId : undefined;
     if (!heldId) continue;
     for (const direction of ["in", "out"] as const) {
       const others = linked(heldId, direction);

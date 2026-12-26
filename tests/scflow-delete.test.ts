@@ -30,7 +30,7 @@ test("deleting an actor reports and removes its flow", async () => {
 });
 
 test("a held item selected with its item deletes the presence only", () => {
-  expect(targetsFromSelection([{ kind: "core-plugin:item", ids: ["i"] }, { kind: "core-plugin:item_at_actor", ids: ["h"] }])).toEqual([{ schema: "item_at_actor", ref: "h" }]);
+  expect(targetsFromSelection([{ kind: "core-plugin:item", ids: ["i"] }, { kind: "core-plugin:held_item", ids: ["h"] }])).toEqual([{ schema: "held_item", ref: "h" }]);
 });
 
 async function conversionSetup(area: string) {
@@ -43,7 +43,7 @@ async function conversionSetup(area: string) {
   const type = await createTypeFromPalette(s.core.mcl, s.locator, "item_type", "en");
   await addItemsToActor(s.core.mcl, s.locator, graph, { itemTypeIds: [type, type] }, container, { x: 0, y: 0 });
   const nodes = await projectNodes(s.core.mcl, s.locator, graph, "en");
-  const [from, to] = nodes.filter((n) => n.itemAtActorId);
+  const [from, to] = nodes.filter((n) => n.heldItemId);
   if (!from || !to) throw new Error("Item nodes missing");
   const edgeIds = await createEdge(s.core.mcl, s.locator, graph, from.id, to.id);
   const edges = await projectEdges(s.core.mcl, s.locator, graph, "en");
@@ -59,11 +59,11 @@ test("deleting a conversion arrow resolves and deletes its model entity without 
   expect(targetsFromSelection([{ kind: "core-plugin:conversion", ids: [s.conversionId] }])).toEqual(targets);
   const impact = await inspectDelete(s.core.mcl, s.locator, targets);
   expect(impact.targets.map((t) => t.id)).toEqual([s.conversionId]);
-  const before = { items: (await s.query("scflow.item")).length, held: (await s.query("scflow.item_at_actor")).length };
+  const before = { items: (await s.query("scflow.item")).length, held: (await s.query("scflow.held_item")).length };
   await deleteTargets(s.core.mcl, s.locator, targets);
   expect(await s.query("scflow.conversion")).toHaveLength(0);
   expect(await s.query("scflow.item")).toHaveLength(before.items);
-  expect(await s.query("scflow.item_at_actor")).toHaveLength(before.held);
+  expect(await s.query("scflow.held_item")).toHaveLength(before.held);
   expect(await s.query("scflow.actor")).toHaveLength(2);
   expect((await projectEdges(s.core.mcl, s.locator, s.graph, "en")).filter((e) => e.kind === "conversion")).toHaveLength(0);
 });
