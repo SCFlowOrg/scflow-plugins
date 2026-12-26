@@ -101,7 +101,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   });
   const offViews = registerGraphViews(ctx, core, docs);
   let offSections = () => {};
-  const detailGraphs = registerDetailGraphs(ctx);
+  const detailGraphs = registerDetailGraphs(ctx, docs);
   const paletteDocuments = new Map<string, string>();
   const paletteScope = (source: Payload | undefined) =>
     source?.context?.selectionScope ?? source?.selectionScope ?? "panel:scflow.type_palette";

@@ -12,7 +12,7 @@ A graph opens as a tab **only on an explicit command**.
 - **First opening.** The graph of the actor, with its view, is created at the first opening and never in advance. The view key is derived from the actor, so opening a graph that is already open gives the focus to its tab and creates nothing.
 - **The content.** A graph of an actor that draws nothing shows the held items and the transformations of the actor when it is prepared or opened, placed as by the arrange command. The command "Open" also adds to a graph that draws something what the actor holds and the graph lacks, and leaves what is there where it is; preparing a graph again adds nothing, so what the user hid stays hidden until the next "Open".
 - **Another graph of the same actor**, with other domains or another orientation, is made by a separate command. "Open" goes to the first graph of the actor.
-- **The tab** opens under the tab it was opened from, and takes the name of its actor as its title.
+- **The tab** takes the name of its actor as its title. There is one detail tab: a graph opened with "Open" takes the place of the one opened before it, and the first one opens under the tab it was opened from. A tab the user moved elsewhere stays, and the next "Open" makes a new detail tab. A graph already in a tab only takes the focus.
 - A graph survives the closing of its tab.
 - When the actor of a graph is deleted, its graph is deleted with it, and an open tab of that graph closes.
 
