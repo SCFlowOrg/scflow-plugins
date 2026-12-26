@@ -93,6 +93,15 @@ export async function fillPage(mcl: MclAccess, locator: string, graphId: string,
   if (empty && (await graphNodes(mcl, locator, graphId)).length) await arrangeGraph(mcl, locator, graphId);
 }
 
+/** The held items and transformations of the actor of a graph that it does not draw; none for another graph. */
+export async function lackingContent(mcl: MclAccess, locator: string, graphId: string): Promise<string[]> {
+  const actorId = await graphActorOf(mcl, locator, graphId);
+  if (!actorId) return [];
+  const drawn = new Set((await graphNodes(mcl, locator, graphId)).flatMap((node) => [refId(node.held_item), refId(node.transformation)]));
+  const rows = await Promise.all(["scflow.held_item", "scflow.transformation"].map((schema) => run(mcl, locator, { kind: "query", schema, filters: { holder: actorId } }))) as Row[][];
+  return rows.flat().map((row) => String(row.id)).filter((id) => !drawn.has(id));
+}
+
 /** Where a new lane goes: right of the lanes of a graph, or below them when they are horizontal. */
 async function freeCorner(mcl: MclAccess, locator: string, graphId: string): Promise<{ x: number; y: number }> {
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });

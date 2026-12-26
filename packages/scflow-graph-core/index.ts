@@ -35,7 +35,7 @@ import { actorLinks } from "./arrange";
 import { alignStacks, orderStacks, type PlacedStack } from "./stackOrder";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { matchesNodeMetrics, NODE_GAP, NODE_SIZE } from "./placement";
-export { showEntities, hideEntities, setActorContent, ensureNodeRecord, type ContentEntities, type HeldTarget } from "./content";
+export { showEntities, hideEntities, setActorContent, ensureNodeRecord, lackingContent, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
