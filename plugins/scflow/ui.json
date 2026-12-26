@@ -1828,6 +1828,7 @@
         },
         "annotationMoveEvent": "scflow/graph.annotation.move",
         "nodeTextEvent": "scflow/graph.node.text",
+        "nodeOpenEvent": "scflow/graph.node.open",
         "laneTextEvent": "scflow/graph.lane.text",
         "annotationTextEvent": "scflow/graph.annotation.text",
         "laneOrientation": {
