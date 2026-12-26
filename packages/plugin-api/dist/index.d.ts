@@ -1381,6 +1381,11 @@ export interface GraphProps {
 	 * element is not editable (nor in a `readonly` graph).
 	 */
 	onNodeTextChange?: ((nodeId: string, text: string) => void) | undefined;
+	/**
+	 * A node was double-clicked, on a `readonly` graph too. With it, a double-click
+	 * on a node opens instead of editing its text (F2 still edits).
+	 */
+	onNodeOpen?: ((nodeId: string) => void) | undefined;
 	onEdgeTextChange?: ((edgeId: string, text: string) => void) | undefined;
 	onAnnotationTextChange?: ((annotationId: string, text: string) => void) | undefined;
 	onLaneTextChange?: ((laneId: string, text: string) => void) | undefined;
@@ -1467,6 +1472,8 @@ export interface GraphDefinition {
 	annotationMoveEvent?: string | undefined;
 	/** Emitted with `{ annotationId }` when an annotation is clicked without dragging. */
 	annotationSelectEvent?: string | undefined;
+	/** Emitted with `{ nodeId }` when a node is double-clicked; F2 still edits its text. */
+	nodeOpenEvent?: string | undefined;
 	/** Emitted with `{ nodeId, text }` after a node label is edited in place. */
 	nodeTextEvent?: string | undefined;
 	/** Emitted with `{ edgeId, text }` after an edge label is edited in place. */

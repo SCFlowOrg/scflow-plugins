@@ -356,6 +356,14 @@ Nothing is reported when the text did not change.
 Declarative payloads also carry the tab's `params` and `context`, like the other
 graph events.
 
+**Opening a node.** Declare `nodeOpenEvent` (direct callback
+`onNodeOpen(nodeId)`) to learn that a node was double-clicked, for instance to
+open its detail. The payload is `{ nodeId }`, with the tab's `params` and
+`context`. A double-click on a node then no longer opens the text editor; **F2**
+still does. It works on a `readonly` graph too, and edges, lanes and notes keep
+editing on double-click. The first click of the double-click selects the node as
+usual.
+
 **Asking for the editor.** A plugin that has just created an element opens the
 editor on it with the event `shell/graph.editText`, payload `{ id, tabId? }`
 (the active tab when `tabId` is missing); `id` is the id of a node, a lane, a
