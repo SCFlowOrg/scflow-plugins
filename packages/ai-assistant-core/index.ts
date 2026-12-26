@@ -313,8 +313,8 @@ export function summariseScript(commands: ScriptStep[], language = "en"): string
 export function buildSystemPrompt(guidelines: string[] = []): string {
   return [
     "You help the user build and modify a model in natural language.",
-    "Begin each turn by calling current_context: it gives the graph the user is looking at (the whole network, or the inside of one actor) with the selection, the notes of the document, the scopes and the shared vocabulary. Then call describe_model, then describe_dataset, before proposing changes.",
-    "The current graph is the default, never a limit: on the graph of an actor, create and read inside that actor when the request names no other. describe_dataset reads the whole model, or that actor on its graph; give its `scope` to read the actors of one scope only.",
+    "Begin each turn by calling current_context: it gives the graph the user is looking at (the whole network, or the inside of one actor or of one route) with the selection, the notes of the document, the scopes and the shared vocabulary. Then call describe_model, then describe_dataset, before proposing changes.",
+    "The current graph is the default, never a limit: on the graph of an actor or of a route, create and read inside it when the request names no other. describe_dataset reads the whole model, or that actor or route on its graph; give its `scope` to read the actors of one scope only.",
     "The document_notes that describe_dataset returns are the context of the document, such as its purpose and its assumptions: read them before answering, and follow them.",
     "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas.",
     "Each action call is one approved, undoable step. Whenever a request needs more than one change, call actions_batch once with all of them, never several action tools in the same answer: the user approves one card and the whole change is one undo step.",

@@ -91,7 +91,7 @@ const plugin: PluginDefinition = {
       },
       {
         name: "describe_dataset",
-        description: "Instances of the active document, at most 50 per schema. An instance that has a name shows its `reference` (the name as short as it stays unambiguous; qualified with `/` when names are shared) instead of an id, and relations to it use that reference; the others show their id. `document_notes` gives in full and in order the notes about the whole document: its context. Without `scope`, the whole model, or what the actor of the current graph holds; with `scope`, the actors of that scope with their held items, transformations and flows.",
+        description: "Instances of the active document, at most 50 per schema. An instance that has a name shows its `reference` (the name as short as it stays unambiguous; qualified with `/` when names are shared) instead of an id, and relations to it use that reference; the others show their id. `document_notes` gives in full and in order the notes about the whole document: its context. Without `scope`, the whole model, or what the actor or route of the current graph holds (a route with its stops and its flows); with `scope`, the actors of that scope with their held items, transformations and flows.",
         kind: "read",
         parameters: {
           type: "object",

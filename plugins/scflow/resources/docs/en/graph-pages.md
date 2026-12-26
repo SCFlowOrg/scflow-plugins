@@ -75,10 +75,12 @@ graph is deleted and its tab closes.
 ## What the assistant knows of the graph
 
 The assistant works on the active graph: the network, or the inside of one
-actor, with what you have selected, by name. The graph is its default, never its
+actor or of one route, with what you have selected, by name. The graph is its default, never its
 limit: ask about another actor or scope, and it does.
 
 - It tells you where it created what it created.
+- On the graph of a route, it knows its stops, what it holds and transforms, the
+  held items of its stops that the route touches, and its flows.
 - It never sets coordinates.
 
 ## Example

@@ -223,6 +223,13 @@ graphe. **Masquer le contenu** ferme sur place la boîte d'un acteur.
   côté d'un autre : il refait la disposition en colonnes et en lignes, chaque
   acteur dans le couloir de son périmètre. Les nœuds placés à la main se déplacent ;
   annuler les remet en place.
+- Un flux qu'il crée entre deux acteurs reçoit une **route** : une route qui les
+  dessert déjà, ou une nouvelle. Après ses modifications, il liste les flux
+  auxquels il manque encore une route et propose de la leur donner. Demandez-lui
+  de ne pas créer de route pour garder des flux sans route.
+- Demandez-lui ce qu'une route détient en transit (un stock dans un camion, une
+  file d'attente) ou transforme. Sur le graphe d'une route, vos demandes portent
+  sur cette route.
 
 Les pages, les nœuds de périmètre, les intérieurs et les exemples sont dans
 [[scflow-plugin/graph-pages]].

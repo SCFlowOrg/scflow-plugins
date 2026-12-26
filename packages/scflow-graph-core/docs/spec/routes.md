@@ -132,4 +132,4 @@ Stops are added and ordered from the network graph and the properties of the rou
 - **The model is not published.** This note assumes that `route` of a flow is set on route-end flows too, and that a conversion between two held items of a route is allowed. If the module decides otherwise, the rows above that use them change.
 - **Where a flow travels on a route with several stops** is not used to hide it leg by leg: a route is drawn or hidden as a whole. A route with many stops and one open actor may then draw its whole line for one flow. To revisit if models show it.
 - **A missing route** is told by a sign in the label. A dedicated look (a badge or a tooltip on an edge) would need a change of the framework.
-- **The assistant** on the graph of a route (current context, reading scope) is left to [the context of the assistant](../../../ai-assistant-core/docs/spec/assistant-context.md) and [#167](https://github.com/SCFlowOrg/scflow-plugins/issues/167).
+- **The assistant** on the graph of a route (current context, reading scope) is specified in [the context of the assistant](../../../ai-assistant-core/docs/spec/assistant-context.md).

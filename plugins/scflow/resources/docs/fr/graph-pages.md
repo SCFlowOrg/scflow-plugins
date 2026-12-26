@@ -141,6 +141,8 @@ limite : demandez-lui un autre périmètre, ou de créer ailleurs, et il le fait
 
 - Il lit un niveau à la fois, et un niveau plus profond au besoin.
 - Il dit où il a créé ce qu'il a créé.
+- Sur le graphe d'une route, il connaît ses arrêts, ce qu'elle détient et
+  transforme, les items détenus de ses arrêts que la route touche, et ses flux.
 - Il propose un intérieur pour un acteur fait de parties qui échangent des flux,
   pas simplement parce qu'il est grand.
 - Il ne fixe jamais de coordonnées.
