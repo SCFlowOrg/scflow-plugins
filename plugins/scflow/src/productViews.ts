@@ -27,7 +27,6 @@ export function registerProductViews(ctx: PluginContext, core: CorePluginApi, do
     });
     return items.find(([, name]) => name === answer?.["item"])?.[0];
   };
-  ctx.place({ commandId: "scflow.graphNewProduct", toolbar: "panel:documents:documents", group: "create", order: 5 });
   ctx.registerHandler("scflow/graph.product.new", async ({ services }) => {
     const docId = docs?.model.get().activeDocId;
     if (!docId || !core.isOpen(docId) || core.isReadOnly(docId)) return;
