@@ -127,9 +127,9 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   expectSections(s.selected(), ["flow_group", "flow", "missing_route", "group_route", "edge_geometry"]);
   expect(s.selected()[1].ids.sort()).toEqual([bolt, nut].sort());
   expect(s.highlighted()).toEqual([group!.id]);
-  // The panel: ends, domain, and the flow table with one row per flow.
+  // The panel: domain, and the flow table with one row per flow.
   const formContext = { selection: s.selected()[0] };
-  expect(s.bindings().values.flowGroupValues.get(formContext)).toEqual([expect.objectContaining({ ends: "A ↔ B", domain: "flow_domain.physical", count: "2" })]);
+  expect(s.bindings().values.flowGroupValues.get(formContext)).toEqual([expect.objectContaining({ domain: "flow_domain.physical" })]);
   const table = await s.bindings().tables.flowGroupFlows.getRows({ offset: 0, limit: 50 }, formContext);
   expect(table.rows.map((r: Row) => [r.direction, r.item])).toEqual([["A → B", "Bolt"], ["B → A", "Nut"]]);
   // A row opens its flow.

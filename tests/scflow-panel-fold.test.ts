@@ -42,6 +42,16 @@ test("an actor selected elsewhere than on a graph keeps all its fields", () => {
   expect(s.panels.values["actorPanelValues"]!.get(table)).toBe(s.rows);
 });
 
+test("the panel of a route on a graph has no table of what its graph draws", () => {
+  const s = setup();
+  const keys = (context: Record<string, unknown>) =>
+    (s.panels.values["foldedFields_route"]!.get({ selection: { ids: ["r1"], context } }) as FormField[]).map((field) => field.key);
+  expect(keys({ fromGraph: true })).toContain("stops");
+  expect(keys({ fromGraph: true })).not.toContain("held_items");
+  expect(keys({ fromGraph: true })).not.toContain("transformations");
+  expect(keys({})).toContain("held_items");
+});
+
 test("the panel of an edge shows three geometry fields until the advanced ones are asked", () => {
   const s = setup();
   const context = { selection: { ids: ["e1"], context: {} } };

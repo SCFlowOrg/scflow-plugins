@@ -930,7 +930,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!docId || !info) return;
     ctx.selection.set(payload as never, info.itemIds
       ? { kind: ITEM_SELECTION, ids: info.itemIds, context: { docId, schema: "scflow.item" } }
-      : info.routeId ? { kind: ROUTE_SELECTION, ids: [info.routeId], context: { docId, schema: "scflow.route" } }
+      : info.routeId ? { kind: ROUTE_SELECTION, ids: [info.routeId], context: { docId, schema: "scflow.route", fromGraph: true } }
         : { kind: ACTOR_SELECTION, ids: [info.actorId!], context: { docId, schema: "scflow.actor" } });
   });
 
@@ -1048,7 +1048,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await refresh(docId);
     const viewKey = graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views);
     ctx.selection.set(payload as never, [
-      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route" } },
+      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route", fromGraph: true } },
       { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context: { docId, params: { docId, viewKey }, tabId } },
     ]);
   };
@@ -1106,7 +1106,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       await refresh(docId);
       const viewKey = graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views);
       ctx.selection.set(payload as never, [
-        { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route" } },
+        { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route", fromGraph: true } },
         { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context: { docId, params: { docId, viewKey }, tabId } },
       ]);
       return;
@@ -1451,7 +1451,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const viewContext = { docId, params: { docId, viewKey: graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) }, tabId: payload.context?.tabId ?? payload.tabId, graphEdgeIds: ids };
     const groupViews = edges.filter((e) => e.kind === "flow_group");
     const entries = [
-      ...(routeIds.length ? [{ kind: ROUTE_SELECTION, ids: routeIds, context: { docId, schema: "scflow.route", graphEdgeIds: ids } }] : []),
+      ...(routeIds.length ? [{ kind: ROUTE_SELECTION, ids: routeIds, context: { docId, schema: "scflow.route", graphEdgeIds: ids, fromGraph: true } }] : []),
       ...(routeIds.length ? [{ kind: ROUTE_VIEW_SELECTION, ids: routeIds, context: viewContext }] : []),
       ...(groupViews.length ? [{ kind: FLOW_GROUP_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
       ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "scflow.conversion" } }] : []),
@@ -1493,7 +1493,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const tabId = payload.context?.tabId ?? payload.tabId;
     const viewKey = graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views);
     ctx.selection.set(payload as never, [
-      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route" } },
+      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route", fromGraph: true } },
       { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context: { docId, params: { docId, viewKey }, tabId } },
     ]);
   };

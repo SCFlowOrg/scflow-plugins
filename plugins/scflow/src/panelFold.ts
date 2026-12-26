@@ -2,6 +2,7 @@
  * The fields of a property panel folded until asked: the panel of an actor selected on a graph, and
  * the geometry of an edge. The shell folds a whole section only, and never by default, so a
  * checkbox of the section shows the rest of its fields. The choice is kept while the application runs.
+ * A panel on a graph also leaves out the tables of what a graph draws.
  */
 import type { FormField, PluginContext } from "@app/kernel/plugin-api";
 
@@ -40,7 +41,7 @@ const FOLDS = {
   edge: { form: "edge_geometry", toggle: ADVANCED_KEY, label: "panel.advanced", visible: ["routing", "label_placement", "font_size"] },
 } as const;
 
-/** What the graph of an actor draws: its panel on a graph has no table of it. */
+/** What the graph of an actor or of a route draws: their panels on a graph have no table of it. */
 const DRAWN = ["held_items", "transformations"];
 
 /** The visible fields, the checkbox, then the folded fields when it is checked. */
@@ -104,6 +105,18 @@ export function foldPanels<T extends object>(
       },
     };
     form.fields = { ref };
+  }
+
+  // A route has no checkbox: on a graph, its panel only leaves out what its graph draws.
+  const route = out.propertyForms.find((entry) => entry.id === "route");
+  if (route) {
+    const all = route.fields as FormField[];
+    const undrawn = all.filter((field) => !DRAWN.includes(field.key));
+    values["foldedFields_route"] = {
+      subscribe: () => () => {},
+      get: (context) => ((context as { selection?: Selection } | undefined)?.selection?.context?.["fromGraph"] ? undrawn : all),
+    };
+    route.fields = { ref: "foldedFields_route" };
   }
 
   // The checkbox of the actor is a value of its form, and no property of the actor.
