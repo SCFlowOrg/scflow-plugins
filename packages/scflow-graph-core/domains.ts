@@ -48,14 +48,13 @@ export async function graphDomains(mcl: MclAccess, locator: string, graphId: str
 
 /**
  * The choice to write when a domain is turned on or off: empty when it is the default again, so a graph that shows
- * everything also shows a domain the model gets later. Undefined when nothing the model has would be left.
+ * everything also shows a domain added later. Undefined when no domain would be left.
  */
 export async function toggledDomains(mcl: MclAccess, locator: string, graphId: string, domain: FlowDomain): Promise<FlowDomain[] | undefined> {
-  const [shown, present, fallback] = await Promise.all([graphDomains(mcl, locator, graphId), modelDomains(mcl, locator), defaultDomains(mcl, locator, graphId)]);
+  const [shown, fallback] = await Promise.all([graphDomains(mcl, locator, graphId), defaultDomains(mcl, locator, graphId)]);
   const next = ordered(shown.includes(domain) ? shown.filter((other) => other !== domain) : [...shown, domain]);
-  if (!next.some((other) => present.includes(other))) return undefined;
-  const same = (a: FlowDomain[], b: FlowDomain[]) => a.join() === b.join();
-  return same(ordered(next.filter((other) => present.includes(other))), ordered(fallback.filter((other) => present.includes(other)))) ? [] : next;
+  if (!next.length) return undefined;
+  return next.join() === fallback.join() ? [] : next;
 }
 
 export interface Drawing {

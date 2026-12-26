@@ -118,7 +118,7 @@ A flow is drawn between the two nodes where its ends **fall back**: the held ite
 
 A graph shows some flow domains. The choice is `flow_graph.domains`, saved with the graph; empty, it is every domain, or the domains of its items for the graph of a product.
 
-- **The toolbar** has one toggle button per domain the model has, through its item, flow and route types. The last domain shown cannot be turned off.
+- **The toolbar** has one toggle button per flow domain, whether or not the model has something in it. The last domain shown cannot be turned off.
 - A domain off hides its flows, routes and held items, with their conversions and transformation lines.
 - **A transformation** stays while one of its lines is shown; one with no line stays.
 - **An actor** with nothing in the shown domains is hidden: no held item, flow or route stop in them. An actor with none of these is judged on the domains of its type. **Lanes stay.** In the graph of a product, an actor stays while its box shows something.
