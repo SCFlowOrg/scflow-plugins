@@ -40,12 +40,15 @@ const FOLDS = {
   edge: { form: "edge_geometry", toggle: ADVANCED_KEY, label: "panel.advanced", visible: ["routing", "label_placement", "font_size"] },
 } as const;
 
+/** What the graph of an actor draws: its panel on a graph has no table of it. */
+const DRAWN = ["held_items", "transformations"];
+
 /** The visible fields, the checkbox, then the folded fields when it is checked. */
 export function foldFields(fields: readonly FormField[], panel: FoldedPanel, open: boolean): FormField[] {
   const { toggle, label, visible } = FOLDS[panel];
   const shown = fields.filter((field) => (visible as readonly string[]).includes(field.key));
   const after = Math.max(0, ...shown.map((field) => field.order ?? 0)) + 1;
-  const folded = fields.filter((field) => !shown.includes(field)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const folded = fields.filter((field) => !shown.includes(field) && !(panel === "actor" && DRAWN.includes(field.key))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   return [
     ...shown,
     { key: toggle, type: "boolean", label, order: after },
