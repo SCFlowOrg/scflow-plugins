@@ -84,6 +84,8 @@ test("each kind of graph shows its own buttons", async () => {
   expect(await shownOn(s, s.context)).toEqual(["laneOrientationState", "toggleContentState", "removeFromGraphState"]);
   expect(await shownOn(s, at("graph:2"))).toEqual(["actorGraphState"]);
   expect(await shownOn(s, at("graph:3"))).toEqual(["toggleContentState", "productGraphState", "removeProductState"]);
+  // Only the network says it is empty.
+  expect([s.context, at("graph:2"), at("graph:3")].map((context) => s.bindings().values.graphEmptyText.get(context))).toEqual(["graph.empty", "", ""]);
 });
 
 test("the Delete key removes an actor from the network and keeps it in the model", async () => {

@@ -695,6 +695,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
           }));
         },
       },
+      // Only the graph of the network says it is empty; a detail graph shows nothing.
+      graphEmptyText: { subscribe, get: (context: unknown) => (kindOf(context) === "network" ? ctx.i18n.key("graph.empty") : "") },
       graphSelectedIds: {
         subscribe,
         get: (context: unknown) => {
