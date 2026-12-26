@@ -112,14 +112,11 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
       subscribe: deps.subscribe,
       get: (context: unknown) => {
         const selection = selectionOf(context);
-        const { docId, key, views } = viewsOf(selection, "flow_group");
+        const { docId, views } = viewsOf(selection, "flow_group");
         if (!docId) return stable("flowGroupValues", null);
-        const label = new Map(deps.nodesOf(key).map((n) => [n.id, n.label]));
         return stable("flowGroupValues", views.map((v) => ({
           id: v.id,
-          ends: `${label.get(v.source) ?? ""} ${v.bidirectional ? "↔" : "→"} ${label.get(v.target) ?? ""}`,
           domain: v.domain ? t(`flow_domain.${v.domain}`) : t("edgeGroup.noDomain"),
-          count: String(v.flowIds?.length ?? 0),
         })));
       },
     },
@@ -152,9 +149,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
 
   // The fields of a group: what it is, then its flows.
   const flowGroupFields = [
-    { key: "ends", type: "text", label: "edgeGroup.ends", readonly: true, order: 10 },
     { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
-    { key: "count", type: "text", label: "edgeGroup.count", readonly: true, order: 25 },
     { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 30,
       config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
   ];
@@ -218,7 +213,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
   };
   const selectRoute = (entry: Selection | undefined, docId: string, routeId: string) => {
     ctx.selection.set(scopeOf(entry) as never, [
-      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route" } },
+      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route", fromGraph: true } },
       { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context: { ...(entry?.context ?? {}), docId, graphEdgeIds: [] } },
     ]);
   };
@@ -296,7 +291,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
       const tabId = payload.tabId ?? (payload.context?.tabId as string | undefined);
       const context = { docId: at.docId, params: { docId: at.docId, viewKey: graphViewKey(payload) }, tabId, graphEdgeIds: [] };
       ctx.selection.set({ tabId, context: { tabId } } as never, [
-        { kind: ROUTE_SELECTION, ids: [routeId], context: { docId: at.docId, schema: "scflow.route" } },
+        { kind: ROUTE_SELECTION, ids: [routeId], context: { docId: at.docId, schema: "scflow.route", fromGraph: true } },
         { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context },
       ]);
     } catch (error) {

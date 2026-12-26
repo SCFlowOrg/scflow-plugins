@@ -25,7 +25,7 @@ test("the panel of an actor on a graph shows four fields until its details are a
   const s = setup();
   expect(s.keys("actor", graph)).toEqual(["name", "type", "scope", "tags", "details"]);
   s.handlers.get("scflow/actorPanel.set")!({ payload: { key: "details", value: true } });
-  expect(s.keys("actor", graph)).toEqual(["name", "type", "scope", "tags", "details", "description", "location", "held_items", "transformations"]);
+  expect(s.keys("actor", graph)).toEqual(["name", "type", "scope", "tags", "details", "description", "location"]);
   expect(s.panels.values["actorPanelValues"]!.get(graph)).toEqual([{ id: "a1", name: "A", details: true }]);
   // Nothing was written, and a folded field is still committed as any property.
   expect(s.emitted).toEqual([]);
@@ -40,6 +40,16 @@ test("an actor selected elsewhere than on a graph keeps all its fields", () => {
   expect(s.keys("actor", table)).not.toContain("details");
   s.fold.set("actor", true);
   expect(s.panels.values["actorPanelValues"]!.get(table)).toBe(s.rows);
+});
+
+test("the panel of a route on a graph has no table of what its graph draws", () => {
+  const s = setup();
+  const keys = (context: Record<string, unknown>) =>
+    (s.panels.values["foldedFields_route"]!.get({ selection: { ids: ["r1"], context } }) as FormField[]).map((field) => field.key);
+  expect(keys({ fromGraph: true })).toContain("stops");
+  expect(keys({ fromGraph: true })).not.toContain("held_items");
+  expect(keys({ fromGraph: true })).not.toContain("transformations");
+  expect(keys({})).toContain("held_items");
 });
 
 test("the panel of an edge shows three geometry fields until the advanced ones are asked", () => {
