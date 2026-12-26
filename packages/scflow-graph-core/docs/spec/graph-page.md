@@ -91,6 +91,7 @@ A user **closes** an actor on one graph with **Hide content**, and opens it agai
 - A flow between the actor and another actor is **not drawn**, since its other end is not on the graph.
 - The graph follows the model: what the actor comes to hold or transform is added to it, where the placement puts it.
 - A position once set stays. Nothing pins a held item.
+- Empty, it shows no message, nor do the graphs of a product and of a route: only the network graph does.
 
 ### Marks of the links to other actors
 

@@ -1790,7 +1790,9 @@
           },
           "position": "bottom-right"
         },
-        "emptyText": "graph.empty",
+        "emptyText": {
+          "ref": "graphEmptyText"
+        },
         "fitRequest": {
           "ref": "graphFit"
         },
