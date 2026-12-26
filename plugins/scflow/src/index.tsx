@@ -14,7 +14,7 @@ import { defaultOrientation, defineScflowSettings } from "./settings";
 import { registerGraph } from "./graph";
 import { createFold, foldPanels } from "./panelFold";
 import { contextProvider } from "./assistant";
-import { activeGraphViewKey } from "./graphViews";
+import { trackNetworkGraph } from "./graphViews";
 import { registerDocs } from "./docs";
 import { registerNotes } from "./notes";
 import { registerOverrideType } from "./override";
@@ -56,7 +56,7 @@ const AI_GUIDELINES = [
   "What has a business meaning goes first into the model: a scope for a lane, a flow type with its direction for what a flow means (a reverse type for returns or disposal, laid out backwards), a tag for what is flagged. A graph action never changes the business model; graph/style_scope writes the color of a scope in its graph facet, and the lane group of the scope in a graph on its lane. An actor changes lane only when its scope changes (scflow/update_actor).",
   "Meaning is the look of types and tags, the same in every graph: graph/style_actor_type, style_item_type, style_transformation_type, style_flow_type, style_route_type, style_tag and style_scope. No single node or edge has a look of its own.",
   "Reading is a setting of one graph: graph/set_graph_orientation, set_lane_orientation, set_edge_labels, set_main_domain, set_domains (the flow domains shown) and set_grid. Content is what it shows: graph/show, hide, show_note_annotation and hide_note_annotation, and add_product and remove_product on the graph of a product.",
-  "New scopes, actors, flows, transformations and held items join the active graph by themselves, never every graph; a new graph view starts empty, and graph/show adds to it. Graph records are never created or edited otherwise.",
+  "New scopes, actors, flows, transformations and held items join the last selected graph of the network by themselves, never every network graph, even while a graph of an actor, route or product is active; the graph of an actor or route follows what it holds. A new graph view starts empty, and graph/show adds to it. Graph records are never created or edited otherwise.",
   "To lay a graph out again, run graph/arrange: the columns follow the flows. Give cells only for what the flows and scopes cannot say, such as \"A above B\" (same column, a smaller row for A) or the layout of an image.",
   "Read a graph with graph/describe_graph before changing how it reads and to check the result. Without `graph`, it and the graph actions take the document's graph; when it lists other_graphs, pass `graph` to both, and ask which graph the user means if the request does not say.",
   "Begin each turn with current_context: the graph the user looks at is the default for what you read and create, never a limit. On the graph of an actor or of a route, hold items and create transformations in it unless the request names another. On the graph of a route, a new flow travels on that route.",
@@ -97,9 +97,10 @@ const plugin: PluginDefinition = {
     const installed = await core.installedManifests();
     const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter(followsGraph);
     const graphName = ctx.i18n.t("graph.default");
+    const networkViewKey = trackNetworkGraph(docs, ctx.views);
     const viewKeyOf = (locator: string) => {
       const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
-      return doc ? activeGraphViewKey(docs, doc.id, ctx.views) : undefined;
+      return doc ? networkViewKey(doc.id) : undefined;
     };
     // The package places with a standard node and a gap of its own: they must be the framework's.
     // `nodeSize` comes with the framework after 0.2.18: an older shell gives none and nothing is checked.

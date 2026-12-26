@@ -34,6 +34,7 @@ import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 import { alignStacks, orderStacks, type PlacedStack } from "./stackOrder";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
+export { lanesFilteredOut } from "./domains";
 export { matchesNodeMetrics, NODE_GAP, NODE_SIZE } from "./placement";
 export { showEntities, hideEntities, setActorContent, ensureNodeRecord, lackingContent, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";

@@ -8,7 +8,7 @@ import { graphGridOf, snapPoint } from "./grid";
 import { LANE_GAP } from "./placement";
 import { productItemsOf } from "./productGraph";
 import { graphActorOf, graphRouteOf } from "./context";
-import { placeRouteContent } from "./routeGraph";
+import { placeRouteContent, routeStopActors } from "./routeGraph";
 import { arrangeGraph } from "./arrange";
 import { addScopeLanes, laneOrientationOf, placeInGraph, refId, removeLanes, removeNodes } from "./index";
 import { runRecords as run } from "./modelActions";
@@ -93,13 +93,26 @@ export async function fillPage(mcl: MclAccess, locator: string, graphId: string,
   if (empty && (await graphNodes(mcl, locator, graphId)).length) await arrangeGraph(mcl, locator, graphId);
 }
 
-/** The held items and transformations of the actor of a graph that it does not draw; none for another graph. */
+/**
+ * The held items and transformations of the actor or route of a graph that it does not draw, and for a route the
+ * actors of its stops and what its flows touch there; none for a graph of the network.
+ */
 export async function lackingContent(mcl: MclAccess, locator: string, graphId: string): Promise<string[]> {
-  const actorId = await graphActorOf(mcl, locator, graphId);
-  if (!actorId) return [];
-  const drawn = new Set((await graphNodes(mcl, locator, graphId)).flatMap((node) => [refId(node.held_item), refId(node.transformation)]));
-  const rows = await Promise.all(["scflow.held_item", "scflow.transformation"].map((schema) => run(mcl, locator, { kind: "query", schema, filters: { holder: actorId } }))) as Row[][];
-  return rows.flat().map((row) => String(row.id)).filter((id) => !drawn.has(id));
+  const routeId = await graphRouteOf(mcl, locator, graphId);
+  const holder = routeId ?? await graphActorOf(mcl, locator, graphId);
+  if (!holder) return [];
+  const drawn = new Set((await graphNodes(mcl, locator, graphId)).flatMap((node) => [refId(node.held_item), refId(node.transformation), refId(node.actor)]));
+  const rows = await Promise.all(["scflow.held_item", "scflow.transformation"].map((schema) => run(mcl, locator, { kind: "query", schema, filters: { holder } }))) as Row[][];
+  const wanted = rows.flat().map((row) => String(row.id));
+  if (routeId) {
+    const flows = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
+    const stops = await routeStopActors(mcl, locator, routeId);
+    const held = await run(mcl, locator, { kind: "query", schema: "scflow.held_item" });
+    const atStops = new Set(held.filter((row) => stops.includes(refId(row.holder) ?? "")).map((row) => String(row.id)));
+    const touched = flows.filter((flow) => refId(flow.route) === routeId).flatMap((flow) => [refId(flow.from_held_item), refId(flow.to_held_item)]);
+    wanted.push(...stops, ...touched.filter((id): id is string => !!id && atStops.has(id)));
+  }
+  return [...new Set(wanted)].filter((id) => !drawn.has(id));
 }
 
 /** Where a new lane goes: right of the lanes of a graph, or below them when they are horizontal. */
@@ -152,9 +165,71 @@ const middle = (values: number[]) => (Math.min(...values) + Math.max(...values))
  * loses the nodes of what it holds and takes no new one. Showing its content draws its transformations and every item
  * it holds: the ones its flows, conversions and transformation lines use, and the ones it was given. The box and the
  * plain node share their centre. The model is unchanged. Returns how many nodes went or came.
+ *
+ * Closing gives back the room opening took: the places are those from before, as long as nothing on the graph was
+ * moved, added or removed since the last of these gestures. They are remembered in memory only.
  */
 export async function setActorContent(mcl: MclAccess, locator: string, graphId: string, actorIds: readonly string[], shown: boolean): Promise<number> {
   if ((await productItemsOf(mcl, locator, graphId)).length) return setProductContent(mcl, locator, graphId, actorIds, shown);
+  const key = `${locator}\n${graphId}`;
+  const current = await geometryOf(mcl, locator, graphId);
+  const known = openings.get(key);
+  const opening = known && sameGeometry(known.after, current) ? known : undefined;
+  if (shown) {
+    const changed = await toggleContent(mcl, locator, graphId, actorIds, true);
+    const next = opening ?? { before: current, after: current, order: [] };
+    next.order = [...next.order.filter((id) => !actorIds.includes(id)), ...new Set(actorIds)];
+    next.after = await geometryOf(mcl, locator, graphId);
+    openings.set(key, next);
+    return changed;
+  }
+  const changed = await toggleContent(mcl, locator, graphId, actorIds, false);
+  openings.delete(key);
+  if (!opening || !actorIds.every((id) => opening.order.includes(id))) return changed;
+  const open = opening.order.filter((id) => !actorIds.includes(id));
+  // Those still open are closed too, the places go back to what they were, and they are opened again from there.
+  if (open.length) await toggleContent(mcl, locator, graphId, open, false);
+  await restoreGeometry(mcl, locator, graphId, opening.before);
+  if (open.length) {
+    await toggleContent(mcl, locator, graphId, open, true);
+    openings.set(key, { before: opening.before, after: await geometryOf(mcl, locator, graphId), order: open });
+  }
+  return changed;
+}
+
+/** Where everything stands on a graph: its lanes by their id, its nodes by what they draw. */
+type Geometry = Map<string, Record<string, number>>;
+interface Opening { before: Geometry; after: Geometry; order: string[] }
+
+/** By document and graph: every action gets a model access of its own. */
+const openings = new Map<string, Opening>();
+
+/** A node is named by what it draws: closing and opening again give it another record. */
+const drawnBy = (node: Row) => `${String(node.kind ?? "actor")}:${refId(node.held_item) ?? refId(node.transformation) ?? refId(node.actor) ?? String(node.id)}`;
+
+async function geometryOf(mcl: MclAccess, locator: string, graphId: string): Promise<Geometry> {
+  const [nodes, lanes] = await Promise.all([graphNodes(mcl, locator, graphId), run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } })]);
+  return new Map([
+    ...nodes.map((node) => [drawnBy(node), { x: Number(node.x ?? 0), y: Number(node.y ?? 0) }] as [string, Record<string, number>]),
+    ...lanes.map((lane) => [`lane:${String(lane.id)}`, { x: Number(lane.x ?? 0), y: Number(lane.y ?? 0), width: Number(lane.width ?? 0), height: Number(lane.height ?? 0) }] as [string, Record<string, number>]),
+  ]);
+}
+
+const sameGeometry = (a: Geometry, b: Geometry) => a.size === b.size
+  && [...a].every(([key, at]) => Object.entries(at).every(([side, value]) => b.get(key)?.[side] === value));
+
+async function restoreGeometry(mcl: MclAccess, locator: string, graphId: string, geometry: Geometry): Promise<void> {
+  for (const lane of await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } })) {
+    const to = geometry.get(`lane:${String(lane.id)}`);
+    if (to) await run(mcl, locator, { kind: "update", schema: "graph.graph_lane", filters: { id: String(lane.id) }, input: to });
+  }
+  for (const node of await graphNodes(mcl, locator, graphId)) {
+    const to = geometry.get(drawnBy(node));
+    if (to) await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input: to });
+  }
+}
+
+async function toggleContent(mcl: MclAccess, locator: string, graphId: string, actorIds: readonly string[], shown: boolean): Promise<number> {
   const added = new Set(await showEntities(mcl, locator, graphId, { actors: [...actorIds] }));
   const [held, transformations] = await Promise.all([rowsOf(mcl, locator, "scflow.held_item"), rowsOf(mcl, locator, "scflow.transformation")]);
   const snapGrid = await graphGridOf(mcl, locator, graphId);

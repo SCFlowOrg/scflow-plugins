@@ -1,9 +1,10 @@
 /**
  * The flow domains a graph shows. The choice is `flow_graph.domains`; empty, a graph shows every domain and the graph
- * of a product those of its items. Filtering is applied to what is projected, so it writes and moves nothing.
+ * of a product those of its items. Filtering is applied to what is projected: it writes and moves nothing by itself.
  */
 import type { MclAccess } from "@scfloworg/core";
 import { projectEdges, type GraphEdgeView } from "./edges";
+import { nodeLanes } from "./context";
 import { routeDomains } from "./edgeGroups";
 import { optionalGraphRows, projectNodes, refId, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
@@ -135,6 +136,17 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
     // A box whose whole content is filtered out has nothing to show or hide.
     .map((node) => (hadContent.has(node.id) && !holders.has(node.id) ? { ...node, hasContent: false } : node));
   return { nodes, edges: drawing.edges.filter((edge) => (edge.domains?.length ? edge.domains.some(visible) : visible(edge.domain)) && kept.has(edge.source) && kept.has(edge.target)) };
+}
+
+/**
+ * The lanes the domain filter empties: they hold nodes and it shows none of them. A lane with nothing in it stays.
+ */
+export async function lanesFilteredOut(mcl: MclAccess, locator: string, graphId: string, shown: readonly GraphNodeView[]): Promise<Set<string>> {
+  if ((await graphDomains(mcl, locator, graphId)).length === FLOW_DOMAINS.length) return new Set();
+  const { laneOf } = await nodeLanes(mcl, locator, graphId);
+  const visible = new Set(shown.map((node) => node.id));
+  const kept = new Set([...laneOf].filter(([node]) => visible.has(node)).map(([, lane]) => lane));
+  return new Set([...laneOf.values()].filter((lane) => !kept.has(lane)));
 }
 
 /** The nodes and edges a graph draws, in the domains it shows. */

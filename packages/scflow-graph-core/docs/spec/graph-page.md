@@ -80,6 +80,7 @@ A user **closes** an actor on one graph with **Hide content**, and opens it agai
 - An actor removed from a graph and shown again is not closed.
 - The graph of a product closes its actors too: the box keeps its place and its flows reach the actor.
 - **Nothing marks a closed actor**: every actor holds items, so a mark would only load the drawing.
+- **Closing gives back the room.** The lanes and the nodes go back to where they were before the opening, as long as nothing on the graph was moved, added or removed since; with other actors still open, they are opened again from there. The places are remembered in memory only, not after a reload.
 
 ## The Graph Of An Actor
 
@@ -123,8 +124,8 @@ A graph shows some flow domains. The choice is `flow_graph.domains`, saved with 
 - **The toolbar** has one toggle button per flow domain, whether or not the model has something in it. The last domain shown cannot be turned off.
 - A domain off hides its flows, routes and held items, with their conversions and transformation lines.
 - **A transformation** stays while one of its lines is shown; one with no line stays.
-- **An actor** with nothing in the shown domains is hidden: no held item, flow or [route edge](routes.md#domains-of-a-route-edge) in them. An actor with none of these is judged on the domains of its type. **Lanes stay.** In the graph of a product, an actor stays while its box shows something.
-- **Filtering moves nothing.** Only arranging lays out again, over what is shown. The graph of a product is placed with every domain, so that its nodes keep their places.
+- **An actor** with nothing in the shown domains is hidden: no held item, flow or [route edge](routes.md#domains-of-a-route-edge) in them. An actor with none of these is judged on the domains of its type. A lane the filter empties is hidden too; a lane with no node at all stays. In the graph of a product, an actor stays while its box shows something.
+- **Changing the domains shown lays the graph out again**, over what is shown (not the graph of a product), and frames it as "Fit all" does. Projecting a graph moves nothing. The graph of a product is placed with every domain, so that its nodes keep their places.
 - The network graph, the graph of an actor and the graph of a product are filtered alike. `graph/set_domains` writes the choice, and `graph/describe_graph` describes what is shown.
 
 ## The Palettes
@@ -160,7 +161,7 @@ Nodes are placed before lanes, and lanes are fitted around what they receive.
 - A lane takes the nodes of its scope, and is sized to hold them.
 - **The graph of an actor is one network.** Its held items and transformations are laid out together, along the edges between them. What receives nothing stands in the first column. A graph with a physical or service flow follows its direction; one without reads the other way, because information goes back up the chain. This applies when the graph is first filled and on the arrange command without cells.
 - A position once set stays, as before. The placement of a created node writes nothing in the business model.
-- A spreadsheet import places what it created, and only that, in the graph of the active view, created when there is none, in the transaction of the import: one undo removes it. Its preview offers both to place and not to, and proposes the placement first when that graph has no node and no lane. A plan that fails before the first write leaves the import in place, unplaced, with a warning; a failed write cancels the whole transaction.
+- A spreadsheet import places what it created, and only that, in the last selected graph of the network, created when there is none, in the transaction of the import: one undo removes it. Its preview offers both to place and not to, and proposes the placement first when that graph has no node and no lane. A plan that fails before the first write leaves the import in place, unplaced, with a warning; a failed write cancels the whole transaction.
 
 ## Reading A Graph
 

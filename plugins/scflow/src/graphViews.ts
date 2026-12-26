@@ -82,6 +82,34 @@ export function activeGraphViewKey(docs: DocumentsApi | undefined, docId: string
   return graphs.find((view) => view.key === key)?.key ?? graphs[0]?.key;
 }
 
+/** A graph of the network: a view that names no actor, route or product. */
+const isNetworkView = (view: { typeId: string; params?: Record<string, unknown> }) =>
+  (view.typeId === "graph" || view.typeId === "scflow:graph") && !view.params?.contextActor && !view.params?.contextRoute && !view.params?.itemId;
+
+/**
+ * Follows the selected graph, to remember the last graph of the network of each document. Returns the graph that
+ * receives what the actions create: that one, even when a graph of an actor, route or product is active; those
+ * follow the model by themselves.
+ */
+export function trackNetworkGraph(docs: DocumentsApi | undefined, views?: ViewStateApi): (docId: string) => string | undefined {
+  const last = new Map<string, string>();
+  const note = () => {
+    const model = docs?.model.get();
+    for (const doc of model?.documents ?? []) {
+      const key = model?.activeViewKey?.[doc.id];
+      if (doc.views?.some((view) => view.key === key && isNetworkView(view))) last.set(doc.id, key!);
+    }
+  };
+  docs?.model.subscribe(note);
+  note();
+  return (docId) => {
+    note();
+    const network = (docs?.model.get().documents?.find((doc) => doc.id === docId)?.views ?? []).filter(isNetworkView);
+    const known = (key: string | undefined) => network.find((view) => view.key === key)?.key;
+    return known(last.get(docId)) ?? known(activeGraphViewKey(docs, docId, views)) ?? network[0]?.key;
+  };
+}
+
 /** Creation is an event handler, never a side effect of reading a binding. */
 export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs: DocumentsApi | undefined): () => void {
   const requested = new Set<string>();

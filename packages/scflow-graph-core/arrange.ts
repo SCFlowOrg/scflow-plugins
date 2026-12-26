@@ -10,7 +10,7 @@ import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
 import { graphActorOf, graphRouteOf, nodeLanes } from "./context";
 import { placeRouteContent } from "./routeGraph";
-import { projectShown } from "./domains";
+import { lanesFilteredOut, projectShown } from "./domains";
 import { projectEdges, type GraphEdgeView } from "./edges";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
@@ -199,7 +199,8 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     const record = records.find((entry) => entry.id === node.id);
     const content = records.filter((entry) => entry.id !== node.id && shownIds.has(String(entry.id)) && rootOf.get(String(entry.id)) === node.id);
     const reach = content.map((entry) => 2 * Math.abs(Number(entry[along] ?? 0) - Number(record?.[along] ?? 0)) + (along === "x" ? NODE_SIZE.width : NODE_SIZE.height));
-    return Math.max(node[size] ?? 0, ...reach);
+    // A node that holds nothing carries no size: it takes the standard one.
+    return Math.max(node[size] || NODE_SIZE[size], ...reach);
   };
   /** The room a node takes: the standard one, or around what it shows in its box. */
   const boxOf = (node: GraphNodeView) => {
@@ -216,7 +217,9 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const snap = (value: number) => (grid.enabled ? Math.round(value / grid.cellSize) * grid.cellSize : value);
   const rightToLeft = await graphDirection(mcl, locator, graphId) === "right-to-left";
   const horizontal = await laneOrientationOf(mcl, locator, graphId) === "horizontal";
-  const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
+  // A lane the domain filter empties takes no room.
+  const emptied = await lanesFilteredOut(mcl, locator, graphId, views);
+  const lanes = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } })).filter((lane) => !emptied.has(String(lane.id)));
   // Cells speak of actors and their levels: with them, the columns stay the ones they name.
   if (!cells.length && await graphActorOf(mcl, locator, graphId)) {
     const top = views.filter((node) => !node.parentId);
@@ -337,6 +340,14 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   }
   const loose = membersOf("");
   lay(loose, left, lanes.length ? bottom + gap : top, 0, maxLevel, false);
+
+  // The drawing keeps its corner: a lane that goes above or before the chain takes no room further out, so that
+  // arranging again moves nothing.
+  if (boxes.length) {
+    const dx = left - Math.min(...boxes.map((box) => box.x)), dy = top - Math.min(...boxes.map((box) => box.y));
+    for (const box of boxes) { box.x += dx; box.y += dy; }
+    for (const at of positions.values()) { at.x += dx; at.y += dy; }
+  }
 
   for (const box of boxes) {
     const { id, ...geometry } = box;
