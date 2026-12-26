@@ -133,3 +133,13 @@ test("a double-click opens the graph of an actor, and edits the text of any othe
     expect(s.emitted.find((entry) => entry.event === "shell/graph.editText")?.payload).toEqual({ id: "other", tabId: "graph-tab" });
   } finally { await s.core.disposeDocument("doc"); }
 });
+
+test("a double-click on an entity card opens the graph of its actor, route or item", async () => {
+  const s = await setup("palette-open");
+  try {
+    for (const [sectionId, named] of [["actor_type/t", "actorId"], ["route_type/t", "routeId"], ["item_type/t", "itemId"]] as const) {
+      await s.invoke("scflow/palette.open", { sectionId, id: "x" });
+      expect(s.emitted.at(-1)).toEqual({ event: "scflow/graph.open", payload: { docId: "doc", context: { tabId: undefined }, [named]: "x" } });
+    }
+  } finally { await s.core.disposeDocument("doc"); }
+});
