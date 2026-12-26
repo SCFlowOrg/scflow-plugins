@@ -40,7 +40,7 @@ test("reopening the graph of an actor ends its transaction, then completes the g
   // What the actor holds and its graph lacks, for the opening to add.
   const itemType = await create("scflow.item_type", { name: { en: "Good" }, domain: "physical" });
   const item = await create("scflow.item", { name: "Part", type: itemType.id });
-  await create("scflow.item_at_actor", { actor: actor.id, item: item.id });
+  await create("scflow.held_item", { holder: actor.id, item: item.id });
 
   // The shell runs a handler inside a transaction of the document, and ends it when the handler returns.
   await core.history.begin("doc", "Open");
