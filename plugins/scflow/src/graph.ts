@@ -826,8 +826,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     // A graph already there gets what its actor holds and it lacks; a new one gets the content when it is made.
     if (existing && !core.isReadOnly(docId)) {
-      await core.runOutsideHistory(docId, "graph/ensure_graph", { view_key: existing, name: ctx.i18n.t("graph.default"), complete: true });
-      await refresh(docId);
+      // Not awaited: the write waits for the end of the transaction this handler runs in.
+      setTimeout(() => void core.runOutsideHistory(docId, "graph/ensure_graph", { view_key: existing, name: ctx.i18n.t("graph.default"), complete: true })
+        .then(() => refresh(docId))
+        .catch((error) => console.error("[scflow] the graph could not be completed", error)), 0);
     }
     detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, views.some((view) => view.key === existing) ? existing : undefined);
   });
