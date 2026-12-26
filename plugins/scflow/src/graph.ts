@@ -838,6 +838,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.content.show", async ({ payload }) => setContent(payload, true));
   ctx.registerHandler<Payload>("scflow/graph.content.toggle", async ({ payload }) => setContent(payload, actorsWithContent(payload, true).length > 0));
 
+  // Double-click on a node: an actor opens its graph. The shell then leaves the text editor to the plugin, which
+  // asks for it on any other node.
+  ctx.registerHandler<Payload>("scflow/graph.node.open", async ({ payload }) => {
+    const docId = docOf(payload);
+    const nodeId = payload?.nodeId;
+    if (!docId || !nodeId) return;
+    const find = () => cache.get(keyOf(payload))?.find((node) => node.id === nodeId);
+    if (!find()) await refresh(docId).catch(() => undefined);
+    const node = find();
+    if (node?.kind === "actor" && node.actorId) ctx.emit("scflow/graph.open", { ...payload, actorId: node.actorId });
+    else ctx.emit("shell/graph.editText", { id: nodeId, tabId: payload.context?.tabId ?? payload.tabId });
+  });
+
   // A tab opens only on this command. The first opening makes the graph of the actor, with its view; the next ones
   // give the focus to the same tab.
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
