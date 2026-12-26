@@ -13,7 +13,9 @@ import { applyLaneMoves, laneGroupOf, settleLanes, type LaneBox } from "./laneGr
 export { arrangeLaneGroups, settleLaneGeometry, arrangeGroupedLanes, nameGroupsOfGesture, reindexGroupsByPosition, type LaneBox } from "./laneGroups";
 import schemasYaml from "./module.yaml";
 export { SCFLOW_MODULE } from "./scflowModule";
-import { graphActorOf, graphPaletteContext, nodeLanes, pageOf, scopeLaneOf, type Page } from "./context";
+import { graphActorOf, graphPaletteContext, graphRouteOf, nodeLanes, pageOf, scopeLaneOf, type Page } from "./context";
+import { placeRouteContent } from "./routeGraph";
+export { placeRouteContent, routeStopActors } from "./routeGraph";
 import { conversionViewId, flowViewId, lineViewId } from "./edgeGroups";
 export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, withFlowCount, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
@@ -37,10 +39,10 @@ export { showEntities, hideEntities, setActorContent, ensureNodeRecord, type Con
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
 export { describeGraph, type GraphDescription } from "./describe";
 export { convertLegacyDump, type ConvertedDocument, type ConvertibleModule, type DroppedData } from "./convert";
-export { viewKeyOfActor, ACTOR_GRAPH_REFUSAL } from "./pages";
-import { ACTOR_GRAPH_REFUSAL } from "./pages";
+export { viewKeyOfActor, viewKeyOfRoute, ACTOR_GRAPH_REFUSAL, ROUTE_GRAPH_REFUSAL } from "./pages";
+import { ACTOR_GRAPH_REFUSAL, ROUTE_GRAPH_REFUSAL } from "./pages";
 export { assistantContext, findScope, readScope, type PageSelection, type ScopeReading } from "./assistantContext";
-export { graphActorOf, graphContext, graphPaletteContext, nodeLanes, scopeLaneOf } from "./context";
+export { graphActorOf, graphContext, graphPaletteContext, graphRouteOf, nodeLanes, scopeLaneOf } from "./context";
 
 export const GRAPH_SCHEMAS = schemasYaml as {
   scalar_types: Record<string, unknown>[];
@@ -85,7 +87,7 @@ function namesOf(map: unknown): Record<string, string> {
  * The graph shown by default: the first flow_graph that is not of a product, created when none exists. With `items`,
  * the graph of a view that follows them. With `actor`, a graph that shows the inside of that actor.
  */
-export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string, actor?: string, items: readonly string[] = []): Promise<string> {
+export async function ensureGraph(mcl: MclAccess, locator: string, defaultName = "Graph", orientation: FlowDirection = "left-to-right", viewKey?: string, actor?: string, items: readonly string[] = [], route?: string): Promise<string> {
   const existing = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" });
   const products = await productGraphIds(mcl, locator);
   const matching = viewKey ? existing.find((graph) => graph.view_key === viewKey) : items.length ? undefined : existing.find((graph) => !products.has(String(graph.id)));
@@ -93,14 +95,14 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
   // Adopt an unassigned legacy graph for the first view only; later views start empty.
   const legacy = !items.length && viewKey?.endsWith(":1") ? existing.find((graph) => !graph.view_key) : undefined;
   if (legacy) {
-    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey, ...(actor ? { actor } : {}) } });
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey, ...(actor ? { actor } : {}), ...(route ? { route } : {}) } });
     return String(legacy.id);
   }
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.flow_graph",
     // A new graph has its grid on, without dots; the graphs already there keep theirs.
-    input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(actor && !items.length ? { actor } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
+    input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(actor && !items.length ? { actor } : {}), ...(route && !actor && !items.length ? { route } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   for (const item of items) await run(mcl, locator, { kind: "create", schema: "graph.graph_product", input: { graph: String(created.id), item } });
@@ -335,9 +337,69 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
   return created;
 }
 
+/**
+ * What a gesture creates on the graph of a route: a line of one of its transformations, a conversion between two of its
+ * held items, or a flow of the route between two held items, one in a box at least. An actor with no held item shown
+ * stands for its box. Two boxes are refused.
+ */
+export function classifyRouteEdge(nodes: GraphNodeView[], routeId: string, source: string, target: string): EdgeIntent | null {
+  const from = nodes.find((n) => n.id === source);
+  const to = nodes.find((n) => n.id === target);
+  if (!from || !to || from === to) return null;
+  if (from.kind === "transformation" || to.kind === "transformation") {
+    const [transformation, held, role] = from.kind === "transformation" ? [from, to, "produced" as const] : [to, from, "consumed" as const];
+    return transformation.ownerActorId === routeId && held.heldItemId
+      ? { kind: "transformation_line", role, transformation: transformation.transformationId!, heldItem: held.heldItemId } : null;
+  }
+  if (from.kind !== "held_item" && to.kind !== "held_item") return null;
+  const a = flowActorOf(from), b = flowActorOf(to);
+  if (!a || !b) return null;
+  const items = [...new Set([from.itemId, to.itemId].filter((i): i is string => !!i))];
+  if (a === routeId && b === routeId) {
+    return from.heldItemId === to.heldItemId ? null : { kind: "conversion", actor: routeId, fromHeld: from.heldItemId!, toHeld: to.heldItemId! };
+  }
+  if (items.length > 1 || (from.heldItemId && from.heldItemId === to.heldItemId)) return null;
+  if (a === b && !(from.heldItemId && to.heldItemId)) return null;
+  return {
+    kind: "flow", source: a, destination: b, item: items[0],
+    ...(from.heldItemId ? { fromHeld: from.heldItemId } : {}), ...(to.heldItemId ? { toHeld: to.heldItemId } : {}),
+  };
+}
+
+/** A flow of the route of a graph, from the gesture that links two of its ends. */
+async function createRouteFlow(mcl: MclAccess, locator: string, routeId: string, intent: Extract<EdgeIntent, { kind: "flow" }>, flowTypeId?: string): Promise<string[]> {
+  const item = intent.item!;
+  const domain = String((await itemDomains(mcl, locator, [item])).get(item) ?? "");
+  if (flowTypeId) {
+    const types = await run(mcl, locator, { kind: "query", schema: "scflow.flow_type" });
+    const typeDomain = String(types.find((t) => String(t.id) === flowTypeId)?.domain ?? "");
+    if (typeDomain !== domain) throw new Error(`The selected flow type is of the ${typeDomain} domain, and the item is of the ${domain} one`);
+  }
+  const [held, flows] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
+  ]);
+  const nameOfHeld = (id: string | undefined) => String(held.find((h) => String(h.id) === id)?.name ?? "");
+  // An end given by its actor holds the item with no name.
+  const heldAt = (holder: string, id: string | undefined) => id ?? held.find((h) => refId(h.holder) === holder && refId(h.item) === item && !h.name)?.id;
+  const from = heldAt(intent.source, intent.fromHeld), to = heldAt(intent.destination, intent.toHeld);
+  if (from && to && flows.some((f) => refId(f.from_held_item) === from && refId(f.to_held_item) === to && refId(f.route) === routeId)) return [];
+  const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", {
+    ...(intent.fromHeld && intent.toHeld
+      ? { from_held_item: intent.fromHeld, to_held_item: intent.toHeld }
+      : { source: intent.source, destination: intent.destination, item, source_name: nameOfHeld(intent.fromHeld), destination_name: nameOfHeld(intent.toHeld) }),
+    route: routeId, ...(flowTypeId ? { type: flowTypeId } : {}),
+  });
+  return [flowViewId(String(flow.id))];
+}
+
 async function createOfGesture(mcl: MclAccess, locator: string, graphId: string, source: string, target: string, flowTypeId?: string): Promise<string[]> {
-  const intent = await edgeIntent(mcl, locator, graphId, source, target);
+  const routeId = await graphRouteOf(mcl, locator, graphId);
+  const intent = routeId
+    ? classifyRouteEdge(await projectNodes(mcl, locator, graphId, "en"), routeId, source, target)
+    : await edgeIntent(mcl, locator, graphId, source, target);
   if (!intent) return [];
+  if (routeId && intent.kind === "flow") return createRouteFlow(mcl, locator, routeId, intent, flowTypeId);
   if (intent.kind === "transformation_line") {
     const line = await executeModelAction(mcl, locator, "scflow/connect_transformation_line", {
       transformation: intent.transformation, role: intent.role, held_item: intent.heldItem,
@@ -423,7 +485,7 @@ export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId:
   };
   const [source, destination] = view.kind === "route_leg" && view.stopActors ? view.stopActors : [actorOf(view.source), actorOf(view.target)];
   if (!source || !destination || (view.kind !== "flow_group" && view.kind !== "route_leg" && view.kind !== "flow")) return null;
-  const routeId = view.kind === "route_leg" ? view.routeId : undefined;
+  const routeId = view.kind === "route_leg" ? view.routeId : await graphRouteOf(mcl, locator, graphId);
   const groupType = view.kind !== "route_leg" && view.flowTypeId && (await itemDomains(mcl, locator, [itemId])).get(itemId) === view.domain ? view.flowTypeId : undefined;
   const type = flowTypeId ?? groupType;
   const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", {
@@ -435,11 +497,22 @@ export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId:
 
 /**
  * Gives a flow type to the flows an edge draws: the flow of a line, the flows
- * of a group or of a leg. The model refuses a type of another domain. Returns
- * whether the edge has flows.
+ * of a group, or those of a route of the domain of the type. The model refuses
+ * a type of another domain on a line or a group. Returns whether a flow was
+ * typed.
  */
 export async function setEdgeFlowType(mcl: MclAccess, locator: string, view: GraphEdgeView, flowTypeId: string): Promise<boolean> {
-  const flowIds = view.kind === "flow" ? (view.flowId ? [view.flowId] : []) : view.flowIds ?? [];
+  let flowIds = view.kind === "flow" ? (view.flowId ? [view.flowId] : []) : view.flowIds ?? [];
+  if (view.kind === "route_leg") {
+    const [flows, types] = await Promise.all([
+      run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
+      run(mcl, locator, { kind: "query", schema: "scflow.flow_type" }),
+    ]);
+    const domain = types.find((t) => String(t.id) === flowTypeId)?.domain;
+    const own = flows.filter((f) => flowIds.includes(String(f.id)));
+    const domains = await itemDomains(mcl, locator, own.flatMap((f) => refId(f.item) ?? []));
+    flowIds = own.filter((f) => domains.get(refId(f.item) ?? "") === domain).map((f) => String(f.id));
+  }
   for (const id of flowIds) await executeModelAction(mcl, locator, "scflow/update_flow", { id, type: flowTypeId });
   return flowIds.length > 0;
 }
@@ -512,6 +585,12 @@ export interface GraphNodeView {
   boundaryHeld?: string;
   /** Mark of the graph of an actor: the other actors the held item is linked to on that side. */
   linkedActors?: Array<{ id: string; name: string }>;
+  /** Mark of a route-end flow: the routes the held item feeds, or is fed by, on that side. */
+  linkedRoutes?: Array<{ id: string; name: string }>;
+  /** Actor node of the graph of a route: an actor of a stop, drawn in outline. */
+  outline?: boolean;
+  /** Held item or transformation node of the graph of a route that the route itself holds. */
+  ownerIsRoute?: boolean;
   direction?: "in" | "out";
   missing?: boolean;
   /** Actor shown by an actor node. */
@@ -580,11 +659,13 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   const page = await pageOf(mcl, locator, graphId);
   // A node is drawn when the graph can draw what it shows: an actor and what it holds on a graph of the network, what
   // its actor holds on the graph of an actor.
-  const drawable = (actorId: string) => page.actors.has(actorId) || page.actorId === actorId;
+  const drawable = (holder: string) => page.actors.has(holder) || page.actorId === holder || page.routeId === holder;
+  // A box of the graph of a route shows no transformation of its actor.
+  const transforms = (holder: string) => (page.routeId ? holder === page.routeId : drawable(holder));
   // The graph of a product computes its nodes from the model: every one of them is drawn.
   const live = product ? nodes : nodes.filter((n) =>
     n.kind === "held_item" ? heldById.has(refId(n.held_item) ?? "") && drawable(refId(heldById.get(refId(n.held_item) ?? "")?.holder) ?? "")
-    : n.kind === "transformation" ? drawable(refId(transformationById.get(refId(n.transformation) ?? "")?.holder) ?? "")
+    : n.kind === "transformation" ? transforms(refId(transformationById.get(refId(n.transformation) ?? "")?.holder) ?? "")
     : n.kind === "actor" || !n.kind ? page.actors.has(refId(n.actor) ?? "")
     : false);
   const nodeOfActor = new Map<string, string>();
@@ -612,6 +693,12 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const typeId = refId(actor.type);
       const tagStyle = tagStyleOf(actor.tags, tagStyles);
       const style = toStyle(tagStyle, toStyle(typeId ? styleByType.get(typeId) : undefined), true);
+      // On the graph of a route, an actor of a stop is drawn in outline: its name and icon, in a neutral color.
+      if (page.routeId) {
+        views.push({ ...base, actorId, label: pick(actor.name, language), typeId, outline: true,
+          style: { ...style, color: OUTLINE_COLOR, iconVariant: "outline", shape: style.shape === "none" ? "round-rectangle" : style.shape } });
+        continue;
+      }
       const hasContent = held.some((h) => refId(h.holder) === actorId) || transformations.some((t) => refId(t.holder) === actorId);
       views.push({ ...base, actorId, label: pick(actor.name, language), style, typeId, tagStyleId: tagStyle ? String(tagStyle.id) : undefined, laneId: scopeLaneOf(actorId, byId, laneOfScope), ...(hasContent ? { hasContent } : {}), ...(n.closed === true ? { closed: true } : {}) });
       continue;
@@ -620,7 +707,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     const owner = refId(content.holder);
     // What an actor holds is drawn in its node; on the graph of the actor it is free.
     const parentId = owner ? nodeOfActor.get(owner) : undefined;
-    if (!owner || (!parentId && owner !== page.actorId)) continue;
+    if (!owner || (!parentId && owner !== page.actorId && owner !== page.routeId)) continue;
     const item = kind === "held_item" ? itemById.get(refId(content.item) ?? "") : undefined;
     const heldName = kind === "held_item" ? pick(content.name, language) : "";
     const label = item ? (parentId || !heldName ? pick(item.name, language) : `${pick(item.name, language)} (${heldName})`) : kind === "held_item" ? "" : pick(content.name, language);
@@ -630,7 +717,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       : toStyle(transformationTypeById.get(refId(content.type) ?? ""), TRANSFORMATION_NODE_STYLE);
     const style = toStyle(tagStyle, typeStyle, true);
     views.push({
-      ...base, ownerActorId: owner, parentId, label,
+      ...base, ownerActorId: owner, parentId, label, ...(owner === page.routeId ? { ownerIsRoute: true } : {}),
       heldItemId: kind === "held_item" ? String(content.id) : undefined,
       itemId: item ? String(item.id) : undefined,
       transformationId: kind === "transformation" ? String(content.id) : undefined,
@@ -642,6 +729,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   return views;
 }
 
+const OUTLINE_COLOR = "#94a3b8";
 /** A missing side is loud, a declared one quiet. */
 const BOUNDARY_COLOR = { missing: "#dc2626", declared: "#94a3b8" };
 /** English words of a boundary node; an interface gives its own from `direction` and `missing`. */
@@ -657,6 +745,7 @@ export async function createActorsFromTypes(
   laneId?: string | null,
 ): Promise<string[]> {
   if (await graphActorOf(mcl, locator, graphId)) throw new Error(ACTOR_GRAPH_REFUSAL);
+  if (await graphRouteOf(mcl, locator, graphId)) throw new Error(ROUTE_GRAPH_REFUSAL);
   const actorIds: string[] = [];
   for (const typeId of typeIds) {
     const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.actor_type", filters: { id: typeId } });
@@ -1066,6 +1155,9 @@ export async function placeInGraph(
 ): Promise<string[]> {
   // The graph of a product is computed: nothing is added to it.
   if ((await productItemsOf(mcl, locator, graphId)).length) return [];
+  // The graph of a route shows the whole inside of its route: it gets what it lacks, whatever the call adds.
+  const route = await graphRouteOf(mcl, locator, graphId);
+  if (route) return placeRouteContent(mcl, locator, graphId, route);
   const snapGrid = await graphGridOf(mcl, locator, graphId);
   const allActors = await run(mcl, locator, { kind: "query", schema: "scflow.actor" });
   const context = await graphPaletteContext(mcl, locator, graphId);
@@ -1648,17 +1740,20 @@ export interface Container {
 
 /**
  * The actor that receives a drop on `targetNodeId`: the node's actor, or the
- * actor whose box holds the item or transformation node. On the graph of an actor, that actor, with no node.
+ * actor whose box holds the item or transformation node. On the graph of an actor, that actor, with no node. On the
+ * graph of a route, the actor of the box under the drop, else the route, with no node.
  * Null when nothing is under the drop on a graph of the network.
  */
 export async function resolveContainer(mcl: MclAccess, locator: string, graphId: string, targetNodeId?: string | null): Promise<Container | null> {
   const graphActor = await graphActorOf(mcl, locator, graphId);
   if (graphActor) return { nodeId: "", actorId: graphActor };
-  if (!targetNodeId) return null;
+  const route = await graphRouteOf(mcl, locator, graphId);
+  if (!targetNodeId) return route ? { nodeId: "", actorId: route } : null;
   const nodes = await projectNodes(mcl, locator, graphId, "en");
   let node = nodes.find((n) => n.id === targetNodeId);
   if (node?.parentId) node = nodes.find((n) => n.id === node!.parentId);
-  return node?.kind === "actor" && node.actorId ? { nodeId: node.id, actorId: node.actorId } : null;
+  if (node?.kind === "actor" && node.actorId) return { nodeId: node.id, actorId: node.actorId };
+  return route ? { nodeId: "", actorId: route } : null;
 }
 
 /**
@@ -2148,7 +2243,7 @@ export async function projectLegend(
   return sections;
 }
 
-export { addRouteStops, createRouteFromGroup, createRouteThroughActors, edgeFlowRows, inspectRoute, routeName, setFlowsRoute, type EdgeFlowRow } from "./routes";
+export { addRouteStops, createRouteFromGroup, createRouteThroughActors, edgeFlowRows, inspectRoute, routeLinkOf, routeName, routeTypesForLink, setFlowsRoute, type EdgeFlowRow } from "./routes";
 export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema, type GraphDeleteImpact } from "./delete";
 export * from "./domains";
 export * from "./palette";

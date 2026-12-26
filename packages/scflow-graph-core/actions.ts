@@ -208,7 +208,7 @@ const BODIES: Record<string, Body> = {
   },
   async place_node(mcl, locator, params) {
     const graphId = await composedGraphOf(mcl, locator, params.graph);
-    const target = changes(params, ["actor", "item", "occurrence", "transformation"]) as NodeTarget;
+    const target = changes(params, ["actor", "route", "item", "occurrence", "transformation"]) as NodeTarget;
     const node = await ensureNodeRecord(mcl, locator, graphId, target);
     const input = changes(params, NODE_GEOMETRY_KEYS);
     await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: String(node.id) }, input });
@@ -321,7 +321,8 @@ const BODIES: Record<string, Body> = {
     const existing = await findGraph(mcl, locator, viewKey);
     // The actor only goes to a graph that is created: an existing graph keeps the context it has.
     const actor = !existing && params.actor !== undefined ? String(params.actor) : undefined;
-    const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, actor, (params.items as string[] | undefined) ?? []);
+    const route = !existing && params.route !== undefined ? String(params.route) : undefined;
+    const graph = await ensureGraph(mcl, locator, String(params.name), (params.orientation as FlowDirection | undefined) ?? "left-to-right", viewKey, actor, (params.items as string[] | undefined) ?? [], route);
     await fillPage(mcl, locator, graph, params.complete === true);
     return { graph };
   },

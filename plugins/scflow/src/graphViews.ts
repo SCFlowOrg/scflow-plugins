@@ -29,14 +29,14 @@ export function registerDetailGraphs(ctx: PluginContext) {
     schedule(payload.docId, payload.key, request.sourceTabId);
   });
   return {
-    /** Opens the graph of an actor or of a product: its tab when it has one, else a new view for `page` (an actor id, or an item), whose graph is made at once. */
-    open(docId: string, page: string | { itemId: string }, sourceTabId: string | undefined, existingKey?: string) {
+    /** Opens the graph of an actor, of a route or of a product: its tab when it has one, else a new view for `page` (an actor id, a route or an item), whose graph is made at once. */
+    open(docId: string, page: string | { itemId: string } | { routeId: string }, sourceTabId: string | undefined, existingKey?: string) {
       if (existingKey) {
         ctx.emit("documents/view.open", { docId, key: existingKey });
         if (sourceTabId) schedule(docId, existingKey, sourceTabId);
       } else {
         if (sourceTabId) pending.set(docId, { sourceTabId });
-        ctx.emit("documents/view.create", { docId, typeId: "graph", params: typeof page === "string" ? { contextActor: page } : page });
+        ctx.emit("documents/view.create", { docId, typeId: "graph", params: typeof page === "string" ? { contextActor: page } : "routeId" in page ? { contextRoute: page.routeId } : page });
       }
     },
     dispose() {
@@ -100,16 +100,18 @@ export function registerGraphViews(ctx: PluginContext, core: CorePluginApi, docs
         const replace = created.delete(id);
         // The user did not ask for this change: it stays out of the undo history.
         const contextActor = view.params?.contextActor;
+        const contextRoute = view.params?.contextRoute;
         // A view created for a product names its item.
         const itemId = view.params?.itemId;
         void core.ensureModule(doc.id, "scflow:graph").then(async () => {
-          // A view opened on an actor is the graph of that actor; a view made otherwise is a graph of the network.
+          // A view opened on an actor or a route is its graph; a view made otherwise is a graph of the network.
           const actor = contextActor ? String(contextActor) : undefined;
           return core.runOutsideHistory(doc.id, "graph/ensure_graph", {
             view_key: view.key,
             name: ctx.i18n.t("graph.default"),
             orientation: defaultOrientation(),
             ...(actor ? { actor } : {}),
+            ...(contextRoute ? { route: String(contextRoute) } : {}),
             ...(itemId ? { items: [String(itemId)] } : {}),
             ...(replace ? { replace } : {}),
           });

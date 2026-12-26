@@ -2,8 +2,9 @@
  * What the flows of a graph view are drawn as: a pure projection over flows
  * already resolved to visible nodes. Nothing here reads or writes MCL.
  *
- * - A route becomes one `route_leg` per pair of consecutive stops whose actors
- *   are visible; its flows are then hidden.
+ * - A route that is not hidden becomes one `route_leg` per pair of consecutive
+ *   stops whose actors are visible; its flows that are not on items are then
+ *   behind its legs. A route is hidden when it has flows and all are on items.
  * - A flow drawn on an item box, at either end, is a line of its own.
  * - Every other flow joins a `flow_group`: the flows of one flow type between
  *   two visible actors, in either direction, or of one domain when they have no
@@ -25,6 +26,8 @@ export interface DrawnFlow {
   onItem: boolean;
   routeId?: string;
   flowTypeId?: string;
+  /** A flow between two different actors with no route. */
+  missingRoute?: boolean;
   /** Domain of the flow type, else of the carried item, `""` when unknown. */
   domain: string;
   bidirectional: boolean;
@@ -35,6 +38,10 @@ export interface RouteFacts {
   bidirectional: boolean;
   /** Stops in sequence order. */
   stops: Array<{ id: string; actorId: string }>;
+  /** All its flows are shown on items: it has no leg. */
+  hidden?: boolean;
+  /** Its flows that are never a line: the route-end ones. */
+  behind?: string[];
 }
 
 export interface GroupKey {
@@ -54,6 +61,8 @@ export interface FlowGroup {
   target: string;
   bidirectional: boolean;
   flowIds: string[];
+  /** Its flows are missing their route. */
+  missingRoute: boolean;
 }
 
 export interface RouteLeg {
@@ -83,6 +92,20 @@ export const legViewId = (routeId: string, stopId: string) => `leg~${routeId}~${
 export const conversionViewId = (id: string) => `conversion~${id}`;
 export const lineViewId = (id: string) => `line~${id}`;
 
+/** The sign of a flow that is missing its route, before the label of its edge. */
+export const MISSING_ROUTE_SIGN = "⚠";
+
+/** The label of an edge, after the sign when its flows are missing their route. */
+export function withMissingRoute(label: string, missing: boolean): string {
+  return missing ? [MISSING_ROUTE_SIGN, label].filter(Boolean).join(" ") : label;
+}
+
+/** The domains of a route: those of the flows it transports, else those of its type. */
+export function routeDomains(transported: readonly string[], typeDomains: readonly string[]): string[] {
+  const own = [...new Set(transported.filter(Boolean))];
+  return own.length ? own : [...typeDomains];
+}
+
 /** "A, B, C +n": the first names of a list, sorted, then the number of the others. */
 export function namesLabel(names: string[], shown = 3): string {
   const unique = [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -104,6 +127,7 @@ export function groupFlows(
   const legs: RouteLeg[] = [];
   const drawnRoutes = new Set<string>();
   for (const route of routes) {
+    if (route.hidden) continue;
     let previous: { node: string; actorId: string } | undefined;
     for (const stop of route.stops) {
       const node = actorNode(stop.actorId);
@@ -117,7 +141,7 @@ export function groupFlows(
           source: previous.node,
           target: node,
           bidirectional: route.bidirectional,
-          flowIds: [],
+          flowIds: [...(route.behind ?? [])],
         });
         drawnRoutes.add(route.id);
       }
@@ -129,7 +153,7 @@ export function groupFlows(
   const members = new Map<string, { key: GroupKey; flows: DrawnFlow[] }>();
   for (const flow of flows) {
     // A route with no visible leg cannot stand for its flows: they stay drawn.
-    if (flow.routeId && drawnRoutes.has(flow.routeId)) {
+    if (flow.routeId && drawnRoutes.has(flow.routeId) && !flow.onItem) {
       for (const leg of legs) if (leg.routeId === flow.routeId) leg.flowIds.push(flow.flowId);
       continue;
     }
@@ -157,6 +181,7 @@ export function groupFlows(
       target: nodeOf(fromActor ? key.otherActor : key.actor),
       bidirectional: grouped.some((f) => f.bidirectional) || (forward > 0 && backward > 0),
       flowIds: grouped.map((f) => f.flowId),
+      missingRoute: grouped.every((f) => f.missingRoute === true),
     };
   });
   return { lines, groups, legs };

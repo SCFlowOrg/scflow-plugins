@@ -70,19 +70,23 @@ test("edge creation replaces node selection with the new flow and its edge", asy
     const [source, target] = await placeActors(s.core.mcl, s.locator, graph, actors.map((actor) => String(actor.id)), { x: 0, y: 0 });
     // Each gesture between the same two actors carries another item: two flows cannot link the same held items.
     await ensureDefaultItem(s.core.mcl, s.locator);
-    await s.query({ kind: "create", schema: "scflow.item", input: { name: "Crate", type: "Default type (physical)" } });
+    const [crate] = await s.query({ kind: "create", schema: "scflow.item", input: { name: "Crate", type: "Default type (physical)" } });
+    // The source shows a held item: without one, linking the two actors would create a route.
+    await s.invoke("scflow/graph.drop", { targetNodeId: source, items: [{ id: String(crate?.id), kind: "scflow/item", source: { params: { docId: "doc" } } }], position: { x: 20, y: 30 } });
     await s.invoke("scflow/graph.select", { nodeId: source });
     await s.invoke("scflow/graph.edge.create", { source, target });
     const edges = await projectEdges(s.core.mcl, s.locator, graph, "en");
     expect(edges).toHaveLength(1);
-    expect(s.selected().map((entry) => entry.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:group_route", "scflow:edge_geometry"]);
-    expect(s.selected()[1].ids).toEqual(edges.flatMap((edge) => edge.flowIds ?? []));
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:flow", "scflow:missing_route", "scflow:edge_geometry"]);
+    expect(s.selected()[0].ids).toEqual([edges[0]!.flowId]);
     expect(s.highlighted().sort()).toEqual(edges.map((edge) => edge.id).sort());
-    // A second flow joins the group: it is selected alone, and the group stays highlighted.
+    // A second flow has its own edge: it is selected alone.
     await s.invoke("scflow/graph.edge.create", { source, target });
-    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:flow"]);
-    expect(s.selected()[0].ids).toHaveLength(1);
-    expect(s.highlighted()).toEqual(edges.map((edge) => edge.id));
+    const added = (await projectEdges(s.core.mcl, s.locator, graph, "en")).filter((edge) => edge.id !== edges[0]!.id);
+    expect(added).toHaveLength(1);
+    expect(s.selected().map((entry) => entry.kind)).toEqual(["core-plugin:flow", "scflow:missing_route", "scflow:edge_geometry"]);
+    expect(s.selected()[0].ids).toEqual([added[0]!.flowId]);
+    expect(s.highlighted()).toEqual([added[0]!.id]);
   } finally { await s.core.disposeDocument("doc"); }
 });
 test("a type created with the \"+\" of a palette opens its editor, and two creations get two names", async () => {

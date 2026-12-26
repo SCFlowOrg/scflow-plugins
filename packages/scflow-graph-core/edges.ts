@@ -10,7 +10,7 @@ import type { MclAccess } from "@scfloworg/core";
 import { runRecords as run } from "./modelActions";
 import { layoutDepth, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import {
-  conversionViewId, flowViewId, groupFlows, lineViewId, namesLabel, withFlowCount,
+  conversionViewId, flowViewId, groupFlows, lineViewId, namesLabel, routeDomains, withFlowCount, withMissingRoute,
   type DrawnFlow, type GroupKey, type RouteFacts,
 } from "./edgeGroups";
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
@@ -73,7 +73,9 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   stopActors?: [string, string];
   /** Flow domain of the edge, `""` when unknown. */
   domain: string;
-  /** Leg: the domains of the type of its route, shown while one of them is. `domain` is the one the layout reads. */
+  /** Group or line: its flows are between two actors and have no route. */
+  missingRoute?: boolean;
+  /** Leg: the domains of the flows its route transports, else of its type; shown while one is. `domain` is the one the layout reads. */
   domains?: string[];
   conversionId?: string;
   /** Item of a line on an item box. */
@@ -243,8 +245,17 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   // The graph of a product draws the edges of its lineage only, and the routes that carry one of those flows.
   const lineage = await productLineage(mcl, locator, graphId);
   const inLineage = (rows: Row[], kept: Set<string> | undefined) => (kept ? rows.filter((row) => kept.has(String(row.id))) : rows);
-  const flows = inLineage(allFlows, lineage?.flows), conversions = inLineage(allConversions, lineage?.conversions), lines = inLineage(allLines, lineage?.lines);
-  const routes = inLineage(allRoutes, lineage && new Set(flows.flatMap((flow) => refId(flow.route) ?? [])));
+  let flows = inLineage(allFlows, lineage?.flows), conversions = inLineage(allConversions, lineage?.conversions);
+  const lines = inLineage(allLines, lineage?.lines);
+  let routes = inLineage(allRoutes, lineage && new Set(flows.flatMap((flow) => refId(flow.route) ?? [])));
+  const holderOfHeld = new Map(held.map((h) => [String(h.id), refId(h.holder) ?? ""]));
+  // The graph of a route draws its flows and the conversions between its held items, and no route.
+  const inside = refId(graph?.route);
+  if (inside) {
+    flows = flows.filter((flow) => refId(flow.route) === inside);
+    conversions = conversions.filter((conversion) => holderOfHeld.get(refId(conversion.from_held_item) ?? "") === inside);
+    routes = [];
+  }
   const byId = (rows: readonly Row[]) => new Map(rows.map((row) => [String(row.id), row]));
   const tagStyles = tagStyleMap(tagStyleRows);
   const flowById = byId(flows), flowTypeById = byId(flowTypes), itemById = byId(items), itemTypeById = byId(itemTypes);
@@ -274,6 +285,13 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   /** The actor at an end of an edge. */
   const entityOfNode = (node: GraphNodeView) => (node.kind === "actor" ? node.actorId! : node.ownerActorId!);
   const typeOfFlow = (flow: Row) => flowTypeById.get(refId(flow.type) ?? "");
+  /** The flows shown on items: an end they have at an actor falls on a held item node. */
+  const onItems = new Set<string>();
+  /** A flow one end of which is held by its route. */
+  const atRouteEnd = (flow: Row) => {
+    const route = refId(flow.route);
+    return !!route && (refId(flow.source) === route || refId(flow.destination) === route);
+  };
   const drawn = flows.flatMap((flow): DrawnFlow[] => {
     const from = refId(flow.source) ?? "", to = refId(flow.destination) ?? "";
     const itemId = refId(flow.item);
@@ -281,6 +299,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     const sourceBox = closest(heldBoxes(refId(flow.from_held_item)), actorNode(to) ?? heldBoxes(refId(flow.to_held_item))[0]);
     const targetBox = closest(heldBoxes(refId(flow.to_held_item)), actorNode(from) ?? heldBoxes(refId(flow.from_held_item))[0]);
     const source = sourceBox ?? actorNode(from), target = targetBox ?? actorNode(to);
+    // A route-end flow has one end at an actor; a transported one is a line only with both ends drawn.
+    if ((sourceBox || targetBox) && (atRouteEnd(flow) || (source && target && source.id !== target.id))) onItems.add(String(flow.id));
     // The two ends on one node: the flow is internal to it and is not drawn.
     if (!source || !target || source.id === target.id) return [];
     const type = typeOfFlow(flow);
@@ -293,18 +313,24 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       targetActor: entityOfNode(target),
       onItem: !!(sourceBox || targetBox),
       routeId: routeId && routeById.has(routeId) ? routeId : undefined,
+      missingRoute: !routeId && from !== to,
       flowTypeId: type ? String(type.id) : undefined,
       domain: String(type?.domain ?? itemTypeById.get(refId(itemById.get(itemId ?? "")?.type) ?? "")?.domain ?? ""),
       bidirectional: flow.bidirectional === true,
     }];
   });
-  const routeFacts: RouteFacts[] = routes.map((route) => ({
-    id: String(route.id),
-    bidirectional: route.bidirectional === true,
-    stops: routeStops.filter((s) => refId(s.route) === String(route.id))
-      .sort((a, b) => Number(a.sequence ?? 0) - Number(b.sequence ?? 0))
-      .map((s) => ({ id: String(s.id), actorId: refId(s.actor) ?? "" })),
-  }));
+  const routeFacts: RouteFacts[] = routes.map((route) => {
+    const own = flows.filter((flow) => refId(flow.route) === String(route.id));
+    return {
+      id: String(route.id),
+      bidirectional: route.bidirectional === true,
+      hidden: own.length > 0 && own.every((flow) => onItems.has(String(flow.id))),
+      behind: own.filter(atRouteEnd).map((flow) => String(flow.id)),
+      stops: routeStops.filter((s) => refId(s.route) === String(route.id))
+        .sort((a, b) => Number(a.sequence ?? 0) - Number(b.sequence ?? 0))
+        .map((s) => ({ id: String(s.id), actorId: refId(s.actor) ?? "" })),
+    };
+  });
   const grouped = groupFlows(drawn, routeFacts, (actorId) => actorNode(actorId)?.id);
 
   const itemName = (flowId: string) => pick(itemById.get(refId(flowById.get(flowId)?.item) ?? "")?.name, language);
@@ -319,13 +345,21 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     return namesLabel(flowIds.map(itemName));
   };
 
+  /** The domains of the flows a route transports, from one actor to another. */
+  const domainsOfRoute = (route: Row, type: Row | undefined) => routeDomains(
+    allFlows.filter((flow) => refId(flow.route) === String(route.id) && !atRouteEnd(flow))
+      .map((flow) => String(flowTypeById.get(refId(flow.type) ?? "")?.domain ?? itemTypeById.get(refId(itemById.get(refId(flow.item) ?? "")?.type) ?? "")?.domain ?? "")),
+    domainsOf(type),
+  );
+
   const out: GraphEdgeView[] = [];
   for (const line of grouped.lines) {
     const flow = flowById.get(line.flowId)!;
     out.push(finish({
       id: flowViewId(line.flowId), kind: "flow", source: line.source, target: line.target,
       flowId: line.flowId, itemId: refId(flow.item), flowTypeId: line.flowTypeId, domain: line.domain,
-      label: flowLabel(line.flowTypeId, [line.flowId], false), bidirectional: line.bidirectional,
+      label: withMissingRoute(flowLabel(line.flowTypeId, [line.flowId], false), line.missingRoute === true), bidirectional: line.bidirectional,
+      ...(line.missingRoute ? { missingRoute: true } : {}),
       ...withTags(typeLook(typeOfFlow(flow)), flow.tags, tagStyles),
     }, directionOf(line.flowTypeId)));
   }
@@ -336,7 +370,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       id: group.id, kind: "flow_group", source: group.source, target: group.target, groupKey: group.key,
       flowTypeId: typeId, domain: type ? String(type.domain ?? "") : group.key.domain,
       flowIds: group.flowIds, memberIds: group.flowIds.map(flowViewId), memberFlowIds: group.flowIds,
-      label: withFlowCount(flowLabel(typeId, group.flowIds, true), group.flowIds.length), bidirectional: group.bidirectional,
+      label: withMissingRoute(withFlowCount(flowLabel(typeId, group.flowIds, true), group.flowIds.length), group.missingRoute), bidirectional: group.bidirectional,
+      ...(group.missingRoute ? { missingRoute: true } : {}),
       ...withTags(typeLook(type), sharedTags(group.flowIds.map((id) => flowById.get(id)!)), tagStyles),
     }, directionOf(typeId)));
   }
@@ -349,7 +384,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     out.push(finish({
       id: leg.id, kind: "route_leg", source: leg.source, target: leg.target,
       routeId: leg.routeId, routeTypeId: type ? String(type.id) : undefined, routeStopId: leg.routeStopId, stopActors: leg.stopActors,
-      domains: domainsOf(type), domain: levelDomain(domainsOf(type), mainDomain),
+      domains: domainsOfRoute(route, type), domain: levelDomain(domainsOfRoute(route, type), mainDomain),
       flowIds: flows.filter((f) => refId(f.route) === leg.routeId).map((f) => String(f.id)),
       memberIds: leg.flowIds.map(flowViewId), memberFlowIds: leg.flowIds,
       label, bidirectional: leg.bidirectional,

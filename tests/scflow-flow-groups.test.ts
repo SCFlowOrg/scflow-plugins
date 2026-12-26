@@ -47,17 +47,17 @@ test("one flow is a group of one; flows between the same actors share the edge, 
   const { flow, drawn, nodes, records } = await setup();
   const bolt = await flow("A", "B", "Bolt");
   const [single] = await drawn();
-  expect(single).toMatchObject({ kind: "flow_group", source: nodes[0], target: nodes[1], bidirectional: false, label: "Bolt", domain: "physical", flowIds: [bolt] });
+  expect(single).toMatchObject({ kind: "flow_group", source: nodes[0], target: nodes[1], bidirectional: false, label: "⚠ Bolt", missingRoute: true, domain: "physical", flowIds: [bolt] });
   const nut = await flow("A", "B", "Nut");
   let [group, ...rest] = await drawn();
   expect(rest).toEqual([]);
-  expect(group).toMatchObject({ id: single!.id, label: "Bolt, Nut ×2" });
+  expect(group).toMatchObject({ id: single!.id, label: "⚠ Bolt, Nut ×2" });
   expect(group!.flowIds!.sort()).toEqual([bolt, nut].sort());
   // A flow the other way gives the one edge two arrows.
   const back = await flow("B", "A", "Screw");
   [group, ...rest] = await drawn();
   expect(rest).toEqual([]);
-  expect(group).toMatchObject({ bidirectional: true, label: "Bolt, Nut, Screw ×3" });
+  expect(group).toMatchObject({ bidirectional: true, label: "⚠ Bolt, Nut, Screw ×3" });
   expect(group!.flowIds).toContain(back);
   // Drawing writes no record.
   expect(await records()).toEqual([]);
@@ -76,12 +76,12 @@ test("untyped flows group by domain, typed flows by flow type", async () => {
   await flow("B", "A", "Box", { type: returns.id });
   const edges = await drawn();
   expect(edges.map((e) => [e.kind, e.label, e.flowIds!.length]).sort()).toEqual([
-    ["flow_group", "Bolt, Nut ×2", 2],
-    ["flow_group", "Delivery ×2", 2],
-    ["flow_group", "Order", 1],
-    ["flow_group", "Return", 1],
+    ["flow_group", "⚠ Bolt, Nut ×2", 2],
+    ["flow_group", "⚠ Delivery ×2", 2],
+    ["flow_group", "⚠ Order", 1],
+    ["flow_group", "⚠ Return", 1],
   ]);
-  expect(edges.find((e) => e.label === "Return")).toMatchObject({ depth: -1, flowTypeId: returns.id, domain: "physical" });
+  expect(edges.find((e) => e.label === "⚠ Return")).toMatchObject({ depth: -1, flowTypeId: returns.id, domain: "physical" });
 });
 
 test("the geometry of a group is created on its first edit and keyed by the actors and the type or domain", async () => {
@@ -120,7 +120,7 @@ test("a deleted flow type leaves its geometry unused, and its flows join the gro
   await flow("A", "B", "Bolt", { type: delivery.id });
   await shapeEdge(mcl, locator, graph, (await drawn())[0]!, { routing: "curved" });
   await act("scflow/delete_flow_type", { id: delivery.id });
-  expect((await drawn())[0]).toMatchObject({ domain: "physical", routing: "straight", label: "Bolt" });
+  expect((await drawn())[0]).toMatchObject({ domain: "physical", routing: "straight", label: "⚠ Bolt" });
 });
 
 test("a route is drawn as its legs and always hides its flows", async () => {

@@ -13,7 +13,9 @@ type Row = Record<string, unknown>;
 /** The parameters of an action that name one node. */
 export interface NodeTarget {
   actor?: string;
-  /** With `actor`: the item held there. */
+  /** With `item`, instead of `actor`: the route that holds it. */
+  route?: string;
+  /** With `actor` or `route`: the item held there. */
   item?: string;
   /** With `item`: which of the nodes of the held item, from 1, in the order they were added. */
   occurrence?: number;
@@ -41,7 +43,7 @@ export function nodeTargetOf(view: GraphNodeView, nodes: readonly GraphNodeView[
   if (!view.ownerActorId || !view.itemId) return undefined;
   const same = nodes.filter((node) => node.heldItemId === view.heldItemId);
   const occurrence = same.findIndex((node) => node.id === view.id) + 1;
-  return { actor: view.ownerActorId, item: view.itemId, ...(occurrence > 1 ? { occurrence } : {}) };
+  return { ...(view.ownerIsRoute ? { route: view.ownerActorId } : { actor: view.ownerActorId }), item: view.itemId, ...(occurrence > 1 ? { occurrence } : {}) };
 }
 
 /** The entities `graph/hide` takes to remove these nodes, and no other, from a graph. */

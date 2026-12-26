@@ -1,6 +1,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { readWithEnds, runRecords } from "./modelActions";
 import { refId } from "./index";
+import { routeStopActors } from "./routeGraph";
 
 type Row = Record<string, unknown>;
 async function rows(mcl: MclAccess, locator: string, schema: string, filters?: Record<string, unknown>): Promise<Row[]> {
@@ -14,17 +15,25 @@ export async function graphActorOf(mcl: MclAccess, locator: string, graphId: str
   return refId(graph?.actor);
 }
 
-/** The context of a graph: one actor, or the network. */
+/** The route a graph shows the inside of; none for another graph. */
+export async function graphRouteOf(mcl: MclAccess, locator: string, graphId: string): Promise<string | undefined> {
+  const [graph] = await rows(mcl, locator, "graph.flow_graph", { id: graphId });
+  return refId(graph?.route);
+}
+
+/** The context of a graph: one actor, one route, or the network. */
 export async function graphContext(mcl: MclAccess, locator: string, graphId: string) {
-  return { actorId: await graphActorOf(mcl, locator, graphId) };
+  return { actorId: await graphActorOf(mcl, locator, graphId), routeId: await graphRouteOf(mcl, locator, graphId) };
 }
 
 /**
  * What a graph can draw, read from the model and never stored: on a graph of the network every actor and, as lanes,
- * every scope; on the graph of an actor neither, only what that actor holds and transforms.
+ * every scope; on the graph of an actor neither, only what that actor holds and transforms; on the graph of a route the
+ * actors of its stops, and what the route holds and transforms.
  */
 export interface Page {
   actorId?: string;
+  routeId?: string;
   lanes: Set<string>;
   actors: Set<string>;
 }
@@ -32,6 +41,8 @@ export interface Page {
 export async function pageOf(mcl: MclAccess, locator: string, graphId: string): Promise<Page> {
   const actorId = await graphActorOf(mcl, locator, graphId);
   if (actorId) return { actorId, lanes: new Set(), actors: new Set() };
+  const routeId = await graphRouteOf(mcl, locator, graphId);
+  if (routeId) return { routeId, lanes: new Set(), actors: new Set(await routeStopActors(mcl, locator, routeId)) };
   const [scopes, actors] = await Promise.all([rows(mcl, locator, "scflow.scope"), rows(mcl, locator, "scflow.actor")]);
   const ids = (list: Row[]) => new Set(list.map((row) => String(row.id)));
   return { lanes: ids(scopes), actors: ids(actors) };

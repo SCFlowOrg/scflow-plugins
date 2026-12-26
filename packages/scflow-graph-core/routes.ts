@@ -4,7 +4,8 @@
  * flow never creates a route; these gestures are the explicit ways to do it.
  */
 import type { MclAccess } from "@scfloworg/core";
-import type { InspectRouteResult } from "@scfloworg/module-scflow-core";
+import { getCommonFlowDomains, type InspectRouteResult } from "@scfloworg/module-scflow-core";
+import type { GraphNodeView } from "./index";
 import { namedReferences, nameScopesOf } from "names-core";
 import { executeModelAction, runRecords as run } from "./modelActions";
 import { SCFLOW_MODULE } from "./scflowModule";
@@ -55,6 +56,27 @@ export async function createRouteThroughActors(mcl: MclAccess, locator: string, 
   });
   await addRouteStops(mcl, locator, String(route.id), actorIds);
   return String(route.id);
+}
+
+/**
+ * The two actors a link drawn between two nodes of a network graph puts on a new route: two actor nodes that show no
+ * held item, plain or closed. Undefined for any other link, which creates what it always does.
+ */
+export function routeLinkOf(nodes: readonly GraphNodeView[], source: string, target: string): [string, string] | undefined {
+  const actorOf = (id: string) => {
+    const node = nodes.find((n) => n.id === id);
+    if (node?.kind !== "actor" || node.outline) return undefined;
+    return nodes.some((n) => n.kind === "held_item" && n.parentId === id) ? undefined : node.actorId;
+  };
+  const from = actorOf(source), to = actorOf(target);
+  return from && to && from !== to ? [from, to] : undefined;
+}
+
+/** The route types that may link two actors: those sharing a domain with both. */
+export async function routeTypesForLink(mcl: MclAccess, locator: string, source: string, destination: string): Promise<Row[]> {
+  const common = await getCommonFlowDomains(mcl, locator, { source, destination } as never);
+  const types = await run(mcl, locator, { kind: "query", schema: "scflow.route_type" });
+  return types.filter((type) => Array.isArray(type.domains) && (type.domains as string[]).some((domain) => common.includes(domain)));
 }
 
 /** Appends one stop per actor to a route, after its last stop. */

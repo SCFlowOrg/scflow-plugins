@@ -2,13 +2,13 @@
  * What the palettes list for the active graph: what can be used in it, whether or not it is drawn there yet. With no
  * active graph, everything.
  */
-export type GraphKind = "network" | "actor" | "product";
+export type GraphKind = "network" | "actor" | "route" | "product";
 
 export interface PaletteContext {
   kind: GraphKind;
   /** The flow domains the graph shows. */
   domains: readonly string[];
-  /** Graph of an actor: the domains of the type of that actor. */
+  /** Graph of an actor or of a route: the domains of its type. */
   actorDomains?: readonly string[];
 }
 
@@ -19,6 +19,7 @@ export type PaletteSchema =
 const ABSENT: Record<GraphKind, readonly PaletteSchema[]> = {
   network: [],
   actor: ["actor", "actor_type", "route", "route_type", "scope_type"],
+  route: ["actor", "actor_type", "route", "route_type", "scope_type"],
   product: ["route", "route_type", "scope_type"],
 };
 
