@@ -12,7 +12,8 @@ generated: false
 # The network and the graph of an actor
 
 A graph shows either the **network**, with its actors and the flows between
-them, or the **inside of one actor**. A new graph shows the network. The general
+them, the **inside of one actor**, or the **inside of one route**
+([[scflow-plugin/graph]]). A new graph shows the network. The general
 gestures (palette, edges, routes) are in [[scflow-plugin/graph]].
 
 ## Scopes and actors
@@ -65,8 +66,9 @@ graph is deleted and its tab closes.
   has none.
 - Drag an actor into another lane to change its scope, or out of every lane to
   remove it.
-- A flow joins two held items of the same item. Drag from an actor to another,
-  and the missing held items are created.
+- A flow joins two held items of the same item. Drag from an actor to another
+  that shows held items, and the missing held items are created. Between two
+  actors that show none, the gesture creates a route.
 - On the graph of an actor, drop an item anywhere to make the actor hold it.
   It takes no actor and no scope.
 
@@ -83,8 +85,8 @@ limit: ask about another actor or scope, and it does.
 
 ### A plant and its stocks
 
-1. Create the actor `Plant` and a supplier, and drag a flow of `Part` from the
-   supplier to `Plant`.
+1. Create the actor `Plant` and a supplier, drag from the supplier to `Plant` to
+   create a route, then drop `Part` on its edge.
 2. Select `Plant` and choose **Open**: its graph opens with the item it holds.
 3. Add a transformation that consumes `Part` and produces `Product`, and link
    it to the two items.

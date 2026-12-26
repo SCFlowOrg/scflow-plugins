@@ -127,6 +127,11 @@ schemas:
   - name: flow_graph
     description: A graph view of the flow network, e.g. physical or information flows
     is_root: true
+    checks:
+      - name: graph_actor_or_route
+        message: a graph shows the inside of an actor or of a route, not both
+        when: { actor: { exists: true } }
+        require: { route: { exists: false } }
     properties:
       - name: name
         type: localized_string
@@ -174,6 +179,12 @@ schemas:
       # The actor whose inside the graph shows; empty for a graph of the network. The graph goes with its actor.
       - name: actor
         type: scflow.actor
+        on_delete: cascade
+        inverse_name: graphs
+        inverse_is_array: true
+      # The route whose inside the graph shows. The graph goes with its route.
+      - name: route
+        type: scflow.route
         on_delete: cascade
         inverse_name: graphs
         inverse_is_array: true
@@ -1275,7 +1286,7 @@ actions:
     title: Place node
     description: >-
       Sets the position, the size or the label size of a node of a graph: an actor, a held item
-      (actor and item) or a transformation.
+      (actor and item, or route and item on the graph of a route) or a transformation.
     kind: action
     exposure: hidden
     writes:
@@ -1289,6 +1300,10 @@ actions:
           type: string
           ref: scflow.actor
           description: Id or name of the actor.
+        route:
+          type: string
+          ref: scflow.route
+          description: With item, instead of actor, the route that holds it.
         item:
           type: string
           ref: scflow.item
@@ -1547,7 +1562,7 @@ actions:
       additionalProperties: false
   - id: graph/ensure_graph
     title: Prepare the graph of a view
-    description: Finds the graph of a view, or creates it, and shows what its actor holds on an empty graph of an actor, or on any of them when asked to complete it. A view runs it when it opens.
+    description: Finds the graph of a view, or creates it, and shows what its actor or route holds on an empty graph of an actor or of a route, or on any of them when asked to complete it. A view runs it when it opens.
     kind: action
     exposure: hidden
     writes:
@@ -1569,6 +1584,10 @@ actions:
           type: string
           ref: scflow.actor
           description: Id or name of the actor whose inside the graph shows; a graph of the network when omitted.
+        route:
+          type: string
+          ref: scflow.route
+          description: Id or name of the route whose inside the graph shows, instead of actor.
         replace:
           type: boolean
           description: The view was just created, so a graph already holding its key is deleted.

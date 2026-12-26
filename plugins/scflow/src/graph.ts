@@ -8,7 +8,7 @@ import type { CorePluginApi } from "document-runtime-core";
 import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
-import { registerEdgeGroups, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
+import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerProductViews } from "./productViews";
 import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./declarations";
@@ -17,6 +17,7 @@ import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
 import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
+import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
@@ -111,26 +112,26 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return (id as string | undefined) ?? null;
   };
   // Per-view context actor, shown in the graph toolbar.
-  const contextInfo = new Map<string, { actorId?: string; itemIds?: string[]; label: string } | undefined>();
+  const contextInfo = new Map<string, { actorId?: string; routeId?: string; itemIds?: string[]; label: string } | undefined>();
   // Views of the graph of a product: computed, so no gesture writes their content or their positions.
   const productKeys = new Set<string>();
   const isProduct = (source: unknown) => productKeys.has(keyOf(source));
   /** Which way each graph of a product looks, mirrored from its graph. */
   const productViewsOfGraphs = new Map<string, LineageView>();
   /** The words of a marker of the graph of a product, in the locale of the interface. */
-  const inLocale = (node: GraphNodeView): GraphNodeView => node.kind !== "boundary" || node.linkedActors ? node
+  const inLocale = (node: GraphNodeView): GraphNodeView => node.kind !== "boundary" || node.linkedActors || node.linkedRoutes ? node
     : { ...node, label: ctx.i18n.t(node.direction === "in" ? (node.missing ? "graph.missingSource" : "graph.source") : (node.missing ? "graph.missingDestination" : "graph.demand")) };
   const productViews = registerProductViews(ctx, core, docs);
   // Detail tabs are named after their actor once, unless the user renamed them.
   const titledViews = new Set<string>();
   ctx.on<{ docId: string; key: string }>("documents/view.created", ({ payload }) => void titledViews.delete(JSON.stringify([payload.docId, payload.key])));
-  const titleDetailView = (docId: string, viewKey: string, actorId: string | undefined, label: string) => {
+  const titleDetailView = (docId: string, viewKey: string, pageId: string | undefined, label: string) => {
     const id = JSON.stringify([docId, viewKey]);
     if (!label || titledViews.has(id)) return;
     const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((v) => v.key === viewKey);
     // The graph of a view just created may not be its own yet (a deleted view left one under its key): name it later.
-    const asked = view?.params?.["contextActor"];
-    if (asked && asked !== actorId) return;
+    const asked = view?.params?.["contextActor"] ?? view?.params?.["contextRoute"];
+    if (asked && asked !== pageId) return;
     titledViews.add(id);
     if (!view || view.title) return;
     // Deferred: refresh may run while a shell transaction is being published.
@@ -210,6 +211,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     actorTypes: ctx.i18n.t("legend.actorTypes"), itemTypes: ctx.i18n.t("legend.itemTypes"), transformationTypes: ctx.i18n.t("legend.transformationTypes"),
     flowTypes: ctx.i18n.t("legend.flowTypes"), routeTypes: ctx.i18n.t("legend.routeTypes"), nodeTags: ctx.i18n.t("legend.nodeTags"), edgeTags: ctx.i18n.t("legend.edgeTags"),
   });
+  /** One row of a model schema. */
+  const rowOf = async (docId: string, schema: string, id: string) =>
+    ((await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema, filters: { id } } as never)).after as Array<Record<string, unknown>>)[0];
+  /** The flow domains of the type of a route. */
+  const routeTypeDomains = async (docId: string, routeId: string): Promise<string[]> => {
+    const typeId = refId((await rowOf(docId, "scflow.route", routeId))?.route_type);
+    const type = typeId ? await rowOf(docId, "scflow.route_type", typeId) : undefined;
+    return Array.isArray(type?.domains) ? (type.domains as string[]) : [];
+  };
   /** The flow domains of the type of an actor. */
   const actorTypeDomains = async (docId: string, actorId: string): Promise<string[]> => {
     const rows = async (schema: string, id: string) => (await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema, filters: { id } } as never)).after as Array<Record<string, unknown>>;
@@ -265,7 +275,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         productViewsOfGraphs.delete(key);
       }
       const drawing = graphId ? await projectShown(core.mcl, locator, graphId, ctx.i18n.locale) : { nodes: [], edges: [] };
-      const marks = graphId ? await actorMarks(core.mcl, locator, graphId, drawing.nodes, ctx.i18n.locale) : { nodes: [], edges: [] };
+      const marks = graphId ? await actorMarks(core.mcl, locator, graphId, drawing.nodes, ctx.i18n.locale, drawing.edges) : { nodes: [], edges: [] };
       const nodes = [...drawing.nodes, ...marks.nodes], edges = [...drawing.edges, ...marks.edges];
       domainButtons.set(key, graphId ? await graphDomains(core.mcl, locator, graphId) : [...FLOW_DOMAINS]);
       const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
@@ -303,16 +313,22 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     for (const [key, view] of graphContexts) {
       if (view.docId !== docId) continue;
       const graphId = await findGraph(core.mcl, locator, view.viewKey);
-      const { actorId } = graphId ? await graphContext(core.mcl, locator, graphId) : { actorId: undefined };
+      const { actorId, routeId } = graphId ? await graphContext(core.mcl, locator, graphId) : { actorId: undefined, routeId: undefined };
       const itemIds = graphId ? await productItemsOf(core.mcl, locator, graphId) : [];
       if (graphId) {
-        const type = actorId ? await actorTypeDomains(docId, actorId) : undefined;
-        paletteContexts.set(key, { kind: itemIds.length ? "product" : actorId ? "actor" : "network", domains: await graphDomains(core.mcl, locator, graphId), ...(type ? { actorDomains: type } : {}) });
+        const type = actorId ? await actorTypeDomains(docId, actorId) : routeId ? await routeTypeDomains(docId, routeId) : undefined;
+        paletteContexts.set(key, { kind: itemIds.length ? "product" : actorId ? "actor" : routeId ? "route" : "network", domains: await graphDomains(core.mcl, locator, graphId), ...(type ? { actorDomains: type } : {}) });
       } else paletteContexts.delete(key);
       if (itemIds.length) {
         const name = productViews.nameOf(docId, itemIds);
         contextInfo.set(key, { itemIds, label: name });
         if (view.viewKey) titleDetailView(docId, view.viewKey, undefined, ctx.i18n.t("graph.productTitle").replace("{name}", name));
+        continue;
+      }
+      if (routeId) {
+        const routeName = pick((await rowOf(docId, "scflow.route", routeId))?.name, ctx.i18n.locale) || ctx.i18n.t("typePalette.unnamed");
+        contextInfo.set(key, { routeId, label: routeName });
+        if (view.viewKey) titleDetailView(docId, view.viewKey, routeId, routeName);
         continue;
       }
       const actorName = actorId ? actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") : "";
@@ -522,7 +538,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     tables: { ...groups.tables, ...declarations.tables },
     states: {
       ...(groups.states as unknown as Record<string, never>),
-      actorGraphState: onKinds(["actor"]),
+      actorGraphState: onKinds(["actor", "route"]),
       productGraphState: onKinds(["product"]),
       // The last product of a graph cannot be removed.
       removeProductState: {
@@ -545,7 +561,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       toggleContentState: {
         subscribe,
         get: (context: unknown) => {
-          if (kindOf(context) === "actor") return { visible: false };
+          if (kindOf(context) === "actor" || kindOf(context) === "route") return { visible: false };
           if (actorsWithContent(context as Payload, true).length) return { visible: true, enabled: true, title: ctx.i18n.key("graph.showContent") };
           if (actorsWithContent(context as Payload, false).length) return { visible: true, enabled: true, icon: icons.eyeOff, title: ctx.i18n.key("graph.hideContent") };
           return { visible: true, enabled: false };
@@ -553,7 +569,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       },
       graphOpenState: {
         subscribe,
-        get: (context: unknown) => ({ enabled: !!productToOpenOf(context) || ctx.selection.getAll(context as never).some((e) => e.kind === ACTOR_SELECTION) }),
+        get: (context: unknown) => ({ enabled: !!productToOpenOf(context) || ctx.selection.getAll(context as never).some((e) => e.kind === ACTOR_SELECTION || e.kind === ROUTE_SELECTION) }),
       },
       orientationState: {
         subscribe,
@@ -707,7 +723,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
               if (selection.kind === ACTOR_SELECTION && n.actorId && ids.has(n.actorId)) out.add(n.id);
               const side = n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION;
-              if (selection.kind === side && !n.linkedActors && n.boundaryHeld && ids.has(n.boundaryHeld)) out.add(n.id);
+              if (selection.kind === side && !n.linkedActors && !n.linkedRoutes && n.boundaryHeld && ids.has(n.boundaryHeld)) out.add(n.id);
             }
           }
           return [...out];
@@ -812,17 +828,22 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
     const docId = docOf(payload);
     if (!docId || !docs) return;
-    // A payload that names an actor wins over what is selected.
-    const itemId = (payload as { actorId?: string }).actorId ? undefined : productToOpenOf(payload);
+    // A payload that names an actor or a route wins over what is selected.
+    const named = payload as { actorId?: string; routeId?: string };
+    const picked = ctx.selection.getAll(payload as never);
+    const routeId = named.routeId ?? (named.actorId || picked.some((entry) => entry.kind === ACTOR_SELECTION) ? undefined : picked.find((entry) => entry.kind === ROUTE_SELECTION)?.ids[0]);
+    const itemId = named.actorId || routeId ? undefined : productToOpenOf(payload);
     if (itemId) {
       // The graph of a product: the view that names it, else a new one, as from the list of graphs.
       const view = docs.model.get().documents.find((doc) => doc.id === docId)?.views?.find((entry) => entry.params?.["itemId"] === itemId);
       if (view || !core.isReadOnly(docId)) detailGraphs.open(docId, { itemId }, payload.context?.tabId ?? payload.tabId, view?.key);
       return;
     }
-    const actorId = actorToOpenOf(payload);
-    if (!actorId) return;
-    const existing = await viewKeyOfActor(core.mcl, core.locatorOf(docId), actorId);
+    const actorId = routeId ? undefined : actorToOpenOf(payload);
+    if (!actorId && !routeId) return;
+    const existing = routeId
+      ? await viewKeyOfRoute(core.mcl, core.locatorOf(docId), routeId)
+      : await viewKeyOfActor(core.mcl, core.locatorOf(docId), actorId!);
     const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
     // A graph already there gets what its actor holds and it lacks; a new one gets the content when it is made.
     if (existing && !core.isReadOnly(docId)) {
@@ -831,7 +852,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         .then(() => refresh(docId))
         .catch((error) => console.error("[scflow] the graph could not be completed", error)), 0);
     }
-    detailGraphs.open(docId, actorId, payload.context?.tabId ?? payload.tabId, views.some((view) => view.key === existing) ? existing : undefined);
+    detailGraphs.open(docId, routeId ? { routeId } : actorId!, payload.context?.tabId ?? payload.tabId, views.some((view) => view.key === existing) ? existing : undefined);
   });
   const badgeMemo = new Map<string, { label: string; scoped: boolean }>();
   const disposeContextBadge = ctx.place({
@@ -894,7 +915,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!docId || !info) return;
     ctx.selection.set(payload as never, info.itemIds
       ? { kind: ITEM_SELECTION, ids: info.itemIds, context: { docId, schema: "scflow.item" } }
-      : { kind: ACTOR_SELECTION, ids: [info.actorId!], context: { docId, schema: "scflow.actor" } });
+      : info.routeId ? { kind: ROUTE_SELECTION, ids: [info.routeId], context: { docId, schema: "scflow.route" } }
+        : { kind: ACTOR_SELECTION, ids: [info.actorId!], context: { docId, schema: "scflow.actor" } });
   });
 
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
@@ -1011,19 +1033,37 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ]);
   };
 
+  /** A gesture that is refused says why, and writes nothing. */
+  const refuse = async (dialogs: DialogService | undefined, reason: string) => {
+    const message = ctx.i18n.t(`graph.refused.${reason}`);
+    if (!dialogs) throw new Error(message);
+    await dialogs.choose({ title: ctx.i18n.t("edgeGroup.refused"), message, choices: [{ id: "ok", label: ctx.i18n.t("edgeGroup.ok") }] });
+  };
+  /** Whether a route can take every item of a drop: its domain is one of the type of the route. */
+  const routeTakes = async (docId: string, routeId: string, itemIds: string[], itemTypeIds: string[] = []) => {
+    const domains = await routeTypeDomains(docId, routeId);
+    const typeIds = [...itemTypeIds, ...await Promise.all(itemIds.map(async (id) => refId((await rowOf(docId, "scflow.item", id))?.type) ?? ""))];
+    const types = await Promise.all(typeIds.map((id) => rowOf(docId, "scflow.item_type", id)));
+    return types.every((type) => !type?.domain || domains.includes(String(type.domain)));
+  };
+
   /** The flow type selected in the type palette, which a new flow takes. */
   const paletteFlowType = (docId: string): string | undefined =>
     ctx.selection.getAll(paletteScope(undefined))
       .find((e) => e.kind === "core-plugin:flow_type" && e.context?.docId === docId)?.ids[0];
 
   /** A flow type dropped on an edge types its flows, which are then selected. */
-  const dropFlowType = async (payload: Payload & TransferDropPayload, docId: string, flowTypeId: string) => {
+  const dropFlowType = async (payload: Payload & TransferDropPayload, docId: string, flowTypeId: string, dialogs?: DialogService) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const edgeOf = () => (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.targetEdgeId);
     if (!edgeOf()) await refresh(docId).catch(() => undefined);
     const edge = edgeOf();
-    if (!edge || !await setEdgeFlowType(core.mcl, core.locatorOf(docId), edge, flowTypeId)) return;
+    if (!edge) return;
+    if (!await setEdgeFlowType(core.mcl, core.locatorOf(docId), edge, flowTypeId)) {
+      if (edge.kind === "route_leg") await refuse(dialogs, "flowType");
+      return;
+    }
     await refresh(docId);
     selectEdges({ ...payload, edgeIds: edge.kind === "flow_group" ? edge.memberIds ?? [] : [edge.id] });
   };
@@ -1032,7 +1072,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
    * Drops on an edge: each item makes a flow carrying it between the ends of
    * the edge (on the route of a leg); a route type turns a grouped edge into a route.
    */
-  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], routeTypeIds: string[]) => {
+  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], routeTypeIds: string[], dialogs?: DialogService) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const locator = core.locatorOf(docId);
@@ -1053,6 +1093,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     }
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
+    // On a route: an edge of a route, or a flow on the graph of a route.
+    const routeId = edge.kind === "route_leg" ? edge.routeId : await graphRouteOf(core.mcl, locator, graphId);
+    if (routeId && !await routeTakes(docId, routeId, itemIds)) return refuse(dialogs, "itemDomain");
     const created: string[] = [];
     const nodes = cache.get(key) ?? [];
     for (const itemId of itemIds) {
@@ -1064,7 +1107,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     selectEdges({ ...payload, edgeIds: created });
   };
 
-  ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload }) => {
+  ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.items?.length || isProduct(payload)) return;
     const sameDoc = payload.items.filter((i) => {
@@ -1092,10 +1135,22 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       else if (schema === "route_type") routeTypeIds.push(id);
       else if (schema === "flow_type") flowTypeIds.push(id);
     }
+    // The graph of a route takes items, on its boxes or outside them, and transformation types outside them.
+    const openGraph = await graphOf(docId, payload);
+    const insideRoute = openGraph ? await graphRouteOf(core.mcl, core.locatorOf(docId), openGraph) : undefined;
+    if (insideRoute) {
+      if (actorIds.length || typeIds.length || scopeIds.length || scopeTypeIds.length || routeTypeIds.length || routeIds.length) return refuse(services?.dialogs, "insideRoute");
+      if (!payload.targetEdgeId || payload.targetNodeId) {
+        const container = await resolveContainer(core.mcl, core.locatorOf(docId), openGraph!, payload.targetNodeId);
+        const outside = container?.actorId === insideRoute;
+        if (transformationTypeIds.length && !outside) return refuse(services?.dialogs, "transformationOnBox");
+        if (outside && !await routeTakes(docId, insideRoute, itemIds, itemTypeIds)) return refuse(services?.dialogs, "itemDomain");
+      }
+    }
     // A flow type only means something on an edge.
-    if (flowTypeIds[0] && payload.targetEdgeId && !payload.targetNodeId) return dropFlowType(payload, docId, flowTypeIds[0]);
+    if (flowTypeIds[0] && payload.targetEdgeId && !payload.targetNodeId) return dropFlowType(payload, docId, flowTypeIds[0], services?.dialogs);
     // Over an edge and no node: an item makes a flow there, a route type turns a group into a route.
-    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds);
+    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds, services?.dialogs);
     if (routeTypeIds.length || routeIds.length) return dropRoutes(payload, docId, routeTypeIds, routeIds);
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !scopeTypeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
@@ -1205,7 +1260,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // lane, and `null`, a drop out of every lane, detaches it from its scope.
     const nodes = await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale);
     const dragged = nodes.find((n) => n.id === payload.nodeId);
-    if (payload.laneId !== undefined && dragged?.kind === "actor" && dragged.actorId) await syncActorScope(core.mcl, locator, dragged.actorId, payload.laneId);
+    // Only a graph of the network has lanes: a box moved on the graph of a route keeps the scope of its actor.
+    if (payload.laneId !== undefined && dragged?.kind === "actor" && !dragged.outline && dragged.actorId) await syncActorScope(core.mcl, locator, dragged.actorId, payload.laneId);
     await placeNodes(docId, graphId, [{ id: payload.nodeId, position: payload.position }]);
     await applyNodePositions(docId, payload, payload.nodePositions);
   });
@@ -1281,8 +1337,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         heldIds: [...new Set(picked.flatMap((n) => n.heldItemId ? [n.heldItemId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
-        sourceIds: picked.flatMap((n) => !n.linkedActors && n.boundaryHeld && n.direction === "in" ? [n.boundaryHeld] : []),
-        demandIds: picked.flatMap((n) => !n.linkedActors && n.boundaryHeld && n.direction === "out" ? [n.boundaryHeld] : []),
+        sourceIds: picked.flatMap((n) => !n.linkedActors && !n.linkedRoutes && n.boundaryHeld && n.direction === "in" ? [n.boundaryHeld] : []),
+        demandIds: picked.flatMap((n) => !n.linkedActors && !n.linkedRoutes && n.boundaryHeld && n.direction === "out" ? [n.boundaryHeld] : []),
       };
     };
     let mapped = actorsOf();
@@ -1307,14 +1363,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   /** A click on the mark of other actors opens the graph of the one named, asked when they are several. */
   const openLinkedActor = async (payload: Payload, dialogs: DialogService | undefined): Promise<boolean> => {
     const ids = payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []);
-    const actors = ids.length === 1 ? (cache.get(keyOf(payload)) ?? []).find((node) => node.id === ids[0])?.linkedActors : undefined;
-    if (!actors?.length) return false;
-    const actorId = actors.length === 1 ? actors[0]!.id : await dialogs?.choose({
-      title: ctx.i18n.t("graph.openActor"),
-      message: actors.map((actor) => `• ${actor.name}`).join("\n"),
-      choices: [...actors.map((actor) => ({ id: actor.id, label: actor.name })), { id: "cancel", label: ctx.i18n.t("delete.cancel") }],
+    const node = ids.length === 1 ? (cache.get(keyOf(payload)) ?? []).find((entry) => entry.id === ids[0]) : undefined;
+    const linked = node?.linkedActors ?? node?.linkedRoutes;
+    if (!linked?.length) return false;
+    const toRoute = !node!.linkedActors;
+    const id = linked.length === 1 ? linked[0]!.id : await dialogs?.choose({
+      title: ctx.i18n.t(toRoute ? "graph.openRoute" : "graph.openActor"),
+      message: linked.map((entry) => `• ${entry.name}`).join("\n"),
+      choices: [...linked.map((entry) => ({ id: entry.id, label: entry.name })), { id: "cancel", label: ctx.i18n.t("delete.cancel") }],
     });
-    if (actorId && actorId !== "cancel") ctx.emit("scflow/graph.open", { ...payload, actorId }, { origin: "ui" });
+    if (id && id !== "cancel") ctx.emit("scflow/graph.open", { ...payload, ...(toRoute ? { routeId: id } : { actorId: id }) }, { origin: "ui" });
     return true;
   };
   ctx.registerHandler<Payload>("scflow/graph.select", async ({ payload, services }) => {
@@ -1378,6 +1436,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(groupViews.length ? [{ kind: FLOW_GROUP_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
       ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "scflow.conversion" } }] : []),
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
+      ...(edges.some((e) => e.missingRoute) ? [{ kind: MISSING_ROUTE_SELECTION, ids: edges.filter((e) => e.missingRoute).map((e) => e.id), context: viewContext }] : []),
       ...(groupViews.length ? [{ kind: GROUP_ROUTE_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
       ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "scflow.transformation_line" } }] : []),
       { kind: EDGE_GEOMETRY_SELECTION, ids: edges.map((e) => e.id), context: viewContext },
@@ -1395,12 +1454,39 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   });
   ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => selectEdges(payload));
 
-  ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload }) => {
+  /** A link between two actors that show no held item: a route from the first to the second. */
+  const linkByRoute = async (payload: Payload, docId: string, actors: [string, string], dialogs: DialogService | undefined) => {
+    const locator = core.locatorOf(docId);
+    const types = await routeTypesForLink(core.mcl, locator, ...actors);
+    const selected = ctx.selection.getAll(paletteScope(undefined))
+      .find((e) => e.kind === "core-plugin:route_type" && e.context?.docId === docId)?.ids[0];
+    if (selected && !types.some((type) => String(type.id) === selected)) return refuse(dialogs, "selectedRouteType");
+    if (!types.length) return refuse(dialogs, "noRouteType");
+    const routeTypeId = selected ?? (types.length === 1 ? String(types[0]!.id) : await dialogs?.choose({
+      title: ctx.i18n.t("graph.createRoute"),
+      message: ctx.i18n.t("graph.createRouteHelp"),
+      choices: [...types.map((type) => ({ id: String(type.id), label: pick(type.name, ctx.i18n.locale) })), { id: "cancel", label: ctx.i18n.t("delete.cancel") }],
+    }));
+    if (!routeTypeId || routeTypeId === "cancel") return;
+    const routeId = await createRouteThroughActors(core.mcl, locator, routeTypeId, actors, ctx.i18n.locale);
+    await refresh(docId);
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    const viewKey = graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views);
+    ctx.selection.set(payload as never, [
+      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route" } },
+      { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context: { docId, params: { docId, viewKey }, tabId } },
+    ]);
+  };
+
+  ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.source || !payload.target) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
+    const link = (await productItemsOf(core.mcl, locator, graphId)).length || await graphRouteOf(core.mcl, locator, graphId)
+      ? undefined : routeLinkOf(await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale), payload.source, payload.target);
+    if (link) return linkByRoute(payload, docId, link, services?.dialogs);
     const edgeIds = await createEdge(core.mcl, locator, graphId, payload.source, payload.target, paletteFlowType(docId));
     if (!edgeIds.length) return;
     await refresh(docId);

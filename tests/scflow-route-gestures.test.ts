@@ -123,8 +123,8 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   const [group] = s.drawn();
   expect(group).toMatchObject({ kind: "flow_group", arrows: "both" });
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
-  expect(s.selected().map((e) => e.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:group_route", "scflow:edge_geometry"]);
-  expectSections(s.selected(), ["flow_group", "flow", "group_route", "edge_geometry"]);
+  expect(s.selected().map((e) => e.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:missing_route", "scflow:group_route", "scflow:edge_geometry"]);
+  expectSections(s.selected(), ["flow_group", "flow", "missing_route", "group_route", "edge_geometry"]);
   expect(s.selected()[1].ids.sort()).toEqual([bolt, nut].sort());
   expect(s.highlighted()).toEqual([group!.id]);
   // The panel: ends, domain, and the flow table with one row per flow.
@@ -150,19 +150,33 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   expect((await s.query({ kind: "query", schema: "scflow.flow", filters: { id: nut } }))[0]!.route ?? null).toBeNull();
 });
 
-test("a flow created between grouped actors selects that flow and highlights the group", async () => {
+test("a flow drawn from an actor that shows content is selected and highlighted on its held item", async () => {
   const s = await setup();
-  // Two items held by both actors: each gesture carries one, and the second joins the first in one group.
+  // Two items held by both actors: each gesture carries one.
   for (const name of ["Bolt", "Nut"]) {
     const item = await s.act("scflow/create_item", { name, type: s.part.id });
     for (const a of s.actors) await s.act("scflow/hold_item", { holder: a.id, item: item.id });
   }
+  await s.act("scflow/create_item", { name: "Tray", type: s.part.id });
+  await showItem(s, s.nodes[0], "Tray");
   await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
+  const first = s.drawn().map((e) => e.id);
   await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
-  const [group] = s.drawn();
-  expect(group).toMatchObject({ kind: "flow_group" });
-  expect(s.selected()).toEqual([expect.objectContaining({ kind: "core-plugin:flow" })]);
-  expect(s.highlighted()).toEqual([group!.id]);
+  const added = s.drawn().filter((e) => !first.includes(e.id));
+  expect(added).toHaveLength(1);
+  expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:flow", "scflow:missing_route", "scflow:edge_geometry"]);
+  expect(s.highlighted()).toEqual([added[0]!.id]);
+});
+
+test("linking two actors that show no content creates a route of the single route type, and selects it", async () => {
+  const s = await setup();
+  await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
+  const [route] = await s.query({ kind: "query", schema: "scflow.route" });
+  expect(route).toMatchObject({ name: "Road: A → B" });
+  expect(await s.query({ kind: "query", schema: "scflow.flow" })).toEqual([]);
+  const [leg] = s.drawn();
+  expect(leg).toMatchObject({ kind: "route_leg", source: s.nodes[0], target: s.nodes[1] });
+  expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:route", "scflow:route_view"]);
 });
 
 test("the bend of a group creates its record; deleting a leg shows the flows kept off the route", async () => {
@@ -224,6 +238,12 @@ async function heldItemsOf(s: Awaited<ReturnType<typeof setup>>, flow: Row) {
 
 const itemDrop = (s: Awaited<ReturnType<typeof setup>>, edgeId: string, itemId: string) =>
   s.invoke("scflow/graph.drop", { targetEdgeId: edgeId, items: [{ id: itemId, kind: "scflow/item", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
+
+/** Shows the held item in the box of the actor: a link from it then draws a flow, not a route. */
+const showItem = async (s: Awaited<ReturnType<typeof setup>>, nodeId: string, name: string) => {
+  const item = (await s.query({ kind: "query", schema: "scflow.item", filters: { name } }))[0]!;
+  await s.invoke("scflow/graph.drop", { targetNodeId: nodeId, items: [{ id: String(item.id), kind: "scflow/item", source: { params: { docId: "doc" } } }], position: { x: 20, y: 30 } });
+};
 
 test("an item dropped on a grouped edge makes a flow between its actors, selected inside the group", async () => {
   const s = await setup();
@@ -336,6 +356,8 @@ test("a new flow takes the flow type selected in the palette", async () => {
 test("a flow drawn between two actors takes the selected flow type, or is refused when no item of its domain fits", async () => {
   const s = await setup();
   await s.flow(0, 1, "Bolt");
+  await s.act("scflow/create_item", { name: "Tray", type: s.part.id });
+  await showItem(s, s.nodes[1], "Tray");
   const order = await s.act("scflow/create_flow_type", { name: "Order", domain: "information" });
   await s.invoke("scflow/palette.select", { sectionId: "flow_types", id: String(order.id) });
   await expect(s.invoke("scflow/graph.edge.create", { source: s.nodes[1], target: s.nodes[2] })).rejects.toThrow("information domain");

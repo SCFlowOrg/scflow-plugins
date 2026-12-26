@@ -7,7 +7,8 @@ import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
 import { LANE_GAP } from "./placement";
 import { productItemsOf } from "./productGraph";
-import { graphActorOf } from "./context";
+import { graphActorOf, graphRouteOf } from "./context";
+import { placeRouteContent } from "./routeGraph";
 import { arrangeGraph } from "./arrange";
 import { addScopeLanes, laneOrientationOf, placeInGraph, refId, removeLanes, removeNodes } from "./index";
 import { runRecords as run } from "./modelActions";
@@ -16,6 +17,7 @@ import type { NodeTarget } from "./targets";
 type Row = Record<string, unknown>;
 
 export interface HeldTarget {
+  /** The holder of the item: an actor, or the route of a graph of a route. */
   actor: string;
   item: string;
   /** `graph/hide` only: one of the nodes of the held item, from 1; every one of them when absent. */
@@ -69,11 +71,16 @@ export async function showEntities(mcl: MclAccess, locator: string, graphId: str
 }
 
 /**
- * Shows on the graph of an actor what the actor holds and transforms. A graph that draws nothing is arranged; with
+ * Shows on the graph of a route what it lacks of its inside, and on the graph of an actor what the actor holds and transforms. A graph that draws nothing is arranged; with
  * `complete`, a graph that draws something gets what it lacks, where the placement puts it, and what is there stays
  * where it is. Otherwise such a graph keeps what the user chose. A graph of the network starts empty.
  */
 export async function fillPage(mcl: MclAccess, locator: string, graphId: string, complete = false): Promise<void> {
+  const routeId = await graphRouteOf(mcl, locator, graphId);
+  if (routeId) {
+    if (complete || !(await graphNodes(mcl, locator, graphId)).length) await placeRouteContent(mcl, locator, graphId, routeId);
+    return;
+  }
   const actorId = await graphActorOf(mcl, locator, graphId);
   if (!actorId) return;
   const drawn = await graphNodes(mcl, locator, graphId);
@@ -189,7 +196,9 @@ async function setProductContent(mcl: MclAccess, locator: string, graphId: strin
 }
 
 /** The node record a target names in a graph, shown first when it is not there. */
-export async function ensureNodeRecord(mcl: MclAccess, locator: string, graphId: string, target: NodeTarget): Promise<Row> {
+export async function ensureNodeRecord(mcl: MclAccess, locator: string, graphId: string, named: NodeTarget): Promise<Row> {
+  // A held item of a route is named by its route and item.
+  const target = named.route && named.item ? { ...named, actor: named.route } : named;
   const forms = [target.actor && !target.item, target.actor && target.item, target.transformation && !target.actor && !target.item].filter(Boolean);
   if (forms.length !== 1 || (target.item && !target.actor) || (target.transformation && target.actor)) {
     throw new Error("name the node by one of: actor; actor and item (a held item); transformation");

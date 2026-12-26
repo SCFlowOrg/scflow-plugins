@@ -24,9 +24,11 @@ the same model, each with its own layout, and a new graph starts empty.
   proposed first when the graph is empty, and **Import**, proposed first when it
   already shows something. Placing adds what the import created to the graph, and
   one undo removes it.
-- Drag from an actor to another to create a flow. A flow links two held items
-  and always carries an item: the gesture uses an item both actors hold, and
-  does nothing when there is none.
+- Drag from an actor to another when **neither shows a held item** to create a
+  **route** between them: see [Flows between two actors, and routes](#flows-between-two-actors-and-routes).
+- From or to a held item, or with an actor box that shows held items, the same
+  gesture creates a flow. A flow links two held items and always carries an item:
+  the gesture uses an item of the two actors, and does nothing when there is none.
 - Every change is one undo step.
 
 ## Arrange and read
@@ -67,7 +69,8 @@ the same model, each with its own layout, and a new graph starts empty.
 
 Both palettes, **Types** and **Entities**, follow the active graph: they list
 what can be used in it, in the domains it shows. A graph of an actor lists no
-actor, scope or route, and only the items of the domains of its type. The graph
+actor, scope or route, and only the items of the domains of its type. A graph of
+a route does the same with the domains of its route type. The graph
 of a product lists no route and no scope type. An actor, item or route already
 drawn has a **✓**. With one domain visible, a new type takes it. With no graph
 open, the palettes list everything.
@@ -77,12 +80,18 @@ open, the palettes list everything.
 A graph has the buttons of its kind. **Remove from graph** (network only, and the
 Delete key) takes the selected actors, items or lanes off this graph: the model
 keeps them. **Delete from model** (trash) removes them everywhere, after a
-confirmation; on the graph of an actor or of a product, the Delete key does that.
+confirmation; on the graph of an actor, of a route or of a product, the Delete
+key does that.
 **Rearrange** lays the graph out again.
 
 **The marks of an actor's graph** say where each item comes from and goes to:
 another actor (its name, or a count and the names; click to open its graph), a
 source or a demand, or a red gap when nothing brings it in or takes it out.
+
+**The marks of routes** say that a flow takes a held item into a route, or brings
+it from one: the mark names the route, and a click opens its graph. On the graph
+of an actor, every such flow has one. On the network, they stand in the box of an
+actor when the route is not drawn.
 
 ## Flow domains
 
@@ -101,15 +110,22 @@ items only.
   they all go one way, two when some go the other way. Select it to see all its
   flows in the right panel, where a row opens one flow. A flow drawn between two
   item boxes keeps its own line.
+- A flow between two actors with no route is **missing its route**: its label
+  starts with **⚠**, and the panel of its edge says so.
 - A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
   as its legs, one edge per pair of consecutive stops; selecting a leg selects
   the route. Its stops, schedule and lead times are edited in the right panel.
+  A route whose flows are all drawn from or to held items is hidden: its flows
+  are drawn between them.
+- Drag from an actor to another, neither showing a held item, to create a route
+  with these two stops. It takes the route type selected in the type palette,
+  else the one that shares a domain with both actors, or the one you pick.
 - Create a route by dropping a **route type** from the type palette on an actor:
   the route starts with a stop there. Select several actors first (Ctrl-click,
   in order) and drop on one of them to create a round trip through them. Drop
   a route from the entity palette on an actor to add a stop.
 - Drop an item on an edge to create a flow carrying it between the same
-  actors, on the route for a leg. Drop a route type on a grouped edge to put all
+  actors, on the route for a leg, whose type must allow the domain of the item. Drop a route type on a grouped edge to put all
   its flows on a new route.
 - Drop a **flow type** on an edge to give it to its flows. While a flow type is
   selected in the type palette, a new flow takes it. A type of another domain is
@@ -119,6 +135,19 @@ items only.
   its flows on a new route, and **Put on a route** moves them onto an existing
   one of the same domain. Deleting a row of the flow table of a route takes the flow off
   the route and keeps it.
+
+## The graph of a route
+
+**Open** on a selected route edge shows the inside of the route: what it holds and
+transforms in the middle, and around it the actors of its stops, **in outline**,
+with only the held items the route touches.
+
+- Drag between two held items, one in an actor box at least, to create a flow of
+  the route. Between two held items of the route, it creates a conversion.
+- Drop an item outside every box to have the route hold it, or on a box to have
+  that actor hold it. A transformation type goes outside the boxes.
+- Stops are added and ordered from the network graph and the properties of the
+  route.
 
 ## How edges look
 

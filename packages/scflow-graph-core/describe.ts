@@ -8,7 +8,7 @@ import type { MclAccess } from "@scfloworg/core";
 import { namedReferences, nameScopesOf } from "names-core";
 import { graphDomains, projectShown } from "./domains";
 import { type GraphEdgeView } from "./edges";
-import { graphActorOf } from "./context";
+import { graphActorOf, graphRouteOf } from "./context";
 import { graphGridOf } from "./grid";
 import { projectLanes, refId, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
@@ -60,6 +60,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
 
   const grid = await graphGridOf(mcl, locator, graphId);
   const actorId = await graphActorOf(mcl, locator, graphId);
+  const routeId = await graphRouteOf(mcl, locator, graphId);
   const others = (await run(mcl, locator, { kind: "query", schema: "graph.flow_graph" })).filter((row) => row.id !== graphId);
   const nameOf = (row: Row) => (typeof row.name === "object" && row.name ? (row.name as Record<string, string>)[language] ?? Object.values(row.name as Record<string, string>)[0] : row.name);
   return {
@@ -67,7 +68,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
       id: graphId, name: nameOf(graph), orientation: graph.orientation, lane_orientation: graph.lane_orientation,
       main_domain: graph.main_domain || "all", flow_labels: graph.flow_labels, route_labels: graph.route_labels,
       domains: await graphDomains(mcl, locator, graphId),
-      grid: grid.enabled, ...(actorId ? { actor: named(actorId) } : {}),
+      grid: grid.enabled, ...(actorId ? { actor: named(actorId) } : {}), ...(routeId ? { route: named(routeId) } : {}),
       ...(others.length ? { other_graphs: others.map((row) => ({ id: row.id, name: nameOf(row) })) } : {}),
     },
     lanes: laneViews.map((lane) => ({
@@ -78,7 +79,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
       const parent = node.parentId ? byId.get(node.parentId) : undefined;
       const scope = node.laneId ? scopeOfLane.get(node.laneId) : undefined;
       return {
-        key: keyOfNode(node), label: node.label,
+        key: keyOfNode(node), label: node.label, ...(node.outline ? { outline: true } : {}),
         ...(parent ? { inside: keyOfNode(parent) } : { cell: { column: columnOf(rightToLeft ? -node.x : node.x), row: rowOf(node.y) } }),
         ...(scope ? { lane: named(scope) } : {}),
         position: { x: node.x, y: node.y },
@@ -92,6 +93,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
         from: from ? keyOfNode(from) : undefined, to: to ? keyOfNode(to) : undefined,
         ...(edge.memberFlowIds?.length ? { flows: edge.memberFlowIds } : {}),
         ...(edge.bidirectional ? { bidirectional: true } : {}),
+        ...(edge.missingRoute ? { missing_route: true } : {}),
         layout_depth: edge.depth,
         ...(edge.color ? { color: edge.color } : {}), line_style: edge.lineStyle,
         ...(edge.outlineColor ? { outline_color: edge.outlineColor } : {}),

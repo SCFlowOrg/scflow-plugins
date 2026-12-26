@@ -317,6 +317,17 @@
       "edgeGroup.empty": "No flow.",
       "edgeGroup.refused": "Not possible",
       "edgeGroup.ok": "OK",
+      "graph.openRoute": "Open the graph of",
+      "graph.createRoute": "Create a route",
+      "graph.createRouteHelp": "Creates a route with these two actors as stops. Choose its type.",
+      "graph.refused.noRouteType": "No route type shares a domain with both actors.",
+      "graph.refused.selectedRouteType": "The route type selected in the palette shares no domain with both actors.",
+      "graph.refused.itemDomain": "The domain of this item is not one of the type of the route.",
+      "graph.refused.flowType": "No flow of the route is in the domain of this flow type.",
+      "graph.refused.insideRoute": "The graph of a route shows its inside: add actors, scopes and routes on a graph of the network.",
+      "graph.refused.transformationOnBox": "Only the route transforms here: drop the transformation type outside the boxes.",
+      "missingRoute.status": "Route of the flows",
+      "missingRoute.value": "⚠ Missing",
       "routeView.properties": "Route in this graph",
       "routeView.propertiesMany": "Routes in this graph (multiple)",
       "routeView.legs": "Legs shown",
@@ -778,6 +789,17 @@
       "edgeGroup.empty": "Aucun flux.",
       "edgeGroup.refused": "Impossible",
       "edgeGroup.ok": "OK",
+      "graph.openRoute": "Ouvrir le graphe de",
+      "graph.createRoute": "Créer une route",
+      "graph.createRouteHelp": "Crée une route avec ces deux acteurs comme arrêts. Choisissez son type.",
+      "graph.refused.noRouteType": "Aucun type de route ne partage un domaine avec les deux acteurs.",
+      "graph.refused.selectedRouteType": "Le type de route choisi dans la palette ne partage aucun domaine avec les deux acteurs.",
+      "graph.refused.itemDomain": "Le domaine de cet item n'est pas parmi ceux du type de la route.",
+      "graph.refused.flowType": "Aucun flux de la route n'est dans le domaine de ce type de flux.",
+      "graph.refused.insideRoute": "Le graphe d'une route montre son intérieur : ajoutez les acteurs, périmètres et routes sur un graphe du réseau.",
+      "graph.refused.transformationOnBox": "Seule la route transforme ici : déposez le type de transformation hors des boîtes.",
+      "missingRoute.status": "Route des flux",
+      "missingRoute.value": "⚠ Manquante",
       "routeView.properties": "Route dans ce graphe",
       "routeView.propertiesMany": "Routes dans ce graphe (plusieurs)",
       "routeView.legs": "Tronçons affichés",
@@ -7123,6 +7145,19 @@
       },
       "event": "scflow/flowGroup.set",
       "commitOn": "change"
+    },
+    {
+      "id": "missing_route",
+      "generated": false,
+      "selection": "scflow:missing_route",
+      "title": "edgeGroup.route",
+      "order": 21,
+      "values": {
+        "ref": "missingRouteValues"
+      },
+      "fields": {
+        "ref": "missingRouteFields"
+      }
     },
     {
       "id": "group_route",

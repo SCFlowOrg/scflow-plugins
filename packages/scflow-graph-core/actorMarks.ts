@@ -1,12 +1,16 @@
 /**
- * The marks of the graph of an actor: beside a held item, where it comes from (entry, upstream side) and where it goes
- * (exit, downstream side) when that is outside the actor. They are derived at each read and never stored.
+ * The marks beside a held item, on the upstream side for what comes in and on the downstream side for what goes out:
+ * on the graph of an actor, the other actors and the sources, demands and gaps; on the graph of an actor or of a
+ * network, the routes of its route-end flows; on the graph of a route, the sources, demands and gaps of the items of the
+ * route. They are derived at each read and never stored.
  */
 import type { MclAccess } from "@scfloworg/core";
 import { balanceOf } from "@scfloworg/module-scflow-core";
 import { graphDomains } from "./domains";
+import { productItemsOf } from "./productGraph";
 import type { GraphEdgeView } from "./edges";
-import { graphActorOf, pick, refId, type GraphNodeView } from "./index";
+import { graphContext } from "./context";
+import { pick, refId, type GraphNodeView } from "./index";
 import { readWithEnds, runRecords as run } from "./modelActions";
 
 type Row = Record<string, unknown>;
@@ -16,7 +20,7 @@ const MARK = { width: 110, height: 40, gap: 30 };
 /** The size of a node that declares none. */
 const NODE_WIDTH = 120;
 /** A gap is loud, the outside of the network quiet, another actor in between. */
-const COLOR = { actors: "#0ea5e9", declared: "#94a3b8", missing: "#dc2626" };
+const COLOR = { actors: "#0ea5e9", routes: "#7c3aed", declared: "#94a3b8", missing: "#dc2626" };
 const LABEL = { in: { declared: "Source", missing: "Missing source" }, out: { declared: "Demand", missing: "Missing destination" } } as const;
 
 const query = async (mcl: MclAccess, locator: string, schema: string) => {
@@ -24,17 +28,21 @@ const query = async (mcl: MclAccess, locator: string, schema: string) => {
   return readWithEnds(mcl, locator, command, await run(mcl, locator, command));
 };
 
-/** The marks of the held items among `nodes` and their dashed links; none on another graph than that of an actor. */
+/**
+ * The marks of the held items among `nodes` and their dashed links; none on the graph of a product. `drawn` gives the
+ * edges of the graph: a route with an edge there tells its route-end flows itself, so they get no mark.
+ */
 export async function actorMarks(
   mcl: MclAccess, locator: string, graphId: string, nodes: readonly GraphNodeView[], language: string,
+  drawn: readonly GraphEdgeView[] = [],
 ): Promise<{ nodes: GraphNodeView[]; edges: GraphEdgeView[] }> {
-  const actorId = await graphActorOf(mcl, locator, graphId);
+  const { actorId, routeId } = await graphContext(mcl, locator, graphId);
   const out = { nodes: [] as GraphNodeView[], edges: [] as GraphEdgeView[] };
-  if (!actorId) return out;
-  const [held, flows, conversions, lines, sources, demands, actors, items, itemTypes, flowTypes, graphs] = await Promise.all(
-    ["scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.source", "scflow.demand", "scflow.actor", "scflow.item", "scflow.item_type", "scflow.flow_type", "graph.flow_graph"]
+  if ((await productItemsOf(mcl, locator, graphId)).length) return out;
+  const [held, flows, conversions, lines, sources, demands, actors, items, itemTypes, flowTypes, graphs, routes] = await Promise.all(
+    ["scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.source", "scflow.demand", "scflow.actor", "scflow.item", "scflow.item_type", "scflow.flow_type", "graph.flow_graph", "scflow.route"]
       .map((schema) => query(mcl, locator, schema)),
-  ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
+  ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const byId = (rows: Row[]) => new Map(rows.map((row) => [String(row.id), row]));
   const heldById = byId(held), actorById = byId(actors), itemById = byId(items), itemTypeById = byId(itemTypes), flowTypeById = byId(flowTypes);
   const shown = new Set<string>(await graphDomains(mcl, locator, graphId));
@@ -49,6 +57,25 @@ export async function actorMarks(
     sources: sources.map(onHeld),
     demands: demands.map(onHeld),
   }).map((h) => [h.id, h.missing]));
+
+  const domainOfFlow = (flow: Row) => String(flowTypeById.get(refId(flow.type) ?? "")?.domain ?? itemTypeById.get(refId(itemById.get(refId(flow.item) ?? "")?.type) ?? "")?.domain ?? "");
+  const routeById = byId(routes);
+  /** A route with an edge on this graph. */
+  const withEdge = new Set(drawn.flatMap((edge) => (edge.kind === "route_leg" && edge.routeId ? [edge.routeId] : [])));
+  /** The routes of the shown route-end flows that reach a held item from one side, with their names. */
+  const fed = (heldId: string, direction: "in" | "out") => {
+    const ids = flows.flatMap((flow) => {
+      const domain = domainOfFlow(flow);
+      const route = refId(flow.route);
+      if (!route || withEdge.has(route) || (domain && !shown.has(domain))) return [];
+      const { from_held_item: from, to_held_item: to } = ends(flow);
+      const [mine, theirs] = direction === "in" ? [to, from] : [from, to];
+      const other = mine === heldId ? theirs : flow.bidirectional === true && theirs === heldId ? mine : "";
+      return refId(heldById.get(other)?.holder) === route ? [route] : [];
+    });
+    return [...new Set(ids)].map((id) => ({ id, name: pick(routeById.get(id)?.name, language) })).sort((a, b) => a.name.localeCompare(b.name));
+  };
+  const named = (list: Array<{ name: string }>) => (list.length === 1 ? list[0]!.name : `${list.length}: ${list.map((entry) => entry.name).join(", ")}`);
 
   /** The other actors of the shown flows that reach a held item from one side, with their names. */
   const linked = (heldId: string, direction: "in" | "out") => {
@@ -69,24 +96,29 @@ export async function actorMarks(
     const heldId = node.kind === "held_item" ? node.heldItemId : undefined;
     if (!heldId) continue;
     for (const direction of ["in", "out"] as const) {
-      const others = linked(heldId, direction);
-      const declared = (direction === "in" ? sources : demands).some((row) => refId(row.held_item) === heldId);
-      const missing = !declared && !!open.get(heldId)?.includes(direction === "in" ? "entry" : "exit");
+      // On the graph of a route, the boxes have no mark, and the other ends of its flows are drawn.
+      if (routeId && !node.ownerIsRoute) continue;
+      const others = actorId ? linked(heldId, direction) : [];
+      const through = routeId ? [] : fed(heldId, direction);
+      // Sources, demands and gaps are told on the graph of an actor and of a route.
+      const inside = !!actorId || !!routeId;
+      const declared = inside && (direction === "in" ? sources : demands).some((row) => refId(row.held_item) === heldId);
+      const missing = inside && !declared && !!open.get(heldId)?.includes(direction === "in" ? "entry" : "exit");
       const marks: Array<Partial<GraphNodeView> & { id: string; label: string; color: string }> = [
-        ...(others.length ? [{
-          id: "actors", color: COLOR.actors, linkedActors: others,
-          label: others.length === 1 ? others[0]!.name : `${others.length}: ${others.map((other) => other.name).join(", ")}`,
-        }] : []),
+        ...(others.length ? [{ id: "actors", color: COLOR.actors, linkedActors: others, label: named(others) }] : []),
+        ...(through.length ? [{ id: "routes", color: COLOR.routes, linkedRoutes: through, label: named(through) }] : []),
         ...(declared || missing ? [{ id: "boundary", color: missing ? COLOR.missing : COLOR.declared, missing, label: LABEL[direction][missing ? "missing" : "declared"] }] : []),
       ];
       const side = (direction === "in") === mirrored ? 1 : -1;
       marks.forEach(({ id, color, ...mark }, rank) => {
         const view: GraphNodeView = {
           ...mark, id: `mark:${direction}:${id}:${node.id}`, kind: "boundary", boundaryOf: node.id, boundaryHeld: heldId, direction,
+          // The mark is in the box of the actor.
+          ...(node.parentId ? { parentId: node.parentId } : {}),
           width: MARK.width, height: MARK.height,
           x: node.x + side * ((node.width ?? NODE_WIDTH) / 2 + MARK.gap + MARK.width / 2),
           y: node.y + (rank - (marks.length - 1) / 2) * (MARK.height + 6),
-          style: { color, icon: "", shape: id === "actors" ? "hexagon" : missing ? "round-rectangle" : "ellipse" },
+          style: { color, icon: "", shape: id === "boundary" ? (missing ? "round-rectangle" : "ellipse") : "hexagon" },
         };
         const [source, target] = direction === "in" ? [view.id, node.id] : [node.id, view.id];
         out.nodes.push(view);

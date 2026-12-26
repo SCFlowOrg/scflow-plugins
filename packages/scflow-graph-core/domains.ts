@@ -4,6 +4,7 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { projectEdges, type GraphEdgeView } from "./edges";
+import { routeDomains } from "./edgeGroups";
 import { optionalGraphRows, projectNodes, refId, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
 import { productItemsOf } from "./productGraph";
@@ -95,9 +96,13 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
     reach(refId(flow.source), domain);
     reach(refId(flow.destination), domain);
   }
+  // An actor is judged on the domains of the edges of the routes that stop at it.
   for (const stop of stops) {
-    const domains = routeTypeById.get(refId(routeById.get(refId(stop.route) ?? "")?.route_type) ?? "")?.domains;
-    for (const domain of Array.isArray(domains) ? (domains as string[]) : []) reach(refId(stop.actor), domain);
+    const routeId = refId(stop.route) ?? "";
+    const types = routeTypeById.get(refId(routeById.get(routeId)?.route_type) ?? "")?.domains;
+    const transported = flows.filter((flow) => refId(flow.route) === routeId && refId(flow.source) !== routeId && refId(flow.destination) !== routeId)
+      .map((flow) => String(flowTypeById.get(refId(flow.type) ?? "")?.domain ?? domainOfItem(refId(flow.item))));
+    for (const domain of routeDomains(transported, Array.isArray(types) ? (types as string[]) : [])) reach(refId(stop.actor), domain);
   }
   const actorShown = (actorId: string) => {
     const own = reached.get(actorId);

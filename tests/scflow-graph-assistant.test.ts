@@ -145,7 +145,7 @@ test("the pharmaceutical script is covered by the actions an assistant gets", as
 
   // The edges carry the key shape_edge takes, the type as label and the look of the type.
   const returns = shown.edges.find((e) => (e.key as Row).flow_type === "Retour" && (e.from as Row).actor === "Répartiteur");
-  expect(returns).toMatchObject({ kind: "flow_group", label: "Retour", color: "blue", layout_depth: -1 });
+  expect(returns).toMatchObject({ kind: "flow_group", label: "⚠ Retour", missing_route: true, color: "blue", layout_depth: -1 });
   await f.ui("graph/shape_edge", { actor: "Laboratoire", other_actor: "Répartiteur", flow_type: "Retour", routing: "curved" });
 });
 

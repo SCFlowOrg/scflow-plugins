@@ -111,8 +111,10 @@ le libellé. C'est là que les flux extérieurs rejoignent les flux intérieurs.
 
 - Un acteur créé dans un couloir prend le périmètre du couloir. Hors de tout
   couloir, il prend le périmètre de la page.
-- Un flux relie deux items détenus. Tirez d'un acteur vers un autre, ou de l'item
-  détenu du propriétaire vers un acteur : les items détenus manquants sont créés.
+- Un flux relie deux items détenus. Tirez d'un acteur vers un autre qui montre
+  des items détenus, ou de l'item détenu du propriétaire vers un acteur : les
+  items détenus manquants sont créés. Entre deux acteurs qui n'en montrent aucun,
+  le geste crée une route.
 
 ## Déplacer un acteur entre niveaux
 

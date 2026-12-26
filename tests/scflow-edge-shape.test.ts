@@ -76,7 +76,7 @@ test("the look of an edge is the look of its flow type, in every graph", async (
   const type = await exec("scflow/create_flow_type", { name: "Regulatory", domain: "physical" });
   const [flow] = (await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.flow" } as never)).after as Row[];
   await exec("scflow/update_flow", { id: flow!.id, type: type.id });
-  expect(await view()).toMatchObject({ lineStyle: "solid", label: "Regulatory" });
+  expect(await view()).toMatchObject({ lineStyle: "solid", label: "⚠ Regulatory", missingRoute: true });
   await exec("graph/update_graph_flow_style", { id: type.id, color: "#aa0000", line_style: "dotted", variant: "block", width: 12 });
   expect(await view()).toMatchObject({ color: "#aa0000", lineStyle: "dotted", variant: "block", width: 12 });
   await shapeEdge(core.mcl, locator, graph, await view(), { gap: 6 });

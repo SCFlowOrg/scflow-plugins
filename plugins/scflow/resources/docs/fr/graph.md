@@ -24,9 +24,13 @@ disposition, et un nouveau graphe commence vide.
   graphe**, proposé en premier quand le graphe est vide, et **Importer**, proposé
   en premier quand il montre déjà quelque chose. Le placement ajoute au graphe ce
   que l'import a créé, et une seule annulation le retire.
-- Glissez d'un acteur vers un autre pour créer un flux. Un flux relie deux items
-  détenus et porte toujours un item : le geste utilise un item que les deux
-  acteurs détiennent, et ne fait rien s'il n'y en a pas.
+- Glissez d'un acteur vers un autre, quand **aucun ne montre d'item détenu**,
+  pour créer une **route** entre eux : voir
+  [Flux entre deux acteurs, et routes](#flux-entre-deux-acteurs-et-routes).
+- Depuis ou vers un item détenu, ou avec une boîte d'acteur qui montre des items
+  détenus, le même geste crée un flux. Un flux relie deux items détenus et porte
+  toujours un item : le geste utilise un item des deux acteurs, et ne fait rien
+  s'il n'y en a pas.
 - Chaque changement est une étape d'annulation.
 
 ## Disposer et lire
@@ -74,7 +78,8 @@ disposition, et un nouveau graphe commence vide.
 Les deux palettes, **Types** et **Entités**, suivent le graphe actif : elles
 listent ce qu'on peut y utiliser, dans les domaines qu'il affiche. Le graphe
 d'un acteur ne liste ni acteur, ni périmètre, ni route, et seulement les items
-des domaines de son type. Le graphe d'un produit ne liste ni route ni type de
+des domaines de son type. Le graphe d'une route fait de même avec les domaines de
+son type de route. Le graphe d'un produit ne liste ni route ni type de
 périmètre. Un acteur, un item ou une route déjà dessiné porte un **✓**. Avec un
 seul domaine visible, un nouveau type le prend. Sans graphe ouvert, les
 palettes listent tout.
@@ -84,13 +89,18 @@ palettes listent tout.
 Un graphe a les boutons de son genre. **Retirer du graphe** (réseau seulement,
 et la touche Suppr) enlève de ce graphe les acteurs, items ou couloirs
 sélectionnés : le modèle les garde. **Supprimer du modèle** (corbeille) les
-supprime partout, après confirmation ; sur le graphe d'un acteur ou d'un
-produit, la touche Suppr fait cela. **Réorganiser** dispose à nouveau le graphe.
+supprime partout, après confirmation ; sur le graphe d'un acteur, d'une route ou
+d'un produit, la touche Suppr fait cela. **Réorganiser** dispose à nouveau le graphe.
 
 **Les repères du graphe d'un acteur** disent d'où vient chaque item et où il
 va : un autre acteur (son nom, ou un nombre et les noms ; un clic ouvre son
 graphe), une source ou une demande, ou un manque en rouge quand rien ne le fait
 entrer ou sortir.
+
+**Les repères des routes** disent qu'un flux fait entrer un item détenu dans une
+route, ou l'en fait sortir : le repère nomme la route, et un clic ouvre son
+graphe. Sur le graphe d'un acteur, chacun de ces flux en a un. Sur le réseau, ils
+sont dans la boîte d'un acteur quand la route n'est pas tracée.
 
 ## Domaines de flux
 
@@ -110,17 +120,26 @@ items.
   flèche quand ils vont tous dans un sens, deux quand certains vont dans l'autre.
   Sélectionnez-le pour voir tous ses flux dans le panneau de droite, où une ligne
   ouvre un flux. Un flux tracé entre deux boîtes d'items garde sa propre ligne.
+- Il **manque sa route** à un flux entre deux acteurs qui n'en a pas : son
+  libellé commence par **⚠**, et le panneau de son lien le dit.
 - Une **route** dit comment les flux circulent (une navette, une tournée
   hebdomadaire). Elle est tracée par ses tronçons, un lien par paire d'arrêts
   consécutifs ; sélectionner un tronçon sélectionne la route. Ses arrêts, son
-  horaire et ses délais se modifient dans le panneau de droite.
+  horaire et ses délais se modifient dans le panneau de droite. Une route dont
+  tous les flux sont tracés depuis ou vers des items détenus est masquée : ses
+  flux sont tracés entre eux.
+- Glissez d'un acteur vers un autre, aucun ne montrant d'item détenu, pour créer
+  une route avec ces deux arrêts. Elle prend le type de route sélectionné dans la
+  palette des types, sinon celui qui partage un domaine avec les deux acteurs, ou
+  celui que vous choisissez.
 - Créez une route en déposant un **type de route** de la palette des types sur un
   acteur : la route commence par un arrêt là. Sélectionnez d'abord plusieurs
   acteurs (Ctrl-clic, dans l'ordre) et déposez sur l'un d'eux pour créer une
   tournée qui les dessert. Déposez une route de la palette d'entités sur un
   acteur pour lui ajouter un arrêt.
 - Déposez un item sur un lien pour créer un flux qui le porte entre les
-  mêmes acteurs, sur la route pour un tronçon. Déposez un type de route sur un
+  mêmes acteurs, sur la route pour un tronçon, dont le type doit admettre le
+  domaine de l'item. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
 - Déposez un **type de flux** sur un lien pour le donner à ses flux. Tant qu'un
   type de flux est sélectionné dans la palette des types, un nouveau flux le
@@ -130,6 +149,21 @@ items.
   nouvelle route, et **Mettre sur une route** les fait passer par
   une route existante du même domaine. Supprimer une ligne du tableau des flux
   d'une route retire le flux de la route et le conserve.
+
+## Le graphe d'une route
+
+**Ouvrir** sur un tronçon sélectionné montre l'intérieur de la route : ce qu'elle
+détient et transforme au milieu, et autour les acteurs de ses arrêts, **en
+contour**, avec les seuls items détenus que la route touche.
+
+- Glissez entre deux items détenus, dont un au moins dans une boîte d'acteur, pour
+  créer un flux de la route. Entre deux items détenus de la route, le geste crée
+  une conversion.
+- Déposez un item hors de toute boîte pour que la route le détienne, ou sur une
+  boîte pour que cet acteur le détienne. Un type de transformation se dépose hors
+  des boîtes.
+- Les arrêts s'ajoutent et s'ordonnent depuis le graphe du réseau et les
+  propriétés de la route.
 
 ## L'apparence des liens
 

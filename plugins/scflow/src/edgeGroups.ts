@@ -14,6 +14,8 @@ export const FLOW_GROUP_SELECTION = "scflow:flow_group";
 export const GROUP_ROUTE_SELECTION = "scflow:group_route";
 export const ROUTE_VIEW_SELECTION = "scflow:route_view";
 export const ROUTE_SELECTION = "core-plugin:route";
+/** Edges whose flows are missing their route: a section of the properties that says so. */
+export const MISSING_ROUTE_SELECTION = "scflow:missing_route";
 const FLOW_SELECTION = "core-plugin:flow";
 
 type Row = Record<string, unknown>;
@@ -128,6 +130,13 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
         return stable("groupRouteValues", docId ? views.map((v) => ({ id: v.id, create_route: "", route: "" })) : null);
       },
     },
+    missingRouteValues: {
+      subscribe: deps.subscribe,
+      get: (context: unknown) => {
+        const selection = selectionOf(context);
+        return stable("missingRouteValues", selection ? selection.ids.map((id) => ({ id, status: t("missingRoute.value") })) : null);
+      },
+    },
     routeViewValues: {
       subscribe: deps.subscribe,
       get: (context: unknown) => {
@@ -149,6 +158,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 30,
       config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
   ];
+  const missingRouteFields = [{ key: "status", type: "text", label: "missingRoute.status", readonly: true, order: 10 }];
   // Route types and routes of the group's domain, shown by name (`translate: false`).
   const groupRouteFields = (context: unknown) => {
     const { docId, views } = viewsOf(selectionOf(context), "flow_group");
@@ -307,6 +317,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
       flowGroupFields: { subscribe: deps.subscribe, get: () => flowGroupFields },
       groupRouteFields: { subscribe: deps.subscribe, get: groupRouteFields },
       routeViewFields: { subscribe: deps.subscribe, get: () => fields.routeViewFields },
+      missingRouteFields: { subscribe: deps.subscribe, get: () => missingRouteFields },
     },
     tables,
     states,

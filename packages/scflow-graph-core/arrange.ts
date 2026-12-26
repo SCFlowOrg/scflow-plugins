@@ -8,7 +8,8 @@
  */
 import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
-import { graphActorOf, nodeLanes } from "./context";
+import { graphActorOf, graphRouteOf, nodeLanes } from "./context";
+import { placeRouteContent } from "./routeGraph";
 import { projectShown } from "./domains";
 import { projectEdges, type GraphEdgeView } from "./edges";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
@@ -168,6 +169,11 @@ export async function arrangeFirstNetwork(mcl: MclAccess, locator: string, graph
 
 /** Places the first-level actors of a graph; `cells` fix the column or the row of some of them. */
 export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: string, cells: readonly ArrangeCell[] = []): Promise<{ nodes: number }> {
+  const route = await graphRouteOf(mcl, locator, graphId);
+  if (route) {
+    await placeRouteContent(mcl, locator, graphId, route, true);
+    return { nodes: (await projectNodes(mcl, locator, graphId, "en")).filter((node) => !node.parentId).length };
+  }
   // Only what the graph shows is laid out.
   const { nodes: views, edges } = await projectShown(mcl, locator, graphId, "en");
   const shownIds = new Set(views.map((node) => node.id));
