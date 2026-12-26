@@ -8,6 +8,7 @@
  */
 import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
+import { actorMarks } from "./actorMarks";
 import { graphActorOf, graphRouteOf, nodeLanes } from "./context";
 import { placeRouteContent } from "./routeGraph";
 import { lanesFilteredOut, projectShown } from "./domains";
@@ -32,6 +33,7 @@ const ENTRY = "entry";
 function layInside(
   top: GraphNodeView[], sizes: ReadonlyMap<string, { width: number; height: number }>, views: GraphNodeView[],
   edges: ReadonlyArray<{ source: string; target: string; domain?: string }>, rightToLeft: boolean,
+  marks: ReadonlyMap<string, Reach> = new Map(),
 ): Map<string, { x: number; y: number }> {
   if (!top.length) return new Map();
   const parent = new Map(views.map((node) => [node.id, node.parentId]));
@@ -55,10 +57,30 @@ function layInside(
   layout.setNode(ENTRY, { width: 1, height: 1 });
   for (const node of top) if (!receives.has(node.id)) layout.setEdge(ENTRY, node.id, { weight: 100 }, `${ENTRY}:${node.id}`);
   dagre.layout(layout);
-  const dx = Math.min(...top.map((node) => node.x)) - Math.min(...top.map((node) => layout.node(node.id).x));
+  // Columns part as far as the marks beside their nodes need.
+  const columns = [...new Set(top.map((node) => layout.node(node.id).x))].sort((a, b) => a - b)
+    .map((x) => ({ x, members: top.filter((node) => layout.node(node.id).x === x) }));
+  const reachOf = (column: (typeof columns)[number], side: keyof Reach) => Math.max(0, ...column.members.map((node) => marks.get(node.id)?.[side] ?? 0));
+  const shifted = new Map<string, number>();
+  let shift = 0;
+  columns.forEach((column, index) => {
+    const before = columns[index - 1];
+    if (before) {
+      const needed = reachOf(before, "right") + reachOf(column, "left");
+      const gap = column.x - before.x - Math.max(...[...before.members, ...column.members].map((node) => sizes.get(node.id)!.width));
+      if (needed) shift += Math.max(0, needed + MARK_CLEARANCE - gap);
+    }
+    for (const node of column.members) shifted.set(node.id, column.x + shift);
+  });
+  const dx = Math.min(...top.map((node) => node.x)) - Math.min(...top.map((node) => shifted.get(node.id)!));
   const dy = Math.min(...top.map((node) => node.y)) - Math.min(...top.map((node) => layout.node(node.id).y));
-  return new Map(top.map((node) => [node.id, { x: Math.round(layout.node(node.id).x + dx), y: Math.round(layout.node(node.id).y + dy) }]));
+  return new Map(top.map((node) => [node.id, { x: Math.round(shifted.get(node.id)! + dx), y: Math.round(layout.node(node.id).y + dy) }]));
 }
+
+/** How far the marks of a node reach beyond its left and right edges. */
+interface Reach { left: number; right: number }
+/** The room kept between a mark and what stands next to it. */
+const MARK_CLEARANCE = 20;
 
 /** A cell of the logical grid of a graph: a column along its direction, a row across it. */
 export interface ArrangeCell {
@@ -224,7 +246,16 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   if (!cells.length && await graphActorOf(mcl, locator, graphId)) {
     const top = views.filter((node) => !node.parentId);
     const sizes = new Map(top.map((node) => [node.id, { width: extent(node, "x", "width"), height: extent(node, "y", "height") }]));
-    const at = layInside(top, sizes, views, edges, rightToLeft);
+    const reach = new Map<string, Reach>();
+    for (const mark of (await actorMarks(mcl, locator, graphId, views, "en", edges)).nodes) {
+      const node = top.find((entry) => entry.id === mark.boundaryOf);
+      if (!node) continue;
+      const own = reach.get(node.id) ?? { left: 0, right: 0 };
+      const side = mark.x > node.x ? "right" : "left";
+      own[side] = Math.max(own[side], Math.abs(mark.x - node.x) + mark.width! / 2 - sizes.get(node.id)!.width / 2);
+      reach.set(node.id, own);
+    }
+    const at = layInside(top, sizes, views, edges, rightToLeft, reach);
     for (const node of top) {
       const to = snapPoint(at.get(node.id)!, grid);
       for (const record of records.filter((entry) => rootOf.get(String(entry.id)) === node.id)) {

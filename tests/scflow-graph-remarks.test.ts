@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import type { DocumentsApi } from "@app/kernel/plugin-api";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
-import { ensureGraph, lanesFilteredOut, projectShown } from "scflow-graph-core";
+import { actorMarks, ensureGraph, lanesFilteredOut, projectShown } from "scflow-graph-core";
+import { fillPage } from "../packages/scflow-graph-core/content";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { trackNetworkGraph } from "../plugins/scflow/src/graphViews";
 import { writeRecords } from "./helpers/records";
@@ -78,4 +79,23 @@ test("arranging again moves nothing, with a lane above the chain", async () => {
   const first = await places();
   await exec("graph/arrange", { graph });
   expect(await places()).toEqual(first);
+});
+
+test("the marks of an actor graph cover nothing", async () => {
+  const { mcl, locator, exec, query } = await network();
+  await exec("scflow/create_transformation_type", { name: "Make" });
+  await exec("scflow/define_process", { holder: "Plant", transformation_type: "Make", name: "Assembly", consumed_items: ["Part"], produced_items: ["Frame"] });
+  await exec("scflow/define_process", { holder: "Plant", transformation_type: "Make", name: "Finishing", consumed_items: ["Frame"], produced_items: ["Spare"] });
+  await exec("scflow/create_actor", { type: "Site", name: "Customer" });
+  // Frame leaves for the customer and also goes on to Finishing: its mark is between two columns.
+  await exec("scflow/create_flow", { source: "Plant", destination: "Customer", item: "Frame" });
+  const plant = (await query("scflow.actor")).find((actor) => actor.name === "Plant")!;
+  const graph = await ensureGraph(mcl, locator, "Inside", "left-to-right", "graph:2", String(plant.id));
+  await fillPage(mcl, locator, graph);
+  const { nodes, edges } = await projectShown(mcl, locator, graph, "en");
+  const marks = (await actorMarks(mcl, locator, graph, nodes, "en", edges)).nodes;
+  expect(marks.length).toBeGreaterThan(0);
+  for (const mark of marks) for (const node of nodes) {
+    expect(Math.abs(mark.x - node.x) >= (mark.width! + 120) / 2 || Math.abs(mark.y - node.y) >= (mark.height! + 60) / 2).toBe(true);
+  }
 });
