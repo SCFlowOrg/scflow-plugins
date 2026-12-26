@@ -4,4 +4,5 @@ What the graph of `scflow:graph` draws and does with an actor that holds no acto
 
 - [What A Graph Draws](graph-page.md): the network graph and the graph of an actor, lanes, nodes, edges, placement.
 - [Interactions](graph-interactions.md): opening the graph of an actor, moving actors, creating, selecting.
+- [Routes On Graphs](routes.md): route edges, flows without a route, marks, gestures, and the graph of a route.
 - [The context of the assistant](../../../ai-assistant-core/docs/spec/assistant-context.md): what the assistant knows of the page and how it reads the model.

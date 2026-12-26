@@ -1,16 +1,16 @@
 # What A Graph Draws
 
-This specification describes what a graph of the module `scflow:graph` draws with [`scflow:core` 4](../../../module-scflow-core/docs/spec/flow-model.md): an actor holds no actor, a scope only classifies actors, and a flow links two held items. The gestures are in [Interactions](graph-interactions.md).
+This specification describes what a graph of the module `scflow:graph` draws with [`scflow:core` 4](../../../module-scflow-core/docs/spec/flow-model.md): an actor holds no actor, a scope only classifies actors, and a flow links two held items. The gestures are in [Interactions](graph-interactions.md). Routes, and the flows that travel on them, are in [Routes On Graphs](routes.md).
 
 A graph shows the business model and stores only what the user decided about its look: its geometry and its settings. Everything else is read from the model each time the graph is drawn.
 
-## The Two Contexts Of A Graph
+## The Contexts Of A Graph
 
 *Definition.*
 
-A graph shows either the **network** or the **inside of one actor**.
+A graph shows the **network**, the **inside of one actor** or the [inside of one route](routes.md#the-graph-of-a-route).
 
-- `flow_graph` has an optional relation `actor`, to a `scflow.actor`. It is empty for a graph of the network.
+- `flow_graph` has an optional relation `actor`, to a `scflow.actor`. It is empty for a graph of the network and of a route.
 - A **network graph** draws every actor it was given, with the scopes as lanes.
 - The **graph of an actor** draws what the actor holds and transforms, its conversions, and the flows between its own held items. The actor itself is not drawn: the graph is its inside.
 - Several graphs may have the same context: they differ by their domains, their orientation and their geometry.
@@ -104,7 +104,7 @@ On the graph of an actor, a held item tells where it comes from and where it goe
 
 *Definition.*
 
-A flow is drawn between the two nodes where its ends **fall back**: the held item, else its actor. An end that reaches no node is not drawn.
+A flow is drawn, unless [its route stands for it](routes.md#route-edges), between the two nodes where its ends **fall back**: the held item, else its actor. An end that reaches no node is not drawn.
 
 - A flow whose two ends fall on the same node is internal to it and is not drawn.
 - The flows between the same two nodes, in either direction, of one flow type, or of one domain when they have none, make one edge. All the flows of an edge have the same type, so its look comes from that type.
@@ -121,7 +121,7 @@ A graph shows some flow domains. The choice is `flow_graph.domains`, saved with 
 - **The toolbar** has one toggle button per flow domain, whether or not the model has something in it. The last domain shown cannot be turned off.
 - A domain off hides its flows, routes and held items, with their conversions and transformation lines.
 - **A transformation** stays while one of its lines is shown; one with no line stays.
-- **An actor** with nothing in the shown domains is hidden: no held item, flow or route stop in them. An actor with none of these is judged on the domains of its type. **Lanes stay.** In the graph of a product, an actor stays while its box shows something.
+- **An actor** with nothing in the shown domains is hidden: no held item, flow or [route edge](routes.md#domains-of-a-route-edge) in them. An actor with none of these is judged on the domains of its type. **Lanes stay.** In the graph of a product, an actor stays while its box shows something.
 - **Filtering moves nothing.** Only arranging lays out again, over what is shown. The graph of a product is placed with every domain, so that its nodes keep their places.
 - The network graph, the graph of an actor and the graph of a product are filtered alike. `graph/set_domains` writes the choice, and `graph/describe_graph` describes what is shown.
 
@@ -129,7 +129,7 @@ A graph shows some flow domains. The choice is `flow_graph.domains`, saved with 
 
 *Feature.*
 
-The palettes list what can be used in the active graph, whether or not it is drawn there yet.
+The palettes list what can be used in the active graph, whether or not it is drawn there yet. Those of the graph of a route are in [Routes On Graphs](routes.md#toolbar-palettes-and-domains).
 
 | Section | Network | Actor | Product |
 | --- | :-: | :-: | :-: |

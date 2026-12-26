@@ -1,6 +1,6 @@
 # Interactions On A Graph
 
-This specification describes how a user, and an assistant, move between graphs and change what they show. What a graph draws is in [What A Graph Draws](graph-page.md). The model rules it relies on are in the [flow model](../../../module-scflow-core/docs/spec/flow-model.md).
+This specification describes how a user, and an assistant, move between graphs and change what they show. What a graph draws is in [What A Graph Draws](graph-page.md). The gestures on routes and on the graph of a route are in [Routes On Graphs](routes.md). The model rules it relies on are in the [flow model](../../../module-scflow-core/docs/spec/flow-model.md).
 
 ## Opening The Graph Of An Actor
 
@@ -26,7 +26,7 @@ A graph opens as a tab **only on an explicit command**.
 
 *Feature.*
 
-Each kind of graph has its own buttons, in this order: context, domain filters, view, edit. A button that does not apply to the kind is absent.
+Each kind of graph has its own buttons, in this order: context, domain filters, view, edit. A button that does not apply to the kind is absent. The graph of a route is in [Routes On Graphs](routes.md#toolbar-palettes-and-domains).
 
 | Button | Network | Actor | Product |
 | --- | :-: | :-: | :-: |
@@ -54,7 +54,7 @@ A move changes the `scope` of an actor: into a lane it takes its scope, out of e
 
 - **An actor created in a lane** takes the scope of the lane; one created outside every lane has no scope.
 - **The graph of an actor takes no actor and no scope**: a gesture that would create one is refused.
-- **A flow** is created between two held items. The gesture between two actors, or between two held items of two actors, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. The gesture between two held items of one actor creates a conversion.
+- **A flow** is created between two held items. The gesture between two actors [that show no held item creates a route instead](routes.md#linking-two-actors). Another gesture between two actors, or between two held items of two actors, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. The gesture between two held items of one actor creates a conversion.
 - **A flow type** dropped on an edge is given to its flows (a line, a group, or the flows of a route leg), in one undo step. While a flow type is selected in the type palette, a flow drawn on the graph or created by dropping an item on an edge takes it; a gesture without an item then picks an item of its domain. A type of another domain is refused with the reason.
 - **An item dropped on the graph of an actor** is held by that actor. On a network graph, an item dropped outside every actor is refused.
 - Deleting a scope from the model asks the impact; removing its lane from the graph of the network does not.
