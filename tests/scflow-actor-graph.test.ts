@@ -30,6 +30,10 @@ test("the graph of an actor draws its transformation linked to its items, and no
   const x = (label: string) => nodes.find((node) => node.label === label)!.x;
   expect(x("Raw")).toBeLessThan(x("Work of Plant"));
   expect(x("Work of Plant")).toBeLessThan(x("Part"));
+  // Each box keeps the room of a node: none covers another.
+  for (const [index, a] of nodes.entries()) for (const b of nodes.slice(index + 1)) {
+    expect(Math.abs(a.x - b.x) >= 120 || Math.abs(a.y - b.y) >= 60).toBe(true);
+  }
   // Opening the graph again adds nothing twice.
   await fillPage(mcl, locator, graph, true);
   expect(await projectNodes(mcl, locator, graph, "en")).toHaveLength(nodes.length);

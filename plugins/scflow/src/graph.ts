@@ -16,7 +16,7 @@ import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lackingContent, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
+import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
 import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -299,7 +299,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       legendCache.set(key, legend);
       const previousGrid = grids.get(key);
       if (!previousGrid || previousGrid.enabled !== grid.enabled || previousGrid.visible !== grid.visible || previousGrid.cellSize !== grid.cellSize) grids.set(key, grid);
-      laneCache.set(key, graphId ? await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale) : []);
+      const emptied = graphId ? await lanesFilteredOut(core.mcl, locator, graphId, drawing.nodes) : new Set<string>();
+      laneCache.set(key, graphId ? (await projectLanes(core.mcl, locator, graphId, ctx.i18n.locale)).filter((lane) => !emptied.has(lane.id)) : []);
       annotationCache.set(key, graphId ? await projectAnnotations(core.mcl, locator, graphId, ctx.i18n.locale, { nodes, edges }) : []);
     }
     for (const [schema, source] of [
@@ -988,7 +989,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const domains = await toggledDomains(core.mcl, core.locatorOf(docId), graphId, domain);
       if (!domains) return;
       await core.runModelAction(docId, "graph/set_domains", { graph: graphId, domains });
+      // What is shown changed: it is laid out again. The graph of a product keeps its own layout.
+      if (!(await productItemsOf(core.mcl, core.locatorOf(docId), graphId)).length) await core.runModelAction(docId, "graph/arrange", { graph: graphId });
       await refresh(docId);
+      // Then framed again, as "Fit all" does: what was laid out may reach outside the view.
+      fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+      listeners.forEach((listener) => listener());
     });
   }
 
