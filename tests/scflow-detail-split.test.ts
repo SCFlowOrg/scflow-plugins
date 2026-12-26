@@ -33,13 +33,52 @@ test("new actor detail opens below its source after the document view is created
   detail.dispose();
 });
 
-test("existing actor detail is reused and split below the source without creating a view", async () => {
+test("a detail already in a tab stays where it is", async () => {
   const { detail, events, tabs, drain } = fixture();
   tabs.push({ id: "detail-tab", groupId: "other-group", params: { viewKey: "graph:2" } });
   detail.open("doc", "actor-1", "source-tab", "graph:2");
   await drain();
+  expect(events).toEqual([{ name: "documents/view.open", payload: { docId: "doc", key: "graph:2" } }]);
+  detail.dispose();
+});
+
+test("a closed actor detail is opened again below the source without creating a view", async () => {
+  const { detail, events, tabs, drain } = fixture();
+  detail.open("doc", "actor-1", "source-tab", "graph:2");
+  tabs.push({ id: "detail-tab", groupId: "source-group", params: { viewKey: "graph:2" } });
+  await drain();
   expect(events.some((event) => event.name === "documents/view.create")).toBe(false);
-  expect(events[0]).toEqual({ name: "documents/view.open", payload: { docId: "doc", key: "graph:2" } });
   expect(events.find((event) => event.name === "shell/tab.split")?.payload).toEqual({ tabId: "detail-tab", groupId: "source-group", direction: "bottom" });
   detail.dispose();
+});
+
+/** Opens the closed view `key`, whose tab the shell puts in the group of the source. */
+async function openInZone(f: ReturnType<typeof fixture>, key: string) {
+  f.detail.open("doc", key, "source-tab", key);
+  f.tabs.push({ id: key, groupId: "source-group", params: { viewKey: key } });
+  await f.drain();
+}
+
+/** Lets the zone be remembered, once the shell has placed the tab. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+test("the next detail takes the place of the one in the zone, unless the user moved it away", async () => {
+  const f = fixture();
+  await openInZone(f, "graph:2");
+  // The split gave the first detail its own group.
+  f.tabs[1]!.groupId = "zone";
+  await settle();
+  f.events.length = 0;
+  await openInZone(f, "graph:3");
+  expect(f.events.filter((event) => event.name.startsWith("shell/"))).toEqual([
+    { name: "shell/tab.move", payload: { tabId: "graph:3", groupId: "zone" } },
+    { name: "shell/tab.close", payload: { id: "graph:2" } },
+  ]);
+  f.tabs.splice(1, 2, { id: "graph:3", groupId: "zone", params: { viewKey: "graph:3" } });
+  await settle();
+  f.tabs[1]!.groupId = "elsewhere";
+  f.events.length = 0;
+  await openInZone(f, "graph:4");
+  expect(f.events.filter((event) => event.name.startsWith("shell/")).map((event) => event.name)).toEqual(["shell/tab.split"]);
+  f.detail.dispose();
 });

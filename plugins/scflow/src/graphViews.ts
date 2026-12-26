@@ -3,24 +3,51 @@ import type { CorePluginApi } from "document-runtime-core";
 import { findGraph } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 
-/** Move detail tabs below the source group only after document publication. */
-export function registerDetailGraphs(ctx: PluginContext) {
-  const pending = new Map<string, { sourceTabId: string }>();
-  const timers = new Set<ReturnType<typeof setTimeout>>();
-  let disposed = false;
-  const schedule = (docId: string, key: string, sourceTabId: string) => {
+/**
+ * One detail zone with one tab: a graph opened from a graph takes the place of the one opened before it, else the
+ * zone is made below the source group. A tab the user moved out of the zone is left alone. The tabs are moved only
+ * after document publication.
+ */
+export function registerDetailGraphs(ctx: PluginContext, docs?: DocumentsApi) {
+  // The tab of the zone of each document, and the group it was left in.
+  const zones = new Map<string, { tabId: string; groupId: string | undefined }>();
+  const isDetail = (docId: string, viewKey: unknown) => {
+    const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((entry) => entry.key === viewKey);
+    return !!view && (view.typeId === "graph" || view.typeId === "scflow:graph") && !isNetworkView(view);
+  };
+  const later = (run: () => void) => {
     const timer = setTimeout(() => {
       timers.delete(timer);
-      if (!disposed) ctx.emit("scflow/graph.detail.split", { docId, key, sourceTabId }, { origin: "ui" });
+      if (!disposed) run();
     }, 0);
     timers.add(timer);
   };
+  const pending = new Map<string, { sourceTabId: string }>();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  let disposed = false;
+  const schedule = (docId: string, key: string, sourceTabId: string) =>
+    later(() => ctx.emit("scflow/graph.detail.split", { docId, key, sourceTabId }, { origin: "ui" }));
   ctx.registerHandler<{ docId: string; key: string; sourceTabId: string }>("scflow/graph.detail.split", ({ payload }) => {
     const tabs = ctx.views.capture(payload.docId).tabs;
     const source = tabs.find((tab) => tab.id === payload.sourceTabId);
     const detail = tabs.find((tab) => tab.params?.viewKey === payload.key);
     if (!source?.groupId || !detail || detail.id === source.id) return;
-    ctx.emit("shell/tab.split", { tabId: detail.id, groupId: source.groupId, direction: "bottom" });
+    const zone = zones.get(payload.docId);
+    // With nothing remembered (the application reloaded), an open detail graph is the zone.
+    const previous = zone
+      ? tabs.find((tab) => tab.id === zone.tabId && tab.groupId === zone.groupId)
+      : tabs.find((tab) => tab.id !== detail.id && isDetail(payload.docId, tab.params?.viewKey));
+    if (previous && previous.id !== detail.id) {
+      if (detail.groupId !== previous.groupId) ctx.emit("shell/tab.move", { tabId: detail.id, groupId: previous.groupId });
+      ctx.emit("shell/tab.close", { id: previous.id });
+    } else {
+      ctx.emit("shell/tab.split", { tabId: detail.id, groupId: source.groupId, direction: "bottom" });
+    }
+    // The shell names the group of a split: read it once the tab is there.
+    later(() => {
+      const placed = ctx.views.capture(payload.docId).tabs.find((tab) => tab.id === detail.id);
+      if (placed) zones.set(payload.docId, { tabId: placed.id, groupId: placed.groupId });
+    });
   });
   ctx.on<{ docId: string; key: string; typeId: string }>("documents/view.created", ({ payload }) => {
     const request = pending.get(payload.docId);
@@ -32,8 +59,10 @@ export function registerDetailGraphs(ctx: PluginContext) {
     /** Opens the graph of an actor, of a route or of a product: its tab when it has one, else a new view for `page` (an actor id, a route or an item), whose graph is made at once. */
     open(docId: string, page: string | { itemId: string } | { routeId: string }, sourceTabId: string | undefined, existingKey?: string) {
       if (existingKey) {
+        // A graph already in a tab only takes the focus, where it is.
+        const shown = !!ctx.views?.capture(docId).tabs.some((tab) => tab.params?.viewKey === existingKey);
         ctx.emit("documents/view.open", { docId, key: existingKey });
-        if (sourceTabId) schedule(docId, existingKey, sourceTabId);
+        if (sourceTabId && !shown) schedule(docId, existingKey, sourceTabId);
       } else {
         if (sourceTabId) pending.set(docId, { sourceTabId });
         ctx.emit("documents/view.create", { docId, typeId: "graph", params: typeof page === "string" ? { contextActor: page } : "routeId" in page ? { contextRoute: page.routeId } : page });
@@ -44,6 +73,7 @@ export function registerDetailGraphs(ctx: PluginContext) {
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
       pending.clear();
+      zones.clear();
     },
   };
 }
