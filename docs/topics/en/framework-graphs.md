@@ -364,6 +364,9 @@ still does. It works on a `readonly` graph too, and edges, lanes and notes keep
 editing on double-click. The first click of the double-click selects the node as
 usual.
 
+**Opening an edge.** `edgeOpenEvent` (direct callback `onEdgeOpen(edgeId)`) does
+the same for an edge, with the payload `{ edgeId }`.
+
 **Asking for the editor.** A plugin that has just created an element opens the
 editor on it with the event `shell/graph.editText`, payload `{ id, tabId? }`
 (the active tab when `tabId` is missing); `id` is the id of a node, a lane, a

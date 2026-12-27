@@ -1386,6 +1386,7 @@ export interface GraphProps {
 	 * on a node opens instead of editing its text (F2 still edits).
 	 */
 	onNodeOpen?: ((nodeId: string) => void) | undefined;
+	onEdgeOpen?: ((edgeId: string) => void) | undefined;
 	onEdgeTextChange?: ((edgeId: string, text: string) => void) | undefined;
 	onAnnotationTextChange?: ((annotationId: string, text: string) => void) | undefined;
 	onLaneTextChange?: ((laneId: string, text: string) => void) | undefined;
@@ -1476,6 +1477,8 @@ export interface GraphDefinition {
 	nodeOpenEvent?: string | undefined;
 	/** Emitted with `{ nodeId, text }` after a node label is edited in place. */
 	nodeTextEvent?: string | undefined;
+	/** Emitted with `{ edgeId }` when an edge is double-clicked; F2 still edits its text. */
+	edgeOpenEvent?: string | undefined;
 	/** Emitted with `{ edgeId, text }` after an edge label is edited in place. */
 	edgeTextEvent?: string | undefined;
 	/** Emitted with `{ annotationId, text }` after a note is edited in place. */
