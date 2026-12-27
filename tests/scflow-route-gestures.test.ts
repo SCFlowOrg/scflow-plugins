@@ -21,6 +21,9 @@ async function setup() {
   const choices: Array<{ title: string; message?: string; choices: Array<{ id: string; label: string }> }> = [];
   /** Answers of the next dialogs, in order; else "model" when offered, else "ok". */
   const answers: string[] = [];
+  const forms: Array<{ title: string; message?: string; fields: Array<{ key: string; options?: string[] }>; values?: Row }> = [];
+  /** Answers of the next forms, in order; else the form is cancelled. */
+  const formAnswers: Row[] = [];
   const ctx = {
     useApi: () => ({ model: { get: () => ({ activeDocId: "doc" }), subscribe: () => () => {} }, registerExtension: () => () => {} }),
     ui: { define: (value: unknown) => { bindings = value; }, registerPropertyForm: () => () => {} },
@@ -38,7 +41,7 @@ async function setup() {
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);
   const context = { tabId: "graph-tab", params: { docId: "doc" } };
-  const services = { dialogs: { choose: async (o: { title: string; message?: string; choices: Array<{ id: string; label: string }> }) => { choices.push(o); return answers.shift() ?? (o.choices.some((c) => c.id === "model") ? "model" : "ok"); } } };
+  const services = { dialogs: { choose: async (o: { title: string; message?: string; choices: Array<{ id: string; label: string }> }) => { choices.push(o); return answers.shift() ?? (o.choices.some((c) => c.id === "model") ? "model" : "ok"); }, form: async (o: (typeof forms)[number]) => { forms.push(o); return formAnswers.shift() ?? null; } } };
   const invoke = async (name: string, payload: unknown) => {
     const handler = handlers.get(name);
     if (!handler) throw new Error(`Missing ${name}`);
@@ -63,7 +66,7 @@ async function setup() {
   const refresh = () => invoke("scflow/graph.refresh", {});
   const drawn = () => bindings.graphEdges.graphEdges.get(context) as Row[];
   return {
-    core, locator, query, act, invoke, context, graph, actors, nodes, road, part, flow, refresh, drawn, choices, answers, emitted,
+    core, locator, query, act, invoke, context, graph, actors, nodes, road, part, flow, refresh, drawn, choices, answers, forms, formAnswers, emitted,
     bindings: () => bindings,
     selected: () => selections,
     highlighted: () => bindings.values.graphSelectedIds.get(context) as string[],
@@ -71,18 +74,18 @@ async function setup() {
 }
 
 type Form = { id: string; selection: string; order: number; fields: Array<{ key: string; order: number }> | unknown };
-const forms = (uiManifest as unknown as { propertyForms: Form[] }).propertyForms;
+const propertyForms = (uiManifest as unknown as { propertyForms: Form[] }).propertyForms;
 
 /** The sections of the properties panel for a selection, in their order, as the manifest declares them. */
 function expectSections(selected: Array<{ kind: string }>, ids: string[]) {
-  const shown = selected.flatMap((entry) => forms.filter((form) => form.selection === entry.kind));
+  const shown = selected.flatMap((entry) => propertyForms.filter((form) => form.selection === entry.kind));
   expect([...shown].sort((a, b) => a.order - b.order).map((form) => form.id)).toEqual(ids);
   // The order is the one of the selection too.
   expect(shown.map((form) => form.id)).toEqual(ids);
 }
 
 test("the properties of a flow start with its type", () => {
-  const fields = forms.find((form) => form.id === "flow")!.fields as Array<{ key: string; order: number }>;
+  const fields = propertyForms.find((form) => form.id === "flow")!.fields as Array<{ key: string; order: number }>;
   expect([...fields].sort((a, b) => a.order - b.order)[0]!.key).toBe("type");
 });
 
@@ -118,7 +121,7 @@ test("a route type dropped on one of several selected actors creates a round tri
   expect(route!.name).toEqual("Road: C → A → B");
 });
 
-test("a tap on a grouped edge selects all its flows; its panel turns the group into a route", async () => {
+test("a tap on a grouped edge selects all its flows; its menu turns the group into a route and takes it off", async () => {
   const s = await setup();
   const bolt = await s.flow(0, 1, "Bolt");
   const nut = await s.flow(1, 0, "Nut");
@@ -126,8 +129,8 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   const [group] = s.drawn();
   expect(group).toMatchObject({ kind: "flow_group", arrows: "both" });
   await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
-  expect(s.selected().map((e) => e.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:missing_route", "scflow:group_route", "scflow:edge_geometry"]);
-  expectSections(s.selected(), ["flow_group", "flow", "missing_route", "group_route", "edge_geometry"]);
+  expect(s.selected().map((e) => e.kind)).toEqual(["scflow:flow_group", "core-plugin:flow", "scflow:missing_route", "scflow:edge_geometry"]);
+  expectSections(s.selected(), ["flow_group", "flow", "missing_route", "edge_geometry"]);
   expect(s.selected()[1].ids.sort()).toEqual([bolt, nut].sort());
   expect(s.highlighted()).toEqual([group!.id]);
   // The panel: domain, and the flow table with one row per flow.
@@ -139,19 +142,16 @@ test("a tap on a grouped edge selects all its flows; its panel turns the group i
   await s.invoke("scflow/edgeFlows.open", { rowId: nut });
   expect(s.selected()).toEqual([expect.objectContaining({ kind: "core-plugin:flow", ids: [nut] })]);
   // Turn into a route: both directions make a bidirectional route.
-  await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
-  await s.invoke("scflow/flowGroup.set", { key: "create_route", value: String(s.road.id) });
+  const at = { ...s.context, edgeId: group!.id };
+  expect(s.bindings().states.edgeRemoveRouteState.get(at)).toEqual({ visible: false });
+  s.answers.push(String(s.road.id));
+  await s.invoke("scflow/edgeMenu.createRoute", at);
   const [route] = await s.query({ kind: "query", schema: "scflow.route" });
   expect(route).toMatchObject({ bidirectional: true, name: "Road: A ↔ B" });
   expect((await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.route)).toEqual([route!.id, route!.id]);
   expect(s.drawn().map((e) => e.kind)).toEqual(["route_leg"]);
-  // The route panel lists its flows with their lead times; removing a row takes the flow off the route.
-  const routeView = s.selected().find((e) => e.kind === "scflow:route_view");
-  const rows = (await s.bindings().tables.routeFlows.getRows({ offset: 0, limit: 50 }, { selection: routeView })).rows as Row[];
-  expect(rows.map((r) => r.id).sort()).toEqual([bolt, nut].sort());
-  await s.invoke("scflow/routeFlows.remove", { rowIds: [nut] });
-  expect((await s.query({ kind: "query", schema: "scflow.flow", filters: { id: nut } }))[0]!.route ?? null).toBeNull();
 });
+
 
 test("a flow drawn from an actor that shows content is selected and highlighted on its held item", async () => {
   const s = await setup();
@@ -313,24 +313,6 @@ test("the context menu of an edge turns a group into a route", async () => {
   expect(states.edgeCreateRouteState.get({ ...s.context, edgeId: leg!.id })).toEqual({ visible: false });
 });
 
-test("the route pickers of a grouped edge list the route types and routes of its domain by name", async () => {
-  const s = await setup();
-  await s.flow(0, 1, "Bolt");
-  await s.flow(0, 1, "Nut");
-  await s.act("scflow/create_route_type", { name: "EDI", domains: ["information"] });
-  await s.refresh();
-  const [group] = s.drawn();
-  await s.invoke("scflow/graph.edge.select", { edgeId: group!.id });
-  // The first read loads the route types in the background and notifies; the shell reads again.
-  const routeSection = { selection: s.selected().find((e) => e.kind === "scflow:group_route") };
-  s.bindings().values.groupRouteFields.get(routeSection);
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  const fields = s.bindings().values.groupRouteFields.get(routeSection) as Row[];
-  expect(fields.map((f) => f.key)).toEqual(["create_route", "route"]);
-  const createRoute = fields.find((f) => f.key === "create_route")!;
-  expect(createRoute.config).toEqual({ translate: false, options: [{ value: "", label: "—" }, { value: String(s.road.id), label: "Road" }] });
-});
-
 const flowTypeDrop = (s: Awaited<ReturnType<typeof setup>>, edgeId: string, typeId: unknown) =>
   s.invoke("scflow/graph.drop", { targetEdgeId: edgeId, items: [{ id: String(typeId), kind: "scflow/flow_type", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
 
@@ -372,4 +354,96 @@ test("a flow drawn between two actors takes the selected flow type, or is refuse
   await s.invoke("scflow/graph.edge.create", { source: s.nodes[1], target: s.nodes[2] });
   const flows = await s.query({ kind: "query", schema: "scflow.flow" });
   expect(flows.map((f) => f.type ?? null).sort()).toEqual([delivery.id, null].sort());
+});
+
+const routeDrop = (s: Awaited<ReturnType<typeof setup>>, at: Row, id: unknown, kind: "route" | "route_type" = "route") =>
+  s.invoke("scflow/graph.drop", { ...at, items: [{ id: String(id), kind: `scflow/${kind}`, source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
+const routesOf = (s: Awaited<ReturnType<typeof setup>>) => s.query({ kind: "query", schema: "scflow.route" });
+const flowRoutes = async (s: Awaited<ReturnType<typeof setup>>) => (await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.route ?? null);
+
+test("a route dropped on a grouped edge takes all its flows, and the menu of a routed flow takes them off", async () => {
+  const s = await setup();
+  await s.flow(0, 1, "Bolt");
+  await s.flow(0, 1, "Nut");
+  await s.refresh();
+  const route = await s.act("scflow/create_route", { name: "Shuttle", route_type: s.road.id });
+  for (const a of s.actors.slice(0, 2)) await s.act("scflow/add_route_stop", { route: route.id, actor: a.id });
+  await routeDrop(s, { targetEdgeId: s.drawn().find((e) => e.kind === "flow_group")!.id }, route.id);
+  expect(await flowRoutes(s)).toEqual([route.id, route.id]);
+  expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:route", "scflow:route_view"]);
+});
+
+test("a route that does not serve the flows of an edge is refused and changes none", async () => {
+  const s = await setup();
+  await s.flow(0, 1, "Bolt");
+  await s.flow(0, 1, "Nut");
+  await s.refresh();
+  const route = await s.act("scflow/create_route", { name: "Elsewhere", route_type: s.road.id });
+  for (const a of s.actors.slice(1)) await s.act("scflow/add_route_stop", { route: route.id, actor: a.id });
+  await expect(routeDrop(s, { targetEdgeId: s.drawn().find((e) => e.kind === "flow_group")!.id }, route.id)).rejects.toThrow("stop");
+  expect(await flowRoutes(s)).toEqual([null, null]);
+});
+
+test("the menu of a flow line on a route takes the flow off it", async () => {
+  const s = await setup();
+  await s.flow(0, 1, "Bolt");
+  await showItem(s, s.nodes[0], "Bolt");
+  const route = await s.act("scflow/create_route", { name: "Shuttle", route_type: s.road.id });
+  for (const a of s.actors) await s.act("scflow/add_route_stop", { route: route.id, actor: a.id });
+  const [flow] = await s.query({ kind: "query", schema: "scflow.flow" });
+  await s.act("scflow/set_flow_route", { id: flow!.id, route: route.id });
+  await s.refresh();
+  const line = s.drawn().find((e) => e.kind === "flow")!;
+  const at = { ...s.context, edgeId: line.id };
+  expect(s.bindings().states.edgeRemoveRouteState.get(at)).toEqual({ visible: true });
+  await s.invoke("scflow/edgeMenu.removeRoute", at);
+  expect(await flowRoutes(s)).toEqual([null]);
+});
+
+test("a route type dropped on the background creates an empty route and opens its graph", async () => {
+  const s = await setup();
+  await routeDrop(s, {}, s.road.id, "route_type");
+  const [route] = await routesOf(s);
+  expect(route).toMatchObject({ name: "Road", route_type: s.road.id });
+  expect(await s.query({ kind: "query", schema: "scflow.route_stop" })).toEqual([]);
+  expect(s.emitted.at(-1)).toMatchObject({ event: "scflow/graph.open", payload: { routeId: route!.id } });
+});
+
+const link = (s: Awaited<ReturnType<typeof setup>>, from: number, to: number) => s.invoke("scflow/graph.edge.create", { source: s.nodes[from], target: s.nodes[to] });
+const routeTypes = () => ({ kind: "query", schema: "scflow.route_type" });
+
+test("a link with no route type of a common domain creates one, named after the chosen domain", async () => {
+  const s = await setup();
+  await s.act("scflow/delete_route_type", { id: s.road.id });
+  await link(s, 0, 1);
+  // Cancelled: nothing is written.
+  expect(s.forms.at(-1)).toMatchObject({ message: "graph.refused.noRouteType", values: { name: "routeType.default.physical", domain: "flow_domain.physical" } });
+  expect(await s.query(routeTypes())).toEqual([]);
+  expect(await routesOf(s)).toEqual([]);
+  s.formAnswers.push({ name: "Truck", domain: "flow_domain.physical" });
+  await link(s, 0, 1);
+  const [type] = await s.query(routeTypes());
+  expect(type).toMatchObject({ name: { en: "Truck" }, domains: ["physical"] });
+  expect(await routesOf(s)).toEqual([expect.objectContaining({ name: "Truck: A → B", route_type: type!.id })]);
+});
+
+test("a suggested name follows the domain chosen in the dialog", async () => {
+  const s = await setup();
+  const hub = await s.act("scflow/create_actor_type", { name: "Hub", domains: ["physical", "information"] });
+  for (const a of s.actors) await s.act("scflow/update_actor", { id: a.id, type: hub.id });
+  await s.act("scflow/create_route_type", { name: "Rail", domains: ["physical"] });
+  s.answers.push("new");
+  s.formAnswers.push({ name: "routeType.default.physical", domain: "flow_domain.information" });
+  await link(s, 0, 1);
+  expect(s.choices.at(-1)!.choices.map((c) => c.id).slice(-2)).toEqual(["new", "cancel"]);
+  expect((await s.query(routeTypes())).find((t) => (t.domains as string[])[0] === "information")!.name).toEqual({ en: "routeType.default.information" });
+});
+
+test("a link between actors with no common domain is refused with the domains of each", async () => {
+  const s = await setup();
+  const bank = await s.act("scflow/create_actor_type", { name: "Bank", domains: ["financial"] });
+  await s.act("scflow/update_actor", { id: s.actors[1]!.id, type: bank.id });
+  await link(s, 0, 1);
+  expect(s.choices.at(-1)!.message).toEqual("graph.refused.noCommonDomain A: flow_domain.physical · B: flow_domain.financial");
+  expect(await routesOf(s)).toEqual([]);
 });

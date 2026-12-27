@@ -308,8 +308,6 @@
       "edgeGroup.route": "Route",
       "edgeGroup.createRoute": "Turn into a route",
       "edgeGroup.createRouteHelp": "Creates a route of this type for all these flows, with the two actors as stops.",
-      "edgeGroup.setRoute": "Put on a route",
-      "edgeGroup.setRouteHelp": "Makes all these flows travel on an existing route that serves both actors.",
       "edgeGroup.flows": "Flows",
       "edgeGroup.direction": "Direction",
       "edgeGroup.item": "Item",
@@ -319,6 +317,16 @@
       "graph.openRoute": "Open the graph of",
       "graph.createRoute": "Create a route",
       "graph.createRouteHelp": "Creates a route with these two actors as stops. Choose its type.",
+      "edgeMenu.removeRoute": "Remove from route",
+      "graph.newRouteType": "New route type",
+      "graph.newRouteTypeChoice": "New type…",
+      "graph.routeTypeDomain": "Domain",
+      "graph.routeTypeName": "Name",
+      "graph.refused.noCommonDomain": "No domain is common to both actors, so no flow can link them.",
+      "routeType.default.physical": "Transport",
+      "routeType.default.information": "EDI",
+      "routeType.default.financial": "Payment",
+      "routeType.default.service": "Service",
       "graph.refused.noRouteType": "No route type shares a domain with both actors.",
       "graph.refused.selectedRouteType": "The route type selected in the palette shares no domain with both actors.",
       "graph.refused.itemDomain": "The domain of this item is not one of the type of the route.",
@@ -331,9 +339,6 @@
       "routeView.properties": "Route in this graph",
       "routeView.propertiesMany": "Routes in this graph (multiple)",
       "routeView.legs": "Legs shown",
-      "routeView.flows": "Flows on this route",
-      "routeView.flowsHelp": "Click a row to open the flow; deleting a row takes the flow off the route and keeps it.",
-      "routeView.empty": "No flow travels on this route yet.",
       "delete.impact.routes": "route(s)",
       "delete.impact.routeStops": "stop(s) of routes",
       "delete.impact.flowsOffRoute": "flow(s) kept, on no route",
@@ -780,8 +785,6 @@
       "edgeGroup.route": "Route",
       "edgeGroup.createRoute": "Transformer en route",
       "edgeGroup.createRouteHelp": "Crée une route de ce type pour tous ces flux, avec les deux acteurs comme arrêts.",
-      "edgeGroup.setRoute": "Mettre sur une route",
-      "edgeGroup.setRouteHelp": "Fait passer tous ces flux par une route existante qui dessert les deux acteurs.",
       "edgeGroup.flows": "Flux",
       "edgeGroup.direction": "Sens",
       "edgeGroup.item": "Item",
@@ -791,6 +794,16 @@
       "graph.openRoute": "Ouvrir le graphe de",
       "graph.createRoute": "Créer une route",
       "graph.createRouteHelp": "Crée une route avec ces deux acteurs comme arrêts. Choisissez son type.",
+      "edgeMenu.removeRoute": "Retirer de la route",
+      "graph.newRouteType": "Nouveau type de route",
+      "graph.newRouteTypeChoice": "Nouveau type…",
+      "graph.routeTypeDomain": "Domaine",
+      "graph.routeTypeName": "Nom",
+      "graph.refused.noCommonDomain": "Les deux acteurs n'ont aucun domaine commun : aucun flux ne peut les relier.",
+      "routeType.default.physical": "Transport",
+      "routeType.default.information": "EDI",
+      "routeType.default.financial": "Paiement",
+      "routeType.default.service": "Service",
       "graph.refused.noRouteType": "Aucun type de route ne partage un domaine avec les deux acteurs.",
       "graph.refused.selectedRouteType": "Le type de route choisi dans la palette ne partage aucun domaine avec les deux acteurs.",
       "graph.refused.itemDomain": "Le domaine de cet item n'est pas parmi ceux du type de la route.",
@@ -803,9 +816,6 @@
       "routeView.properties": "Route dans ce graphe",
       "routeView.propertiesMany": "Routes dans ce graphe (plusieurs)",
       "routeView.legs": "Tronçons affichés",
-      "routeView.flows": "Flux sur cette route",
-      "routeView.flowsHelp": "Cliquer une ligne ouvre le flux ; supprimer une ligne retire le flux de la route et le conserve.",
-      "routeView.empty": "Aucun flux ne passe encore par cette route.",
       "delete.impact.routes": "route(s)",
       "delete.impact.routeStops": "arrêt(s) de routes",
       "delete.impact.flowsOffRoute": "flux conservé(s), sans route",
@@ -3672,6 +3682,18 @@
       "hidden": true
     },
     {
+      "id": "edgeRemoveRoute",
+      "title": "edgeMenu.removeRoute",
+      "event": "scflow/edgeMenu.removeRoute",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "state": {
+        "ref": "edgeRemoveRouteState"
+      },
+      "hidden": true
+    },
+    {
       "id": "graphSettings",
       "title": "graph.settings",
       "event": "scflow/graph.settings",
@@ -3813,6 +3835,12 @@
       "menu": "edge",
       "group": "route",
       "order": 20
+    },
+    {
+      "commandId": "edgeRemoveRoute",
+      "menu": "edge",
+      "group": "route",
+      "order": 21
     },
     {
       "commandId": "graphSettings",
@@ -7162,21 +7190,6 @@
       "fields": {
         "ref": "missingRouteFields"
       }
-    },
-    {
-      "id": "group_route",
-      "generated": false,
-      "selection": "scflow:group_route",
-      "title": "edgeGroup.route",
-      "order": 22,
-      "values": {
-        "ref": "groupRouteValues"
-      },
-      "fields": {
-        "ref": "groupRouteFields"
-      },
-      "event": "scflow/flowGroup.set",
-      "commitOn": "change"
     },
     {
       "id": "route_view",

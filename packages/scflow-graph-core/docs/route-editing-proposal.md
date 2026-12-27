@@ -1,6 +1,6 @@
 # Creating and editing routes: proposal
 
-A proposal, not implemented. The behavior in force is in [Routes On Graphs](spec/routes.md), and the model is in the flow model of `@scfloworg/core`.
+A proposal, implemented in part: what is in [Routes On Graphs](spec/routes.md) is the behavior in force, and the rest is not implemented. The model is in the flow model of `@scfloworg/core`.
 
 ## Creating a route
 

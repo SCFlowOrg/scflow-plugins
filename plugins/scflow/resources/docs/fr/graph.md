@@ -125,13 +125,18 @@ items.
 - Une **route** dit comment les flux circulent (une navette, une tournée
   hebdomadaire). Elle est tracée par ses tronçons, un lien par paire d'arrêts
   consécutifs ; sélectionner un tronçon sélectionne la route. Ses arrêts, son
-  horaire et ses délais se modifient dans le panneau de droite. Une route dont
+  horaire et ses délais se modifient dans le panneau de droite, et ses flux sont
+  ceux de son graphe. Une route dont
   tous les flux sont tracés depuis ou vers des items détenus est masquée : ses
   flux sont tracés entre eux.
 - Glissez d'un acteur vers un autre, aucun ne montrant d'item détenu, pour créer
   une route avec ces deux arrêts. Elle prend le type de route sélectionné dans la
   palette des types, sinon celui qui partage un domaine avec les deux acteurs, ou
-  celui que vous choisissez.
+  celui que vous choisissez. Quand aucun type ne convient, ou par **Nouveau
+  type…** à la fin de la liste, vous donnez le nom et le domaine d'un nouveau
+  type. Des acteurs sans domaine commun ne sont pas reliés.
+- Déposez un **type de route** sur le fond du réseau pour créer une route sans
+  arrêt ni flux : son graphe s'ouvre.
 - Créez une route en déposant un **type de route** de la palette des types sur un
   acteur : la route commence par un arrêt là. Sélectionnez d'abord plusieurs
   acteurs (Ctrl-clic, dans l'ordre) et déposez sur l'un d'eux pour créer une
@@ -141,14 +146,14 @@ items.
   mêmes acteurs, sur la route pour un tronçon, dont le type doit admettre le
   domaine de l'item. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
+- Déposez une **route** de la palette d'entités sur un flux ou un lien groupé
+  pour y mettre tous ses flux. Une route qui ne peut pas prendre l'un d'eux est
+  refusée et n'en change aucun.
 - Déposez un **type de flux** sur un lien pour le donner à ses flux. Tant qu'un
   type de flux est sélectionné dans la palette des types, un nouveau flux le
   prend. Un type d'un autre domaine est refusé, avec la raison.
-- Sur un lien groupé, la section **Route** du panneau suit les propriétés des
-  flux : **Transformer en route** (aussi au clic droit) met tous ses flux sur une
-  nouvelle route, et **Mettre sur une route** les fait passer par
-  une route existante du même domaine. Supprimer une ligne du tableau des flux
-  d'une route retire le flux de la route et le conserve.
+- Un clic droit sur un lien groupé le **transforme en route**, et sur un flux
+  qui passe par une route le **retire de la route** : le flux est conservé.
 
 ## Le graphe d'une route
 
@@ -171,6 +176,10 @@ contour**, avec les seuls items détenus que la route touche.
   viennent de son **type de flux** ou de son **type de route** : sélectionnez le
   type dans la palette des types et modifiez-le. Les styles de tags s'ajoutent.
   La légende liste les types affichés, puis les tags.
+- Un type de route a aussi une **icône**, affichée sur les cartes de ses routes
+  et de ses types dans les palettes. Sans icône, ses domaines la donnent : un
+  camion (physique), un serveur (information), un billet (financier) ou une
+  poignée de main (service).
 - Un lien est tracé à partir du modèle : il ne quitte un graphe qu'avec ses
   nœuds. Sur un lien, dans un graphe, vous ne modifiez que sa **géométrie** :
   tracé, coude (avec la poignée du lien), place du libellé, et la **correction du

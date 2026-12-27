@@ -114,12 +114,18 @@ items only.
   starts with **⚠**, and the panel of its edge says so.
 - A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
   as its legs, one edge per pair of consecutive stops; selecting a leg selects
-  the route. Its stops, schedule and lead times are edited in the right panel.
+  the route. Its stops, schedule and lead times are edited in the right panel,
+  and its flows are those of its graph.
   A route whose flows are all drawn from or to held items is hidden: its flows
   are drawn between them.
 - Drag from an actor to another, neither showing a held item, to create a route
   with these two stops. It takes the route type selected in the type palette,
   else the one that shares a domain with both actors, or the one you pick.
+  When no type fits, or from **New type…** at the end of the list, you give the
+  name and the domain of a new one. Actors with no domain in common are not
+  linked.
+- Drop a **route type** on the background of the network to create a route with
+  no stop and no flow: its graph opens.
 - Create a route by dropping a **route type** from the type palette on an actor:
   the route starts with a stop there. Select several actors first (Ctrl-click,
   in order) and drop on one of them to create a round trip through them. Drop
@@ -127,14 +133,14 @@ items only.
 - Drop an item on an edge to create a flow carrying it between the same
   actors, on the route for a leg, whose type must allow the domain of the item. Drop a route type on a grouped edge to put all
   its flows on a new route.
+- Drop a **route** from the entity palette on a flow or a grouped edge to put
+  all its flows on it. A route that cannot take one of them is refused and
+  changes none.
 - Drop a **flow type** on an edge to give it to its flows. While a flow type is
   selected in the type palette, a new flow takes it. A type of another domain is
   refused, with the reason.
-- On a grouped edge, the **Route** section of the panel comes after the
-  properties of the flows: **Turn into a route** (also on right-click) puts all
-  its flows on a new route, and **Put on a route** moves them onto an existing
-  one of the same domain. Deleting a row of the flow table of a route takes the flow off
-  the route and keeps it.
+- Right-click a grouped edge to **turn it into a route**, and a flow that
+  travels on a route to **remove it from the route**: the flow is kept.
 
 ## The graph of a route
 
@@ -154,6 +160,9 @@ with only the held items the route touches.
 - The color, line style, arrow style and width of an edge come from its **flow
   type** or **route type**: select the type in the type palette and edit it.
   Tag styles come on top. The legend lists the types shown, then the tags.
+- A route type also has an **icon**, shown on the cards of its routes and types
+  in the palettes. Without one, its domains give it: a truck (physical), a server
+  (information), a banknote (financial) or a handshake (service).
 - An edge is drawn from the model: it leaves a graph only with its nodes. What
   you change on one edge in one graph is its **geometry**: line, bend (with the
   handle of the edge), label placement, and the **layout correction** (under

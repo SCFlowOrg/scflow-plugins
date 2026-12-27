@@ -75,6 +75,8 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   domain: string;
   /** Group or line: its flows are between two actors and have no route. */
   missingRoute?: boolean;
+  /** A flow line or a group whose flows all travel on a route, from which they can be taken off. */
+  routed?: boolean;
   /** Leg: the domains of the flows its route transports, else of its type; shown while one is. `domain` is the one the layout reads. */
   domains?: string[];
   conversionId?: string;
@@ -360,6 +362,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       flowId: line.flowId, itemId: refId(flow.item), flowTypeId: line.flowTypeId, domain: line.domain,
       label: withMissingRoute(flowLabel(line.flowTypeId, [line.flowId], false), line.missingRoute === true), bidirectional: line.bidirectional,
       ...(line.missingRoute ? { missingRoute: true } : {}),
+      ...(refId(flowById.get(line.flowId)?.route) ? { routed: true } : {}),
       ...withTags(typeLook(typeOfFlow(flow)), flow.tags, tagStyles),
     }, directionOf(line.flowTypeId)));
   }
@@ -372,6 +375,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       flowIds: group.flowIds, memberIds: group.flowIds.map(flowViewId), memberFlowIds: group.flowIds,
       label: withMissingRoute(withFlowCount(flowLabel(typeId, group.flowIds, true), group.flowIds.length), group.missingRoute), bidirectional: group.bidirectional,
       ...(group.missingRoute ? { missingRoute: true } : {}),
+      ...(group.flowIds.every((id) => refId(flowById.get(id)?.route)) ? { routed: true } : {}),
       ...withTags(typeLook(type), sharedTags(group.flowIds.map((id) => flowById.get(id)!)), tagStyles),
     }, directionOf(typeId)));
   }
