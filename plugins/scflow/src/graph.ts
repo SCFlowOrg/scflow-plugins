@@ -186,6 +186,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Notified after a refresh, so auto-layout notices orientation or edge depth edits.
   const layoutListeners = new Set<() => void>();
   const fitRequests = new Map<string, number>();
+  // The detail graphs already projected once.
+  const framed = new Set<string>();
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
   // What each graph of an actor was last asked to add, so that what cannot be placed is not asked for again.
@@ -236,6 +238,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       cache.delete(docId);
       edgeCache.delete(docId);
       for (const map of [shellNodes, shellEdges, grids]) for (const key of [...map.keys()]) if (graphContexts.get(key)?.docId === docId) map.delete(key);
+      for (const key of [...framed]) if (graphContexts.get(key)?.docId === docId) framed.delete(key);
       legendCache.delete(docId);
       laneCache.delete(docId);
       annotationCache.delete(docId);
@@ -332,6 +335,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         const type = actorId ? await actorTypeDomains(docId, actorId) : routeId ? await routeTypeDomains(docId, routeId) : undefined;
         paletteContexts.set(key, { kind: itemIds.length ? "product" : actorId ? "actor" : routeId ? "route" : "network", domains: await graphDomains(core.mcl, locator, graphId), ...(type ? { actorDomains: type } : {}) });
       } else paletteContexts.delete(key);
+      // A detail graph gets its content after the shell has drawn it empty: it is framed then, once, so that a
+      // later drop on a graph that was empty never zooms.
+      if (graphId && !framed.has(key)) {
+        framed.add(key);
+        if (paletteContexts.get(key)?.kind !== "network" && cache.get(key)?.length) fitRequests.set(key, (fitRequests.get(key) ?? 0) + 1);
+      }
       if (itemIds.length) {
         const name = productViews.nameOf(docId, itemIds);
         contextInfo.set(key, { itemIds, label: name });
@@ -841,8 +850,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.content.show", async ({ payload }) => setContent(payload, true));
   ctx.registerHandler<Payload>("scflow/graph.content.toggle", async ({ payload }) => setContent(payload, actorsWithContent(payload, true).length > 0));
 
-  // Double-click on a node: an actor opens its graph. The shell then leaves the text editor to the plugin, which
-  // asks for it on any other node.
+  // Double-click on a node: an actor opens its graph, a held item the graph of its item. The shell then leaves the
+  // text editor to the plugin, which asks for it on any other node.
   ctx.registerHandler<Payload>("scflow/graph.node.open", async ({ payload }) => {
     const docId = docOf(payload);
     const nodeId = payload?.nodeId;
@@ -851,6 +860,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!find()) await refresh(docId).catch(() => undefined);
     const node = find();
     if (node?.kind === "actor" && node.actorId) ctx.emit("scflow/graph.open", { ...payload, actorId: node.actorId });
+    else if (node?.kind === "held_item" && node.itemId) ctx.emit("scflow/graph.open", { ...payload, itemId: node.itemId });
     else ctx.emit("shell/graph.editText", { id: nodeId, tabId: payload.context?.tabId ?? payload.tabId });
   });
 

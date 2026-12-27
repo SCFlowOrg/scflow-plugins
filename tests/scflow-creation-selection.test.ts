@@ -120,7 +120,7 @@ test("an actor dropped on a graph opens its editor, with a name that is free", a
   } finally { await s.core.disposeDocument("doc"); }
 });
 
-test("a double-click opens the graph of an actor, and edits the text of any other node", async () => {
+test("a double-click opens the graph of an actor or of a held item, and edits the text of any other node", async () => {
   const s = await setup("node-open");
   try {
     const [type] = await s.query({ kind: "create", schema: "scflow.actor_type", input: { name: { en: "Plant" }, domains: ["physical"] } });
@@ -129,6 +129,12 @@ test("a double-click opens the graph of an actor, and edits the text of any othe
     const [node] = await placeActors(s.core.mcl, s.locator, graph, [String(actor?.id)], { x: 0, y: 0 });
     await s.invoke("scflow/graph.node.open", { nodeId: node });
     expect(s.emitted.find((entry) => entry.event === "scflow/graph.open")?.payload.actorId).toBe(String(actor?.id));
+    const [itemType] = await s.query({ kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
+    const [item] = await s.query({ kind: "create", schema: "scflow.item", input: { name: "Bolt", type: itemType?.id } });
+    const [held] = await s.query({ kind: "create", schema: "scflow.held_item", input: { holder: actor?.id, item: item?.id } });
+    const [box] = await s.query({ kind: "create", schema: "graph.graph_node", input: { graph, kind: "held_item", held_item: held?.id, x: 0, y: 0 } });
+    await s.invoke("scflow/graph.node.open", { nodeId: String(box?.id) });
+    expect(s.emitted.at(-1)?.payload.itemId).toBe(String(item?.id));
     await s.invoke("scflow/graph.node.open", { nodeId: "other" });
     expect(s.emitted.find((entry) => entry.event === "shell/graph.editText")?.payload).toEqual({ id: "other", tabId: "graph-tab" });
   } finally { await s.core.disposeDocument("doc"); }
