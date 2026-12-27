@@ -21,7 +21,7 @@ Routes are drawn on network graphs and on graphs of a product, never on the grap
 - A transported flow is drawn as its own line when it is shown on items, else it is behind the edge of its route. A route that stays drawn for one flow still has the lines of the others.
 - A route-end flow and a flow inside a route have no line on a network graph. A route-end flow is behind the edge of its route, or, when it is shown on items, told by a [mark](#marks-of-route-end-flows) on its held item.
 - The edge keeps what a route edge has today: its look from the route type then the tags, its label from `flow_graph.route_labels`, its arrows from the `bidirectional` flag of the route, and its geometry per route and stop (`route_leg` records).
-- Selecting it selects the route. Its flow table lists every flow of the route.
+- Selecting it selects the route. The graph of the route draws its flows.
 - On the graph of a product, only a route that carries a flow of the lineage is drawn or considered, so a route with no flow is not drawn there.
 
 ### Domains of a route edge
@@ -39,7 +39,7 @@ A flow between two different actors that has no route is **missing its route**. 
 
 - It is drawn as any flow, grouped or as a line on an item, with the look of its flow type and tags.
 - Its label starts with `⚠`, whatever `flow_graph.flow_labels` says; with no label, the label is `⚠` alone. A grouped edge holds only flows without a route, so one sign stands for all of them.
-- The properties of the edge say that the route is missing. **Create route** and a route type dropped on a grouped edge stay the ways to give it one.
+- The properties of the edge say that the route is missing. **Turn into a route** on the edge, a route type and a route [dropped on it](#dropping-on-a-flow) give it one.
 - A flow inside one holder needs no route and is never marked, and neither is a conversion.
 
 ## Marks Of Route-End Flows
@@ -54,6 +54,14 @@ A held item that an open actor shows, on a network graph or on the graph of an a
 - A mark is derived, never stored, and follows the domain filters.
 - A transported flow keeps the mark of the other actor on the graph of an actor: its route is not named there.
 
+## Icon Of A Route Type
+
+*Feature.*
+
+- `graph_route_style` has an `icon`, one of the icons of the other types, set by `graph/style_route_type` and in the properties of the route type. The look of a flow type has none.
+- With none chosen, the domains of the type give it: `truck` for physical, which wins over the others, then `server` (information), `banknote` (financial), `handshake` (service).
+- It is shown on the cards of routes and route types in the palettes. Edges have no icon yet.
+
 ## Gestures On A Network Graph
 
 *Feature.*
@@ -61,10 +69,28 @@ A held item that an open actor shows, on a network graph or on the graph of an a
 ### Linking two actors
 
 - **A link drawn between two actor nodes that show no held item**, plain or closed, **creates a route** with two stops, from the first to the second, named as a route through actors is today. It creates no flow and no held item. The route is selected.
-- Its route type is the one selected in the type palette. With none selected, it is a route type sharing a domain with both actors: the only one, or the one the user picks. With none, or when the selected type shares no domain with both, the gesture is refused with the reason.
+- Its route type is the one selected in the type palette. With none selected, it is a route type sharing a domain with both actors: the only one, or the one the user picks from a list that ends with **New type…**.
+- **A new route type is offered** when no type shares a domain with both actors, or when the selected one shares none. The dialog asks for a name and one of the domains common to both actors, both pre-filled: *Transport*, *EDI*, *Payment* or *Service* after the domain. A suggested name left as it was follows the chosen domain. A name another route type has is numbered. One undo step covers the type, the route and its stops; a cancelled dialog writes nothing.
+- With no domain common to both actors, the gesture is refused with the domains of each, because no flow can link them.
 - Routes that already link the two actors do not refuse it.
 - A selected flow type does not apply.
 - Every other link keeps what it creates today: from or to a held item, or with an actor box that shows held items.
+
+### Dropping on the background
+
+- **A route type dropped on the background** of the network, a lane included, creates a route of this type with no stop and no flow, named after the type, selects it and opens [its graph](#the-graph-of-a-route). A route with fewer than two stops has no edge: it stays in the entity palette.
+- The graph of an actor refuses it.
+
+### Dropping on a flow
+
+- **A route dropped on a flow line or a grouped edge** puts all its flows on the route. When the model refuses one of them (its ends are not stops of the route in the right order, or its domain is not one of the route type), none changes and the reason is told.
+- A route dropped on the edge of another route does nothing.
+
+### Taking a flow off its route
+
+- The menu of a flow line or of a grouped edge whose flows are all on a route has **Remove from route**: the flows are kept, on no route. It is offered on the graph of a route too. A refusal of the model is told.
+
+No panel puts a flow on a route: the panel of a flow has no route field, the panel of a grouped edge has no Route section, and the panel of a route has no table of its flows. The column of the flow table view stays.
 
 ### Dropping on a route edge
 
@@ -115,7 +141,7 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Link between a held item (of the route or of a box) and a transformation | a line of the transformation |
 | Link between two boxes, an actor, a scope or a route dropped | refused |
 
-Stops are added and ordered from the network graph and the properties of the route, not here.
+Stops are added and ordered from the network graph and the properties of the route, not here. The menu of a flow takes it [off the route](#taking-a-flow-off-its-route).
 
 ### Toolbar, palettes and domains
 

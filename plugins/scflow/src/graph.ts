@@ -5,10 +5,10 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, entitySchemaOf, PALETTE_NAME_SCHEMA } from "./textEdit";
-import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
+import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerProductViews } from "./productViews";
 import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./declarations";
@@ -1105,7 +1105,15 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (payload.targetNodeId && !nodeOf()) await refresh(docId).catch(() => undefined);
     const node = nodeOf();
     const actorId = node?.kind === "actor" ? node.actorId : node?.ownerActorId;
-    if (!actorId) return;
+    if (!actorId) {
+      // A route type on the background: an empty route, built on its graph.
+      if (payload.targetNodeId || !routeTypeIds[0]) return;
+      const routeId = await createEmptyRoute(core.mcl, core.locatorOf(docId), routeTypeIds[0], ctx.i18n.locale);
+      await refresh(docId);
+      ctx.selection.set(payload as never, { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route", fromGraph: true } });
+      ctx.emit("scflow/graph.open", { docId, context: { tabId }, routeId });
+      return;
+    }
     const locator = core.locatorOf(docId);
     const picked = ctx.selection.getAll(payload as never)
       .filter((e) => e.kind === ACTOR_SELECTION && e.context?.docId === docId).flatMap((e) => e.ids);
@@ -1123,8 +1131,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   };
 
   /** A gesture that is refused says why, and writes nothing. */
-  const refuse = async (dialogs: DialogService | undefined, reason: string) => {
-    const message = ctx.i18n.t(`graph.refused.${reason}`);
+  const refuse = async (dialogs: DialogService | undefined, reason: string, detail = "") => {
+    const message = `${ctx.i18n.t(`graph.refused.${reason}`)}${detail ? ` ${detail}` : ""}`;
     if (!dialogs) throw new Error(message);
     await dialogs.choose({ title: ctx.i18n.t("edgeGroup.refused"), message, choices: [{ id: "ok", label: ctx.i18n.t("edgeGroup.ok") }] });
   };
@@ -1159,9 +1167,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   /**
    * Drops on an edge: each item makes a flow carrying it between the ends of
-   * the edge (on the route of a leg); a route type turns a grouped edge into a route.
+   * the edge (on the route of a leg); a route type turns a grouped edge into a
+   * route; a route puts the flows of a flow edge on it, all or none.
    */
-  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], routeTypeIds: string[], dialogs?: DialogService) => {
+  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], routeTypeIds: string[], routeIds: string[], dialogs?: DialogService) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const locator = core.locatorOf(docId);
@@ -1177,6 +1186,18 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ctx.selection.set(payload as never, [
         { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route", fromGraph: true } },
         { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context: { docId, params: { docId, viewKey }, tabId } },
+      ]);
+      return;
+    }
+    if (routeIds[0] && (edge.kind === "flow_group" || edge.kind === "flow")) {
+      // A refusal of the model throws, and the transaction of the drop is cancelled whole.
+      const flowIds = edge.kind === "flow" ? (edge.flowId ? [edge.flowId] : []) : edge.flowIds ?? [];
+      await setFlowsRoute(core.mcl, locator, flowIds, routeIds[0]);
+      await refresh(docId);
+      const viewKey = graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views);
+      ctx.selection.set(payload as never, [
+        { kind: ROUTE_SELECTION, ids: [routeIds[0]], context: { docId, schema: "scflow.route", fromGraph: true } },
+        { kind: ROUTE_VIEW_SELECTION, ids: [routeIds[0]], context: { docId, params: { docId, viewKey }, tabId } },
       ]);
       return;
     }
@@ -1237,11 +1258,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       }
     }
     // The graph of an actor shows its inside, and the palette lists actors and routes there only to open them.
-    if ((actorIds.length || routeIds.length) && paletteContexts.get(keyOf(payload))?.kind === "actor") return refuse(services?.dialogs, "insideActor");
+    const onBackground = !payload.targetNodeId && !payload.targetEdgeId;
+    if ((actorIds.length || routeIds.length || (onBackground && routeTypeIds.length)) && paletteContexts.get(keyOf(payload))?.kind === "actor") return refuse(services?.dialogs, "insideActor");
     // A flow type only means something on an edge.
     if (flowTypeIds[0] && payload.targetEdgeId && !payload.targetNodeId) return dropFlowType(payload, docId, flowTypeIds[0], services?.dialogs);
-    // Over an edge and no node: an item makes a flow there, a route type turns a group into a route.
-    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds, services?.dialogs);
+    // Over an edge and no node: an item makes a flow there, a route type turns a group into a route, a route takes its flows.
+    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length || routeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds, routeIds, services?.dialogs);
     if (routeTypeIds.length || routeIds.length) return dropRoutes(payload, docId, routeTypeIds, routeIds);
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !scopeTypeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);
@@ -1543,7 +1565,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "scflow.conversion" } }] : []),
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
       ...(edges.some((e) => e.missingRoute) ? [{ kind: MISSING_ROUTE_SELECTION, ids: edges.filter((e) => e.missingRoute).map((e) => e.id), context: viewContext }] : []),
-      ...(groupViews.length ? [{ kind: GROUP_ROUTE_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
       ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "scflow.transformation_line" } }] : []),
       { kind: EDGE_GEOMETRY_SELECTION, ids: edges.map((e) => e.id), context: viewContext },
     ];
@@ -1560,19 +1581,61 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   });
   ctx.registerHandler<Payload & { edgeId?: string; edgeIds?: string[] }>("scflow/graph.edge.select", ({ payload }) => selectEdges(payload));
 
+  /**
+   * Asks the name and the domain of a route type to create between two actors, and creates it; undefined when
+   * cancelled or refused. `reason` says why no type fits, when one is missing.
+   */
+  const newRouteType = async (docId: string, actors: [string, string], reason: string | undefined, dialogs: DialogService | undefined): Promise<string | undefined> => {
+    const locator = core.locatorOf(docId);
+    const domains = await linkDomains(core.mcl, locator, ...actors);
+    const common = FLOW_DOMAINS.filter((domain) => domains.common.includes(domain));
+    const label = (domain: string) => ctx.i18n.t(`flow_domain.${domain}`);
+    if (!common.length) {
+      const names = await Promise.all(actors.map(async (id) => pick((await rowOf(docId, "scflow.actor", id))?.name, ctx.i18n.locale)));
+      const of = [domains.source, domains.destination].map((list, index) => `${names[index]}: ${list.map(label).join(", ") || "—"}`);
+      await refuse(dialogs, "noCommonDomain", of.join(" · "));
+      return undefined;
+    }
+    if (!dialogs?.form) {
+      await refuse(dialogs, reason ?? "noRouteType");
+      return undefined;
+    }
+    const defaultName = (domain: string) => ctx.i18n.t(`routeType.default.${domain}`);
+    const values = await dialogs.form({
+      title: ctx.i18n.t("graph.newRouteType"),
+      ...(reason ? { message: ctx.i18n.t(`graph.refused.${reason}`) } : {}),
+      fields: [
+        { key: "name", type: "string", label: ctx.i18n.t("graph.routeTypeName"), required: true },
+        { key: "domain", type: "enum", label: ctx.i18n.t("graph.routeTypeDomain"), options: common.map(label), required: true },
+      ],
+      values: { name: defaultName(common[0]!), domain: label(common[0]!) },
+    });
+    if (!values) return undefined;
+    const domain = common.find((entry) => label(entry) === values["domain"]) ?? common[0]!;
+    const typed = String(values["name"] ?? "").trim();
+    // The dialog cannot rename as the domain changes: a suggestion left as it was follows the chosen domain.
+    const name = !typed || typed === defaultName(common[0]!) ? defaultName(domain) : typed;
+    return createRouteType(core.mcl, locator, name, domain, ctx.i18n.locale);
+  };
+
   /** A link between two actors that show no held item: a route from the first to the second. */
   const linkByRoute = async (payload: Payload, docId: string, actors: [string, string], dialogs: DialogService | undefined) => {
     const locator = core.locatorOf(docId);
     const types = await routeTypesForLink(core.mcl, locator, ...actors);
     const selected = ctx.selection.getAll(paletteScope(undefined))
       .find((e) => e.kind === "core-plugin:route_type" && e.context?.docId === docId)?.ids[0];
-    if (selected && !types.some((type) => String(type.id) === selected)) return refuse(dialogs, "selectedRouteType");
-    if (!types.length) return refuse(dialogs, "noRouteType");
-    const routeTypeId = selected ?? (types.length === 1 ? String(types[0]!.id) : await dialogs?.choose({
+    const missing = selected && !types.some((type) => String(type.id) === selected) ? "selectedRouteType" : !types.length ? "noRouteType" : undefined;
+    let routeTypeId: string | null | undefined;
+    if (!missing) routeTypeId = selected ?? (types.length === 1 ? String(types[0]!.id) : await dialogs?.choose({
       title: ctx.i18n.t("graph.createRoute"),
       message: ctx.i18n.t("graph.createRouteHelp"),
-      choices: [...types.map((type) => ({ id: String(type.id), label: pick(type.name, ctx.i18n.locale) })), { id: "cancel", label: ctx.i18n.t("delete.cancel") }],
+      choices: [
+        ...types.map((type) => ({ id: String(type.id), label: pick(type.name, ctx.i18n.locale) })),
+        ...(dialogs.form ? [{ id: "new", label: ctx.i18n.t("graph.newRouteTypeChoice") }] : []),
+        { id: "cancel", label: ctx.i18n.t("delete.cancel") },
+      ],
     }));
+    if (missing || routeTypeId === "new") routeTypeId = await newRouteType(docId, actors, missing, dialogs);
     if (!routeTypeId || routeTypeId === "cancel") return;
     const routeId = await createRouteThroughActors(core.mcl, locator, routeTypeId, actors, ctx.i18n.locale);
     await refresh(docId);

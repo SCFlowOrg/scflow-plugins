@@ -67,6 +67,7 @@ function changes(params: Row, keys: readonly string[]): Row {
 const SCOPE_TYPE_LOOK_KEYS = ["color", "icon"];
 const NODE_LOOK_KEYS = ["color", "icon", "icon_variant", "shape", "label_position"];
 const EDGE_LOOK_KEYS = ["color", "line_style", "variant", "width", "outline_color"];
+const ROUTE_LOOK_KEYS = [...EDGE_LOOK_KEYS, "icon"];
 const TAG_LOOK_KEYS = { node: NODE_LOOK_KEYS, edge: ["color", "line_style", "outline_color"] } as const;
 const CONTENT_KEYS = ["scopes", "actors", "items", "transformations"] as const;
 const NODE_GEOMETRY_KEYS = ["x", "y", "width", "height", "font_size"];
@@ -84,7 +85,7 @@ const BODIES: Record<string, Body> = {
   style_item_type: styleBody("scflow.item_type"),
   style_transformation_type: styleBody("scflow.transformation_type"),
   style_flow_type: styleBody("scflow.flow_type", EDGE_LOOK_KEYS),
-  style_route_type: styleBody("scflow.route_type", EDGE_LOOK_KEYS),
+  style_route_type: styleBody("scflow.route_type", ROUTE_LOOK_KEYS),
   style_scope_type: styleBody("scflow.scope_type", SCOPE_TYPE_LOOK_KEYS),
   async style_tag(mcl, locator, params) {
     const element = params.element as "node" | "edge";

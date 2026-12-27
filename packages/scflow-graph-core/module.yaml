@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 7.0.0
+version: 7.1.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -551,11 +551,33 @@ schemas:
         type: string
         default_value: ""
 
-  # Look of the legs of the routes of one route type, in every graph.
+  # Look of the legs of the routes of one route type, in every graph, and the icon of the type. Without an icon, the
+  # domains of the type give one.
   - name: graph_route_style
-    description: Shared look of the graph legs of the routes of one route type
+    description: Shared look of the graph legs of the routes of one route type, and its icon
     facet_of: scflow.route_type
-    properties: *edge_look
+    properties:
+      - name: color
+        type: string
+        default_value: ""
+      - name: line_style
+        type: graph_edge_line_style
+        default_value: solid
+      - name: variant
+        type: graph_edge_variant
+        default_value: line
+      - name: width
+        type: number
+        default_value: 0
+        null_value: 0
+        minimum: 0
+        maximum: 64
+      - name: outline_color
+        type: string
+        default_value: ""
+      - name: icon
+        type: graph_icon
+        default_value: ""
 
   # Look of the lanes showing one scope in every graph. One style per scope,
   # stored apart once a value is set. An empty color keeps the one of the type
@@ -761,7 +783,7 @@ actions:
       additionalProperties: false
   - id: graph/style_route_type
     title: Style route type
-    description: Sets the look of the route legs of one route type. Only the given fields change.
+    description: Sets the look of the route legs of one route type, and its icon. Only the given fields change.
     kind: action
     writes:
       - graph_route_style
@@ -777,9 +799,19 @@ actions:
         variant: *variant
         width: *width
         outline_color: *outline_color
+        icon:
+          type: string
+          enum: *graph_icons
+          description: Icon of the route type; "" for the one of its domains.
       required:
         - type
-      anyOf: *edge_look_fields
+      anyOf:
+        - required: [color]
+        - required: [line_style]
+        - required: [variant]
+        - required: [width]
+        - required: [outline_color]
+        - required: [icon]
       additionalProperties: false
   - id: graph/style_tag
     title: Style tag

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import manifest from "../packages/scflow-graph-core/module.yaml";
 import { GRAPH_MODULE } from "../packages/scflow-graph-core/actions";
-import { GRAPH_ICONS, ICONS_BY_DOMAIN } from "../packages/scflow-graph-core/icons";
+import { GRAPH_ICONS, ICONS_BY_DOMAIN, routeTypeIcon } from "../packages/scflow-graph-core/icons";
 import { useDomainIconCells } from "../plugins/scflow/src/domainIcon";
 
 const m = manifest as any;
@@ -37,4 +37,12 @@ test("icon cells of the UI use the domain picker", () => {
   const ui = useDomainIconCells({ f: [{ key: "graph.icon", type: "icon", config: {} }, { key: "icon", type: "scflow:override", config: { type: "icon" } }] });
   expect(ui.f[0]!.type).toBe("scflow:domain_icon");
   expect((ui.f[1]!.config as any).type).toBe("scflow:domain_icon");
+});
+
+test("a route type shows its chosen icon, else the one of its domains, the physical one first", () => {
+  expect(routeTypeIcon({ domains: ["information", "physical"] })).toBe("truck");
+  expect(routeTypeIcon({ domains: ["information"] })).toBe("server");
+  expect(routeTypeIcon({ domains: ["financial"] })).toBe("banknote");
+  expect(routeTypeIcon({ domains: ["service"], graph: { icon: "" } })).toBe("handshake");
+  expect(routeTypeIcon({ domains: ["physical"], graph: { icon: "ship" } })).toBe("ship");
 });

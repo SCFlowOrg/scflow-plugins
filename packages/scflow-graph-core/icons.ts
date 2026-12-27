@@ -15,6 +15,18 @@ export const ICONS_BY_DOMAIN: Record<IconDomain, readonly string[]> = {
   service: ["person", "users", "gear", "handshake", "shieldCheck", "clipboard", "flask", "microscope"],
 };
 
+/** The icon of a route type that chose none, by domain; "physical" wins over the others. */
+const ROUTE_ICONS: Record<IconDomain, string> = { physical: "truck", information: "server", financial: "banknote", service: "handshake" };
+
+/** The icon of a route type: the one chosen on its look, else the one of its domains. */
+export function routeTypeIcon(type: { domains?: unknown; graph?: unknown } | undefined): string {
+  const chosen = (type?.graph as { icon?: unknown } | undefined)?.icon;
+  if (typeof chosen === "string" && chosen) return chosen;
+  const domains = Array.isArray(type?.domains) ? type.domains : [];
+  const domain = ICON_DOMAINS.find((entry) => domains.includes(entry));
+  return domain ? ROUTE_ICONS[domain] : "";
+}
+
 /** Every value of the `graph_icon` enum, "" (no icon) included. */
 export const GRAPH_ICONS: readonly string[] = (
   (manifest as { scalar_types: { name: string; enum?: string[] }[] }).scalar_types.find((t) => t.name === "graph_icon")?.enum ?? []

@@ -1,17 +1,15 @@
 /**
  * Grouped edges and routes in a SCFLOW graph: their property panel sections,
  * the context menu of their edges, and the handlers: turn a group into a route,
- * put flows on a route or take them off, open one flow from the flow table. The
+ * take flows off their route, open one flow from the flow table of a group. The
  * projection and the writes live in scflow-graph-core; this file only binds them.
  */
 import type { DialogService, PluginContext, TableRow } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { createRouteFromGroup, edgeFlowRows, inspectRoute, refId, setFlowsRoute, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
+import { createRouteFromGroup, edgeFlowRows, setFlowsRoute, type GraphEdgeView, type GraphNodeView } from "scflow-graph-core";
 import { graphViewKey } from "./graphViews";
 
 export const FLOW_GROUP_SELECTION = "scflow:flow_group";
-/** The same groups, for their Route section: a selection kind of its own, listed after the flows. */
-export const GROUP_ROUTE_SELECTION = "scflow:group_route";
 export const ROUTE_VIEW_SELECTION = "scflow:route_view";
 export const ROUTE_SELECTION = "core-plugin:route";
 /** Edges whose flows are missing their route: a section of the properties that says so. */
@@ -50,17 +48,14 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     return m[locale()] || m.en || Object.values(m).find((v) => typeof v === "string" && v) || "";
   };
 
-  // Route types and routes of each document, read in the background: form fields are read synchronously.
-  const catalog = new Map<string, { types: Row[]; routes: Row[] }>();
+  // Route types of each document, read in the background: the menu of an edge lists them.
+  const catalog = new Map<string, Row[]>();
   const loadCatalog = async (docId: string, attempt = 0): Promise<void> => {
     if (!core.isOpen(docId)) { catalog.delete(docId); return; }
     const locator = core.locatorOf(docId);
     try {
-      const [types, routes] = await Promise.all([
-        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.route_type" } as never),
-        core.mcl.runCommand(locator, { kind: "query", schema: "scflow.route" } as never),
-      ]);
-      catalog.set(docId, { types: [...types.after] as Row[], routes: [...routes.after] as Row[] });
+      const types = await core.mcl.runCommand(locator, { kind: "query", schema: "scflow.route_type" } as never);
+      catalog.set(docId, [...types.after] as Row[]);
       deps.notify();
     } catch {
       // Refused while a shell transaction is prepared: retry shortly, never cache the failure.
@@ -68,13 +63,11 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     }
   };
   const offCatalog = core.onChange(null, (docId) => void loadCatalog(docId));
-  /** Route types of a domain ("" = every domain), and the routes of those types. */
-  const routesOfDomain = (docId: string, domain: string) => {
-    const entry = catalog.get(docId);
-    if (!entry) void loadCatalog(docId);
-    const types = (entry?.types ?? []).filter((type) => !domain || (Array.isArray(type.domains) && type.domains.includes(domain)));
-    const typeIds = new Set(types.map((type) => String(type.id)));
-    return { types, routes: (entry?.routes ?? []).filter((m) => typeIds.has(refId(m.route_type) ?? "")) };
+  /** Route types of a domain ("" = every domain). */
+  const typesOfDomain = (docId: string, domain: string) => {
+    const types = catalog.get(docId);
+    if (!types) void loadCatalog(docId);
+    return (types ?? []).filter((type) => !domain || (Array.isArray(type.domains) && type.domains.includes(domain)));
   };
 
   /** The group views of a selection, from the graph view the selection came from. */
@@ -98,13 +91,9 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     return value;
   };
 
-  const flowColumns = (withLeadTimes: boolean) => [
+  const flowColumns = [
     { key: "direction", type: "text", title: "edgeGroup.direction", order: 10 },
     { key: "item", type: "text", title: "edgeGroup.item", order: 20 },
-    ...(withLeadTimes ? [
-      { key: "lead_time", type: "text", title: "route_stop.lead_time", order: 40 },
-      { key: "reverse_lead_time", type: "text", title: "route_stop.reverse_lead_time", order: 50 },
-    ] : []),
   ];
 
   const values = {
@@ -118,13 +107,6 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
           id: v.id,
           domain: v.domain ? t(`flow_domain.${v.domain}`) : t("edgeGroup.noDomain"),
         })));
-      },
-    },
-    groupRouteValues: {
-      subscribe: deps.subscribe,
-      get: (context: unknown) => {
-        const { docId, views } = viewsOf(selectionOf(context), "flow_group");
-        return stable("groupRouteValues", docId ? views.map((v) => ({ id: v.id, create_route: "", route: "" })) : null);
       },
     },
     missingRouteValues: {
@@ -151,29 +133,10 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
   const flowGroupFields = [
     { key: "domain", type: "text", label: "edgeGroup.domain", readonly: true, order: 20 },
     { key: "flows", type: "table", label: "edgeGroup.flows", multi: false, order: 30,
-      config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns(false), selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
+      config: { rows: { ref: "flowGroupFlows" }, columns: flowColumns, selectEvent: "scflow/edgeFlows.open", emptyText: "edgeGroup.empty" } },
   ];
   const missingRouteFields = [{ key: "status", type: "text", label: "missingRoute.status", readonly: true, order: 10 }];
-  // Route types and routes of the group's domain, shown by name (`translate: false`).
-  const groupRouteFields = (context: unknown) => {
-    const { docId, views } = viewsOf(selectionOf(context), "flow_group");
-    const domain = views[0]?.domain ?? "";
-    const { types, routes } = docId ? routesOfDomain(docId, domain) : { types: [], routes: [] };
-    const none = { value: "", label: "—" };
-    return stable(`groupRouteFields:${docId}:${domain}`, [
-      { key: "create_route", type: "enum", label: "edgeGroup.createRoute", description: "edgeGroup.createRouteHelp", multi: false, order: 10,
-        config: { translate: false, options: [none, ...types.map((type) => ({ value: String(type.id), label: pick(type.name) }))] } },
-      { key: "route", type: "enum", label: "edgeGroup.setRoute", description: "edgeGroup.setRouteHelp", multi: false, order: 20,
-        config: { translate: false, options: [none, ...routes.map((m) => ({ value: String(m.id), label: pick(m.name) }))] } },
-    ]);
-  };
-  const fields = {
-    routeViewFields: [
-      { key: "legs", type: "text", label: "routeView.legs", readonly: true, order: 10 },
-      { key: "flows", type: "table", label: "routeView.flows", description: "routeView.flowsHelp", multi: false, order: 30,
-        config: { rows: { ref: "routeFlows" }, columns: flowColumns(true), selectEvent: "scflow/edgeFlows.open", deletable: true, deleteEvent: "scflow/routeFlows.remove", emptyText: "routeView.empty" } },
-    ],
-  };
+  const routeViewFields = [{ key: "legs", type: "text", label: "routeView.legs", readonly: true, order: 10 }];
 
   const tables = {
     flowGroupFlows: {
@@ -181,20 +144,6 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
         const { docId, views } = viewsOf(selectionOf(context), "flow_group");
         if (!docId) return { rows: [], total: 0 };
         const rows = await edgeFlowRows(core.mcl, core.locatorOf(docId), [...new Set(views.flatMap((v) => v.flowIds ?? []))], locale());
-        return { rows: rows.slice(request.offset, request.offset + request.limit) as TableRow[], total: rows.length };
-      },
-      subscribe: deps.subscribe,
-    },
-    routeFlows: {
-      async getRows(request: { offset: number; limit: number }, context: unknown) {
-        const selection = selectionOf(context);
-        const docId = selection?.context ? deps.docOf(selection.context) : null;
-        const routeId = selection?.ids.length === 1 ? selection.ids[0] : undefined;
-        if (!docId || !routeId) return { rows: [], total: 0 };
-        const locator = core.locatorOf(docId);
-        const info = await inspectRoute(core.mcl, locator, routeId);
-        const leads = new Map(info.lead_times.map((l) => [l.id, l]));
-        const rows = await edgeFlowRows(core.mcl, locator, info.flows, locale(), leads);
         return { rows: rows.slice(request.offset, request.offset + request.limit) as TableRow[], total: rows.length };
       },
       subscribe: deps.subscribe,
@@ -211,55 +160,13 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     if (dialogs) await dialogs.choose({ title: t("edgeGroup.refused"), message, choices: [{ id: "ok", label: t("edgeGroup.ok") }] });
     else throw error;
   };
-  const selectRoute = (entry: Selection | undefined, docId: string, routeId: string) => {
-    ctx.selection.set(scopeOf(entry) as never, [
-      { kind: ROUTE_SELECTION, ids: [routeId], context: { docId, schema: "scflow.route", fromGraph: true } },
-      { kind: ROUTE_VIEW_SELECTION, ids: [routeId], context: { ...(entry?.context ?? {}), docId, graphEdgeIds: [] } },
-    ]);
-  };
-
-  ctx.registerHandler<Row & { key?: string; value?: unknown }>("scflow/flowGroup.set", async ({ payload, services }) => {
-    const entry = currentEntry(FLOW_GROUP_SELECTION);
-    const { docId, views } = viewsOf(entry, "flow_group");
-    if (!docId || !views.length || core.isReadOnly(docId)) return;
-    const locator = core.locatorOf(docId);
-    const flowIds = [...new Set(views.flatMap((v) => v.flowIds ?? []))];
-    try {
-      if (payload.key === "create_route" && typeof payload.value === "string" && payload.value) {
-        const routeId = await createRouteFromGroup(core.mcl, locator, flowIds, payload.value, locale());
-        await deps.refresh(docId);
-        selectRoute(entry, docId, routeId);
-      } else if (payload.key === "route" && typeof payload.value === "string" && payload.value) {
-        await setFlowsRoute(core.mcl, locator, flowIds, payload.value);
-        await deps.refresh(docId);
-        selectRoute(entry, docId, payload.value);
-      }
-    } catch (error) {
-      await deps.refresh(docId).catch(() => undefined);
-      await report(services.dialogs, error);
-    }
-  });
-
   // A row of a flow table opens that flow in the properties panel.
   ctx.registerHandler<Row & { rowId?: string; rowIds?: string[] }>("scflow/edgeFlows.open", ({ payload }) => {
-    const entry = currentEntry(FLOW_GROUP_SELECTION) ?? currentEntry(ROUTE_VIEW_SELECTION);
+    const entry = currentEntry(FLOW_GROUP_SELECTION);
     const docId = entry?.context ? deps.docOf(entry.context) : null;
     const ids = payload.rowIds?.length ? payload.rowIds : payload.rowId ? [payload.rowId] : [];
     if (!docId || !ids.length) return;
     ctx.selection.set(scopeOf(entry) as never, { kind: FLOW_SELECTION, ids, context: { docId, schema: "scflow.flow" } });
-  });
-
-  // Deleting rows of the flow table of a route takes those flows off the route; they are kept.
-  ctx.registerHandler<Row & { rowIds?: string[] }>("scflow/routeFlows.remove", async ({ payload, services }) => {
-    const entry = currentEntry(ROUTE_VIEW_SELECTION);
-    const docId = entry?.context ? deps.docOf(entry.context) : null;
-    if (!docId || !payload.rowIds?.length || core.isReadOnly(docId)) return;
-    try {
-      await setFlowsRoute(core.mcl, core.locatorOf(docId), payload.rowIds, null);
-    } catch (error) {
-      await report(services.dialogs, error);
-    }
-    await deps.refresh(docId);
   });
 
   // ---- context menu of an edge ---------------------------------------------
@@ -278,7 +185,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     const group = at?.edge.kind === "flow_group" ? at.edge : undefined;
     if (!at || !group || core.isReadOnly(at.docId)) return;
     await loadCatalog(at.docId);
-    const { types } = routesOfDomain(at.docId, group.domain ?? "");
+    const types = typesOfDomain(at.docId, group.domain ?? "");
     const choice = types.length === 1 && !services.dialogs ? String(types[0]!.id) : await services.dialogs?.choose({
       title: t("edgeGroup.createRoute"),
       message: types.length ? t("edgeGroup.createRouteHelp") : t("edgeMenu.noRouteType"),
@@ -299,7 +206,24 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
       await report(services.dialogs, error);
     }
   });
+  /** A flow line or a group of the graph whose flows are all on a route. */
+  const routed = (edge: GraphEdgeView | undefined) => edge?.routed === true && (edge.kind === "flow" || edge.kind === "flow_group");
+  ctx.registerHandler<EdgePayload>("scflow/edgeMenu.removeRoute", async ({ payload, services }) => {
+    const at = edgeAt(payload);
+    if (!at || !routed(at.edge) || core.isReadOnly(at.docId)) return;
+    const flowIds = at.edge.kind === "flow" ? [at.edge.flowId!] : at.edge.flowIds ?? [];
+    try {
+      await setFlowsRoute(core.mcl, core.locatorOf(at.docId), flowIds, null);
+    } catch (error) {
+      await report(services.dialogs, error);
+    }
+    await deps.refresh(at.docId);
+  });
   const states = {
+    edgeRemoveRouteState: {
+      subscribe: deps.subscribe,
+      get: (context: unknown) => ({ visible: !(context as EdgePayload)?.edgeId || routed(edgeAt(context as EdgePayload)?.edge) }),
+    },
     edgeCreateRouteState: {
       subscribe: deps.subscribe,
       get: (context: unknown) => ({ visible: !(context as EdgePayload)?.edgeId || edgeAt(context as EdgePayload)?.edge.kind === "flow_group" }),
@@ -310,8 +234,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     values: {
       ...values,
       flowGroupFields: { subscribe: deps.subscribe, get: () => flowGroupFields },
-      groupRouteFields: { subscribe: deps.subscribe, get: groupRouteFields },
-      routeViewFields: { subscribe: deps.subscribe, get: () => fields.routeViewFields },
+      routeViewFields: { subscribe: deps.subscribe, get: () => routeViewFields },
       missingRouteFields: { subscribe: deps.subscribe, get: () => missingRouteFields },
     },
     tables,

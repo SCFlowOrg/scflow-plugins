@@ -58,6 +58,32 @@ export async function createRouteThroughActors(mcl: MclAccess, locator: string, 
   return String(route.id);
 }
 
+/** Creates a route of a type with no stop and no flow, named after its type, and returns its id. */
+export async function createEmptyRoute(mcl: MclAccess, locator: string, routeTypeId: string, language: string): Promise<string> {
+  const typeName = await nameOf(mcl, locator, "scflow.route_type", routeTypeId, language);
+  const route = await executeModelAction<Row>(mcl, locator, "scflow/create_route", {
+    name: await freeRouteName(mcl, locator, typeName || "Route"),
+    route_type: routeTypeId,
+  });
+  return String(route.id);
+}
+
+/** Creates a route type of one domain, suffixed " 2", " 3"... while another has its name, and returns its id. */
+export async function createRouteType(mcl: MclAccess, locator: string, base: string, domain: string, language: string): Promise<string> {
+  const taken = new Set((await run(mcl, locator, { kind: "query", schema: "scflow.route_type" })).map((t) => pick(t.name, language)));
+  let name = base;
+  for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+  const type = await executeModelAction<Row>(mcl, locator, "scflow/create_route_type", { name: { [language]: name }, domains: [domain] });
+  return String(type.id);
+}
+
+/** The flow domains of an actor, and those it shares with another: what a route type between them may have. */
+export async function linkDomains(mcl: MclAccess, locator: string, source: string, destination: string): Promise<{ common: string[]; source: string[]; destination: string[] }> {
+  const of = (from: string, to: string) => getCommonFlowDomains(mcl, locator, { source: from, destination: to } as never);
+  const [common, ofSource, ofDestination] = await Promise.all([of(source, destination), of(source, source), of(destination, destination)]);
+  return { common, source: ofSource, destination: ofDestination };
+}
+
 /**
  * The two actors a link drawn between two nodes of a network graph puts on a new route: two actor nodes that show no
  * held item, plain or closed. Undefined for any other link, which creates what it always does.

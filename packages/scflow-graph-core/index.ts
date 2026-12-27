@@ -19,6 +19,7 @@ export { placeRouteContent, routeStopActors } from "./routeGraph";
 import { conversionViewId, flowViewId, lineViewId } from "./edgeGroups";
 export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, withFlowCount, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
+import { routeTypeIcon } from "./icons";
 export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNode } from "./routing";
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
@@ -1933,12 +1934,13 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
       const domains = schema !== "item"
         ? (Array.isArray(type?.domains) ? (type!.domains as string[]) : [])
         : (type?.domain ? [String(type.domain)] : []);
+      const look = schema === "route" ? { ...toStyle(type, defaults), icon: routeTypeIcon(type) } : toStyle(type, defaults);
       const node: PaletteNodeView = {
         id: String(r.id),
         label: references.get(String(r.id))?.reference ?? pick(r.name, language),
         names: namesOf(r.name),
         domains,
-        style: toStyle(tagStyleOf(r.tags, tagStyles), toStyle(type, defaults), true),
+        style: toStyle(tagStyleOf(r.tags, tagStyles), look, true),
         x: 0,
         y: 0,
       };
@@ -1979,7 +1981,7 @@ export async function projectTypePalette(
   const styleOf = (type: Row): NodeStyle => {
     // A flow type or route type has the look of its edges: a tile of its color.
     if (schema === "flow_type") return { ...FLOW_TYPE_NODE_STYLE, color: typeLook(type).color ?? FLOW_TYPE_NODE_STYLE.color };
-    if (schema === "route_type") return { ...ROUTE_NODE_STYLE, color: typeLook(type).color ?? ROUTE_NODE_STYLE.color };
+    if (schema === "route_type") return { ...ROUTE_NODE_STYLE, color: typeLook(type).color ?? ROUTE_NODE_STYLE.color, icon: routeTypeIcon(type) };
     return toStyle(type, schema === "item_type" ? ITEM_NODE_STYLE : TRANSFORMATION_NODE_STYLE);
   };
   return types
@@ -2250,7 +2252,7 @@ export async function projectLegend(
   return sections;
 }
 
-export { addRouteStops, createRouteFromGroup, createRouteThroughActors, edgeFlowRows, inspectRoute, routeLinkOf, routeName, routeTypesForLink, setFlowsRoute, type EdgeFlowRow } from "./routes";
+export { addRouteStops, createEmptyRoute, createRouteFromGroup, createRouteThroughActors, createRouteType, edgeFlowRows, inspectRoute, linkDomains, routeLinkOf, routeName, routeTypesForLink, setFlowsRoute, type EdgeFlowRow } from "./routes";
 export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema, type GraphDeleteImpact } from "./delete";
 export * from "./domains";
 export * from "./palette";
