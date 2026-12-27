@@ -184,7 +184,9 @@ const plugin: PluginDefinition = {
         throw error;
       }
     };
-    const baseWriter = createTableWriter(runtime);
+    // Values set at creation only, by `schema.key`, with the reason a change is refused.
+    const frozen = new Map<string, string>();
+    const baseWriter = createTableWriter(runtime, frozen);
     writerRef.current = {
       ...baseWriter,
       setProperty: reporting(baseWriter.setProperty),
@@ -294,6 +296,7 @@ const plugin: PluginDefinition = {
       suggestsImportFollowUp: runtime.suggestsImportFollowUp,
       runOutsideHistory: runtime.runOutsideHistory,
       getModelActions: () => runtime.getHostActions(),
+      freezeProperty: (schema, key, reason) => void frozen.set(`${schema}.${key}`, reason),
       isReadOnly: runtime.isReadOnly,
       modulesOf: runtime.modulesOf,
       languagesOf: runtime.languagesOf,

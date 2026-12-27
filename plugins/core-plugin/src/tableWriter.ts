@@ -8,7 +8,7 @@ type Row = Record<string, unknown>;
 
 type Runtime = Pick<DocumentRuntime, "runDeclaredAction" | "routingManifests" | "actionParameters" | "mcl" | "locatorOf" | "installedManifests">;
 
-export function createTableWriter(runtime: Runtime) {
+export function createTableWriter(runtime: Runtime, frozen: ReadonlyMap<string, string> = new Map()) {
   const refused = (what: string, schema: string) => new Error(`${schema}: ${what} is not offered by its model`);
   /** Only the parameters the action declares, with no blank value of an empty form. */
   const inputOf = (docId: string, action: string, values: Row | undefined): Row => {
@@ -37,6 +37,8 @@ export function createTableWriter(runtime: Runtime) {
   };
   return {
     async setProperty(docId: string, schema: string, id: string, key: string, value: unknown): Promise<void> {
+      const reason = frozen.get(`${schema}.${key}`);
+      if (reason) throw new Error(reason);
       const route = routeEdit(runtime.routingManifests(), schema, key);
       if (!route) throw refused(`changing ${key}`, schema);
       const scopes = nameScopesOf((await runtime.installedManifests()) as never);

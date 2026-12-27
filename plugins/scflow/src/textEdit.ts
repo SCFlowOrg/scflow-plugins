@@ -48,6 +48,12 @@ export function withText(current: unknown, language: string, text: string): Reco
   return map;
 }
 
+/** The schema of the cards of a section of the entity palette, whose id is `<type schema>/<type id>`. */
+export function entitySchemaOf(sectionId: string): "actor" | "item" | "route" | "scope" | undefined {
+  const types = { actor_type: "actor", item_type: "item", route_type: "route", scope_type: "scope" } as const;
+  return types[sectionId.split("/")[0] as keyof typeof types];
+}
+
 /** The sections of the type palette whose cards show the name of a row of the model, with the schema of that row. */
 export const PALETTE_NAME_SCHEMA: Record<string, string> = {
   actor_types: "actor_type",
@@ -101,12 +107,13 @@ export function registerGraphTextEdit(ctx: PluginContext, core: CorePluginApi, s
     if (!ownLabel) await rename(docId, "scope", lane.scopeId, text);
   });
 
-  // A type or a scope renamed in a palette: the section names the schema of the row. The tag styles keep a
-  // localized name of the graph module and the entity palette lists derived rows: they are not editable.
+  // A type or an entity renamed in a palette: the section names the schema of the row. The tag styles keep a
+  // localized name of the graph module: they are not editable.
   ctx.registerHandler<TextPayload & { id?: string; sectionId?: string }>("scflow/palette.text", async ({ payload }) => {
     const docId = sources.docOf(payload);
-    const text = payload?.text?.trim();
-    const schema = payload?.sectionId ? PALETTE_NAME_SCHEMA[payload.sectionId] : undefined;
+    // The card of an entity the graph draws carries a mark, which is not part of its name.
+    const text = payload?.text?.replace(/ ✓$/, "").trim();
+    const schema = payload?.sectionId ? PALETTE_NAME_SCHEMA[payload.sectionId.split(":")[0]!] ?? entitySchemaOf(payload.sectionId) : undefined;
     if (!docId || !payload?.id || !text || !schema) return;
     await rename(docId, schema, payload.id, text);
   });

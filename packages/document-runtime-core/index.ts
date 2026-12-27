@@ -160,6 +160,8 @@ export interface CorePluginApi {
   locatorOf(docId: string): string;
   isOpen(docId: string): boolean;
   isReadOnly(docId: string): boolean;
+  /** Refuses every later edit of a property from a table or a panel: its value is set at creation only. */
+  freezeProperty(schema: string, key: string, reason: string): void;
   /** The modules of an open document; `undefined` when it is not open. */
   modulesOf(docId: string): readonly string[] | undefined;
   onChange(docId: string | null, listener: (docId: string) => void): () => void;
