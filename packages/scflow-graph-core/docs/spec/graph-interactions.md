@@ -8,7 +8,7 @@ This specification describes how a user, and an assistant, move between graphs a
 
 A graph opens as a tab **only on an explicit command**.
 
-- **The command "Open"**, a magnifying glass, is active on a selected actor. It opens the graph of that actor. A double-click on the node of an actor does the same, and on a held item it opens the graph of its item; on any other node it edits the text, as F2 does. A double-click on the card of an actor, a route or an item in the palette of entities opens its graph too.
+- **The command "Open"**, a magnifying glass, is active on a selected actor. It opens the graph of that actor. A double-click on the node of an actor does the same, on a held item it opens the graph of its item, and on the edge of a route the graph of that route; on any other node it edits the text, as F2 does. A double-click on the card of an actor, a route or an item in the palette of entities opens its graph too.
 - **First opening.** The graph of the actor, with its view, is created at the first opening and never in advance. The view key is derived from the actor, so opening a graph that is already open gives the focus to its tab and creates nothing.
 - **The content.** A graph of an actor that draws nothing shows the held items and the transformations of the actor when it is prepared or opened, placed as by the arrange command. The command "Open" also adds to a graph that draws something what the actor holds and the graph lacks, and leaves what is there where it is; preparing a graph again adds nothing, so what the user hid stays hidden until the next "Open".
 - **Another graph of the same actor**, with other domains or another orientation, is made by a separate command. "Open" goes to the first graph of the actor.

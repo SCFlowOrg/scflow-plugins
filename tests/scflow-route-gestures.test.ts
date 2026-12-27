@@ -17,6 +17,7 @@ async function setup() {
   const handlers = new Map<string, (event: any) => any>();
   let selections: any[] = [];
   let bindings: any;
+  const emitted: Array<{ event: string; payload: any }> = [];
   const choices: Array<{ title: string; message?: string; choices: Array<{ id: string; label: string }> }> = [];
   /** Answers of the next dialogs, in order; else "model" when offered, else "ok". */
   const answers: string[] = [];
@@ -33,7 +34,7 @@ async function setup() {
     place: () => () => {},
     registerHandler: (name: string, handler: (event: any) => any) => handlers.set(name, handler),
     on: () => {},
-    emit: () => {},
+    emit: (event: string, payload: unknown) => { emitted.push({ event, payload }); },
   } as unknown as PluginContext;
   registerGraph(ctx, core as never);
   const context = { tabId: "graph-tab", params: { docId: "doc" } };
@@ -60,7 +61,7 @@ async function setup() {
   const refresh = () => invoke("scflow/graph.refresh", {});
   const drawn = () => bindings.graphEdges.graphEdges.get(context) as Row[];
   return {
-    core, locator, query, act, invoke, context, graph, actors, nodes, road, part, flow, refresh, drawn, choices, answers,
+    core, locator, query, act, invoke, context, graph, actors, nodes, road, part, flow, refresh, drawn, choices, answers, emitted,
     bindings: () => bindings,
     selected: () => selections,
     highlighted: () => bindings.values.graphSelectedIds.get(context) as string[],
@@ -177,6 +178,9 @@ test("linking two actors that show no content creates a route of the single rout
   const [leg] = s.drawn();
   expect(leg).toMatchObject({ kind: "route_leg", source: s.nodes[0], target: s.nodes[1] });
   expect(s.selected().map((e) => e.kind)).toEqual(["core-plugin:route", "scflow:route_view"]);
+  // A double-click on the leg opens the graph of its route.
+  await s.invoke("scflow/graph.edge.open", { edgeId: leg!.id });
+  expect(s.emitted.at(-1)).toMatchObject({ event: "scflow/graph.open", payload: { routeId: route!.id } });
 });
 
 test("the bend of a group creates its record; deleting a leg shows the flows kept off the route", async () => {
