@@ -125,7 +125,7 @@ items.
 - Une **route** dit comment les flux circulent (une navette, une tournée
   hebdomadaire). Elle est tracée par ses tronçons, un lien par paire d'arrêts
   consécutifs ; sélectionner un tronçon sélectionne la route. Ses arrêts, son
-  horaire et ses délais se modifient dans le panneau de droite, et ses flux sont
+  horaire et les heures de passage se modifient dans le panneau de droite, et ses flux sont
   ceux de son graphe. Une route dont
   tous les flux sont tracés depuis ou vers des items détenus est masquée : ses
   flux sont tracés entre eux.
