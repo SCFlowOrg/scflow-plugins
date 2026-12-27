@@ -97,6 +97,7 @@
       "typePalette.empty": "No type yet. Create types in the type tables.",
       "typePalette.actors": "Actor types",
       "typePalette.items": "Item types",
+      "typePalette.itemsOf": "Items — {domain}",
       "typePalette.transformations": "Transformation types",
       "actor_type.propertiesMany": "Actor type (multiple)",
       "item_type.propertiesMany": "Item type (multiple)",
@@ -568,6 +569,7 @@
       "typePalette.empty": "Aucun type. Créez-en dans les tables de types.",
       "typePalette.actors": "Types d'acteurs",
       "typePalette.items": "Types d'items",
+      "typePalette.itemsOf": "Items — {domain}",
       "typePalette.transformations": "Types de transformations",
       "actor_type.propertiesMany": "Actor type (plusieurs)",
       "item_type.propertiesMany": "Item type (plusieurs)",
@@ -3731,32 +3733,32 @@
     {
       "commandId": "graphDomainPhysical",
       "toolbar": "view:scflow:graph",
-      "group": "domains",
-      "order": 7
+      "group": "shown",
+      "order": 8
     },
     {
       "commandId": "graphDomainInformation",
       "toolbar": "view:scflow:graph",
-      "group": "domains",
-      "order": 7.25
+      "group": "shown",
+      "order": 8.25
     },
     {
       "commandId": "graphDomainFinancial",
       "toolbar": "view:scflow:graph",
-      "group": "domains",
-      "order": 7.5
+      "group": "shown",
+      "order": 8.5
     },
     {
       "commandId": "graphDomainService",
       "toolbar": "view:scflow:graph",
-      "group": "domains",
-      "order": 7.75
+      "group": "shown",
+      "order": 8.75
     },
     {
       "commandId": "graphFitAll",
       "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 10
+      "group": "screen",
+      "order": 40
     },
     {
       "commandId": "graphOrientation",
@@ -3767,8 +3769,8 @@
     {
       "commandId": "deleteSelection",
       "toolbar": "view:scflow:graph",
-      "group": "edit",
-      "order": 40
+      "group": "model",
+      "order": 60
     },
     {
       "commandId": "deletePaletteSelection",
@@ -3776,7 +3778,7 @@
       "group": "edit",
       "order": 10,
       "payload": {
-        "scope": "panel:scflow.type_palette"
+        "literal": { "scope": "panel:scflow.type_palette" }
       }
     },
     {
@@ -3785,20 +3787,20 @@
       "group": "edit",
       "order": 10,
       "payload": {
-        "scope": "panel:scflow.entity_palette"
+        "literal": { "scope": "panel:scflow.entity_palette" }
       }
     },
     {
       "commandId": "graphOpen",
       "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 36
+      "group": "selection",
+      "order": 50
     },
     {
       "commandId": "graphToggleContent",
       "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 38
+      "group": "selection",
+      "order": 51
     },
     {
       "commandId": "graphLaneOrientation",
@@ -3815,8 +3817,8 @@
     {
       "commandId": "graphSettings",
       "toolbar": "view:scflow:graph",
-      "group": "view",
-      "order": 37
+      "group": "screen",
+      "order": 41
     },
     {
       "commandId": "graphArrange",
@@ -3827,20 +3829,20 @@
     {
       "commandId": "graphAddProduct",
       "toolbar": "view:scflow:graph",
-      "group": "edit",
-      "order": 38.5
+      "group": "shown",
+      "order": 6
     },
     {
       "commandId": "graphRemoveProduct",
       "toolbar": "view:scflow:graph",
-      "group": "edit",
-      "order": 39
+      "group": "shown",
+      "order": 6.5
     },
     {
       "commandId": "graphRemove",
       "toolbar": "view:scflow:graph",
-      "group": "edit",
-      "order": 39.5
+      "group": "selection",
+      "order": 52
     }
   ],
   "panels": [

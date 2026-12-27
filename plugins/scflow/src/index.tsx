@@ -19,6 +19,7 @@ import { registerDocs } from "./docs";
 import { registerNotes } from "./notes";
 import { registerOverrideType } from "./override";
 import { registerDomainIconType, useDomainIconCells } from "./domainIcon";
+import { registerDomainType, useDomainCells } from "./domains";
 import { registerContextBadgeType } from "./contextBadge";
 import { registerProductViewType } from "./productViewType";
 import { registerDeclarationButtonType } from "./declarationButtonType";
@@ -77,16 +78,18 @@ const plugin: PluginDefinition = {
     registerDocs(ctx);
     registerOverrideType(ctx);
     registerDomainIconType(ctx);
+    registerDomainType(ctx);
     registerContextBadgeType(ctx);
     registerProductViewType(ctx);
     registerDeclarationButtonType(ctx);
     const core = ctx.useApi("core-plugin");
     if (!core) throw new Error("scflow needs core-plugin");
+    core.freezeProperty("item_type", "domain", "The domain of an item type is set when it is created: delete the type and create one of the other domain.");
 
     await core.installModules("scflow", [SCFLOW_MODULE, GRAPH_MODULE], { crudHidden: PRESENTATION_SCHEMAS, notExported: ["scflow:graph"] });
     const convertible = (await core.convertibleManifests()) as readonly ConvertibleModule[];
     const manifests = (await core.installedManifests()).map((entry) => entry.manifest as never);
-    const facets = columnsByDocument(useDomainIconCells(addFacetColumns(uiManifest, manifests)), manifests, {
+    const facets = columnsByDocument(useDomainCells(useDomainIconCells(addFacetColumns(uiManifest, manifests))), manifests, {
       modulesOf: core.modulesOf,
       subscribe: (listener) => core.onChange(null, () => listener()),
     });

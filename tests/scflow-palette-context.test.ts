@@ -86,7 +86,7 @@ test("the palettes of a network graph list everything, what is drawn marked", as
   const s = await setup();
   await s.act("scflow/create_item", { name: "Bolt", type: s.part.id });
   const shown = await palettes(s);
-  expect(shown.types).toEqual(["scope_types", "actor_types", "item_types", "transformation_types", "flow_types", "route_types", "tag_node_styles", "tag_edge_styles"]);
+  expect(shown.types).toEqual(["scope_types", "actor_types", "item_types:physical", "item_types:information", "item_types:financial", "item_types:service", "transformation_types", "flow_types", "route_types", "tag_node_styles", "tag_edge_styles"]);
   expect(shown.entities).toEqual(["A ✓", "B ✓", "Bolt", "C ✓"]);
 });
 
@@ -97,8 +97,8 @@ test("the palettes of the graph of an actor keep the actors to open, offer no sc
   await s.act("scflow/create_item", { name: "Bolt", type: s.part.id });
   await ensureGraph(s.core.mcl, s.locator, "Inside", "left-to-right", "graph:2", String(s.actors[0]!.id));
   const shown = await palettes(s, "graph:2");
-  expect(shown.types).toEqual(["item_types", "transformation_types", "flow_types", "tag_node_styles", "tag_edge_styles"]);
-  expect(shown.typesOf("item_types")).toEqual(["Part"]);
+  expect(shown.types).toEqual(["item_types:physical", "transformation_types", "flow_types", "tag_node_styles", "tag_edge_styles"]);
+  expect(shown.typesOf("item_types:physical")).toEqual(["Part"]);
   expect(shown.entities).toEqual(["A", "B", "Bolt", "C"]);
 });
 

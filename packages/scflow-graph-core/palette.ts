@@ -14,13 +14,13 @@ export interface PaletteContext {
 
 export type PaletteSchema =
   | "actor" | "actor_type" | "item" | "item_type" | "transformation_type" | "flow_type" | "route" | "route_type"
-  | "scope_type" | "tag_node_style" | "tag_edge_style";
+  | "scope" | "scope_type" | "tag_node_style" | "tag_edge_style";
 
 const ABSENT: Record<GraphKind, readonly PaletteSchema[]> = {
   network: [],
-  actor: ["actor", "actor_type", "route", "route_type", "scope_type"],
-  route: ["actor", "actor_type", "route", "route_type", "scope_type"],
-  product: ["route", "route_type", "scope_type"],
+  actor: ["actor", "actor_type", "route", "route_type", "scope", "scope_type"],
+  route: ["actor", "actor_type", "route", "route_type", "scope", "scope_type"],
+  product: ["route", "route_type", "scope", "scope_type"],
 };
 
 /** Whether the palettes of a graph have entries of a schema at all. */

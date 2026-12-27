@@ -6,7 +6,8 @@
 import type { PluginContext, ValueDisplayProps, ValueEditorProps } from "@app/kernel/plugin-api";
 
 export interface EnumSetConfig {
-  options?: { value: string; label?: string }[];
+  /** `iconPath`: an SVG path on a 24 × 24 grid, drawn before the label. */
+  options?: { value: string; label?: string; iconPath?: string }[];
 }
 
 /** Toggle `value` in the set, keeping the options' order. */
@@ -57,6 +58,11 @@ export function registerEnumSetType(ctx: PluginContext): void {
                 onCommit?.(next);
               }}
             />
+            {o.iconPath ? (
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={o.iconPath} />
+              </svg>
+            ) : null}
             {label(o)}
           </label>
         ))}

@@ -35,6 +35,7 @@ import { actorLinks } from "./arrange";
 import { alignStacks, orderStacks, type PlacedStack } from "./stackOrder";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { lanesFilteredOut } from "./domains";
+export { freeRevealed } from "./unmask";
 export { matchesNodeMetrics, NODE_GAP, NODE_SIZE } from "./placement";
 export { showEntities, hideEntities, setActorContent, ensureNodeRecord, lackingContent, type ContentEntities, type HeldTarget } from "./content";
 export { nodeTargetOf, contentOfNodes, edgeTargetOf, edgesOfTarget, type NodeTarget, type EdgeTarget } from "./targets";
@@ -1890,8 +1891,8 @@ export async function projectMergedTypePalette(
 export interface EntityPaletteSectionView {
   /** Section id: `<type schema>/<type id>`, stable across refreshes. */
   id: string;
-  /** Entity schema of the items: "actor", "item" or "route". */
-  schema: "actor" | "item" | "route";
+  /** Entity schema of the items: "actor", "item", "route" or "scope". */
+  schema: "actor" | "item" | "route" | "scope";
   /** Type name in the requested language, shown as the section title. */
   title: string;
   /** The flow domains of the type of the section. */
@@ -1900,8 +1901,8 @@ export interface EntityPaletteSectionView {
 }
 
 /**
- * Entities grouped in one section per type: item types first, then actor
- * types, sections and their items sorted by label. Look = type look
+ * Entities grouped in one section per type: item types first, then actor,
+ * route and scope types, sections and their items sorted by label. Look = type look
  * overridden by the first styled tag; domains come from the type so the
  * shared domain filter applies. Never filtered by graph presence: an item can
  * be held by several actors. Types without entities keep their section.
@@ -1909,7 +1910,7 @@ export interface EntityPaletteSectionView {
 export async function projectEntityPaletteSections(mcl: MclAccess, locator: string, language: string): Promise<EntityPaletteSectionView[]> {
   // A tile shows the reference of its entity: the qualified name when two share the short one.
   const references = await namedReferences(mcl, locator, nameScopesOf([SCFLOW_MODULE as never]));
-  const [actors, items, actorTypes, itemTypes, tagRows, routes, routeTypes] = await Promise.all([
+  const [actors, items, actorTypes, itemTypes, tagRows, routes, routeTypes, scopes, scopeTypes] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.actor" }),
     run(mcl, locator, { kind: "query", schema: "scflow.item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.actor_type" }),
@@ -1917,9 +1918,11 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
     optionalGraphRows(mcl, locator, "graph.tag_node_style"),
     run(mcl, locator, { kind: "query", schema: "scflow.route" }),
     run(mcl, locator, { kind: "query", schema: "scflow.route_type" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.scope" }),
+    run(mcl, locator, { kind: "query", schema: "scflow.scope_type" }),
   ]);
   const tagStyles = tagStyleMap(tagRows);
-  const group = (schema: "actor" | "item" | "route", typeSchema: string, rows: Row[], types: Row[], defaults: NodeStyle): EntityPaletteSectionView[] => {
+  const group = (schema: EntityPaletteSectionView["schema"], typeSchema: string, rows: Row[], types: Row[], defaults: NodeStyle): EntityPaletteSectionView[] => {
     const typeById = new Map(types.map((t) => [String(t.id), t]));
     const itemsByType = new Map<string, PaletteNodeView[]>();
     for (const r of rows) {
@@ -1958,6 +1961,7 @@ export async function projectEntityPaletteSections(mcl: MclAccess, locator: stri
     ...group("item", "item_type", items, itemTypes, ITEM_NODE_STYLE),
     ...group("actor", "actor_type", actors, actorTypes, DEFAULT_NODE_STYLE),
     ...group("route", "route_type", routes, routeTypes, ROUTE_NODE_STYLE),
+    ...group("scope", "scope_type", scopes, scopeTypes, DEFAULT_NODE_STYLE),
   ];
 }
 

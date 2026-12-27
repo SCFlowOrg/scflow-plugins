@@ -7,7 +7,7 @@ import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, Plu
 import type { CorePluginApi } from "document-runtime-core";
 import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
-import { registerGraphTextEdit, PALETTE_NAME_SCHEMA } from "./textEdit";
+import { registerGraphTextEdit, entitySchemaOf, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, GROUP_ROUTE_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
 import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
 import { registerProductViews } from "./productViews";
@@ -16,7 +16,7 @@ import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, type LineageView } from "scflow-graph-core";
+import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, freeRevealed, type LineageView } from "scflow-graph-core";
 import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -444,6 +444,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const drawn = new Set(!active ? [] : [
       ...(cache.get(key) ?? []).flatMap((node) => [node.kind === "actor" ? node.actorId : node.itemId]),
       ...(edgeCache.get(key) ?? []).map((edge) => edge.routeId),
+      ...(laneCache.get(key) ?? []).map((lane) => lane.scopeId),
     ]);
     // Outside a graph of the network, actors and routes are not to drop but to open: all stay listed.
     const toOpen = (schema: PaletteSchema) => !!active && active.kind !== "network" && (schema === "actor" || schema === "route");
@@ -471,12 +472,20 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const typeSections = (context: unknown) => {
     if (!docOf(context as Record<string, unknown>)) return EMPTY_SECTIONS;
     const active = activeContext(context);
-    const next = TYPE_SECTIONS.filter((section) => paletteLists(active, section.schema)).map((section) => ({
-      id: section.id,
-      title: ctx.i18n.t(section.title),
+    // The item types in one section per domain, whose "+" creates a type of that domain.
+    const domains = FLOW_DOMAINS.filter((domain) => !active || (active.domains.includes(domain) && (!active.actorDomains?.length || active.actorDomains.includes(domain))));
+    const listed = TYPE_SECTIONS.filter((section) => paletteLists(active, section.schema)).flatMap((section) => section.schema !== "item_type"
+      ? [{ section, id: section.id, title: ctx.i18n.t(section.title), items: paletteOf(section.source, section.schema, context) }]
+      : domains.map((domain) => {
+          const own = new Set((section.source.get(docOf(context as Record<string, unknown>)!) ?? []).filter((node) => node.domains?.[0] === domain).map((node) => node.id));
+          return { section, id: `${section.id}:${domain}`, title: ctx.i18n.t("typePalette.itemsOf").replace("{domain}", ctx.i18n.t(`flow_domain.${domain}`)), items: paletteOf(section.source, section.schema, context).filter((item) => own.has(item.id)) };
+        }));
+    const next = listed.map(({ section, id, title, items }) => ({
+      id,
+      title,
       addTitle: ctx.i18n.t(section.addTitle),
       translate: false,
-      items: paletteOf(section.source, section.schema, context),
+      items,
       transfer: { export: { kind: section.kind } },
       selectEvent: "scflow/palette.select",
       addEvent: "scflow/palette.add",
@@ -507,6 +516,22 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     subscribe,
     notify: () => listeners.forEach((l) => l()),
   });
+
+  /** The rows of the property forms, an item with the domain its type gives it. */
+  const itemRows: CorePluginApi["selectedRows"] = {
+    subscribe: (listener) => {
+      const offRows = core.selectedRows.subscribe(listener);
+      const offGraph = subscribe(listener);
+      return () => { offRows(); offGraph(); };
+    },
+    get: (context) => {
+      const selection = (context as { selection?: { context?: { docId?: string; schema?: string } } } | undefined)?.selection;
+      const rows = core.selectedRows.get(context);
+      if (!selection?.context?.schema?.endsWith("item")) return rows;
+      const types = itemTypePalette.get(selection.context.docId ?? "") ?? [];
+      return rows.map((row) => ({ ...row, domain: types.find((type) => type.id === refId(row["type"]))?.domains?.[0] ?? "" }));
+    },
+  };
 
   // Sources and demands of held items: their panels and handlers, bound with the rest below.
   const declarations = registerDeclarations(ctx, core, {
@@ -629,6 +654,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(geometry.values as unknown as Record<string, never>),
       scopeTypePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(scopeTypePalette, "scope_type", context) },
       tagNodeStylePaletteNodes: { subscribe, get: (context: unknown) => paletteOf(tagNodeStylePalette, "tag_node_style", context) },
+      itemRows,
       entityPaletteSections: {
         subscribe,
         get: (context: unknown) => {
@@ -640,9 +666,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
             title: section.title,
             translate: false,
             items: section.items.map(toItem),
-            transfer: { export: { kind: section.schema === "item" ? ITEM_KIND : section.schema === "route" ? ROUTE_KIND : ACTOR_KIND } },
+            transfer: { export: { kind: { actor: ACTOR_KIND, item: ITEM_KIND, route: ROUTE_KIND, scope: SCOPE_KIND }[section.schema] } },
             selectEvent: "scflow/palette.select",
-            openEvent: "scflow/palette.open",
+            textEvent: "scflow/palette.text",
+            // A scope has no graph of its own to open.
+            ...(section.schema === "scope" ? {} : { openEvent: "scflow/palette.open" }),
           }));
           // The shell re-renders when the returned reference changes: return the
           // previous array while the content is unchanged, or React loops forever.
@@ -910,7 +938,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const disposeContextBadge = ctx.place({
     id: "graphContextBadge",
     toolbar: "view:scflow:graph",
-    group: "context",
+    group: "shown",
     order: 5,
     widget: {
       valueType: "scflow:graph_context",
@@ -938,8 +966,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const disposeProductView = ctx.place({
     id: "graphProductView",
     toolbar: "view:scflow:graph",
-    group: "view",
-    order: 32,
+    group: "shown",
+    order: 7,
     widget: {
       valueType: "scflow:product_view",
       commitOn: "change",
@@ -1025,12 +1053,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (!graphId) return;
       const domains = await toggledDomains(core.mcl, core.locatorOf(docId), graphId, domain);
       if (!domains) return;
+      const before = (await projectShown(core.mcl, core.locatorOf(docId), graphId, ctx.i18n.locale)).nodes;
       await core.runModelAction(docId, "graph/set_domains", { graph: graphId, domains });
-      // What is shown changed: it is laid out again. The graph of a product keeps its own layout.
-      if (!(await productItemsOf(core.mcl, core.locatorOf(docId), graphId)).length) await core.runModelAction(docId, "graph/arrange", { graph: graphId });
+      // What is visible stays where it is; what comes back moves only off what it would cover. The graph of a
+      // product computes its own layout.
+      if (!(await productItemsOf(core.mcl, core.locatorOf(docId), graphId)).length) {
+        const after = (await projectShown(core.mcl, core.locatorOf(docId), graphId, ctx.i18n.locale)).nodes;
+        const moves = freeRevealed(before, after);
+        if (moves.length) await placeNodes(docId, graphId, moves);
+      }
       await refresh(docId);
-      // Then framed again, as "Fit all" does: what was laid out may reach outside the view.
-      fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
       listeners.forEach((listener) => listener());
     });
   }
@@ -1241,7 +1273,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       // The first thing to do with a new actor is to name it. Items and transformations show a derived label: nothing to edit.
       const created = (cache.get(keyOf(payload)) ?? []).find((node) => nodeIds.includes(node.id) && node.kind === "actor");
       const tabId = payload.context?.tabId ?? payload.tabId;
-      if (created) ctx.emit("shell/graph.editText", { id: created.id, ...(tabId ? { tabId } : {}) });
+      // An actor already in the model has its name: only one made from a type is named now.
+      if (created && typeIds.length && !actorIds.length) ctx.emit("shell/graph.editText", { id: created.id, ...(tabId ? { tabId } : {}) });
     } else {
       const tabId = payload.context?.tabId ?? payload.tabId;
       if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
@@ -1260,8 +1293,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     tag_node_styles: "tag_node_style", tag_edge_styles: "tag_edge_style", actors: "actor", items: "item",
   };
   // Dynamic entity sections carry their type schema in the id (`item_type/<id>`).
-  const sectionSchemaOf = (sectionId: string): "actor" | "item" | "route" | undefined =>
-    sectionId.startsWith("item_type/") ? "item" : sectionId.startsWith("actor_type/") ? "actor" : sectionId.startsWith("route_type/") ? "route" : undefined;
+  const sectionSchemaOf = entitySchemaOf;
+  /** A section of the type palette without the domain that splits it (`item_types:physical`). */
+  const typeSectionOf = (sectionId: string) => sectionId.split(":")[0]!;
 
   // Lane header click: its scope opens in the shared properties panel.
   ctx.registerHandler<Payload>("scflow/graph.lane.select", async ({ payload }) => {
@@ -1282,7 +1316,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Palette click: the type opens in the properties panel.
   ctx.registerHandler<Payload & { id?: string; sectionId?: string }>("scflow/palette.select", ({ payload }) => {
     const docId = docOf(payload);
-    const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] ?? sectionSchemaOf(payload.sectionId) : undefined;
+    const schema = payload?.sectionId ? SECTION_SCHEMA[typeSectionOf(payload.sectionId)] ?? sectionSchemaOf(payload.sectionId) : undefined;
     if (docId && schema && payload.id) selectType(payload, docId, schema, payload.id);
   });
 
@@ -1300,7 +1334,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Palette "+": a valid named type, selected for editing.
   ctx.registerHandler<Payload & { sectionId?: string }>("scflow/palette.add", async ({ payload }) => {
     const docId = docOf(payload);
-    const schema = payload?.sectionId ? SECTION_SCHEMA[payload.sectionId] : undefined;
+    const schema = payload?.sectionId ? SECTION_SCHEMA[typeSectionOf(payload.sectionId)] : undefined;
     // Entities palette has no "+": actors/items are created from their types.
     if (!docId || !schema || schema === "actor" || schema === "item") return;
     const locator = core.locatorOf(docId);
@@ -1308,9 +1342,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const shown = activeContext(payload)?.domains ?? [];
     const used = await modelDomains(core.mcl, locator);
     const visible = shown.length === 1 ? shown : shown.filter((domain) => used.includes(domain as (typeof used)[number]));
+    // The "+" of a domain section names the domain.
+    const chosen = payload.sectionId!.split(":")[1] ?? (visible.length === 1 ? visible[0] : undefined);
     const id = schema === "tag_node_style" || schema === "tag_edge_style"
       ? await createTagStyleFromPalette(core.mcl, locator, schema, ctx.i18n.locale)
-      : await createTypeFromPalette(core.mcl, locator, schema, ctx.i18n.locale, visible.length === 1 ? visible[0] : undefined);
+      : await createTypeFromPalette(core.mcl, locator, schema, ctx.i18n.locale, chosen);
     await refresh(docId).catch(() => undefined);
     selectType(payload, docId, schema, id);
     // The name of a card is edited in place when its section has a `textEvent`: the new name comes selected.
@@ -1686,6 +1722,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ctx.selection.set(payload as never, { kind: GRAPH_SELECTION, ids: [graphId], context: { docId, schema: "graph.flow_graph" } });
   });
 
-  offSections = registerGraphSections(ctx, core, { subscribe, nodesOf }, fold);
+  offSections = registerGraphSections(ctx, { ...core, selectedRows: itemRows }, { subscribe, nodesOf }, fold);
   return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); disposeProductView(); groups.dispose(); declarations.dispose(); };
 }

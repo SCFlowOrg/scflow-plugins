@@ -125,7 +125,7 @@ A graph shows some flow domains. The choice is `flow_graph.domains`, saved with 
 - A domain off hides its flows, routes and held items, with their conversions and transformation lines.
 - **A transformation** stays while one of its lines is shown; one with no line stays.
 - **An actor** with nothing in the shown domains is hidden: no held item, flow or [route edge](routes.md#domains-of-a-route-edge) in them. An actor with none of these is judged on the domains of its type. A lane the filter empties is hidden too; a lane with no node at all stays. In the graph of a product, an actor stays while its box shows something.
-- **Changing the domains shown lays the graph out again**, over what is shown (not the graph of a product), and frames it as "Fit all" does. Projecting a graph moves nothing. The graph of a product is placed with every domain, so that its nodes keep their places.
+- **Changing the domains shown moves nothing that was visible.** What a domain brings back keeps its place; where it would cover something visible, it goes further down, to the first free place (not the graph of a product, which computes its layout). Projecting a graph moves nothing. The graph of a product is placed with every domain, so that its nodes keep their places.
 - The network graph, the graph of an actor and the graph of a product are filtered alike. `graph/set_domains` writes the choice, and `graph/describe_graph` describes what is shown.
 
 ## The Palettes
@@ -141,14 +141,15 @@ The palettes list what can be used in the active graph, whether or not it is dra
 | Transformation types | yes | yes | yes |
 | Flow types | yes | yes | yes |
 | Routes and route types | yes | no | no |
-| Scope types | yes | no | no |
+| Scopes and scope types | yes | no | no |
 | Tag styles | yes | yes | yes |
 
 - Only the domains the graph shows are listed. What has no domain (transformation types, scope types, tags) is always listed.
 - On the graph of an actor, only the items of the domains of its type are listed.
 - An actor, item or route the graph draws stays listed, with a mark.
 - On the graph of an actor, of a route or of a product, the palette of entities still lists every actor and route, whatever their domains, for a double-click to open their graph. Dropping one on the graph of an actor or of a route is refused.
-- With one domain visible, a new type takes it.
+- With one domain visible, a new type takes it. The item types are one section per domain shown, whose "+" creates a type of that domain: the domain of an item type is set at its creation.
+- The palette of entities renames with F2. A scope dropped from it becomes a lane. Dropping an actor the model already has opens no name editor; creating one from a type does.
 - With no graph open, the palettes list everything.
 
 ## Placement
