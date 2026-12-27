@@ -1375,7 +1375,7 @@ export interface GraphProps {
 	/** Click on a lane header, without dragging it. */
 	onLaneSelect?: ((laneId: string) => void) | undefined;
 	/**
-	 * Direct text edits (double-click or F2 on the element). The graph shows the
+	 * Direct text edits (double-click or F2 on the element, F2 only on a lane). The graph shows the
 	 * text it was given and only reports the edited one: the owner stores it,
 	 * for the current language when it keeps several. Without the callback the
 	 * element is not editable (nor in a `readonly` graph).
@@ -1605,7 +1605,7 @@ export interface PaletteSection {
 	/** i18n key for the add button tooltip. */
 	addTitle?: string;
 	/**
-	 * Double-click (or F2) on a card edits its label in place and emits
+	 * F2 on a card edits its label in place and emits
 	 * `{ id, text, sectionId, context }`. Only with `translate: false`, where
 	 * labels are data; a translated label is a key and stays read-only.
 	 */

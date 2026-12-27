@@ -340,7 +340,8 @@ double-click flips the bend to the other side.
 ### Editing text in place
 
 A user can change the text of an element directly on the graph: **double-click**
-it, or select it and press **F2**. A small editor opens over the element;
+it, or select it and press **F2**. A lane is not renamed by a double-click: click
+its header, then press **F2**. A small editor opens over the element;
 **Enter** commits (**Ctrl/Cmd+Enter** for a note, where Enter adds a line),
 **Escape** cancels, and leaving the field commits. Like every other gesture, the
 graph writes nothing: it reports the edited text and the plugin stores it.
@@ -360,7 +361,7 @@ graph events.
 `onNodeOpen(nodeId)`) to learn that a node was double-clicked, for instance to
 open its detail. The payload is `{ nodeId }`, with the tab's `params` and
 `context`. A double-click on a node then no longer opens the text editor; **F2**
-still does. It works on a `readonly` graph too, and edges, lanes and notes keep
+still does. It works on a `readonly` graph too, and edges and notes keep
 editing on double-click. The first click of the double-click selects the node as
 usual.
 
