@@ -864,6 +864,17 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     else ctx.emit("shell/graph.editText", { id: nodeId, tabId: payload.context?.tabId ?? payload.tabId });
   });
 
+  // Double-click on an edge: the leg of a route opens the graph of its route.
+  ctx.registerHandler<Payload & { edgeId?: string }>("scflow/graph.edge.open", async ({ payload }) => {
+    const docId = docOf(payload);
+    const edgeId = payload?.edgeId;
+    if (!docId || !edgeId) return;
+    const find = () => edgeCache.get(keyOf(payload))?.find((edge) => edge.id === edgeId);
+    if (!find()) await refresh(docId).catch(() => undefined);
+    const edge = find();
+    if (edge?.kind === "route_leg" && edge.routeId) ctx.emit("scflow/graph.open", { ...payload, routeId: edge.routeId });
+  });
+
   // A tab opens only on this command. The first opening makes the graph of the actor, with its view; the next ones
   // give the focus to the same tab.
   ctx.registerHandler<Payload>("scflow/graph.open", async ({ payload }) => {
