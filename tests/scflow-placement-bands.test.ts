@@ -1,13 +1,15 @@
 import { expect, test } from "bun:test";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
-import { ensureGraph, refId } from "scflow-graph-core";
+import { ensureGraph, refId, executeModelAction } from "scflow-graph-core";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { createTestDocument, withoutGrid } from "./helpers/runtime";
 
 // A make-to-order company: goods go one way, orders and money come back.
 test("the first network of a graph lays the physical chain side by side, information above and money below", async () => {
   const { runtime, mcl, locator, docId } = await createTestDocument();
-  await withoutGrid(mcl, locator, await ensureGraph(mcl, locator, "Graph", "left-to-right"));
+  const graph = await withoutGrid(mcl, locator, await ensureGraph(mcl, locator, "Graph", "left-to-right"));
+  // A new network graph shows the physical domain only: this test reads them all.
+  await executeModelAction(mcl, locator, "graph/set_domains", { graph, domains: [] });
   runtime.registerModelActions(withGraphFollowUp(ACTIONS as never));
   const exec = (id: string, params: Record<string, unknown>) => runtime.runModelAction(docId, id, params);
   const query = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Record<string, any>[];

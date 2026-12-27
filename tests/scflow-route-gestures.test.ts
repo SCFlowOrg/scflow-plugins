@@ -48,6 +48,8 @@ async function setup() {
   const actors: Row[] = [];
   for (const name of ["A", "B", "C"]) actors.push(await act("scflow/create_actor", { name: name, type: plant.id }));
   const graph = await ensureGraph(core.mcl, locator);
+  // A new network graph shows the physical domain only: this test reads them all.
+  await executeModelAction(core.mcl, locator, "graph/set_domains", { graph, domains: [] });
   const nodes = await placeActors(core.mcl, locator, graph, actors.map((a) => String(a.id)), { x: 0, y: 0 }) as [string, string, string];
   const road = await act("scflow/create_route_type", { name: "Road", domains: ["physical"] });
   const part = await act("scflow/create_item_type", { name: "Part", domain: "physical" });

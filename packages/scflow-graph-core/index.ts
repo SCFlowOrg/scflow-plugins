@@ -100,11 +100,13 @@ export async function ensureGraph(mcl: MclAccess, locator: string, defaultName =
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: legacy.id }, input: { view_key: viewKey, ...(actor ? { actor } : {}), ...(route ? { route } : {}) } });
     return String(legacy.id);
   }
+  const network = !actor && !route && !items.length;
   const [created] = await run(mcl, locator, {
     kind: "create",
     schema: "graph.flow_graph",
-    // A new graph has its grid on, without dots; the graphs already there keep theirs.
-    input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(actor && !items.length ? { actor } : {}), ...(route && !actor && !items.length ? { route } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
+    // A new graph has its grid on, without dots, and a new network graph shows the physical domain only; the graphs
+    // already there keep theirs.
+    input: { name: { en: defaultName }, orientation, grid: true, grid_visible: false, ...(network ? { domains: ["physical"] } : {}), ...(actor && !items.length ? { actor } : {}), ...(route && !actor && !items.length ? { route } : {}), ...(viewKey ? { view_key: viewKey } : {}) },
   });
   if (!created) throw new Error("Graph creation returned no record");
   for (const item of items) await run(mcl, locator, { kind: "create", schema: "graph.graph_product", input: { graph: String(created.id), item } });
