@@ -7,7 +7,7 @@ import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, LANE_G
 import { expect, test } from "bun:test";
 import fs from "node:fs";
 import { readModuleManifest } from "@scfloworg/core";
-import { SCFLOW_MODULE, ensureGraph, type GraphDescription, projectEdges, projectNodes, refId } from "scflow-graph-core";
+import { SCFLOW_MODULE, ensureGraph, type GraphDescription, projectEdges, projectNodes, refId, executeModelAction } from "scflow-graph-core";
 import { createScflowTestRuntime } from "./helpers/runtime";
 import { withGraphFollowUp } from "../plugins/scflow/src/actions";
 
@@ -23,6 +23,8 @@ async function setup() {
   const docId = `assistant${++count}`;
   const locator = await runtime.createDocument(docId);
   const graph = await ensureGraph(runtime.mcl, locator);
+  // A new network graph shows the physical domain only: this test reads them all.
+  await executeModelAction(runtime.mcl, locator, "graph/set_domains", { graph, domains: [] });
   const business = (SCFLOW_MODULE as unknown as { manifest: { actions: Declared[] } }).manifest.actions;
   runtime.registerModelActions(withGraphFollowUp(business as never));
   /** An action called as an assistant would: a hidden one is not offered to it. */

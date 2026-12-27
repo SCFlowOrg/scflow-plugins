@@ -119,7 +119,7 @@ A flow is drawn, unless [its route stands for it](routes.md#route-edges), betwee
 
 *Feature.*
 
-A graph shows some flow domains. The choice is `flow_graph.domains`, saved with the graph; empty, it is every domain, or the domains of its items for the graph of a product.
+A graph shows some flow domains. The choice is `flow_graph.domains`, saved with the graph; empty, it is every domain, or the domains of its items for the graph of a product. A new network graph is created showing the physical domain only; the graphs of an actor, of a route and of a product are created with no choice.
 
 - **The toolbar** has one toggle button per flow domain, whether or not the model has something in it. The last domain shown cannot be turned off.
 - A domain off hides its flows, routes and held items, with their conversions and transformation lines.

@@ -44,6 +44,8 @@ async function setup() {
   await create("scflow.flow", { from_held_item: held.supplierPart, to_held_item: held.plantPart });
   await create("scflow.flow", { from_held_item: held.shopOrder, to_held_item: held.plantOrder });
   const graph = await ensureGraph(mcl, locator);
+  // A new network graph shows the physical domain only: these tests start from every domain.
+  await executeModelAction(mcl, locator, "graph/set_domains", { graph, domains: [] });
   await placeActors(mcl, locator, graph, [supplier, plant, shop, bank], { x: 100, y: 100 });
   await showEntities(mcl, locator, graph, { transformations: [making] });
   const actorsShown = async () => (await projectShown(mcl, locator, graph, "en")).nodes.filter((n) => n.kind === "actor").map((n) => n.label).sort();
@@ -52,7 +54,16 @@ async function setup() {
 }
 
 describe("domain filter of a graph", () => {
-  test("every domain is shown at first", async () => {
+  test("a new network graph shows the physical domain, another graph every domain", async () => {
+    const s = await setup();
+    const network = await ensureGraph(s.mcl, s.locator, "Network", "left-to-right", "graph:2");
+    expect(await graphDomains(s.mcl, s.locator, network)).toEqual(["physical"]);
+    const [plant] = (await projectNodes(s.mcl, s.locator, s.graph, "en")).filter((n) => n.label === "Plant");
+    const inside = await ensureGraph(s.mcl, s.locator, "Plant", "left-to-right", "graph:3", plant!.actorId);
+    expect(await graphDomains(s.mcl, s.locator, inside)).toEqual(["physical", "information", "financial", "service"]);
+  });
+
+  test("a graph with no choice shows every domain", async () => {
     const s = await setup();
     expect(await graphDomains(s.mcl, s.locator, s.graph)).toEqual(["physical", "information", "financial", "service"]);
     expect(await modelDomains(s.mcl, s.locator)).toEqual(["physical", "information"]);

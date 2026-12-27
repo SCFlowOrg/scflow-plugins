@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
 import { ACTIONS } from "@scfloworg/module-scflow-core";
-import { ensureGraph, projectLanes, projectNodes } from "scflow-graph-core";
+import { ensureGraph, projectLanes, projectNodes, executeModelAction } from "scflow-graph-core";
 import { followsGraph, withGraphFollowUp } from "../plugins/scflow/src/actions";
 import { createTestDocument } from "./helpers/runtime";
 
 test("an assistant batch that gives looks on the way is still laid out as one first network", async () => {
   const { runtime, mcl, locator, docId } = await createTestDocument();
   const graph = await ensureGraph(mcl, locator, "Graph", "left-to-right");
+  // A new network graph shows the physical domain only: this test reads them all.
+  await executeModelAction(mcl, locator, "graph/set_domains", { graph, domains: [] });
   runtime.registerModelActions(withGraphFollowUp(
     [...(ACTIONS as unknown as Array<{ id: string; title: string }>), { id: "graph/style_actor_type", title: "Style" }].filter(followsGraph),
   ));
