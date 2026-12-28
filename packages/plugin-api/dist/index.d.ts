@@ -1575,6 +1575,11 @@ export interface PropertyFormDefinition {
 	event?: string | undefined;
 	commitOn?: "enter" | "change" | undefined;
 	order?: number | undefined;
+	/**
+	 * Tab of the right panel that shows the section, as an i18n key that is also its title; absent is the
+	 * properties tab. Forms giving the same key share the tab.
+	 */
+	tab?: string | undefined;
 }
 /** A reactive typed value rendered by the shell in a declarative surface. */
 export interface DeclarativeValueDefinition {

@@ -87,6 +87,13 @@ Tables report Ctrl/Cmd-click (toggle), Shift-click (range) and Ctrl+A in
 - `panel.form` / `panel.forms` still work for plugin-owned panels, but new
   plugins should use `propertyForms`.
 
+## A tab of its own
+
+A form that gives `tab`, an i18n key, goes to a tab of the right panel next to
+**Properties** instead of into it; the key is the title of the tab, and forms
+giving the same key share it. The tab is there while such a form is registered.
+With `ctx.ui.registerPropertyForm`, pass `ctx.i18n.key(…)`.
+
 ## Columns and fields that depend on the document
 
 The `columns` of a table and the `fields` of a `propertyForms` entry are a fixed
