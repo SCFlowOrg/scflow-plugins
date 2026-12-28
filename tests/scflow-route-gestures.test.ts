@@ -447,3 +447,23 @@ test("a link between actors with no common domain is refused with the domains of
   expect(s.choices.at(-1)!.message).toEqual("graph.refused.noCommonDomain A: flow_domain.physical · B: flow_domain.financial");
   expect(await routesOf(s)).toEqual([]);
 });
+
+test("an item type dropped on a leg creates an item and its flow on the route; a refused domain creates neither", async () => {
+  const s = await setup();
+  const route = await s.act("scflow/create_route", { name: "Shuttle", route_type: s.road.id });
+  for (const actor of [s.actors[0]!, s.actors[1]!]) await s.act("scflow/add_route_stop", { route: route.id, actor: actor.id });
+  await s.refresh();
+  const [leg] = s.drawn();
+  const typeDrop = (typeId: string) =>
+    s.invoke("scflow/graph.drop", { targetEdgeId: leg!.id, items: [{ id: typeId, kind: "scflow/item_type", source: { params: { docId: "doc" } } }], position: { x: 0, y: 0 } });
+  await typeDrop(String(s.part.id));
+  const items = await s.query({ kind: "query", schema: "scflow.item" });
+  expect(items.map((i) => i.name)).toEqual(["Part"]);
+  const [flow] = await s.query({ kind: "query", schema: "scflow.flow" });
+  expect(await heldItemsOf(s, flow!)).toEqual([[s.actors[0]!.id, items[0]!.id], [s.actors[1]!.id, items[0]!.id]]);
+  expect(typeof flow!.route === "object" ? flow!.route.id : flow!.route).toEqual(route.id);
+  const order = await s.act("scflow/create_item_type", { name: "Order", domain: "information" });
+  await typeDrop(String(order.id));
+  expect(await s.query({ kind: "query", schema: "scflow.item" })).toHaveLength(1);
+  expect(await s.query({ kind: "query", schema: "scflow.flow" })).toHaveLength(1);
+});

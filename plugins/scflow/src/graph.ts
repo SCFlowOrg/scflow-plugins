@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, createItemsFromTypes, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, entitySchemaOf, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -1167,10 +1167,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   /**
    * Drops on an edge: each item makes a flow carrying it between the ends of
-   * the edge (on the route of a leg); a route type turns a grouped edge into a
+   * the edge (on the route of a leg), an item type first creating its item; a route type turns a grouped edge into a
    * route; a route puts the flows of a flow edge on it, all or none.
    */
-  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], routeTypeIds: string[], routeIds: string[], dialogs?: DialogService) => {
+  const dropOnEdge = async (payload: Payload & TransferDropPayload, docId: string, itemIds: string[], itemTypeIds: string[], routeTypeIds: string[], routeIds: string[], dialogs?: DialogService) => {
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const locator = core.locatorOf(docId);
@@ -1205,10 +1205,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!graphId) return;
     // On a route: an edge of a route, or a flow on the graph of a route.
     const routeId = edge.kind === "route_leg" ? edge.routeId : await graphRouteOf(core.mcl, locator, graphId);
-    if (routeId && !await routeTakes(docId, routeId, itemIds)) return refuse(dialogs, "itemDomain");
+    if (routeId && !await routeTakes(docId, routeId, itemIds, itemTypeIds)) return refuse(dialogs, "itemDomain");
     const created: string[] = [];
     const nodes = cache.get(key) ?? [];
-    for (const itemId of itemIds) {
+    // Only an edge that takes a flow creates the items of the types, so that none is left without one.
+    const takesFlow = edge.kind === "flow" || edge.kind === "flow_group" || edge.kind === "route_leg";
+    for (const itemId of [...itemIds, ...(takesFlow ? await createItemsFromTypes(core.mcl, locator, itemTypeIds) : [])]) {
       const edgeId = await createFlowOnEdge(core.mcl, locator, graphId, edge, itemId, nodes, paletteFlowType(docId));
       if (edgeId) created.push(edgeId);
     }
@@ -1263,7 +1265,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // A flow type only means something on an edge.
     if (flowTypeIds[0] && payload.targetEdgeId && !payload.targetNodeId) return dropFlowType(payload, docId, flowTypeIds[0], services?.dialogs);
     // Over an edge and no node: an item makes a flow there, a route type turns a group into a route, a route takes its flows.
-    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || routeTypeIds.length || routeIds.length)) return dropOnEdge(payload, docId, itemIds, routeTypeIds, routeIds, services?.dialogs);
+    if (payload.targetEdgeId && !payload.targetNodeId && (itemIds.length || itemTypeIds.length || routeTypeIds.length || routeIds.length)) return dropOnEdge(payload, docId, itemIds, itemTypeIds, routeTypeIds, routeIds, services?.dialogs);
     if (routeTypeIds.length || routeIds.length) return dropRoutes(payload, docId, routeTypeIds, routeIds);
     if (!actorIds.length && !typeIds.length && !scopeIds.length && !scopeTypeIds.length && !itemIds.length && !itemTypeIds.length && !transformationTypeIds.length) return;
     const locator = core.locatorOf(docId);

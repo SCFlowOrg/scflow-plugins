@@ -130,7 +130,7 @@ items only.
   the route starts with a stop there. Select several actors first (Ctrl-click,
   in order) and drop on one of them to create a round trip through them. Drop
   a route from the entity palette on an actor to add a stop.
-- Drop an item on an edge to create a flow carrying it between the same
+- Drop an item, or an item type to create a new item, on an edge to create a flow carrying it between the same
   actors, on the route for a leg, whose type must allow the domain of the item. Drop a route type on a grouped edge to put all
   its flows on a new route.
 - Drop a **route** from the entity palette on a flow or a grouped edge to put

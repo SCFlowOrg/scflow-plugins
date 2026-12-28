@@ -1804,19 +1804,25 @@ async function closedContent(mcl: MclAccess, locator: string, graphId: string, k
   return new Set(rows.filter((row) => actors.has(refId(row.holder) ?? "")).map((row) => String(row.id)));
 }
 
+/** One new item per item type, named after it. Returns the item ids. */
+export async function createItemsFromTypes(mcl: MclAccess, locator: string, typeIds: string[]): Promise<string[]> {
+  const itemIds: string[] = [];
+  for (const typeId of typeIds) {
+    const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.item_type", filters: { id: typeId } });
+    if (!type) continue;
+    const item = await executeModelAction(mcl, locator, "scflow/create_item", { name: await uniqueNameOf(mcl, locator, "scflow.item", type, "Item"), type: typeId });
+    itemIds.push(String(item.id));
+  }
+  return itemIds;
+}
+
 /**
  * Drop of items and item types on an actor: each item is held there (an
  * item type first creates an item named after it) and shown in its box.
  * Returns the held_item ids.
  */
 export async function addItemsToActor(mcl: MclAccess, locator: string, graphId: string, input: { itemIds?: string[]; itemTypeIds?: string[] }, container: Container, position: { x: number; y: number }): Promise<string[]> {
-  const itemIds = [...(input.itemIds ?? [])];
-  for (const typeId of input.itemTypeIds ?? []) {
-    const [type] = await run(mcl, locator, { kind: "query", schema: "scflow.item_type", filters: { id: typeId } });
-    if (!type) continue;
-    const item = await executeModelAction(mcl, locator, "scflow/create_item", { name: await uniqueNameOf(mcl, locator, "scflow.item", type, "Item"), type: typeId });
-    itemIds.push(String(item.id));
-  }
+  const itemIds = [...(input.itemIds ?? []), ...await createItemsFromTypes(mcl, locator, input.itemTypeIds ?? [])];
   const heldIds: string[] = [];
   for (const itemId of itemIds) {
     const held = await executeModelAction(mcl, locator, "scflow/hold_item", { holder: container.actorId, item: itemId });

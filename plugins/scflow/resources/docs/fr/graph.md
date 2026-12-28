@@ -142,7 +142,7 @@ items.
   acteurs (Ctrl-clic, dans l'ordre) et déposez sur l'un d'eux pour créer une
   tournée qui les dessert. Déposez une route de la palette d'entités sur un
   acteur pour lui ajouter un arrêt.
-- Déposez un item sur un lien pour créer un flux qui le porte entre les
+- Déposez un item, ou un type d'item pour en créer un, sur un lien pour créer un flux qui le porte entre les
   mêmes acteurs, sur la route pour un tronçon, dont le type doit admettre le
   domaine de l'item. Déposez un type de route sur un
   lien groupé pour mettre tous ses flux sur une nouvelle route.
