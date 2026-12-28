@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { PluginContext } from "@app/kernel/plugin-api";
 import { createScflowTestRuntime } from "./helpers/runtime";
-import { ensureGraph, executeModelAction, impactLines, inspectDelete, placeActors, projectEdges, targetsFromGraph, projectNodes } from "scflow-graph-core";
+import { ensureGraph, executeModelAction, impactLines, inspectDelete, placeActors, placeRouteContent, projectEdges, targetsFromGraph, projectNodes } from "scflow-graph-core";
 import { registerGraph } from "../plugins/scflow/src/graph";
 import { writeRecords } from "./helpers/records";
 import uiManifest from "../plugins/scflow/ui.json";
@@ -466,4 +466,44 @@ test("an item type dropped on a leg creates an item and its flow on the route; a
   await typeDrop(String(order.id));
   expect(await s.query({ kind: "query", schema: "scflow.item" })).toHaveLength(1);
   expect(await s.query({ kind: "query", schema: "scflow.flow" })).toHaveLength(1);
+});
+
+/** A round of the three actors and its own graph, drawn; `on` gives the payload of a gesture there. */
+async function routeGraphOf() {
+  const s = await setup();
+  const route = await s.act("scflow/create_route", { name: "Round", route_type: s.road.id });
+  for (const actor of s.actors) await s.act("scflow/add_route_stop", { route: route.id, actor: actor.id });
+  const graph = await ensureGraph(s.core.mcl, s.locator, "Round", "left-to-right", "graph:2", undefined, [], String(route.id));
+  const context = { tabId: "route-tab", params: { docId: "doc", viewKey: "graph:2" } };
+  await placeRouteContent(s.core.mcl, s.locator, graph, String(route.id));
+  await s.invoke("scflow/graph.refresh", { context });
+  const nodes = async () => (await projectNodes(s.core.mcl, s.locator, graph, "en")).filter((n) => n.kind === "actor");
+  const stops = async () => (await s.query({ kind: "query", schema: "scflow.route_stop" })).sort((a, b) => a.sequence - b.sequence);
+  return { s, route, graph, context, nodes, stops };
+}
+
+test("on the graph of a route, a box selects the stop of its actor and an empty place selects the route", async () => {
+  const { s, route, context, nodes, stops } = await routeGraphOf();
+  const [first] = await nodes();
+  await s.invoke("scflow/graph.select", { context, nodeIds: [first!.id] });
+  expect(s.selected().map((e) => [e.kind, e.ids])).toEqual([["core-plugin:route_stop", [(await stops())[0]!.id]]]);
+  await s.invoke("scflow/graph.select", { context, nodeIds: [] });
+  expect(s.selected().map((e) => [e.kind, e.ids])).toEqual([["core-plugin:route", [route.id]]]);
+});
+
+test("on the graph of a route, Delete on a box takes the actor off the route and keeps it in the model", async () => {
+  const { s, context, nodes, stops } = await routeGraphOf();
+  const before = await nodes();
+  await s.invoke("scflow/graph.remove", { context, nodeIds: [before[1]!.id] });
+  expect((await stops()).map((x) => x.actor)).toEqual([s.actors[0]!.id, s.actors[2]!.id]);
+  expect(await s.query({ kind: "query", schema: "scflow.actor" })).toHaveLength(3);
+  expect((await nodes()).map((n) => n.label)).toEqual(["A", "C"]);
+});
+
+test("changing the direction of the graph of a route arranges it again", async () => {
+  const { s, context, nodes } = await routeGraphOf();
+  const order = async () => (await nodes()).sort((a, b) => a.x - b.x).map((n) => n.label);
+  const before = await order();
+  await s.invoke("scflow/graph.orientation", { context });
+  expect(await order()).not.toEqual(before);
 });

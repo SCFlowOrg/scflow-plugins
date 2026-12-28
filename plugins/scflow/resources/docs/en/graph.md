@@ -114,8 +114,8 @@ items only.
   starts with **⚠**, and the panel of its edge says so.
 - A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
   as its legs, one edge per pair of consecutive stops; selecting a leg selects
-  the route. Its stops, their times and its schedule are edited in the right panel,
-  and its flows are those of its graph.
+  the route. Its schedule is edited in the right panel; its stops and its flows are
+  those of its graph.
   A route whose flows are all drawn from or to held items is hidden: its flows
   are drawn between them.
 - Drag from an actor to another, neither showing a held item, to create a route
@@ -152,8 +152,12 @@ with only the held items the route touches.
   the route. Between two held items of the route, it creates a conversion.
 - Drop an item outside every box to have the route hold it, or on a box to have
   that actor hold it. A transformation type goes outside the boxes.
-- Stops are added and ordered from the network graph and the properties of the
-  route.
+- Click a box to see the stop of its actor: its rank, which orders the stops, and
+  its times. Delete on a box takes the actor off the route, with all its stops;
+  the actor stays in the model. Stops are added from the network graph.
+- Click in an empty place to select the route. On the graph of an actor or of a
+  product, it selects the actor or the item.
+- Changing the flow direction arranges the graph again.
 
 ## How edges look
 
