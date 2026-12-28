@@ -3,60 +3,52 @@ import type { PluginContext } from "@app/kernel/plugin-api";
 import { DETAIL_ICONS, registerDetailGraphs, registerDetailIcons } from "../plugins/scflow/src/graphViews";
 
 function fixture() {
-  const handlers = new Map<string, (event: any) => void>();
   const listeners = new Map<string, (event: any) => void>();
   const events: { name: string; payload: any }[] = [];
   const tabs = [{ id: "source-tab", groupId: "source-group", params: { viewKey: "graph:1" } }];
   const ctx = {
     views: { capture: () => ({ tabs }) },
-    registerHandler: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
     on: (name: string, listener: (event: any) => void) => listeners.set(name, listener),
-    emit: (name: string, payload: any) => events.push({ name, payload }),
+    // As the shell does, opening a view puts its tab in the group of the source at once.
+    emit: (name: string, payload: any) => {
+      events.push({ name, payload });
+      if (name === "documents/view.open" && !tabs.some((tab) => tab.params.viewKey === payload.key)) tabs.push({ id: payload.key, groupId: "source-group", params: { viewKey: payload.key } });
+    },
   } as unknown as PluginContext;
   const detail = registerDetailGraphs(ctx);
-  const drain = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    for (const event of events.slice()) handlers.get(event.name)?.({ payload: event.payload });
-  };
-  return { detail, events, tabs, listeners, drain };
+  return { detail, events, tabs, listeners };
 }
 
-test("new actor detail opens below its source after the document view is created", async () => {
-  const { detail, events, tabs, listeners, drain } = fixture();
+test("new actor detail opens below its source as soon as the document view is created", () => {
+  const { detail, events, tabs, listeners } = fixture();
   detail.open("doc", "actor-1", "source-tab");
   expect(events[0]).toEqual({ name: "documents/view.create", payload: { docId: "doc", typeId: "graph", params: { contextActor: "actor-1" } } });
   expect(events.some((event) => event.name === "shell/tab.split")).toBe(false);
   tabs.push({ id: "detail-tab", groupId: "source-group", params: { viewKey: "graph:2" } });
   listeners.get("documents/view.created")?.({ payload: { docId: "doc", key: "graph:2", typeId: "graph" } });
-  await drain();
   expect(events.find((event) => event.name === "shell/tab.split")?.payload).toEqual({ tabId: "detail-tab", groupId: "source-group", direction: "bottom" });
   detail.dispose();
 });
 
-test("a detail already in a tab stays where it is", async () => {
-  const { detail, events, tabs, drain } = fixture();
+test("a detail already in a tab stays where it is", () => {
+  const { detail, events, tabs } = fixture();
   tabs.push({ id: "detail-tab", groupId: "other-group", params: { viewKey: "graph:2" } });
   detail.open("doc", "actor-1", "source-tab", "graph:2");
-  await drain();
   expect(events).toEqual([{ name: "documents/view.open", payload: { docId: "doc", key: "graph:2" } }]);
   detail.dispose();
 });
 
-test("a closed actor detail is opened again below the source without creating a view", async () => {
-  const { detail, events, tabs, drain } = fixture();
+test("a closed actor detail is opened again below the source without creating a view", () => {
+  const { detail, events } = fixture();
   detail.open("doc", "actor-1", "source-tab", "graph:2");
-  tabs.push({ id: "detail-tab", groupId: "source-group", params: { viewKey: "graph:2" } });
-  await drain();
   expect(events.some((event) => event.name === "documents/view.create")).toBe(false);
-  expect(events.find((event) => event.name === "shell/tab.split")?.payload).toEqual({ tabId: "detail-tab", groupId: "source-group", direction: "bottom" });
+  expect(events.find((event) => event.name === "shell/tab.split")?.payload).toEqual({ tabId: "graph:2", groupId: "source-group", direction: "bottom" });
   detail.dispose();
 });
 
 /** Opens the closed view `key`, whose tab the shell puts in the group of the source. */
-async function openInZone(f: ReturnType<typeof fixture>, key: string) {
+function openInZone(f: ReturnType<typeof fixture>, key: string) {
   f.detail.open("doc", key, "source-tab", key);
-  f.tabs.push({ id: key, groupId: "source-group", params: { viewKey: key } });
-  await f.drain();
 }
 
 /** Lets the zone be remembered, once the shell has placed the tab. */
@@ -64,12 +56,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 test("the next detail takes the place of the one in the zone, unless the user moved it away", async () => {
   const f = fixture();
-  await openInZone(f, "graph:2");
+  openInZone(f, "graph:2");
   // The split gave the first detail its own group.
   f.tabs[1]!.groupId = "zone";
   await settle();
   f.events.length = 0;
-  await openInZone(f, "graph:3");
+  openInZone(f, "graph:3");
   expect(f.events.filter((event) => event.name.startsWith("shell/"))).toEqual([
     { name: "shell/tab.move", payload: { tabId: "graph:3", groupId: "zone" } },
     { name: "shell/tab.close", payload: { id: "graph:2" } },
@@ -78,7 +70,7 @@ test("the next detail takes the place of the one in the zone, unless the user mo
   await settle();
   f.tabs[1]!.groupId = "elsewhere";
   f.events.length = 0;
-  await openInZone(f, "graph:4");
+  openInZone(f, "graph:4");
   expect(f.events.filter((event) => event.name.startsWith("shell/")).map((event) => event.name)).toEqual(["shell/tab.split"]);
   f.detail.dispose();
 });
