@@ -85,7 +85,9 @@ key does that.
 
 **The marks of an actor's graph** say where each item comes from and goes to:
 another actor (its name, or a count and the names; click to open its graph), a
-source or a demand, or a red gap when nothing brings it in or takes it out.
+source or a demand, or a red gap when nothing brings it in or takes it out. When
+a link to the content of the graph would run through them, the marks move above or
+below the level of their item.
 
 **The marks of routes** say that a flow takes a held item into a route, or brings
 it from one: the mark names the route, and a click opens its graph. On the graph

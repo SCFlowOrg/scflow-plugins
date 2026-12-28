@@ -4797,6 +4797,7 @@
           "key": "from_held_item",
           "type": "core-plugin:relation",
           "label": "flow.from_held_item",
+          "readonly": true,
           "order": 30,
           "config": {
             "targetSchema": "held_item"
@@ -4806,6 +4807,7 @@
           "key": "to_held_item",
           "type": "core-plugin:relation",
           "label": "flow.to_held_item",
+          "readonly": true,
           "order": 40,
           "config": {
             "targetSchema": "held_item"
