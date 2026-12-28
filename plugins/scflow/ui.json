@@ -1849,6 +1849,7 @@
         "createEdgeEvent": "scflow/graph.edge.create",
         "edgeSelectEvent": "scflow/graph.edge.select",
         "edgeRouteEvent": "scflow/graph.edge.route",
+        "edgeEndEvent": "scflow/graph.edge.end",
         "nodeResizeEvent": "scflow/graph.node.resize",
         "selectedIds": {
           "ref": "graphSelectedIds"

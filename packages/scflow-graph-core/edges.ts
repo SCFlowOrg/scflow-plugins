@@ -15,6 +15,7 @@ import {
 } from "./edgeGroups";
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
 import { productLineage } from "./productGraph";
+import { reconnectTargets } from "./reconnect";
 import { defaultRoutings } from "./routing";
 
 type Row = Record<string, unknown>;
@@ -91,6 +92,8 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   bidirectional: boolean;
   /** Tag style applied to the edge, if any. */
   tagStyleId?: string;
+  /** Flow or group: the nodes each of its ends may be dropped on. */
+  reconnect?: { source: string[]; target: string[] };
 }
 
 /** The record fields of the geometry of an edge. */
@@ -437,6 +440,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const defaults = defaultRoutings(out, nodes, graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right", lanes);
   return out.map((edge) => {
     const routing = edge.recordId ? undefined : defaults.get(edge.id);
-    return routing ? { ...edge, ...routing } : edge;
+    const reconnect = reconnectTargets(edge, nodes, flowById, heldById, routeStops);
+    return { ...edge, ...routing, ...(reconnect ? { reconnect } : {}) };
   });
 }

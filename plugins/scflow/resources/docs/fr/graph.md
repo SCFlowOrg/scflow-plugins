@@ -104,6 +104,13 @@ autre item détenu du même item : tous les flux du repère y aboutissent alors,
 gardent leurs notes. Une seule annulation revient en arrière. Un flux que sa
 route ne dessert plus la quitte.
 
+Vous pouvez aussi **déplacer un bout d'un lien** : cliquez sur un lien qui
+dessine des flux, puis glissez la poignée ronde proche d'un de ses bouts sur un
+autre acteur, ou sur un item détenu du même item. Seul un nœud capable de
+recevoir ce bout s'allume. Un lien groupé déplace tous ses flux. Un acteur qui ne
+détient pas l'item se met à le détenir. Un lien trop court à l'écran ne montre
+pas de poignée : zoomez.
+
 **Les repères des routes** disent qu'un flux fait entrer un item détenu dans une
 route, ou l'en fait sortir : le repère nomme la route, et un clic ouvre son
 graphe. Sur le graphe d'un acteur, chacun de ces flux en a un. Sur le réseau, ils
