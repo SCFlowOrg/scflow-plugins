@@ -102,12 +102,14 @@ export async function actorMarks(
       const through = routeId ? [] : fed(heldId, direction);
       // Sources, demands and gaps are told on the graph of an actor and of a route.
       const inside = !!actorId || !!routeId;
-      const declared = inside && (direction === "in" ? sources : demands).some((row) => refId(row.held_item) === heldId);
-      const missing = inside && !declared && !!open.get(heldId)?.includes(direction === "in" ? "entry" : "exit");
+      // One mark per declaration: several sources of a held item are told apart, and removed one at a time.
+      const declared = inside ? (direction === "in" ? sources : demands).filter((row) => refId(row.held_item) === heldId).map((row) => String(row.id)) : [];
+      const missing = inside && !declared.length && !!open.get(heldId)?.includes(direction === "in" ? "entry" : "exit");
       const marks: Array<Partial<GraphNodeView> & { id: string; label: string; color: string }> = [
         ...(others.length ? [{ id: "actors", color: COLOR.actors, linkedActors: others, label: named(others) }] : []),
         ...(through.length ? [{ id: "routes", color: COLOR.routes, linkedRoutes: through, label: named(through) }] : []),
-        ...(declared || missing ? [{ id: "boundary", color: missing ? COLOR.missing : COLOR.declared, missing, label: LABEL[direction][missing ? "missing" : "declared"] }] : []),
+        ...declared.map((declarationId) => ({ id: `boundary:${declarationId}`, color: COLOR.declared, missing: false, label: LABEL[direction].declared, declarationId })),
+        ...(missing ? [{ id: "boundary", color: COLOR.missing, missing, label: LABEL[direction].missing }] : []),
       ];
       const side = (direction === "in") === mirrored ? 1 : -1;
       marks.forEach(({ id, color, ...mark }, rank) => {
@@ -118,7 +120,7 @@ export async function actorMarks(
           width: MARK.width, height: MARK.height,
           x: node.x + side * ((node.width ?? NODE_WIDTH) / 2 + MARK.gap + MARK.width / 2),
           y: node.y + (rank - (marks.length - 1) / 2) * (MARK.height + 6),
-          style: { color, icon: "", shape: id === "boundary" ? (missing ? "round-rectangle" : "ellipse") : "hexagon" },
+          style: { color, icon: "", shape: id.startsWith("boundary") ? (missing ? "round-rectangle" : "ellipse") : "hexagon" },
         };
         const [source, target] = direction === "in" ? [view.id, node.id] : [node.id, view.id];
         out.nodes.push(view);

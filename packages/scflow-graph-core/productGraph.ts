@@ -44,6 +44,8 @@ export interface Boundary {
   held: string;
   direction: "in" | "out";
   missing: boolean;
+  /** The source or the demand the side stands for; none when it is missing. */
+  declaration?: string;
 }
 
 /** The lineage a graph of a product draws, and the open or declared sides of its held items. */
@@ -80,12 +82,13 @@ async function productContent(mcl: MclAccess, locator: string, graphId: string):
     sources: sources.map(onHeld),
     demands: demands.map(onHeld),
   }).map((h) => [h.id, h.missing]));
-  const supplied = new Set(model.sources);
-  const consumed = new Set(demands.map((d) => onHeld(d).held_item));
-  const boundaries = [...layout.held].flatMap((id): Boundary[] => [
-    ...(open.get(id)?.includes("entry") || supplied.has(id) ? [{ held: id, direction: "in" as const, missing: !supplied.has(id) }] : []),
-    ...(open.get(id)?.includes("exit") || consumed.has(id) ? [{ held: id, direction: "out" as const, missing: !consumed.has(id) }] : []),
-  ]);
+  /** One side of a held item: a marker per declaration, else one for the gap. */
+  const side = (id: string, direction: "in" | "out", rows: Row[], end: "entry" | "exit"): Boundary[] => {
+    const declared = rows.filter((row) => onHeld(row).held_item === id);
+    if (declared.length) return declared.map((row) => ({ held: id, direction, missing: false, declaration: String(row.id) }));
+    return open.get(id)?.includes(end) ? [{ held: id, direction, missing: true }] : [];
+  };
+  const boundaries = [...layout.held].flatMap((id) => [...side(id, "in", sources, "entry"), ...side(id, "out", demands, "exit")]);
   return { lineage, layout, boundaries };
 }
 
@@ -134,7 +137,7 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
   // Outside every actor: what a marker stands for is not in the model, or not inside the network.
   const markers = content.boundaries
     .filter((b) => layout.hasNode(`product:held:${b.held}`))
-    .map((b) => ({ ...b, id: `product:${b.direction}:${b.held}` }));
+    .map((b) => ({ ...b, id: `product:${b.direction}:${b.held}${b.declaration ? `:${b.declaration}` : ""}` }));
   for (const marker of markers) layout.setNode(marker.id, { ...NODE_SIZE });
   const heldNode = (id: unknown) => `product:held:${refId(id)}`;
   const link = (from: string, to: string, name: string) => {
@@ -166,7 +169,7 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
   const records: Row[] = [
     ...[...new Set(inLineage.map((leaf) => leaf.actor))].map((actor) => ({ id: actorNodeId(actor), kind: "actor", actor, ...(closed.has(actor) ? { closed: true } : {}), ...at(actorNodeId(actor)) })),
     ...shownLeaves.map((leaf) => ({ id: leaf.id, ...leaf.record, ...at(leaf.id) })),
-    ...markers.filter((m) => shownLeaves.some((leaf) => leaf.id === `product:held:${m.held}`)).map((m) => ({ id: m.id, kind: "boundary", held_item: m.held, direction: m.direction, missing: m.missing, ...at(m.id) })),
+    ...markers.filter((m) => shownLeaves.some((leaf) => leaf.id === `product:held:${m.held}`)).map((m) => ({ id: m.id, kind: "boundary", held_item: m.held, direction: m.direction, missing: m.missing, ...(m.declaration ? { declaration: m.declaration } : {}), ...at(m.id) })),
   ];
   return { records };
 }

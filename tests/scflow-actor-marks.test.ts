@@ -31,6 +31,11 @@ test("the graph of an actor marks where its held items come from and go to", asy
   await act("scflow/add_demand", { holder: plant, item: held.itemId });
   const after = await actorMarks(core.mcl, locator, graph, nodes, "en");
   expect(after.nodes.find((mark) => mark.boundaryOf === held.id && mark.direction === "out")).toMatchObject({ label: "Demand", missing: false });
+  // Each declaration has its own mark.
+  await act("scflow/add_demand", { holder: plant, item: held.itemId });
+  const two = (await actorMarks(core.mcl, locator, graph, nodes, "en")).nodes.filter((mark) => mark.boundaryOf === held.id && mark.direction === "out");
+  expect(two.map((mark) => mark.declarationId).sort()).toEqual((await query("scflow.demand")).map((row) => String(row.id)).sort());
+  expect(new Set(two.map((mark) => mark.y)).size).toBe(2);
   // Nothing is stored, and the network has no mark.
   expect((await query("graph.graph_node")).filter((node) => node.kind === "boundary")).toEqual([]);
   const network = await ensureGraph(core.mcl, locator, "Network", "left-to-right", "graph:1");

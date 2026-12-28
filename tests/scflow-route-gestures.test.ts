@@ -530,3 +530,38 @@ test("the box of an actor shows the name of its held item after the item", async
   expect(node.parentId).toBe(s.nodes[0]);
   expect(node.label).toBe("Bolt (stock)");
 });
+
+test("a source is added from the panel of its held item, selected on its mark and removed by the key", async () => {
+  const { s, route, graph, context } = await routeGraphOf();
+  const item = await s.act("scflow/create_item", { name: "Bolt", type: s.part.id });
+  const held = await s.act("scflow/hold_item", { holder: route.id, item: item.id });
+  await placeRouteContent(s.core.mcl, s.locator, graph, String(route.id));
+  // The first read of the nodes registers the graph: the next refresh projects it.
+  s.bindings().graphNodes.graphNodes.get(context);
+  await s.invoke("scflow/graph.refresh", { context });
+  const rows = (schema: string) => s.query({ kind: "query", schema });
+  const marks = () => (s.bindings().graphNodes.graphNodes.get(context) as Row[]).filter((n) => ["graph.source", "graph.missingSource"].includes(String(n.label)));
+
+  // The mark of the gap selects the held item, where a source is added.
+  await s.invoke("scflow/graph.select", { context, nodeIds: [marks()[0]!.id] });
+  expect(s.selected().map((e) => [e.kind, e.ids])).toEqual([["core-plugin:held_item", [held.id]]]);
+  await s.invoke("scflow/declaration.add", { context, key: "source" });
+  await s.invoke("scflow/declaration.add", { context, key: "source" });
+  expect(await rows("scflow.source")).toHaveLength(1);
+
+  await s.invoke("scflow/graph.refresh", { context });
+  // A second one from the held item again: two marks, each selecting its own source.
+  await s.invoke("scflow/graph.select", { context, nodeIds: [(s.bindings().graphNodes.graphNodes.get(context) as Row[]).find((n) => n.kind === "held_item")!.id] });
+  await s.invoke("scflow/declaration.add", { context, key: "source" });
+  await s.invoke("scflow/graph.refresh", { context });
+  expect(await rows("scflow.source")).toHaveLength(2);
+  expect(marks()).toHaveLength(2);
+  const [first] = marks();
+  await s.invoke("scflow/graph.select", { context, nodeIds: [first!.id] });
+  const picked = s.selected()[0]!;
+  expect([picked.kind, picked.ids.length]).toEqual(["core-plugin:source", 1]);
+
+  await s.invoke("scflow/graph.remove", { context, nodeIds: [first!.id] });
+  expect((await rows("scflow.source")).map((r) => r.id)).not.toContain(picked.ids[0]);
+  expect(marks()).toHaveLength(1);
+});

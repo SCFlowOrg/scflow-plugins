@@ -449,11 +449,9 @@
       "source.tags": "Tags",
       "source.description": "Description",
       "held_item.sources": "Sources",
-      "source.empty": "No row.",
       "demand.tags": "Tags",
       "demand.description": "Description",
       "held_item.demands": "Demands",
-      "demand.empty": "No row.",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (multiple)",
       "transformation.holder": "Holder",
@@ -461,7 +459,6 @@
       "declaration.outside": "Outside the network",
       "declaration.held": "Held item",
       "declaration.add": "Add",
-      "declaration.open": "Open",
       "declaration.refused": "Change refused",
       "graph.domain.physical": "Physical flows",
       "graph.domain.information": "Information flows",
@@ -933,11 +930,9 @@
       "source.tags": "Tags",
       "source.description": "Description",
       "held_item.sources": "Sources",
-      "source.empty": "Aucune ligne.",
       "demand.tags": "Tags",
       "demand.description": "Description",
       "held_item.demands": "Demandes",
-      "demand.empty": "Aucune ligne.",
       "transformation.properties": "Transformation",
       "transformation.propertiesMany": "Transformation (plusieurs)",
       "transformation.holder": "Détenteur",
@@ -945,7 +940,6 @@
       "declaration.outside": "Hors du réseau",
       "declaration.held": "Item détenu",
       "declaration.add": "Ajouter",
-      "declaration.open": "Ouvrir",
       "declaration.refused": "Modification refusée",
       "graph.domain.physical": "Flux physiques",
       "graph.domain.information": "Flux d'information",
@@ -5151,7 +5145,7 @@
       "values": {
         "ref": "heldDeclarationValues"
       },
-      "event": "scflow/declaration.open",
+      "event": "scflow/declaration.add",
       "commitOn": "change",
       "fields": [
         {
@@ -5169,302 +5163,250 @@
       ]
     },
     {
-      "id": "source_side",
+      "id": "source",
       "generated": false,
-      "selection": "scflow:source_side",
+      "selection": "core-plugin:source",
       "title": "graph.source",
       "titleMany": "graph.source",
       "order": 23,
       "values": {
-        "ref": "sourcePanelValues"
+        "ref": "core-plugin:selectedRows"
       },
-      "event": "scflow/source.create",
-      "commitOn": "change",
+      "event": "core-plugin/property.set",
       "fields": [
         {
-          "key": "held",
-          "type": "text",
-          "label": "declaration.held",
-          "readonly": true,
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "held_item",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
+              }
+            ]
+          },
+          "label": "source.tags",
           "order": 10
         },
         {
-          "key": "declare",
-          "type": "scflow:declaration_button",
-          "label": "graph.source",
-          "order": 15
+          "key": "held_item",
+          "type": "core-plugin:relation",
+          "config": {
+            "targetSchema": "held_item"
+          },
+          "label": "declaration.held",
+          "order": 20,
+          "readonly": true
         },
         {
-          "key": "declarations",
-          "type": "table",
-          "label": "held_item.sources",
-          "multi": false,
-          "order": 20,
-          "config": {
-            "rows": {
-              "ref": "sourceRows"
-            },
-            "creatable": true,
-            "deletable": true,
-            "emptyText": "source.empty",
-            "createEvent": "scflow/source.create",
-            "commitEvent": "scflow/source.commit",
-            "deleteEvent": "scflow/source.delete",
-            "columns": [
-              {
-                "key": "tags",
-                "type": "core-plugin:tag_set",
-                "config": {
-                  "sources": [
-                    {
-                      "schema": "actor_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "item_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "flow_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "actor",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "flow",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "item",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "held_item",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation_line",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "conversion",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "source",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "demand",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route_stop",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "scope_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "scope",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "location",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "tag_node_style",
-                      "key": "tag"
-                    },
-                    {
-                      "schema": "tag_edge_style",
-                      "key": "tag"
-                    }
-                  ]
-                },
-                "title": "source.tags",
-                "editable": true,
-                "order": 10
-              },
-              {
-                "key": "description",
-                "type": "core-plugin:localized_markdown",
-                "title": "source.description",
-                "editable": true,
-                "order": 20
-              }
-            ]
-          }
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "source.description",
+          "order": 30
         }
       ]
     },
     {
-      "id": "demand_side",
+      "id": "demand",
       "generated": false,
-      "selection": "scflow:demand_side",
+      "selection": "core-plugin:demand",
       "title": "graph.demand",
       "titleMany": "graph.demand",
       "order": 24,
       "values": {
-        "ref": "demandPanelValues"
+        "ref": "core-plugin:selectedRows"
       },
-      "event": "scflow/demand.create",
-      "commitOn": "change",
+      "event": "core-plugin/property.set",
       "fields": [
         {
-          "key": "held",
-          "type": "text",
-          "label": "declaration.held",
-          "readonly": true,
+          "key": "tags",
+          "type": "core-plugin:tag_set",
+          "config": {
+            "sources": [
+              {
+                "schema": "actor_type",
+                "key": "tags"
+              },
+              {
+                "schema": "item_type",
+                "key": "tags"
+              },
+              {
+                "schema": "flow_type",
+                "key": "tags"
+              },
+              {
+                "schema": "actor",
+                "key": "tags"
+              },
+              {
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "held_item",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
+              }
+            ]
+          },
+          "label": "demand.tags",
           "order": 10
         },
         {
-          "key": "declare",
-          "type": "scflow:declaration_button",
-          "label": "graph.demand",
-          "order": 15
+          "key": "held_item",
+          "type": "core-plugin:relation",
+          "config": {
+            "targetSchema": "held_item"
+          },
+          "label": "declaration.held",
+          "order": 20,
+          "readonly": true
         },
         {
-          "key": "declarations",
-          "type": "table",
-          "label": "held_item.demands",
-          "multi": false,
-          "order": 20,
-          "config": {
-            "rows": {
-              "ref": "demandRows"
-            },
-            "creatable": true,
-            "deletable": true,
-            "emptyText": "demand.empty",
-            "createEvent": "scflow/demand.create",
-            "commitEvent": "scflow/demand.commit",
-            "deleteEvent": "scflow/demand.delete",
-            "columns": [
-              {
-                "key": "tags",
-                "type": "core-plugin:tag_set",
-                "config": {
-                  "sources": [
-                    {
-                      "schema": "actor_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "item_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "flow_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "actor",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "flow",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "item",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "held_item",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation_line",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "conversion",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "source",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "demand",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route_stop",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "scope_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "scope",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "location",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "tag_node_style",
-                      "key": "tag"
-                    },
-                    {
-                      "schema": "tag_edge_style",
-                      "key": "tag"
-                    }
-                  ]
-                },
-                "title": "demand.tags",
-                "editable": true,
-                "order": 10
-              },
-              {
-                "key": "description",
-                "type": "core-plugin:localized_markdown",
-                "title": "demand.description",
-                "editable": true,
-                "order": 20
-              }
-            ]
-          }
+          "key": "description",
+          "type": "core-plugin:localized_markdown",
+          "label": "demand.description",
+          "order": 30
         }
       ]
     },
