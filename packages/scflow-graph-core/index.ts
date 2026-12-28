@@ -594,6 +594,8 @@ export interface GraphNodeView {
   linkedActors?: Array<{ id: string; name: string }>;
   /** Mark of a route-end flow: the routes the held item feeds, or is fed by, on that side. */
   linkedRoutes?: Array<{ id: string; name: string }>;
+  /** The flows a mark of other actors or of routes stands for: dropping it on a held item redirects them. */
+  flowIds?: string[];
   /** Actor node of the graph of a route: an actor of a stop, drawn in outline. */
   outline?: boolean;
   /** Held item or transformation node of the graph of a route that the route itself holds. */

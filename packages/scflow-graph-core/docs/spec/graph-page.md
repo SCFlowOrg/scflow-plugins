@@ -101,7 +101,8 @@ On the graph of an actor, a held item tells where it comes from and where it goe
 - **Other actors**: a flow to or from another actor gives a mark with the name of that actor. With several actors, the mark shows their count then their names, which the tooltip gives in full when the mark cuts them. A click opens the graph of the named actor, or asks which one.
 - **Source and demand**: each declaration has a mark of its own, distinct from that of another actor, so several on one held item are told apart. Selecting one shows its properties, and Delete removes it from the model, without confirmation.
 - **Gap**: a side with no entry or no exit, judged on the whole model, is marked as missing.
-- A mark is derived from the model, never stored: it is not moved, resized or removed, and it follows the domain filters.
+- A mark is derived from the model, never stored: it keeps no position, is not resized or removed, and it follows the domain filters.
+- **Redirecting**: a mark of other actors or of routes dropped on another held item of the same item moves the end of each of its flows there, in one undo step, with `scflow/update_flow`; a flow its route no longer serves leaves it. Dropped on a held item of another item it is refused, and anywhere else it goes back to its place. A mark of a source, a demand or a gap does nothing when dragged.
 - **Place**: level with the held item. When a link to the content of the graph would run through the marks of a side, they stand above or below that level, away from the way the link goes, so a mark is never read as a step of that link.
 
 ## Edges

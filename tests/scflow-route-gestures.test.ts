@@ -565,3 +565,42 @@ test("a source is added from the panel of its held item, selected on its mark an
   expect((await rows("scflow.source")).map((r) => r.id)).not.toContain(picked.ids[0]);
   expect(marks()).toHaveLength(1);
 });
+
+test("the mark of a flow dropped on another held item of its item redirects the flow", async () => {
+  const s = await setup();
+  const id = await s.flow(0, 1, "Gear");
+  const b = String(s.actors[1]!.id);
+  const rows = (schema: string) => s.query({ kind: "query", schema });
+  const [before] = await rows("scflow.flow");
+  const held = await rows("scflow.held_item");
+  const arrival = held.find((h) => h.id === before!.to_held_item)!;
+  const inspection = await s.act("scflow/hold_item", { holder: b, item: arrival.item, name: "Inspection" });
+  await s.act("scflow/create_item", { name: "Nut", type: s.part.id });
+  const other = await s.act("scflow/hold_item", { holder: b, item: "Nut" });
+  const graph = await ensureGraph(s.core.mcl, s.locator, "B", "left-to-right", "graph:2", b);
+  await executeModelAction(s.core.mcl, s.locator, "graph/show", { graph, items: [arrival, other].map((h) => ({ actor: b, item: h.item })) });
+  await s.query({ kind: "create", schema: "graph.graph_node", input: [{ graph, kind: "held_item", held_item: inspection.id, x: 900, y: 900 }] });
+  const context = { tabId: "actor-tab", params: { docId: "doc", viewKey: "graph:2" } };
+  const nodes = () => s.bindings().graphNodes.graphNodes.get(context) as Row[];
+  nodes();
+  await s.invoke("scflow/graph.refresh", { context });
+  // The held items in the order they were shown; the inspection one is the node put apart.
+  const boxes = () => nodes().filter((n) => n.kind === "held_item");
+  const apart = () => boxes().find((n) => (n.x ?? n.position?.x) === 900)!;
+  const labelled = (name: string) => boxes().find((n) => n.label === name && (n.x ?? n.position?.x) !== 900)!;
+  const mark = () => nodes().find((n) => n.kind === "boundary" && n.label === "A")!;
+  const drop = (on: Row) => s.invoke("scflow/graph.move", { context, nodeId: mark().id, position: on.position ?? { x: on.x, y: on.y } });
+  const end = async () => (await rows("scflow.flow"))[0]!.to_held_item;
+
+  // On the background the mark goes back; on another item it is refused.
+  await s.invoke("scflow/graph.move", { context, nodeId: mark().id, position: { x: -5000, y: -5000 } });
+  await drop(labelled("Nut"));
+  expect(s.choices.map((c) => c.message)).toEqual(["graph.refused.redirectItem"]);
+  expect(await end()).toBe(arrival.id);
+
+  await drop(apart());
+  expect(await end()).toBe(inspection.id);
+  expect((await rows("scflow.flow"))[0]!.id).toBe(id);
+  // The mark now stands beside the held item it was dropped on.
+  expect(Math.abs((mark().y ?? mark().position.y) - (apart().y ?? apart().position.y))).toBeLessThan(60);
+});
