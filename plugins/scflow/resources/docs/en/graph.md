@@ -114,7 +114,7 @@ items only.
   starts with **⚠**, and the panel of its edge says so.
 - A **route** says how flows travel (a shuttle, a weekly round trip). It is drawn
   as its legs, one edge per pair of consecutive stops; selecting a leg selects
-  the route. Its stops, schedule and lead times are edited in the right panel,
+  the route. Its stops, their times and its schedule are edited in the right panel,
   and its flows are those of its graph.
   A route whose flows are all drawn from or to held items is hidden: its flows
   are drawn between them.

@@ -297,8 +297,6 @@
       "route_stop.tags": "Tags",
       "route_stop.actor": "Actor",
       "route_stop.sequence": "Sequence",
-      "route_stop.lead_time": "Lead time",
-      "route_stop.reverse_lead_time": "Reverse lead time",
       "route.stops": "Stops",
       "route_stop.empty": "No row.",
       "edgeGroup.properties": "Flows between two actors",
@@ -476,7 +474,11 @@
       "command.deleteFromModel": "Delete from model",
       "graph.openActor": "Open the graph of",
       "route.held_items": "Held items",
-      "route.transformations": "Transformations"
+      "route.transformations": "Transformations",
+      "flow.loading_stop": "Loading stop",
+      "flow.unloading_stop": "Unloading stop",
+      "route_stop.time": "Time",
+      "route_stop.reverse_time": "Reverse time"
     },
     "fr": {
       "name": "SCFLOW",
@@ -774,8 +776,6 @@
       "route_stop.tags": "Tags",
       "route_stop.actor": "Actor",
       "route_stop.sequence": "Sequence",
-      "route_stop.lead_time": "Lead time",
-      "route_stop.reverse_lead_time": "Reverse lead time",
       "route.stops": "Stops",
       "route_stop.empty": "Aucune ligne.",
       "edgeGroup.properties": "Flux entre deux acteurs",
@@ -953,7 +953,11 @@
       "command.deleteFromModel": "Supprimer du modèle",
       "graph.openActor": "Ouvrir le graphe de",
       "route.held_items": "Held items",
-      "route.transformations": "Transformations"
+      "route.transformations": "Transformations",
+      "flow.loading_stop": "Arrêt de chargement",
+      "flow.unloading_stop": "Arrêt de déchargement",
+      "route_stop.time": "Horaire",
+      "route_stop.reverse_time": "Horaire retour"
     }
   },
   "views": [
@@ -1619,6 +1623,28 @@
             "title": "flow.to_held_item",
             "editable": true,
             "order": 40
+          },
+          {
+            "key": "loading_stop",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "route_stop",
+              "optional": true
+            },
+            "title": "flow.loading_stop",
+            "editable": true,
+            "order": 80
+          },
+          {
+            "key": "unloading_stop",
+            "type": "core-plugin:relation",
+            "config": {
+              "targetSchema": "route_stop",
+              "optional": true
+            },
+            "title": "flow.unloading_stop",
+            "editable": true,
+            "order": 90
           }
         ],
         "selectEvent": "core-plugin/row.select",
@@ -3800,7 +3826,9 @@
       "group": "edit",
       "order": 10,
       "payload": {
-        "literal": { "scope": "panel:scflow.type_palette" }
+        "literal": {
+          "scope": "panel:scflow.type_palette"
+        }
       }
     },
     {
@@ -3809,7 +3837,9 @@
       "group": "edit",
       "order": 10,
       "payload": {
-        "literal": { "scope": "panel:scflow.entity_palette" }
+        "literal": {
+          "scope": "panel:scflow.entity_palette"
+        }
       }
     },
     {
@@ -4775,6 +4805,26 @@
           "order": 40,
           "config": {
             "targetSchema": "held_item"
+          }
+        },
+        {
+          "key": "loading_stop",
+          "type": "core-plugin:relation",
+          "label": "flow.loading_stop",
+          "order": 80,
+          "config": {
+            "targetSchema": "route_stop",
+            "optional": true
+          }
+        },
+        {
+          "key": "unloading_stop",
+          "type": "core-plugin:relation",
+          "label": "flow.unloading_stop",
+          "order": 90,
+          "config": {
+            "targetSchema": "route_stop",
+            "optional": true
           }
         }
       ]
@@ -7144,16 +7194,16 @@
                 "order": 30
               },
               {
-                "key": "lead_time",
+                "key": "time",
                 "type": "text",
-                "title": "route_stop.lead_time",
+                "title": "route_stop.time",
                 "editable": true,
                 "order": 40
               },
               {
-                "key": "reverse_lead_time",
+                "key": "reverse_time",
                 "type": "text",
-                "title": "route_stop.reverse_lead_time",
+                "title": "route_stop.reverse_time",
                 "editable": true,
                 "order": 50
               }
