@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PluginContext } from "@app/kernel/plugin-api";
-import { registerDetailGraphs } from "../plugins/scflow/src/graphViews";
+import { DETAIL_ICONS, registerDetailGraphs, registerDetailIcons } from "../plugins/scflow/src/graphViews";
 
 function fixture() {
   const handlers = new Map<string, (event: any) => void>();
@@ -81,4 +81,27 @@ test("the next detail takes the place of the one in the zone, unless the user mo
   await openInZone(f, "graph:4");
   expect(f.events.filter((event) => event.name.startsWith("shell/")).map((event) => event.name)).toEqual(["shell/tab.split"]);
   f.detail.dispose();
+});
+
+test("a detail graph sends the icon of its kind once, and again for a new view or a reopened document", async () => {
+  const { events, listeners } = fixture();
+  const ctx = {
+    on: (name: string, listener: (event: any) => void) => listeners.set(name, listener),
+    emit: (name: string, payload: any) => events.push({ name, payload }),
+  } as unknown as PluginContext;
+  const mark = registerDetailIcons(ctx);
+  const sent = async (kind: "actor" | "item" | "route") => {
+    events.length = 0;
+    mark("doc", "graph:2", kind);
+    await settle();
+    return events.slice();
+  };
+  const event = (kind: "actor" | "item" | "route") => ({ name: "documents/view.setIcon", payload: { docId: "doc", key: "graph:2", icon: DETAIL_ICONS[kind] } });
+  expect(await sent("actor")).toEqual([event("actor")]);
+  expect(await sent("actor")).toEqual([]);
+  expect(await sent("route")).toEqual([event("route")]);
+  listeners.get("documents/view.created")?.({ payload: { docId: "doc", key: "graph:2" } });
+  expect(await sent("route")).toEqual([event("route")]);
+  listeners.get("documents/closed")?.({ payload: { docId: "doc" } });
+  expect(await sent("route")).toEqual([event("route")]);
 });

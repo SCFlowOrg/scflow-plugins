@@ -16,6 +16,10 @@ fois : c'est sa **page**. Un nouveau graphe montre le périmètre global. Ce suj
 décrit ce qu'une page dessine, comment en ouvrir une autre et ce qu'on y fait.
 Les gestes généraux (palette, liens, routes) sont dans [[scflow-plugin/graph]].
 
+L'onglet d'un graphe de détail porte l'icône de son genre : une usine (indigo)
+pour un acteur, un colis (ambre) pour un item, un camion (vert) pour une route.
+Le graphe du réseau n'en a pas.
+
 ## Périmètres et intérieurs
 
 - Un **périmètre** regroupe des acteurs. Un périmètre peut être dans un autre,
