@@ -78,6 +78,32 @@ export function registerDetailGraphs(ctx: PluginContext, docs?: DocumentsApi) {
   };
 }
 
+/** Tab icon of each kind of detail graph: it says the kind, not the type of the object. */
+export const DETAIL_ICONS = {
+  actor: { name: "factory", color: "#4f46e5" },
+  item: { name: "package", color: "#d97706" },
+  route: { name: "truck", color: "#16a34a" },
+} as const;
+
+/**
+ * Gives the tab of a detail graph the icon of its kind, once per view. The event is deferred: the caller may run
+ * while a shell transaction is being published.
+ */
+export function registerDetailIcons(ctx: PluginContext) {
+  const sent = new Map<string, keyof typeof DETAIL_ICONS>();
+  ctx.on<{ docId: string; key: string }>("documents/view.created", ({ payload }) => void sent.delete(JSON.stringify([payload.docId, payload.key])));
+  // A closed document loses its icons: they are sent again when it is reopened.
+  ctx.on<{ docId: string }>("documents/closed", ({ payload }) => {
+    for (const id of [...sent.keys()]) if (JSON.parse(id)[0] === payload.docId) sent.delete(id);
+  });
+  return (docId: string, key: string, kind: keyof typeof DETAIL_ICONS) => {
+    const id = JSON.stringify([docId, key]);
+    if (sent.get(id) === kind) return;
+    sent.set(id, kind);
+    setTimeout(() => ctx.emit("documents/view.setIcon", { docId, key, icon: DETAIL_ICONS[kind] }, { origin: "ui" }), 0);
+  };
+}
+
 /** Stable document view keys survive reloads and tab-id rewriting. */
 export function graphViewKey(source: unknown): string | undefined {
   const value = source as { context?: { params?: Record<string, unknown> }; params?: Record<string, unknown> } | undefined;

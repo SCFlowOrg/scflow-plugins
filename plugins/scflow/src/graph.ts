@@ -9,7 +9,7 @@ import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, con
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, entitySchemaOf, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
-import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs } from "./graphViews";
+import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs, registerDetailIcons, type DETAIL_ICONS } from "./graphViews";
 import { registerProductViews } from "./productViews";
 import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./declarations";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
@@ -125,13 +125,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // Detail tabs are named after their actor once, unless the user renamed them.
   const titledViews = new Set<string>();
   ctx.on<{ docId: string; key: string }>("documents/view.created", ({ payload }) => void titledViews.delete(JSON.stringify([payload.docId, payload.key])));
-  const titleDetailView = (docId: string, viewKey: string, pageId: string | undefined, label: string) => {
+  const iconDetailView = registerDetailIcons(ctx);
+  const titleDetailView = (docId: string, viewKey: string, pageId: string | undefined, label: string, kind?: keyof typeof DETAIL_ICONS) => {
     const id = JSON.stringify([docId, viewKey]);
-    if (!label || titledViews.has(id)) return;
     const view = docs?.model.get().documents?.find((doc) => doc.id === docId)?.views?.find((v) => v.key === viewKey);
     // The graph of a view just created may not be its own yet (a deleted view left one under its key): name it later.
     const asked = view?.params?.["contextActor"] ?? view?.params?.["contextRoute"];
     if (asked && asked !== pageId) return;
+    // The network has no kind, and no icon.
+    if (view && kind) iconDetailView(docId, viewKey, kind);
+    if (!label || titledViews.has(id)) return;
     titledViews.add(id);
     if (!view || view.title) return;
     // Deferred: refresh may run while a shell transaction is being published.
@@ -344,19 +347,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (itemIds.length) {
         const name = productViews.nameOf(docId, itemIds);
         contextInfo.set(key, { itemIds, label: name });
-        if (view.viewKey) titleDetailView(docId, view.viewKey, undefined, ctx.i18n.t("graph.productTitle").replace("{name}", name));
+        if (view.viewKey) titleDetailView(docId, view.viewKey, undefined, ctx.i18n.t("graph.productTitle").replace("{name}", name), "item");
         continue;
       }
       if (routeId) {
         const routeName = pick((await rowOf(docId, "scflow.route", routeId))?.name, ctx.i18n.locale) || ctx.i18n.t("typePalette.unnamed");
         contextInfo.set(key, { routeId, label: routeName });
-        if (view.viewKey) titleDetailView(docId, view.viewKey, routeId, routeName);
+        if (view.viewKey) titleDetailView(docId, view.viewKey, routeId, routeName, "route");
         continue;
       }
       const actorName = actorId ? actorLabels.get(actorId) || ctx.i18n.t("typePalette.unnamed") : "";
       contextInfo.set(key, actorId ? { actorId, label: actorName } : undefined);
       // The tab of the graph of an actor takes its name.
-      if (view.viewKey) titleDetailView(docId, view.viewKey, actorId, actorName);
+      if (view.viewKey) titleDetailView(docId, view.viewKey, actorId, actorName, actorId ? "actor" : undefined);
     }
     listeners.forEach((l) => l());
     // Direction and edge depths are now fresh: let flow-layout re-check its signature.

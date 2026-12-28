@@ -16,6 +16,10 @@ them, the **inside of one actor**, or the **inside of one route**
 ([[scflow-plugin/graph]]). A new graph shows the network. The general
 gestures (palette, edges, routes) are in [[scflow-plugin/graph]].
 
+The tab of a graph of detail carries an icon of its kind: a factory (indigo)
+for an actor, a package (amber) for an item, a truck (green) for a route. The
+graph of the network has none.
+
 ## Scopes and actors
 
 - A **scope** classifies actors: a process, a region, a market, a partner. An
