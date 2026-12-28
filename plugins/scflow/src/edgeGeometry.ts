@@ -1,13 +1,12 @@
 /**
- * The property form of an edge holds its geometry in the graph: its look is
- * edited on its type or its tags. It reads the projected edge, so it shows an
+ * The property form of an edge holds its geometry in the graph, on the tab of what belongs to this
+ * graph: its look is edited on its type or its tags. It reads the projected edge, so it shows an
  * edge without a record, and the first edit creates the record. The bend and the
  * curve are set by their handle only.
  */
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
 import { edgeTargetOf, executeModelAction, type GraphEdgeView } from "scflow-graph-core";
-import { ADVANCED_KEY, type Fold } from "./panelFold";
 
 export const EDGE_GEOMETRY_SELECTION = "scflow:edge_geometry";
 
@@ -21,8 +20,6 @@ export interface EdgeGeometryDeps {
   graphOf(docId: string, source: unknown): Promise<string | null>;
   refresh(docId: string): Promise<void>;
   subscribe(listener: () => void): () => void;
-  /** Whether the advanced fields are shown. */
-  fold: Fold;
 }
 
 /** Fields a user can empty: emptying one writes the value that means "not set". */
@@ -56,14 +53,10 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
   let memo: { key: string; value: Row[] } | undefined;
   const values = {
     edgeGeometryValues: {
-      subscribe: (listener: () => void) => {
-        const offs = [deps.subscribe(listener), deps.fold.subscribe(listener)];
-        return () => offs.forEach((off) => off());
-      },
+      subscribe: deps.subscribe,
       get: (context: unknown) => {
         const c = context as { selection?: Selection; context?: { selection?: Selection } } | undefined;
-        const open = deps.fold.isOpen("edge");
-        const next = viewsOf(c?.selection ?? c?.context?.selection).views.map((view) => ({ ...geometryValues(view), ...(open ? { [ADVANCED_KEY]: true } : {}) }));
+        const next = viewsOf(c?.selection ?? c?.context?.selection).views.map(geometryValues);
         const key = JSON.stringify(next);
         if (memo?.key !== key) memo = { key, value: next };
         return memo.value;
@@ -72,7 +65,6 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
   };
 
   ctx.registerHandler<Row & { key?: string; value?: unknown }>("scflow/edgeGeometry.set", async ({ payload }) => {
-    if (payload.key === ADVANCED_KEY) return deps.fold.set("edge", payload.value === true);
     const selection = (ctx.selection.currentAll.get() as Selection[]).find((e) => e.kind === EDGE_GEOMETRY_SELECTION);
     const { docId, views } = viewsOf(selection);
     const field = payload.key;

@@ -55,15 +55,14 @@ the same model, each with its own layout, and a new graph starts empty.
   **Show content** draws its transformations and every item it holds. The model
   does not change, and other graphs keep their own choice.
 - Select a node or an edge to edit its properties in the right panel. A click on
-  a node selects one object: its **Look on this graph** (text size) is a section
-  of its properties, and a product in an actor also shows its item.
+  a node selects one object, and a product in an actor also shows its item.
+- What belongs to this graph only is on the **In this graph** tab, next to
+  **Properties**: the text size of a node (and whether an actor shows its
+  content), and the line of an edge, its label placement, text size, elbow
+  direction, order among parallel edges, gap and layout correction. The bend
+  and the curve are set by dragging the handle of the edge.
 - The panel of an actor shows its name, type, scope and tags. Check **Details**
-  for its description, location, held items, transformations and its
-  text size on this graph.
-- The panel of an edge shows its line, label placement and text size in this
-  graph. Check **Advanced** for the elbow direction, the order of parallel edges,
-  the gap and the layout correction. The bend and the curve are set by dragging
-  the handle of the edge.
+  for its description, location, held items and transformations.
 
 ## Palettes
 
@@ -171,8 +170,8 @@ with only the held items the route touches.
   (information), a banknote (financial) or a handshake (service).
 - An edge is drawn from the model: it leaves a graph only with its nodes. What
   you change on one edge in one graph is its **geometry**: line, bend (with the
-  handle of the edge), label placement, and the **layout correction** (under
-  **Advanced**) that moves a node to the same level, against the flow, or further
+  handle of the edge), label placement, and the **layout correction** (on the
+  **In this graph** tab) that moves a node to the same level, against the flow, or further
   away.
 - **Graph settings** (toolbar) choose what edge labels show (the type name by
   default), the domain that gives the levels of the layout, and a **grid** the

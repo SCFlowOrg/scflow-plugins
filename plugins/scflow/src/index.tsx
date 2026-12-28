@@ -95,7 +95,7 @@ const plugin: PluginDefinition = {
     });
     const fold = createFold();
     const panels = foldPanels(ctx, facets.ui, fold, core.selectedRows, facets.values);
-    disposeGraph = registerGraph(ctx, core, { ...facets.values, ...panels.values }, fold);
+    disposeGraph = registerGraph(ctx, core, { ...facets.values, ...panels.values });
     const docs = ctx.useApi("documents");
     const installed = await core.installedManifests();
     const business = installed.flatMap((entry) => (entry.manifest.actions ?? []) as unknown as DeclaredAction[]).filter(followsGraph);

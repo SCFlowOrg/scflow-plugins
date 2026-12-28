@@ -1,13 +1,12 @@
 /**
- * The fields of a property panel folded until asked: the panel of an actor selected on a graph, and
- * the geometry of an edge. The shell folds a whole section only, and never by default, so a
+ * The fields of a property panel folded until asked: the panel of an actor selected on a graph. The shell folds a whole section only, and never by default, so a
  * checkbox of the section shows the rest of its fields. The choice is kept while the application runs.
  * A panel on a graph also leaves out the tables of what a graph draws.
  * The panel of a flow has no route field anywhere: a flow is put on a route on a graph.
  */
 import type { FormField, PluginContext } from "@app/kernel/plugin-api";
 
-export type FoldedPanel = "actor" | "edge";
+export type FoldedPanel = "actor";
 
 export interface Fold {
   isOpen(panel: FoldedPanel): boolean;
@@ -35,11 +34,9 @@ export function createFold(): Fold {
 
 /** The key of the checkbox, among the values of its section. */
 export const DETAILS_KEY = "details";
-export const ADVANCED_KEY = "advanced";
 
 const FOLDS = {
   actor: { form: "actor", toggle: DETAILS_KEY, label: "panel.details", visible: ["name", "type", "scope", "tags"] },
-  edge: { form: "edge_geometry", toggle: ADVANCED_KEY, label: "panel.advanced", visible: ["routing", "label_placement", "font_size"] },
 } as const;
 
 /** What the graph of an actor or of a route draws: their panels on a graph have no table of it. */
@@ -50,7 +47,7 @@ export function foldFields(fields: readonly FormField[], panel: FoldedPanel, ope
   const { toggle, label, visible } = FOLDS[panel];
   const shown = fields.filter((field) => (visible as readonly string[]).includes(field.key));
   const after = Math.max(0, ...shown.map((field) => field.order ?? 0)) + 1;
-  const folded = fields.filter((field) => !shown.includes(field) && !(panel === "actor" && DRAWN.includes(field.key))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const folded = fields.filter((field) => !shown.includes(field) && !DRAWN.includes(field.key)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   return [
     ...shown,
     { key: toggle, type: "boolean", label, order: after },
@@ -70,7 +67,7 @@ type Form = { id: string; fields: unknown; values?: unknown; event?: string };
 const onGraph = (context: unknown) => Array.isArray((context as { selection?: Selection } | undefined)?.selection?.context?.["graphNodeIds"]);
 
 /**
- * A copy of a UI manifest whose panels of an actor and of an edge are folded, and the sources it
+ * A copy of a UI manifest whose panel of an actor is folded, and the sources it
  * then reads. `selectedRows` gives the rows of the actor form, `sources` the lists already bound.
  */
 export function foldPanels<T extends object>(
@@ -87,7 +84,7 @@ export function foldPanels<T extends object>(
     return () => offs.forEach((off) => off());
   };
 
-  for (const panel of ["actor", "edge"] as const) {
+  for (const panel of ["actor"] as const) {
     const form = out.propertyForms.find((entry) => entry.id === FOLDS[panel].form);
     if (!form) continue;
     const bound = Array.isArray(form.fields) ? undefined : (sources[(form.fields as { ref: string }).ref] as Source);
@@ -99,7 +96,7 @@ export function foldPanels<T extends object>(
       subscribe: both(fold, ...(bound ? [bound] : [])),
       get: (context) => {
         const all = list ?? (bound!.get(context) as FormField[]);
-        if (panel === "actor" && !onGraph(context)) return all;
+        if (!onGraph(context)) return all;
         let results = cache.get(all);
         if (!results) cache.set(all, (results = [foldFields(all, panel, false), foldFields(all, panel, true)]));
         return results[fold.isOpen(panel) ? 1 : 0];

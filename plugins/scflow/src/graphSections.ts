@@ -1,13 +1,13 @@
 /**
  * The sections a click on a graph adds to the object it selects: the look of its node on this graph (for an
- * actor with content, whether its box shows it) and, for a product, the item it holds. One click publishes one object; the shell panel shows one section per form of its
- * kind, so these forms are registered only while the current selection comes from a graph.
+ * actor with content, whether its box shows it), on the tab of what belongs to this graph, and, for a
+ * product, the item it holds. One click publishes one object; the shell panel shows one section per form of
+ * its kind, so these forms are registered only while the current selection comes from a graph.
  */
 import type { AppSelection, FormField, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
 import type { GraphNodeView } from "scflow-graph-core";
 import ui from "../ui.json";
-import { createFold, type Fold } from "./panelFold";
 
 interface Source {
   subscribe(listener: () => void): () => void;
@@ -21,9 +21,8 @@ const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(St
 /** Selection kinds whose graph node has a look. */
 const LOOK_KINDS = ["core-plugin:actor", "core-plugin:scope", "core-plugin:held_item", "core-plugin:transformation"];
 const HELD_KIND = "core-plugin:held_item";
-const ACTOR_KIND = "core-plugin:actor";
 
-export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, source: Source, fold: Fold = createFold()): () => void {
+export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, source: Source): () => void {
   const selectionContext = (context: unknown) => (context as { selection?: AppSelection } | undefined)?.selection?.context;
   const lookFields: FormField[] = [{ key: "font_size", type: "number", label: ctx.i18n.key("graph_node.font_size"), placeholder: "13", order: 10 }];
   const itemFields: FormField[] = (ui.propertyForms.find((form) => form.id === "item")!.fields as Array<Record<string, unknown>>)
@@ -42,6 +41,7 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
     selection: kind,
     title: ctx.i18n.key("graphLook.title"),
     order: 26,
+    tab: ctx.i18n.key("panel.thisGraph"),
     fields,
     values: {
       subscribe: source.subscribe,
@@ -73,10 +73,8 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
       if (!Array.isArray(entry.context?.["graphNodeIds"])) continue;
       const withContent = pickedNodes(entry.context, entry.context).some(({ content }) => "content_shown" in content);
       if (LOOK_KINDS.includes(entry.kind)) {
-        // The text size of an actor is one of its details.
-        const folded = entry.kind === ACTOR_KIND && !fold.isOpen("actor");
-        const fields = [...(withContent ? [contentField] : []), ...(folded ? [] : lookFields)];
-        if (fields.length) wanted.set(`look:${entry.kind}:${fields.map((field) => field.key).join()}`, () => look(entry.kind, fields));
+        const fields = [...(withContent ? [contentField] : []), ...lookFields];
+        wanted.set(`look:${entry.kind}:${fields.map((field) => field.key).join()}`, () => look(entry.kind, fields));
       }
       if (entry.kind === HELD_KIND) wanted.set("item", item);
     }
@@ -90,7 +88,6 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
   // The content of an actor changes without the selection changing.
   const offSelection = ctx.selection.currentAll.subscribe(sync);
   const offNodes = source.subscribe(sync);
-  const offFold = fold.subscribe(sync);
   sync();
 
   // The panel gives the ids of the object; the section writes the records behind it.
@@ -108,7 +105,6 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
   return () => {
     offSelection();
     offNodes();
-    offFold();
     for (const remove of registered.values()) remove();
     registered.clear();
   };

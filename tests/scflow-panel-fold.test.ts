@@ -52,13 +52,3 @@ test("the panel of a route on a graph has no table of what its graph draws", () 
   expect(keys({ fromGraph: true })).not.toContain("transformations");
   expect(keys({})).toContain("held_items");
 });
-
-test("the panel of an edge shows three geometry fields until the advanced ones are asked", () => {
-  const s = setup();
-  const context = { selection: { ids: ["e1"], context: {} } };
-  expect(s.keys("edge_geometry", context)).toEqual(["routing", "label_placement", "font_size", "advanced"]);
-  // The shell reads on every render: the list keeps its identity.
-  expect(s.fields("edge_geometry", context)).toBe(s.fields("edge_geometry", context));
-  s.fold.set("edge", true);
-  expect(s.keys("edge_geometry", context)).toEqual(["routing", "label_placement", "font_size", "advanced", "layout_correction", "layout_levels", "taxi_direction", "parallel_index", "gap"]);
-});
