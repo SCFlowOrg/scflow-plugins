@@ -99,7 +99,7 @@ A user **closes** an actor on one graph with **Hide content**, and opens it agai
 On the graph of an actor, a held item tells where it comes from and where it goes without the other actors being drawn. A mark stands on its upstream side for its entries and on its downstream side for its exits, with a dashed link to it.
 
 - **Other actors**: a flow to or from another actor gives a mark with the name of that actor. With several actors, the mark shows their count then their names, which the tooltip gives in full when the mark cuts them. A click opens the graph of the named actor, or asks which one.
-- **Source and demand**: each has a mark of its own, distinct from that of another actor.
+- **Source and demand**: each declaration has a mark of its own, distinct from that of another actor, so several on one held item are told apart. Selecting one shows its properties, and Delete removes it from the model, without confirmation.
 - **Gap**: a side with no entry or no exit, judged on the whole model, is marked as missing.
 - A mark is derived from the model, never stored: it is not moved, resized or removed, and it follows the domain filters.
 

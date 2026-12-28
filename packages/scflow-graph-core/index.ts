@@ -588,6 +588,8 @@ export interface GraphNodeView {
   boundaryOf?: string;
   /** Boundary node: the held item it stands by. */
   boundaryHeld?: string;
+  /** The source or the demand a declared boundary mark stands for. */
+  declarationId?: string;
   /** Mark of the graph of an actor: the other actors the held item is linked to on that side. */
   linkedActors?: Array<{ id: string; name: string }>;
   /** Mark of a route-end flow: the routes the held item feeds, or is fed by, on that side. */
@@ -687,6 +689,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       const missing = n.missing === true;
       views.push({
         ...base, direction, missing, boundaryOf: `product:held:${n.held_item}`, boundaryHeld: String(n.held_item),
+        ...(n.declaration ? { declarationId: String(n.declaration) } : {}),
         label: BOUNDARY_LABEL[direction][missing ? 1 : 0],
         style: { color: BOUNDARY_COLOR[missing ? "missing" : "declared"], icon: "", shape: missing ? "round-rectangle" : "ellipse" },
       });

@@ -212,12 +212,13 @@ détenu sans entrée, **Destination manquante** sans sortie. Il disparaît quand
 modèle dit d'où vient le produit ou où il va : un flux, une transformation, ou
 une source ou une demande déclarée, dessinée en gris.
 
-Cliquez sur un marqueur pour ouvrir ses propriétés, **Source** ou **Demande** :
-la liste des déclarations de l'item détenu, avec leur description et leurs tags.
-Sur un marqueur rouge la liste est vide ; ajouter une ligne déclare la source ou
-la demande. Depuis les propriétés d'un item détenu, dans n'importe quel graphe,
-les boutons de **Hors du réseau** ouvrent les mêmes listes ; **Ajouter** déclare
-la première.
+Chaque source et chaque demande déclarée a son marqueur gris : plusieurs sur un
+même item détenu se voient côte à côte. Cliquez un marqueur gris pour ouvrir les
+propriétés de **celle-là** (tags et description) ; Suppr la supprime, et
+**Annuler** la rétablit. Un clic sur un marqueur rouge sélectionne l'item détenu.
+On en ajoute depuis les propriétés d'un item détenu, dans n'importe quel graphe,
+avec les boutons de **Hors du réseau** ; chaque appui sur **Ajouter** en déclare
+une de plus, et le nombre entre parenthèses compte celles qui existent.
 
 Un produit sélectionné chez un acteur, dans n'importe quel graphe, **Ouvrir**
 (la loupe) ouvre le graphe de ce produit, ou revient à celui qui existe.

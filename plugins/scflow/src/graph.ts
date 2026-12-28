@@ -592,7 +592,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   ctx.ui.define({
     icons,
-    tables: { ...groups.tables, ...declarations.tables },
+    tables: { ...groups.tables },
     states: {
       ...(groups.states as unknown as Record<string, never>),
       actorGraphState: onKinds(["actor", "route"]),
@@ -785,8 +785,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               if (selection.kind === HELD_ITEM_SELECTION && n.heldItemId && ids.has(n.heldItemId)) out.add(n.id);
               if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
               if ((selection.kind === ACTOR_SELECTION || selection.kind === STOP_SELECTION) && n.actorId && ids.has(n.actorId)) out.add(n.id);
-              const side = n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION;
-              if (selection.kind === side && !n.linkedActors && !n.linkedRoutes && n.boundaryHeld && ids.has(n.boundaryHeld)) out.add(n.id);
+              if (selection.kind === (n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION) && n.declarationId && ids.has(n.declarationId)) out.add(n.id);
             }
           }
           return [...out];
@@ -1500,8 +1499,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         heldIds: [...new Set(picked.flatMap((n) => n.heldItemId ? [n.heldItemId] : []))],
         itemIds: [...new Set(picked.flatMap((n) => n.itemId ? [n.itemId] : []))],
         transformationIds: [...new Set(picked.flatMap((n) => n.transformationId ? [n.transformationId] : []))],
-        sourceIds: picked.flatMap((n) => !n.linkedActors && !n.linkedRoutes && n.boundaryHeld && n.direction === "in" ? [n.boundaryHeld] : []),
-        demandIds: picked.flatMap((n) => !n.linkedActors && !n.linkedRoutes && n.boundaryHeld && n.direction === "out" ? [n.boundaryHeld] : []),
+        sourceIds: picked.flatMap((n) => n.declarationId && n.direction === "in" ? [n.declarationId] : []),
+        demandIds: picked.flatMap((n) => n.declarationId && n.direction === "out" ? [n.declarationId] : []),
+        // The mark of a gap stands for nothing: its held item is selected, where a source or a demand is added.
+        gapHeldIds: picked.flatMap((n) => n.missing && n.boundaryHeld ? [n.boundaryHeld] : []),
       };
     };
     let mapped = actorsOf();
@@ -1520,6 +1521,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(stopIds.length ? [{ kind: STOP_SELECTION, ids: stopIds, context: { ...contextOf("scflow.route_stop"), actorIds: mapped.actorIds } }]
         : mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: contextOf("scflow.actor") }] : []),
       ...(mapped.heldIds.length ? [{ kind: HELD_ITEM_SELECTION, ids: mapped.heldIds, context: { ...contextOf("scflow.held_item"), itemIds: mapped.itemIds } }] : []),
+      ...(!mapped.heldIds.length && mapped.gapHeldIds.length ? [{ kind: HELD_ITEM_SELECTION, ids: [...new Set(mapped.gapHeldIds)], context: { docId: docId!, schema: "scflow.held_item", tabId, params: { docId: docId!, viewKey } } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: contextOf("scflow.transformation") }] : []),
       ...(mapped.sourceIds.length ? [{ kind: SOURCE_SELECTION, ids: mapped.sourceIds, context: contextOf("scflow.source") }] : []),
       ...(mapped.demandIds.length ? [{ kind: DEMAND_SELECTION, ids: mapped.demandIds, context: contextOf("scflow.demand") }] : []),
@@ -1768,6 +1770,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await removeFromGraph(docId, payload, nodeIds, laneIds);
   });
 
+  /** Removes sources and demands: one of a held item at a time, so no confirmation; undo restores it. */
+  const removeDeclarations = async (docId: string, sources: readonly string[], demands: readonly string[]): Promise<void> => {
+    if (core.isReadOnly(docId)) return;
+    for (const id of sources) await core.runModelAction(docId, "scflow/remove_source", { id });
+    for (const id of demands) await core.runModelAction(docId, "scflow/remove_demand", { id });
+    ctx.selection.prune(SOURCE_SELECTION, [...sources]);
+    ctx.selection.prune(DEMAND_SELECTION, [...demands]);
+    await refresh(docId);
+  };
+
   ctx.registerHandler<Payload & { edgeIds?: string[]; laneIds?: string[] }>("scflow/graph.remove", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId) return;
@@ -1784,6 +1796,12 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       laneIds = lanes.filter((l) => l.scopeId && scopeIds.has(l.scopeId)).map((l) => l.id);
     }
     if (!nodeIds.length && !edgeIds.length && !laneIds.length) return;
+    // A mark of a source or of a demand: the key removes it from the model.
+    const marked = (cache.get(keyOf(payload)) ?? []).filter((node) => nodeIds.includes(node.id) && node.declarationId);
+    if (marked.length) {
+      const of = (direction: "in" | "out") => marked.filter((node) => node.direction === direction).map((node) => node.declarationId!);
+      return removeDeclarations(docId, of("in"), of("out"));
+    }
     // The key removes from the graph of the network; the other graphs only delete from the model.
     if (kindOf(payload) === "network") return removeFromGraph(docId, payload, nodeIds, laneIds);
     // On the graph of a route, the box of an actor is taken off the route and the actor stays.
@@ -1813,6 +1831,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const entries = ctx.selection.currentAll.get();
     const docId = entries.map((e) => e.context?.docId).find((d): d is string => typeof d === "string");
     if (!docId) return;
+    const idsOfKind = (kind: string) => entries.filter((e) => e.kind === kind).flatMap((e) => e.ids);
+    const [sources, demands] = [idsOfKind(SOURCE_SELECTION), idsOfKind(DEMAND_SELECTION)];
+    if (sources.length || demands.length) return removeDeclarations(docId, sources, demands);
     const stopIds = entries.filter((e) => e.kind === STOP_SELECTION).flatMap((e) => e.ids);
     if (stopIds.length) {
       if (await removeStops(services.dialogs, docId, stopIds)) ctx.selection.prune(STOP_SELECTION, stopIds);

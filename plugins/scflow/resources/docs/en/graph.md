@@ -194,11 +194,12 @@ no entry, **Missing destination** with no exit. It goes once the model says wher
 the product comes from or goes to: a flow, a transformation, or a declared
 source or demand, drawn in grey.
 
-Click a marker to open its properties, **Source** or **Demand**: the list of the
-declarations of the held item, with their description and tags. On a red marker
-the list is empty; adding a row declares the source or the demand. From the
-properties of a held item, in any graph, the buttons of **Outside the network**
-open the same lists; **Add** declares the first one.
+Each declared source and demand has its own grey marker: several on one held
+item show side by side. Click a grey marker to open the properties of **that
+one** (tags and description); Delete removes it, and **Undo** brings it back. A
+click on a red marker selects the held item. Add them from the properties of a
+held item, in any graph, with the buttons of **Outside the network**; each press
+of **Add** declares one more, and the number in brackets counts those there are.
 
 With a product selected at an actor, in any graph, **Open** (the magnifier) opens
 the graph of that product, or returns to the one there is.
