@@ -95,6 +95,7 @@ No panel puts a flow on a route: the panel of a flow has no route field, the pan
 ### Dropping on a route edge
 
 - **An item dropped on a route edge creates a flow** carrying it on that route, between the two actors of the leg, in the order of the stops. The item must be in a domain of the route type, else the gesture is refused with the reason. A selected flow type applies as on any edge.
+- **An item type dropped on a route edge** creates an item of this type, named after it, then the flow carrying it, as an item does. It is refused on the same conditions, and then no item is created.
 - A flow type dropped on a route edge types the flows of the route that are of its domain; with none, it is refused.
 - A route type dropped on an actor, and a route dropped on an actor, stay as today.
 
