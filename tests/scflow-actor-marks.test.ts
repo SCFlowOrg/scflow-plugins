@@ -36,6 +36,13 @@ test("the graph of an actor marks where its held items come from and go to", asy
   const two = (await actorMarks(core.mcl, locator, graph, nodes, "en")).nodes.filter((mark) => mark.boundaryOf === held.id && mark.direction === "out");
   expect(two.map((mark) => mark.declarationId).sort()).toEqual((await query("scflow.demand")).map((row) => String(row.id)).sort());
   expect(new Set(two.map((mark) => mark.y)).size).toBe(2);
+  // A link of the graph on the side of a mark moves it off the level of its item.
+  const downstream = (drawn: typeof all.edges) => actorMarks(core.mcl, locator, graph, [...nodes, { ...held, id: "consumer", heldItemId: undefined, x: held.x + 400 }], "en", drawn)
+    .then((marks) => marks.nodes.filter((mark) => mark.boundaryOf === held.id && mark.direction === "out").map((mark) => mark.y - held.y));
+  const level = await downstream([]);
+  const moved = await downstream([{ ...all.edges[0]!, id: "line", source: held.id, target: "consumer" }]);
+  // Two marks, 40 high and 6 apart: the column ends 8 below the link.
+  expect(moved.map((y, i) => y - level[i]!)).toEqual([51, 51]);
   // Nothing is stored, and the network has no mark.
   expect((await query("graph.graph_node")).filter((node) => node.kind === "boundary")).toEqual([]);
   const network = await ensureGraph(core.mcl, locator, "Network", "left-to-right", "graph:1");

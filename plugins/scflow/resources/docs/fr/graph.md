@@ -96,7 +96,8 @@ d'un produit, la touche Suppr fait cela. **Réorganiser** dispose à nouveau le 
 **Les repères du graphe d'un acteur** disent d'où vient chaque item et où il
 va : un autre acteur (son nom, ou un nombre et les noms ; un clic ouvre son
 graphe), une source ou une demande, ou un manque en rouge quand rien ne le fait
-entrer ou sortir.
+entrer ou sortir. Quand un lien vers le contenu du graphe passerait à travers
+eux, les repères se placent au-dessus ou au-dessous du niveau de leur item.
 
 **Les repères des routes** disent qu'un flux fait entrer un item détenu dans une
 route, ou l'en fait sortir : le repère nomme la route, et un clic ouvre son

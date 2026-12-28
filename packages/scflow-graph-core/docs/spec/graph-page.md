@@ -102,6 +102,7 @@ On the graph of an actor, a held item tells where it comes from and where it goe
 - **Source and demand**: each declaration has a mark of its own, distinct from that of another actor, so several on one held item are told apart. Selecting one shows its properties, and Delete removes it from the model, without confirmation.
 - **Gap**: a side with no entry or no exit, judged on the whole model, is marked as missing.
 - A mark is derived from the model, never stored: it is not moved, resized or removed, and it follows the domain filters.
+- **Place**: level with the held item. When a link to the content of the graph would run through the marks of a side, they stand above or below that level, away from the way the link goes, so a mark is never read as a step of that link.
 
 ## Edges
 

@@ -2,7 +2,8 @@
  * The marks beside a held item, on the upstream side for what comes in and on the downstream side for what goes out:
  * on the graph of an actor, the other actors and the sources, demands and gaps; on the graph of an actor or of a
  * network, the routes of its route-end flows; on the graph of a route, the sources, demands and gaps of the items of the
- * route. They are derived at each read and never stored.
+ * route. They are derived at each read and never stored. The marks of a side step off a link of the graph that would
+ * run through them.
  */
 import type { MclAccess } from "@scfloworg/core";
 import { balanceOf } from "@scfloworg/module-scflow-core";
@@ -19,6 +20,8 @@ type Row = Record<string, unknown>;
 const MARK = { width: 110, height: 40, gap: 30 };
 /** The size of a node that declares none. */
 const NODE_WIDTH = 120;
+/** Between two marks of a side, and between a link and the marks that stepped off it. */
+const MARK_SPACE = { between: 6, link: 8 };
 /** A gap is loud, the outside of the network quiet, another actor in between. */
 const COLOR = { actors: "#0ea5e9", routes: "#7c3aed", declared: "#94a3b8", missing: "#dc2626" };
 const LABEL = { in: { declared: "Source", missing: "Missing source" }, out: { declared: "Demand", missing: "Missing destination" } } as const;
@@ -91,6 +94,28 @@ export async function actorMarks(
     return [...new Set(ids)].map((id) => ({ id, name: pick(actorById.get(id)!.name, language) })).sort((a, b) => a.name.localeCompare(b.name));
   };
 
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  /**
+   * How far the marks of a side move from the level of their node: off the links to the content on that side, away
+   * from the way those links go; 0 when none runs through them.
+   */
+  const stepOff = (node: GraphNodeView, side: number, count: number): number => {
+    const half = (count * (MARK.height + MARK_SPACE.between) - MARK_SPACE.between) / 2;
+    const near = (node.width ?? NODE_WIDTH) / 2 + MARK.gap;
+    const slopes = drawn.flatMap((edge) => {
+      const otherId = edge.source === node.id ? edge.target : edge.target === node.id ? edge.source : undefined;
+      const other = otherId ? nodeById.get(otherId) : undefined;
+      if (!other) return [];
+      const reach = side * (other.x - node.x);
+      if (reach <= near) return [];
+      const slope = (other.y - node.y) / reach;
+      const [low, high] = [slope * near, slope * Math.min(reach, near + MARK.width)].sort((a, b) => a - b) as [number, number];
+      return low < half && high > -half ? [slope] : [];
+    });
+    if (!slopes.length) return 0;
+    return (slopes.reduce((sum, slope) => sum + slope, 0) > 0 ? -1 : 1) * (half + MARK_SPACE.link);
+  };
+
   const mirrored = graphs.find((graph) => graph.id === graphId)?.orientation === "right-to-left";
   for (const node of nodes) {
     const heldId = node.kind === "held_item" ? node.heldItemId : undefined;
@@ -112,6 +137,7 @@ export async function actorMarks(
         ...(missing ? [{ id: "boundary", color: COLOR.missing, missing, label: LABEL[direction].missing }] : []),
       ];
       const side = (direction === "in") === mirrored ? 1 : -1;
+      const step = marks.length ? stepOff(node, side, marks.length) : 0;
       marks.forEach(({ id, color, ...mark }, rank) => {
         const view: GraphNodeView = {
           ...mark, id: `mark:${direction}:${id}:${node.id}`, kind: "boundary", boundaryOf: node.id, boundaryHeld: heldId, direction,
@@ -119,7 +145,7 @@ export async function actorMarks(
           ...(node.parentId ? { parentId: node.parentId } : {}),
           width: MARK.width, height: MARK.height,
           x: node.x + side * ((node.width ?? NODE_WIDTH) / 2 + MARK.gap + MARK.width / 2),
-          y: node.y + (rank - (marks.length - 1) / 2) * (MARK.height + 6),
+          y: node.y + step + (rank - (marks.length - 1) / 2) * (MARK.height + MARK_SPACE.between),
           style: { color, icon: "", shape: id.startsWith("boundary") ? (missing ? "round-rectangle" : "ellipse") : "hexagon" },
         };
         const [source, target] = direction === "in" ? [view.id, node.id] : [node.id, view.id];
