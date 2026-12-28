@@ -392,7 +392,7 @@
       "legend.edgeTags": "Link tags",
       "graph.settings": "Graph settings",
       "panel.details": "Details",
-      "panel.advanced": "Advanced",
+      "panel.thisGraph": "In this graph",
       "edgeGeometry.properties": "Edge in this graph",
       "edgeGeometry.propertiesMany": "Edges in this graph ({count})",
       "graph_edge.layout_correction": "Layout correction",
@@ -873,7 +873,7 @@
       "legend.edgeTags": "Tags des liens",
       "graph.settings": "Réglages du graphe",
       "panel.details": "Détails",
-      "panel.advanced": "Avancé",
+      "panel.thisGraph": "Dans ce graphe",
       "edgeGeometry.properties": "Arête dans ce graphe",
       "edgeGeometry.propertiesMany": "Arêtes dans ce graphe ({count})",
       "graph_edge.layout_correction": "Correction du placement",
@@ -5545,6 +5545,7 @@
       "title": "edgeGeometry.properties",
       "titleMany": "edgeGeometry.propertiesMany",
       "order": 25,
+      "tab": "panel.thisGraph",
       "values": {
         "ref": "edgeGeometryValues"
       },

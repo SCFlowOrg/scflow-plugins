@@ -13,7 +13,6 @@ import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGra
 import { registerProductViews } from "./productViews";
 import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./declarations";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
-import { createFold, type Fold } from "./panelFold";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
 import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, freeRevealed, type LineageView } from "scflow-graph-core";
@@ -74,7 +73,7 @@ type Payload = Record<string, unknown> & {
   };
 };
 
-export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValues: Record<string, unknown> = {}, fold: Fold = createFold()) {
+export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValues: Record<string, unknown> = {}) {
   const docs = ctx.useApi("documents") as DocumentsApi | undefined;
   type LaneOrientation = "vertical" | "horizontal";
   // The lane orientation of each view, mirrored from its graph (the model holds it), keyed like
@@ -556,7 +555,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     graphOf: (docId, source) => graphOf(docId, source),
     refresh: (docId) => refresh(docId),
     subscribe,
-    fold,
   });
 
   /** A domain button: pressed when the graph shows the domain. */
@@ -1880,6 +1878,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ctx.selection.set(payload as never, { kind: GRAPH_SELECTION, ids: [graphId], context: { docId, schema: "graph.flow_graph" } });
   });
 
-  offSections = registerGraphSections(ctx, { ...core, selectedRows: itemRows }, { subscribe, nodesOf }, fold);
+  offSections = registerGraphSections(ctx, { ...core, selectedRows: itemRows }, { subscribe, nodesOf });
   return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); disposeProductView(); groups.dispose(); declarations.dispose(); };
 }
