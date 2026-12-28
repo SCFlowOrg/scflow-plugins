@@ -77,6 +77,12 @@ docs.registerViewTypes(
 
 - A view's tab is titled `<document> · <view name>` and gets
   `params: { docId, viewKey, ...offer.params }`.
+- A plugin decorates the tab of a view with
+  `documents/view.setIcon {docId, key, icon: {name, color?} | null}`: `name` is
+  a shared or plugin icon, `color` a CSS color, `null` removes the icon. It
+  lasts for the session: it is not saved and does not mark the document
+  modified, so the plugin sends it again after a reopening. Sending the same
+  icon twice changes nothing.
 - File format: a `scflow-project` from `@scfloworg/project-file`: the envelope
   (`format`, `version`, `type`, `title`), then one key per section. The type
   owns the sections it declares (`sections`, default `data`, which holds a
