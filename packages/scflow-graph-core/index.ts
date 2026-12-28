@@ -22,6 +22,7 @@ import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "
 import { routeTypeIcon } from "./icons";
 export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNode } from "./routing";
 export { projectEdges, ensureEdgeRecord, shapeEdge, resetEdges, recordOfView, geometryOf, typeLook, GEOMETRY_FIELDS, type EdgeGeometry, type EdgeLineStyle, type EdgeLook, type EdgeRouting, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
+export { flowSideAt, flowsOfEdge, flowsWithEnds } from "./reconnect";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";

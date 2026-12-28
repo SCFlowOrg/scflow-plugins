@@ -103,6 +103,7 @@ On the graph of an actor, a held item tells where it comes from and where it goe
 - **Gap**: a side with no entry or no exit, judged on the whole model, is marked as missing.
 - A mark is derived from the model, never stored: it keeps no position, is not resized or removed, and it follows the domain filters.
 - **Redirecting**: a mark of other actors or of routes dropped on another held item of the same item moves the end of each of its flows there, in one undo step, with `scflow/update_flow`; a flow its route no longer serves leaves it. Dropped on a held item of another item it is refused, and anywhere else it goes back to its place. A mark of a source, a demand or a gap does nothing when dragged.
+- **Moving an end of a link**: the selected edge of a flow or of a flow group has a handle near each end that another node may take: an actor, or a held item of the item of all its flows; a flow whose other end is on a route goes to the actors of its stops only. Every flow of the edge moves with `scflow/update_flow`, in one undo step.
 - **Place**: level with the held item. When a link to the content of the graph would run through the marks of a side, they stand above or below that level, away from the way the link goes, so a mark is never read as a step of that link.
 
 ## Edges

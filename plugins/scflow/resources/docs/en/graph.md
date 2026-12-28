@@ -93,6 +93,12 @@ below the level of their item.
 item of the same item: every flow of the mark then ends there, and keeps its
 notes. One Undo takes it back. A flow that its route no longer serves leaves it.
 
+You can also **move an end of a link**: click a link that draws flows, then drag
+the round handle near one of its ends onto another actor, or onto a held item of
+the same item. Only a node that can take the end lights up. A grouped link moves
+all its flows. An actor that does not hold the item starts holding it. A link
+too short on screen shows no handle: zoom in.
+
 **The marks of routes** say that a flow takes a held item into a route, or brings
 it from one: the mark names the route, and a click opens its graph. On the graph
 of an actor, every such flow has one. On the network, they stand in the box of an

@@ -604,3 +604,20 @@ test("the mark of a flow dropped on another held item of its item redirects the 
   // The mark now stands beside the held item it was dropped on.
   expect(Math.abs((mark().y ?? mark().position.y) - (apart().y ?? apart().position.y))).toBeLessThan(60);
 });
+
+test("an end of a link dropped on another actor moves all its flows there", async () => {
+  const s = await setup();
+  const id = await s.flow(0, 1, "Gear");
+  const [a, b, c] = s.actors.map((actor) => String(actor.id));
+  const context = { tabId: "graph-tab", params: { docId: "doc" } };
+  s.drawn();
+  await s.refresh();
+  const edge = s.drawn().find((e) => e.kind === "flow_group")!;
+  expect(edge.reconnect).toEqual({ source: [s.nodes[2]], target: [s.nodes[2]] });
+  // The node at the other end takes nothing.
+  await s.invoke("scflow/graph.edge.end", { context, edgeId: edge.id, end: "target", nodeId: s.nodes[0] });
+  const flows = async () => await s.query({ kind: "query", schema: "scflow.flow" });
+  expect((await flows())[0]!.destination).toBe(b);
+  await s.invoke("scflow/graph.edge.end", { context, edgeId: edge.id, end: "target", nodeId: s.nodes[2] });
+  expect((await flows()).map((f) => [f.id, f.source, f.destination])).toEqual([[id, a, c]]);
+});

@@ -45,6 +45,7 @@ export function toShellEdge(e: GraphEdgeView) {
     taxiDirection: e.taxiDirection,
     taxiTurn: e.taxiTurn,
     curveDistance: e.curveDistance,
+    reconnect: e.reconnect,
     payload: { flowId: e.flowId, flowIds: e.flowIds, routeId: e.routeId, conversionId: e.conversionId, transformationLineId: e.transformationLineId },
   };
 }

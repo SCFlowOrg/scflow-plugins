@@ -15,7 +15,7 @@ import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./decl
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, refId, viewKeyOfActor, productItemsOf, productViewOf, freeRevealed, type LineageView } from "scflow-graph-core";
+import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, flowSideAt, flowsOfEdge, flowsWithEnds, refId, viewKeyOfActor, productItemsOf, productViewOf, freeRevealed, type LineageView } from "scflow-graph-core";
 import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -1430,6 +1430,27 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     }
     await refresh(docId);
   };
+
+  /** An end of a flow or of a group dropped on an actor or a held item: all its flows move there, in one undo step. */
+  ctx.registerHandler<Payload & { edgeId?: string; end?: "source" | "target"; nodeId?: string }>("scflow/graph.edge.end", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || !payload?.edgeId || !payload.end || !payload.nodeId || isProduct(payload) || core.isReadOnly(docId)) return;
+    const edge = (edgeCache.get(keyOf(payload)) ?? []).find((entry) => entry.id === payload.edgeId);
+    if (!edge?.reconnect?.[payload.end].includes(payload.nodeId)) return;
+    const nodes = cache.get(keyOf(payload)) ?? [];
+    const moved = nodes.find((node) => node.id === edge[payload.end!])!;
+    const target = nodes.find((node) => node.id === payload.nodeId)!;
+    const ids = flowsOfEdge(edge);
+    const flows = await flowsWithEnds(core.mcl, core.locatorOf(docId));
+    for (const flow of flows.filter((row) => ids.includes(String(row["id"])))) {
+      const side = flowSideAt(flow, moved);
+      if (!side) continue;
+      const change = target.kind === "held_item" ? { [`${side}_held_item`]: target.heldItemId } : { [side === "from" ? "source" : "destination"]: target.actorId };
+      await core.runModelAction(docId, "scflow/update_flow", { id: String(flow["id"]), ...change });
+    }
+    ctx.selection.set(payload as never, null);
+    await refresh(docId);
+  });
 
   ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload, services }) => {
     const docId = docOf(payload);
