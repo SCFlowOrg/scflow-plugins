@@ -46,7 +46,8 @@ test("the panel of a route on a graph has no table of what its graph draws", () 
   const s = setup();
   const keys = (context: Record<string, unknown>) =>
     (s.panels.values["foldedFields_route"]!.get({ selection: { ids: ["r1"], context } }) as FormField[]).map((field) => field.key);
-  expect(keys({ fromGraph: true })).toContain("stops");
+  expect(keys({ fromGraph: true })).toContain("schedule");
+  expect(keys({})).not.toContain("stops");
   expect(keys({ fromGraph: true })).not.toContain("held_items");
   expect(keys({ fromGraph: true })).not.toContain("transformations");
   expect(keys({})).toContain("held_items");

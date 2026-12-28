@@ -478,7 +478,12 @@
       "flow.loading_stop": "Loading stop",
       "flow.unloading_stop": "Unloading stop",
       "route_stop.time": "Time",
-      "route_stop.reverse_time": "Reverse time"
+      "route_stop.reverse_time": "Reverse time",
+      "route_stop.properties": "Stop",
+      "route_stop.propertiesMany": "Stops",
+      "routeStop.removeTitle": "Remove from the route",
+      "routeStop.removeMessage": "{count} stop(s) are removed from the route. The actors stay in the model.",
+      "routeStop.removeConfirm": "Remove"
     },
     "fr": {
       "name": "SCFLOW",
@@ -957,7 +962,12 @@
       "flow.loading_stop": "Arrêt de chargement",
       "flow.unloading_stop": "Arrêt de déchargement",
       "route_stop.time": "Horaire",
-      "route_stop.reverse_time": "Horaire retour"
+      "route_stop.reverse_time": "Horaire retour",
+      "route_stop.properties": "Arrêt",
+      "route_stop.propertiesMany": "Arrêts",
+      "routeStop.removeTitle": "Retirer de la route",
+      "routeStop.removeMessage": "{count} arrêt(s) sont retirés de la route. Les acteurs restent dans le modèle.",
+      "routeStop.removeConfirm": "Retirer"
     }
   },
   "views": [
@@ -7063,152 +7073,142 @@
               }
             ]
           }
-        },
+        }
+      ]
+    },
+    {
+      "id": "route_stop",
+      "generated": false,
+      "selection": "core-plugin:route_stop",
+      "title": "route_stop.properties",
+      "titleMany": "route_stop.propertiesMany",
+      "order": 20,
+      "values": {
+        "ref": "core-plugin:selectedRows"
+      },
+      "event": "core-plugin/property.set",
+      "fields": [
         {
-          "key": "stops",
-          "type": "table",
-          "label": "route.stops",
-          "multi": false,
-          "order": 1000,
+          "key": "tags",
+          "type": "core-plugin:tag_set",
           "config": {
-            "rows": {
-              "ref": "core-plugin:children__route_stop__route"
-            },
-            "creatable": true,
-            "deletable": true,
-            "emptyText": "route_stop.empty",
-            "createEvent": "core-plugin/children.route_stop.route.create",
-            "commitEvent": "core-plugin/children.route_stop.route.update",
-            "deleteEvent": "core-plugin/children.route_stop.route.delete",
-            "columns": [
+            "sources": [
               {
-                "key": "tags",
-                "type": "core-plugin:tag_set",
-                "config": {
-                  "sources": [
-                    {
-                      "schema": "actor_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "item_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "flow_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "actor",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "flow",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "item",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "held_item",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "transformation_line",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "conversion",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "source",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "demand",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "route_stop",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "scope_type",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "scope",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "location",
-                      "key": "tags"
-                    },
-                    {
-                      "schema": "tag_node_style",
-                      "key": "tag"
-                    },
-                    {
-                      "schema": "tag_edge_style",
-                      "key": "tag"
-                    }
-                  ]
-                },
-                "title": "route_stop.tags",
-                "editable": true,
-                "order": 10
+                "schema": "actor_type",
+                "key": "tags"
               },
               {
-                "key": "actor",
-                "type": "core-plugin:relation",
-                "config": {
-                  "targetSchema": "actor"
-                },
-                "title": "route_stop.actor",
-                "editable": true,
-                "order": 20
+                "schema": "item_type",
+                "key": "tags"
               },
               {
-                "key": "sequence",
-                "type": "number",
-                "title": "route_stop.sequence",
-                "editable": true,
-                "order": 30
+                "schema": "flow_type",
+                "key": "tags"
               },
               {
-                "key": "time",
-                "type": "text",
-                "title": "route_stop.time",
-                "editable": true,
-                "order": 40
+                "schema": "actor",
+                "key": "tags"
               },
               {
-                "key": "reverse_time",
-                "type": "text",
-                "title": "route_stop.reverse_time",
-                "editable": true,
-                "order": 50
+                "schema": "flow",
+                "key": "tags"
+              },
+              {
+                "schema": "item",
+                "key": "tags"
+              },
+              {
+                "schema": "held_item",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_type",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation",
+                "key": "tags"
+              },
+              {
+                "schema": "transformation_line",
+                "key": "tags"
+              },
+              {
+                "schema": "conversion",
+                "key": "tags"
+              },
+              {
+                "schema": "source",
+                "key": "tags"
+              },
+              {
+                "schema": "demand",
+                "key": "tags"
+              },
+              {
+                "schema": "route_type",
+                "key": "tags"
+              },
+              {
+                "schema": "route",
+                "key": "tags"
+              },
+              {
+                "schema": "route_stop",
+                "key": "tags"
+              },
+              {
+                "schema": "scope_type",
+                "key": "tags"
+              },
+              {
+                "schema": "scope",
+                "key": "tags"
+              },
+              {
+                "schema": "location",
+                "key": "tags"
+              },
+              {
+                "schema": "tag_node_style",
+                "key": "tag"
+              },
+              {
+                "schema": "tag_edge_style",
+                "key": "tag"
               }
             ]
-          }
+          },
+          "label": "route_stop.tags",
+          "order": 10
+        },
+        {
+          "key": "actor",
+          "type": "core-plugin:relation",
+          "config": {
+            "targetSchema": "actor"
+          },
+          "label": "route_stop.actor",
+          "order": 20,
+          "readonly": true
+        },
+        {
+          "key": "sequence",
+          "type": "number",
+          "label": "route_stop.sequence",
+          "order": 30
+        },
+        {
+          "key": "time",
+          "type": "text",
+          "label": "route_stop.time",
+          "order": 40
+        },
+        {
+          "key": "reverse_time",
+          "type": "text",
+          "label": "route_stop.reverse_time",
+          "order": 50
         }
       ]
     },

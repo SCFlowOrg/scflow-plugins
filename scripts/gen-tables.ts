@@ -407,11 +407,13 @@ function generatePanel(schema: Json, columns: Json[], singleton: boolean, readOn
 // `type: "table"` field (named after the inverse) in the parent's propertyForm,
 // fed by core-plugin's `children__<child>__<key>` source and events. What a `holder` owns gets its sub-table on the
 // form of each schema that extends it (actor, route); the other abstract owners have none.
+// Not listed on the form of their owner: the stops of a route are read and edited on its graph.
+const NO_SUB_TABLE = new Set(["route_stop.route"]);
 const concreteOf = (type: string): string[] => (type === "holder" ? all.filter((s) => s.extends === type).map((s) => s.name) : [type]);
 for (const child of all) {
   if (child.singleton) continue;
   for (const rel of child.properties ?? []) {
-    if (rel.owner !== true || !rel.inverse_is_array || typeof rel.inverse_name !== "string") continue;
+    if (rel.owner !== true || !rel.inverse_is_array || typeof rel.inverse_name !== "string" || NO_SUB_TABLE.has(`${child.name}.${rel.name}`)) continue;
     for (const parent of concreteOf(String(rel.type))) {
       const form = (ui.propertyForms ?? []).find((f: Json) => f.id === parent && f.selection === `core-plugin:${parent}`);
       // A form written by hand keeps the fields its author chose.

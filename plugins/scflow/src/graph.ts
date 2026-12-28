@@ -22,6 +22,11 @@ import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } fr
 export const EDGE_SELECTION = "core-plugin:flow";
 export const GRAPH_SELECTION = "core-plugin:flow_graph";
 export const ACTOR_SELECTION = "core-plugin:actor";
+/** The stops of the actors selected on the graph of a route; its context names those actors in `actorIds`. */
+export const STOP_SELECTION = "core-plugin:route_stop";
+/** The actors a selection stands for: those selected, and those of the stops selected. */
+export const actorIdsOf = (entries: readonly { kind: string; ids: readonly string[]; context?: Record<string, unknown> | undefined }[]): string[] =>
+  entries.flatMap((entry) => entry.kind === ACTOR_SELECTION ? [...entry.ids] : entry.kind === STOP_SELECTION ? (entry.context?.["actorIds"] as string[] | undefined) ?? [] : []);
 
 export const ACTOR_KIND = "scflow/actor";
 export const ACTOR_TYPE_KIND = "scflow/actor_type";
@@ -203,7 +208,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   /** The selected actors whose box can get content (`shown`), or shows some and can be closed. */
   const actorsWithContent = (source: Payload, shown: boolean): string[] => {
     const nodes = cache.get(keyOf(source)) ?? [];
-    const selected = new Set(ctx.selection.getAll(source as never).filter((entry) => entry.kind === ACTOR_SELECTION).flatMap((entry) => entry.ids));
+    const selected = new Set(actorIdsOf(ctx.selection.getAll(source as never)));
     return nodes.flatMap((node) => {
       // The properties panel names the nodes of its selection; a toolbar command acts on the selected actors.
       const panelNodes = (source.context as Record<string, unknown> | undefined)?.["graphNodeIds"] as string[] | undefined;
@@ -621,7 +626,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       },
       graphOpenState: {
         subscribe,
-        get: (context: unknown) => ({ enabled: !!productToOpenOf(context) || ctx.selection.getAll(context as never).some((e) => e.kind === ACTOR_SELECTION || e.kind === ROUTE_SELECTION) }),
+        get: (context: unknown) => ({ enabled: !!productToOpenOf(context) || actorIdsOf(ctx.selection.getAll(context as never)).length > 0 || ctx.selection.getAll(context as never).some((e) => e.kind === ROUTE_SELECTION) }),
       },
       orientationState: {
         subscribe,
@@ -772,14 +777,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               for (const edge of docId ? edgeCache.get(keyOf(context)) ?? [] : []) if (edge.kind === "route_leg" && routes.has(edge.routeId ?? "")) out.add(edge.id);
               continue;
             }
-            const ids = new Set(selection.ids);
+            const ids = new Set(selection.kind === STOP_SELECTION ? actorIdsOf([selection]) : selection.ids);
             const graphNodeIds = selection.context?.graphNodeIds;
             const pickedNodes = Array.isArray(graphNodeIds) ? new Set(graphNodeIds) : undefined;
             for (const n of nodesOf(context)) {
               if (pickedNodes && !pickedNodes.has(n.id)) continue;
               if (selection.kind === HELD_ITEM_SELECTION && n.heldItemId && ids.has(n.heldItemId)) out.add(n.id);
               if (selection.kind === TRANSFORMATION_SELECTION && n.transformationId && ids.has(n.transformationId)) out.add(n.id);
-              if (selection.kind === ACTOR_SELECTION && n.actorId && ids.has(n.actorId)) out.add(n.id);
+              if ((selection.kind === ACTOR_SELECTION || selection.kind === STOP_SELECTION) && n.actorId && ids.has(n.actorId)) out.add(n.id);
               const side = n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION;
               if (selection.kind === side && !n.linkedActors && !n.linkedRoutes && n.boundaryHeld && ids.has(n.boundaryHeld)) out.add(n.id);
             }
@@ -859,11 +864,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   };
   /** The actor a command "Open" shows: the actor selected. */
   const actorToOpenOf = (payload: Payload): string | undefined =>
-    (payload as { actorId?: string }).actorId ?? ctx.selection.getAll(payload as never).find((entry) => entry.kind === ACTOR_SELECTION)?.ids[0];
+    (payload as { actorId?: string }).actorId ?? actorIdsOf(ctx.selection.getAll(payload as never))[0];
   /** The product a command "Open" shows: that of the held items selected, when they hold one item and nothing else is to open. */
   const productToOpenOf = (source: unknown): string | undefined => {
     const entries = ctx.selection.getAll(source as never);
-    if (entries.some((entry) => entry.kind === ACTOR_SELECTION)) return undefined;
+    if (actorIdsOf(entries).length) return undefined;
     const ids = entries.find((entry) => entry.kind === HELD_ITEM_SELECTION)?.context?.["itemIds"];
     return Array.isArray(ids) && ids.length === 1 ? String(ids[0]) : undefined;
   };
@@ -914,7 +919,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // A payload that names an actor, a route or an item wins over what is selected.
     const named = payload as { actorId?: string; routeId?: string; itemId?: string };
     const picked = ctx.selection.getAll(payload as never);
-    const routeId = named.routeId ?? (named.actorId || named.itemId || picked.some((entry) => entry.kind === ACTOR_SELECTION) ? undefined : picked.find((entry) => entry.kind === ROUTE_SELECTION)?.ids[0]);
+    const routeId = named.routeId ?? (named.actorId || named.itemId || actorIdsOf(picked).length ? undefined : picked.find((entry) => entry.kind === ROUTE_SELECTION)?.ids[0]);
     const itemId = named.actorId || routeId ? undefined : named.itemId ?? productToOpenOf(payload);
     if (itemId) {
       // The graph of a product: the view that names it, else a new one, as from the list of graphs.
@@ -991,16 +996,20 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await refresh(docId);
   });
 
-  // Context badge: selects the context actor so its properties show.
-  ctx.registerHandler<Payload>("scflow/graph.contextInfo", ({ payload }) => {
+  /** Selects what a detail graph shows the inside of; false on a graph of the network. */
+  const selectContext = (payload: Payload): boolean => {
     const docId = docOf(payload);
     const info = contextInfo.get(keyOf(payload));
-    if (!docId || !info) return;
+    if (!docId || !info) return false;
     ctx.selection.set(payload as never, info.itemIds
       ? { kind: ITEM_SELECTION, ids: info.itemIds, context: { docId, schema: "scflow.item" } }
       : info.routeId ? { kind: ROUTE_SELECTION, ids: [info.routeId], context: { docId, schema: "scflow.route", fromGraph: true } }
         : { kind: ACTOR_SELECTION, ids: [info.actorId!], context: { docId, schema: "scflow.actor" } });
-  });
+    return true;
+  };
+
+  // Context badge: selects the context object so its properties show.
+  ctx.registerHandler<Payload>("scflow/graph.contextInfo", ({ payload }) => void selectContext(payload));
 
   ctx.registerHandler<Payload>("scflow/graph.fitAll", ({ payload }) => {
     const docId = docOf(payload);
@@ -1016,6 +1025,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const graphId = await graphOf(docId, payload, true);
     if (!graphId) return;
     await toggleGraphDirection(core.mcl, locator, graphId);
+    // The graph of a route keeps its positions: they are computed again for the new direction.
+    if (await graphRouteOf(core.mcl, locator, graphId)) {
+      await core.runModelAction(docId, "graph/arrange", { graph: graphId });
+      fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+    }
     await refresh(docId);
   });
 
@@ -1483,13 +1497,19 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const viewKey = docId ? graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) : undefined;
     // One object per node: the look of the node and the item a product holds are sections of it (graphSections.ts).
     const contextOf = (schema: string) => ({ docId: docId!, schema, graphNodeIds: ids, tabId, params: { docId: docId!, viewKey } });
+    // On the graph of a route, a box stands for the stops of its actor.
+    const routeId = contextInfo.get(keyOf(payload))?.routeId;
+    const stopIds = docId && routeId ? (await stopsOf(docId, routeId, mapped.actorIds)).map((stop) => String(stop["id"])) : [];
     const entries = docId ? [
-      ...(mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: contextOf("scflow.actor") }] : []),
+      ...(stopIds.length ? [{ kind: STOP_SELECTION, ids: stopIds, context: { ...contextOf("scflow.route_stop"), actorIds: mapped.actorIds } }]
+        : mapped.actorIds.length ? [{ kind: ACTOR_SELECTION, ids: mapped.actorIds, context: contextOf("scflow.actor") }] : []),
       ...(mapped.heldIds.length ? [{ kind: HELD_ITEM_SELECTION, ids: mapped.heldIds, context: { ...contextOf("scflow.held_item"), itemIds: mapped.itemIds } }] : []),
       ...(mapped.transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: mapped.transformationIds, context: contextOf("scflow.transformation") }] : []),
       ...(mapped.sourceIds.length ? [{ kind: SOURCE_SELECTION, ids: mapped.sourceIds, context: contextOf("scflow.source") }] : []),
       ...(mapped.demandIds.length ? [{ kind: DEMAND_SELECTION, ids: mapped.demandIds, context: contextOf("scflow.demand") }] : []),
     ] : [];
+    // A click in an empty place of a detail graph selects what the graph shows the inside of.
+    if (!ids.length && selectContext(payload)) return;
     ctx.selection.set(payload as never, entries.length === 0 ? null : entries.length === 1 ? entries[0] ?? null : entries);
   };
 
@@ -1702,6 +1722,20 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const choice = await dialogs.choose({ title: t("delete.title"), message, choices: [{ id: "model", label: t("delete.confirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
     return choice === "model";
   };
+  /** The stops of a route at the actors given, in their order. */
+  const stopsOf = async (docId: string, routeId: string, actorIds: string[]) =>
+    ((await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: "scflow.route_stop" })).after as Record<string, unknown>[])
+      .filter((stop) => refId(stop["route"]) === routeId && actorIds.includes(refId(stop["actor"]) ?? ""))
+      .sort((a, b) => Number(a["sequence"]) - Number(b["sequence"]));
+  /** Takes stops off their route, after confirmation; the actors stay in the model. */
+  const removeStops = async (dialogs: DialogService | undefined, docId: string, stopIds: string[]): Promise<boolean> => {
+    if (!dialogs || !stopIds.length) return false;
+    const t = (key: string) => ctx.i18n.t(key);
+    const choice = await dialogs.choose({ title: t("routeStop.removeTitle"), message: t("routeStop.removeMessage").replace("{count}", String(stopIds.length)), choices: [{ id: "model", label: t("routeStop.removeConfirm"), variant: "destructive" }, { id: "cancel", label: t("delete.cancel") }] });
+    if (choice !== "model") return false;
+    for (const id of stopIds) await executeModelAction(core.mcl, core.locatorOf(docId), "scflow/remove_route_stop", { id });
+    return true;
+  };
   /** Takes nodes and lanes off a graph of the network; the model keeps their entities. */
   const removeFromGraph = async (docId: string, source: Payload, nodeIds: string[], laneIds: string[]) => {
     const scopes = (laneCache.get(keyOf(source)) ?? []).flatMap((lane) => (laneIds.includes(lane.id) && lane.scopeId ? [lane.scopeId] : []));
@@ -1736,7 +1770,21 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!nodeIds.length && !edgeIds.length && !laneIds.length) return;
     // The key removes from the graph of the network; the other graphs only delete from the model.
     if (kindOf(payload) === "network") return removeFromGraph(docId, payload, nodeIds, laneIds);
-    const targets = targetsFromGraph(cache.get(keyOf(payload)) ?? [], edgeCache.get(keyOf(payload)) ?? [], nodeIds, edgeIds);
+    // On the graph of a route, the box of an actor is taken off the route and the actor stays.
+    const routeId = contextInfo.get(keyOf(payload))?.routeId;
+    const nodes = cache.get(keyOf(payload)) ?? [];
+    const boxes = routeId ? nodes.filter((node) => nodeIds.includes(node.id) && node.kind === "actor" && node.actorId) : [];
+    if (boxes.length) {
+      const stops = await stopsOf(docId, routeId!, boxes.map((node) => node.actorId!));
+      if (!await removeStops(services.dialogs, docId, stops.map((stop) => String(stop["id"])))) return;
+      const gone = new Set(boxes.map((node) => node.id));
+      const graph = await graphOf(docId, payload);
+      if (graph) await removeNodes(core.mcl, core.locatorOf(docId), graph, nodes.filter((node) => gone.has(node.id) || gone.has(node.parentId ?? "")).map((node) => node.id)).catch(() => undefined);
+      ctx.selection.set(payload as never, null);
+      await refresh(docId);
+    }
+    const rest = nodeIds.filter((id) => !boxes.some((node) => node.id === id || node.id === nodes.find((n) => n.id === id)?.parentId));
+    const targets = targetsFromGraph(cache.get(keyOf(payload)) ?? [], edgeCache.get(keyOf(payload)) ?? [], rest, edgeIds);
     if (!targets.length || !await confirmDelete(services.dialogs, docId, targets)) return;
     const graphId = await graphOf(docId, payload);
     await deleteTargets(core.mcl, core.locatorOf(docId), targets);
@@ -1749,6 +1797,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const entries = ctx.selection.currentAll.get();
     const docId = entries.map((e) => e.context?.docId).find((d): d is string => typeof d === "string");
     if (!docId) return;
+    const stopIds = entries.filter((e) => e.kind === STOP_SELECTION).flatMap((e) => e.ids);
+    if (stopIds.length) {
+      if (await removeStops(services.dialogs, docId, stopIds)) ctx.selection.prune(STOP_SELECTION, stopIds);
+      return;
+    }
     const targets = targetsFromSelection(entries);
     if (!targets.length) return;
     if (!await confirmDelete(services.dialogs, docId, targets)) return;

@@ -124,9 +124,9 @@ items.
   libellé commence par **⚠**, et le panneau de son lien le dit.
 - Une **route** dit comment les flux circulent (une navette, une tournée
   hebdomadaire). Elle est tracée par ses tronçons, un lien par paire d'arrêts
-  consécutifs ; sélectionner un tronçon sélectionne la route. Ses arrêts, son
-  horaire et les heures de passage se modifient dans le panneau de droite, et ses flux sont
-  ceux de son graphe. Une route dont
+  consécutifs ; sélectionner un tronçon sélectionne la route. Son
+  horaire se modifie dans le panneau de droite ; ses arrêts et ses flux sont ceux
+  de son graphe. Une route dont
   tous les flux sont tracés depuis ou vers des items détenus est masquée : ses
   flux sont tracés entre eux.
 - Glissez d'un acteur vers un autre, aucun ne montrant d'item détenu, pour créer
@@ -167,8 +167,13 @@ contour**, avec les seuls items détenus que la route touche.
 - Déposez un item hors de toute boîte pour que la route le détienne, ou sur une
   boîte pour que cet acteur le détienne. Un type de transformation se dépose hors
   des boîtes.
-- Les arrêts s'ajoutent et s'ordonnent depuis le graphe du réseau et les
-  propriétés de la route.
+- Cliquez une boîte pour voir l'arrêt de son acteur : son rang, qui ordonne les
+  arrêts, et ses heures de passage. Suppr sur une boîte retire l'acteur de la
+  route, avec tous ses arrêts ; l'acteur reste dans le modèle. Les arrêts
+  s'ajoutent depuis le graphe du réseau.
+- Cliquez dans le vide pour sélectionner la route. Sur le graphe d'un acteur ou
+  d'un produit, le clic sélectionne l'acteur ou l'item.
+- Changer le sens du flux range à nouveau le graphe.
 
 ## L'apparence des liens
 

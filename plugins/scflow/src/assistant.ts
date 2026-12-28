@@ -6,7 +6,7 @@ import type { DocumentsApi, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
 import { assistantContext, graphContext, readScope, type PageSelection } from "scflow-graph-core";
 import { activeGraph, activeGraphViewKey } from "./graphViews";
-import { ACTOR_SELECTION, EDGE_SELECTION, HELD_ITEM_SELECTION, ITEM_SELECTION, SCOPE_SELECTION, TRANSFORMATION_SELECTION } from "./graph";
+import { actorIdsOf, EDGE_SELECTION, HELD_ITEM_SELECTION, ITEM_SELECTION, SCOPE_SELECTION, TRANSFORMATION_SELECTION } from "./graph";
 import { ROUTE_SELECTION } from "./edgeGroups";
 
 /** The selection of the tab of the active graph, by kind of entity. */
@@ -20,7 +20,7 @@ export function selectionOf(ctx: PluginContext, docs: DocumentsApi | undefined, 
   if (!tabId) return {};
   const ids = (kind: string) => ctx.selection.getAll({ tabId }).filter((entry) => entry.kind === kind).flatMap((entry) => entry.ids);
   return {
-    actors: ids(ACTOR_SELECTION), scopes: ids(SCOPE_SELECTION), flows: ids(EDGE_SELECTION), items: ids(ITEM_SELECTION),
+    actors: actorIdsOf(ctx.selection.currentAll.get()), scopes: ids(SCOPE_SELECTION), flows: ids(EDGE_SELECTION), items: ids(ITEM_SELECTION),
     heldItems: ids(HELD_ITEM_SELECTION), transformations: ids(TRANSFORMATION_SELECTION), routes: ids(ROUTE_SELECTION),
   };
 }

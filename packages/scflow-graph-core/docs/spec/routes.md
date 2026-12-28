@@ -127,7 +127,7 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 ### Placement
 
 - The arrange command lays out along the edges, in the direction of the graph: the actors that only give stand upstream, the content of the route in the middle, the actors that only receive downstream. An actor that does both, or that the route touches nowhere, takes its place by the order of the stops, the first ones upstream.
-- A position once set stays.
+- A position once set stays, until the direction of the graph changes: its button arranges the graph again.
 
 ### Gestures
 
@@ -141,12 +141,15 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Link between two held items of the route | a conversion |
 | Link between a held item (of the route or of a box) and a transformation | a line of the transformation |
 | Link between two boxes, an actor, a scope or a route dropped | refused |
+| Click on a box | selects the stops of its actor: rank, times and tags |
+| Click in an empty place | selects the route, as it selects the actor or the item on their graphs |
+| Delete on a box | takes its actor off the route, every stop of it, after confirmation; the actor stays in the model |
 
-Stops are added and ordered from the network graph and the properties of the route, not here. The menu of a flow takes it [off the route](#taking-a-flow-off-its-route).
+Stops are added from the network graph, not here; the properties of the route do not list them. The menu of a flow takes it [off the route](#taking-a-flow-off-its-route).
 
 ### Toolbar, palettes and domains
 
-- The toolbar has the buttons of the graph of an actor: context badge, domain filters, fit all, rearrange (the arrange command), flow direction, open, settings and delete from model. **Open** acts on a selected stop actor. Delete from model, and the Delete key, act on the model, after the usual confirmation.
+- The toolbar has the buttons of the graph of an actor: context badge, domain filters, fit all, rearrange (the arrange command), flow direction, open, settings and delete from model. **Open** acts on a selected stop. Delete from model, and the Delete key, act on the model, after the usual confirmation, except on a box, as above.
 - The palettes list items and item types of the domains of the route type, transformation types, flow types and tag styles.
 - Domain filters work as on the other graphs.
 
