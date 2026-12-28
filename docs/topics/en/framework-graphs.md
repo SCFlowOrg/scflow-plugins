@@ -47,6 +47,13 @@ const { Graph } = ctx.ui;
   optional CSS `color` applies to the line and both arrowheads. With no
   routing the existing Bézier rendering remains the default. `taxiTurn` is a
   proportion from `0` to `1`, defaulting to `0.5`.
+- Edges take an optional `icon`, declared like a node's (`{ name }` or
+  `{ url }`). It is drawn at the middle of the edge, before the label when
+  there is one, in the edge's colour, and follows the edge; parallel straight
+  and taxi edges with icons spread a little more. `alert` is the shared warning
+  icon: with `kind: "danger"` it flags a missing or broken link. See
+  [Clicking an edge icon](#clicking-an-edge-icon). graph-lab's *Edge icons*
+  example shows them.
 - Nodes accept an optional `subtitle`, drawn on a second line under `label`.
   Edges accept `lineStyle`: `solid` (default), `dashed` or `dotted`, and
   `width`, the stroke width in graph pixels (default 2, clamped to 1..12, scaled
@@ -84,7 +91,7 @@ const { Graph } = ctx.ui;
   the nodes; when no gap exists on that axis an automatic direction uses the
   other axis, otherwise the nearest L is drawn; intersecting nodes get a
   straight line, so a route is never hidden inside a node.
-- Shared icons include business objects (`ship`, `plane`, `train`, `truck`,
+- Shared icons include `alert` (a warning triangle) and business objects (`ship`, `plane`, `train`, `truck`,
   `warehouse`, `factory`, `cpu`, `package`, `container`, `globe`, `store`,
   `shoppingCart`, `handshake`, `banknote`…); silhouettes add `ship`,
   `airplane`, `train`, `chip`, `package`, `shopping-cart`, `globe`,
@@ -367,6 +374,14 @@ usual.
 
 **Opening an edge.** `edgeOpenEvent` (direct callback `onEdgeOpen(edgeId)`) does
 the same for an edge, with the payload `{ edgeId }`.
+
+#### Clicking an edge icon
+
+`edgeIconEvent` (direct callback `onEdgeIconClick(edgeId)`) reports a click on
+the icon of an edge, with the payload `{ edgeId }` (the edge's `id`, or
+`source->target`), the tab's `params` and `context`. The click is the icon's
+alone: the edge is not selected or opened. It works on a `readonly` graph too.
+Without the event the icon is not clickable and lets the pointer through.
 
 **Asking for the editor.** A plugin that has just created an element opens the
 editor on it with the event `shell/graph.editText`, payload `{ id, tabId? }`

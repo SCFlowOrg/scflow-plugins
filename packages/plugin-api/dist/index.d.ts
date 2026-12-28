@@ -1095,6 +1095,11 @@ export interface GraphEdge {
 	source: string;
 	target: string;
 	label?: string | undefined;
+	/**
+	 * Shared shell icon name or an image URL, drawn at the middle of the edge,
+	 * before its label, in the colour of the edge.
+	 */
+	icon?: GraphNodeIcon | undefined;
 	/** Optional CSS colour applied to the line and its arrows. */
 	color?: string | undefined;
 	kind?: string | undefined;
@@ -1387,6 +1392,11 @@ export interface GraphProps {
 	 */
 	onNodeOpen?: ((nodeId: string) => void) | undefined;
 	onEdgeOpen?: ((edgeId: string) => void) | undefined;
+	/**
+	 * The icon of an edge was clicked, on a `readonly` graph too; the edge is
+	 * neither selected nor opened. Without it a click on the icon acts on the edge.
+	 */
+	onEdgeIconClick?: ((edgeId: string) => void) | undefined;
 	onEdgeTextChange?: ((edgeId: string, text: string) => void) | undefined;
 	onAnnotationTextChange?: ((annotationId: string, text: string) => void) | undefined;
 	onLaneTextChange?: ((laneId: string, text: string) => void) | undefined;
@@ -1479,6 +1489,8 @@ export interface GraphDefinition {
 	nodeTextEvent?: string | undefined;
 	/** Emitted with `{ edgeId }` when an edge is double-clicked; F2 still edits its text. */
 	edgeOpenEvent?: string | undefined;
+	/** Emitted with `{ edgeId }` when an edge's icon is clicked, not the edge. */
+	edgeIconEvent?: string | undefined;
 	/** Emitted with `{ edgeId, text }` after an edge label is edited in place. */
 	edgeTextEvent?: string | undefined;
 	/** Emitted with `{ annotationId, text }` after a note is edited in place. */
