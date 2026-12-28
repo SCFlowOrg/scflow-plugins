@@ -67,31 +67,33 @@ export async function actorMarks(
   const withEdge = new Set(drawn.flatMap((edge) => (edge.kind === "route_leg" && edge.routeId ? [edge.routeId] : [])));
   /** The routes of the shown route-end flows that reach a held item from one side, with their names. */
   const fed = (heldId: string, direction: "in" | "out") => {
-    const ids = flows.flatMap((flow) => {
+    const found = flows.flatMap((flow) => {
       const domain = domainOfFlow(flow);
       const route = refId(flow.route);
       if (!route || withEdge.has(route) || (domain && !shown.has(domain))) return [];
       const { from_held_item: from, to_held_item: to } = ends(flow);
       const [mine, theirs] = direction === "in" ? [to, from] : [from, to];
       const other = mine === heldId ? theirs : flow.bidirectional === true && theirs === heldId ? mine : "";
-      return refId(heldById.get(other)?.holder) === route ? [route] : [];
+      return refId(heldById.get(other)?.holder) === route ? [{ id: route, flow: String(flow.id) }] : [];
     });
-    return [...new Set(ids)].map((id) => ({ id, name: pick(routeById.get(id)?.name, language) })).sort((a, b) => a.name.localeCompare(b.name));
+    const list = [...new Set(found.map((entry) => entry.id))].map((id) => ({ id, name: pick(routeById.get(id)?.name, language) })).sort((a, b) => a.name.localeCompare(b.name));
+    return { list, flowIds: found.map((entry) => entry.flow) };
   };
   const named = (list: Array<{ name: string }>) => (list.length === 1 ? list[0]!.name : `${list.length}: ${list.map((entry) => entry.name).join(", ")}`);
 
   /** The other actors of the shown flows that reach a held item from one side, with their names. */
   const linked = (heldId: string, direction: "in" | "out") => {
-    const ids = flows.flatMap((flow) => {
+    const found = flows.flatMap((flow) => {
       const domain = String(flowTypeById.get(refId(flow.type) ?? "")?.domain ?? itemTypeById.get(refId(itemById.get(refId(flow.item) ?? "")?.type) ?? "")?.domain ?? "");
       if (domain && !shown.has(domain)) return [];
       const { from_held_item: from, to_held_item: to } = ends(flow);
       const [mine, theirs] = direction === "in" ? [to, from] : [from, to];
       const other = mine === heldId ? theirs : flow.bidirectional === true && theirs === heldId ? mine : "";
       const actor = refId(heldById.get(other)?.holder);
-      return actor && actor !== actorId && actorById.has(actor) ? [actor] : [];
+      return actor && actor !== actorId && actorById.has(actor) ? [{ id: actor, flow: String(flow.id) }] : [];
     });
-    return [...new Set(ids)].map((id) => ({ id, name: pick(actorById.get(id)!.name, language) })).sort((a, b) => a.name.localeCompare(b.name));
+    const list = [...new Set(found.map((entry) => entry.id))].map((id) => ({ id, name: pick(actorById.get(id)!.name, language) })).sort((a, b) => a.name.localeCompare(b.name));
+    return { list, flowIds: found.map((entry) => entry.flow) };
   };
 
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
@@ -123,16 +125,17 @@ export async function actorMarks(
     for (const direction of ["in", "out"] as const) {
       // On the graph of a route, the boxes have no mark, and the other ends of its flows are drawn.
       if (routeId && !node.ownerIsRoute) continue;
-      const others = actorId ? linked(heldId, direction) : [];
-      const through = routeId ? [] : fed(heldId, direction);
+      const none = { list: [], flowIds: [] };
+      const others = actorId ? linked(heldId, direction) : none;
+      const through = routeId ? none : fed(heldId, direction);
       // Sources, demands and gaps are told on the graph of an actor and of a route.
       const inside = !!actorId || !!routeId;
       // One mark per declaration: several sources of a held item are told apart, and removed one at a time.
       const declared = inside ? (direction === "in" ? sources : demands).filter((row) => refId(row.held_item) === heldId).map((row) => String(row.id)) : [];
       const missing = inside && !declared.length && !!open.get(heldId)?.includes(direction === "in" ? "entry" : "exit");
       const marks: Array<Partial<GraphNodeView> & { id: string; label: string; color: string }> = [
-        ...(others.length ? [{ id: "actors", color: COLOR.actors, linkedActors: others, label: named(others) }] : []),
-        ...(through.length ? [{ id: "routes", color: COLOR.routes, linkedRoutes: through, label: named(through) }] : []),
+        ...(others.list.length ? [{ id: "actors", color: COLOR.actors, linkedActors: others.list, flowIds: others.flowIds, label: named(others.list) }] : []),
+        ...(through.list.length ? [{ id: "routes", color: COLOR.routes, linkedRoutes: through.list, flowIds: through.flowIds, label: named(through.list) }] : []),
         ...declared.map((declarationId) => ({ id: `boundary:${declarationId}`, color: COLOR.declared, missing: false, label: LABEL[direction].declared, declarationId })),
         ...(missing ? [{ id: "boundary", color: COLOR.missing, missing, label: LABEL[direction].missing }] : []),
       ];

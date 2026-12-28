@@ -99,6 +99,11 @@ graphe), une source ou une demande, ou un manque en rouge quand rien ne le fait
 entrer ou sortir. Quand un lien vers le contenu du graphe passerait à travers
 eux, les repères se placent au-dessus ou au-dessous du niveau de leur item.
 
+**Pour rediriger des flux**, glissez le repère d'un acteur ou d'une route sur un
+autre item détenu du même item : tous les flux du repère y aboutissent alors, et
+gardent leurs notes. Une seule annulation revient en arrière. Un flux que sa
+route ne dessert plus la quitte.
+
 **Les repères des routes** disent qu'un flux fait entrer un item détenu dans une
 route, ou l'en fait sortir : le repère nomme la route, et un clic ouvre son
 graphe. Sur le graphe d'un acteur, chacun de ces flux en a un. Sur le réseau, ils

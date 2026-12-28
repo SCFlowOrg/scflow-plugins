@@ -328,6 +328,7 @@
       "graph.refused.noRouteType": "No route type shares a domain with both actors.",
       "graph.refused.selectedRouteType": "The route type selected in the palette shares no domain with both actors.",
       "graph.refused.itemDomain": "The domain of this item is not one of the type of the route.",
+      "graph.refused.redirectItem": "Drop the mark on a held item of the same item: a flow cannot change what it carries.",
       "graph.refused.flowType": "No flow of the route is in the domain of this flow type.",
       "graph.refused.insideActor": "The graph of an actor shows its inside: add actors and routes on a graph of the network.",
       "graph.refused.insideRoute": "The graph of a route shows its inside: drop an existing actor to add a stop; add new actors, scopes and routes on a graph of the network.",
@@ -809,6 +810,7 @@
       "graph.refused.noRouteType": "Aucun type de route ne partage un domaine avec les deux acteurs.",
       "graph.refused.selectedRouteType": "Le type de route choisi dans la palette ne partage aucun domaine avec les deux acteurs.",
       "graph.refused.itemDomain": "Le domaine de cet item n'est pas parmi ceux du type de la route.",
+      "graph.refused.redirectItem": "Déposez le repère sur un item détenu du même item : un flux ne change pas ce qu’il transporte.",
       "graph.refused.flowType": "Aucun flux de la route n'est dans le domaine de ce type de flux.",
       "graph.refused.insideActor": "Le graphe d'un acteur montre son intérieur : ajoutez les acteurs et les routes sur un graphe du réseau.",
       "graph.refused.insideRoute": "Le graphe d'une route montre son intérieur : déposez-y un acteur existant pour ajouter un arrêt ; ajoutez les nouveaux acteurs, les périmètres et les routes sur un graphe du réseau.",
@@ -4797,7 +4799,6 @@
           "key": "from_held_item",
           "type": "core-plugin:relation",
           "label": "flow.from_held_item",
-          "readonly": true,
           "order": 30,
           "config": {
             "targetSchema": "held_item"
@@ -4807,7 +4808,6 @@
           "key": "to_held_item",
           "type": "core-plugin:relation",
           "label": "flow.to_held_item",
-          "readonly": true,
           "order": 40,
           "config": {
             "targetSchema": "held_item"

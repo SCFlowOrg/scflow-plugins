@@ -1410,9 +1410,35 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     }
   });
 
-  ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload }) => {
+  /**
+   * A mark of flows dropped on another held item of its item: every flow of the mark ends there instead, in one undo
+   * step. Dropped anywhere else, the mark goes back to its place, since the graph is redrawn.
+   */
+  const redirectMark = async (payload: Payload, docId: string, mark: GraphNodeView, dialogs: DialogService | undefined) => {
+    const at = payload.position!;
+    const nodes = cache.get(keyOf(payload)) ?? [];
+    const target = nodes.find((node) => node.kind === "held_item" && node.id !== mark.boundaryOf
+      && Math.abs(node.x - at.x) <= (node.width ?? 120) / 2 && Math.abs(node.y - at.y) <= (node.height ?? 40) / 2);
+    if (!target?.heldItemId || target.heldItemId === mark.boundaryHeld || !mark.flowIds?.length || core.isReadOnly(docId)) return;
+    if (target.itemId !== nodes.find((node) => node.id === mark.boundaryOf)?.itemId) return refuse(dialogs, "redirectItem");
+    const flows = (await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: "scflow.flow" } as never)).after as Array<Record<string, unknown>>;
+    for (const flow of flows.filter((row) => mark.flowIds!.includes(String(row["id"])))) {
+      const from = flow["from_held_item"];
+      const fromId = typeof from === "string" ? from : String((from as { id?: unknown } | undefined)?.id ?? "");
+      const end = fromId === mark.boundaryHeld ? "from_held_item" : "to_held_item";
+      await core.runModelAction(docId, "scflow/update_flow", { id: String(flow["id"]), [end]: target.heldItemId });
+    }
+    await refresh(docId);
+  };
+
+  ctx.registerHandler<Payload>("scflow/graph.move", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.nodeId || !payload.position || isProduct(payload)) return;
+    // A mark is computed and has no position: dragging it redirects its flows.
+    if (payload.nodeId.startsWith("mark:")) {
+      const mark = (cache.get(keyOf(payload)) ?? []).find((node) => node.id === payload.nodeId);
+      return mark ? redirectMark(payload, docId, mark, services?.dialogs) : undefined;
+    }
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
