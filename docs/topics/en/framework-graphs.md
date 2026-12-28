@@ -344,6 +344,17 @@ The selected edge shows a round handle on the curve's middle; dragging it
 reports `(edgeId, { curveDistance })` through the same `edgeRouteEvent`, and a
 double-click flips the bend to the other side.
 
+### Moving an end of an edge
+
+An edge with `reconnect: { source?, target? }` lists the nodes each of its ends
+may be dropped on. When `onEdgeEndDrop` is present and the edge is selected, a
+round handle stands near each end that lists a node, set back from it; an edge
+too short on screen shows none. Dragging a handle draws a line from the other
+end, and only a listed node is highlighted and takes the drop, reported as
+`(edgeId, end, nodeId)`; released anywhere else, nothing is reported.
+Declarative graphs emit `{ edgeId, end, nodeId, context, ...params }` through
+`edgeEndEvent`; the plugin decides what moving the end means and stores it.
+
 ### Editing text in place
 
 A user can change the text of an element directly on the graph: **double-click**

@@ -1137,6 +1137,14 @@ export interface GraphEdge {
 	 */
 	chainId?: string | undefined;
 	/**
+	 * Ids of the nodes each end of this edge may be dropped on. The selected edge
+	 * shows a handle near an end that lists at least one node.
+	 */
+	reconnect?: {
+		source?: string[] | undefined;
+		target?: string[] | undefined;
+	} | undefined;
+	/**
 	 * Slot (0-based) among the straight / taxi edges between the same two nodes,
 	 * instead of the automatic order of the edges.
 	 */
@@ -1360,6 +1368,8 @@ export interface GraphProps {
 	onNodeToggle?: ((nodeId: string, collapsed: boolean) => void) | undefined;
 	/** Side of the hover link handle, read when it appears (default right). */
 	linkHandleSide?: (() => "left" | "right" | undefined) | undefined;
+	/** An end handle of the selected edge was dropped on a node listed in its `reconnect`. */
+	onEdgeEndDrop?: ((edgeId: string, end: "source" | "target", nodeId: string) => void) | undefined;
 	onEdgeRouteChange?: ((edgeId: string, route: {
 		taxiTurn?: number;
 		curveDistance?: number;
@@ -1466,6 +1476,8 @@ export interface GraphDefinition {
 	positionsEvent?: string | undefined;
 	createEdgeEvent?: string | undefined;
 	edgeRouteEvent?: string | undefined;
+	/** Emitted with `{ edgeId, end, nodeId }` when an end of an edge is dropped on a node of its `reconnect`. */
+	edgeEndEvent?: string | undefined;
 	selectEvent?: string | undefined;
 	/** Emitted with `{ edgeId, edgeIds, chainId? }` when an edge is tapped. */
 	edgeSelectEvent?: string | undefined;
