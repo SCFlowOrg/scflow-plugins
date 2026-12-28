@@ -154,7 +154,9 @@ with only the held items the route touches.
   that actor hold it. A transformation type goes outside the boxes.
 - Click a box to see the stop of its actor: its rank, which orders the stops, and
   its times. Delete on a box takes the actor off the route, with all its stops;
-  the actor stays in the model. Stops are added from the network graph.
+  the actor stays in the model.
+- Drop an actor of the entity palette to add a stop at the end of the route; the
+  graph is then arranged again.
 - Click in an empty place to select the route. On the graph of an actor or of a
   product, it selects the actor or the item.
 - Changing the flow direction arranges the graph again.
