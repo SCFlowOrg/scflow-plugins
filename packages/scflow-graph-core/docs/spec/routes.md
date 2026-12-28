@@ -140,12 +140,13 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Link between two held items, one in a box at least | a flow of this route |
 | Link between two held items of the route | a conversion |
 | Link between a held item (of the route or of a box) and a transformation | a line of the transformation |
-| Link between two boxes, an actor, a scope or a route dropped | refused |
+| Actor dropped | a new last stop of the route, then the graph is arranged again; an actor already a stop changes nothing |
+| Link between two boxes, an actor type, a scope or a route dropped | refused |
 | Click on a box | selects the stops of its actor: rank, times and tags |
 | Click in an empty place | selects the route, as it selects the actor or the item on their graphs |
 | Delete on a box | takes its actor off the route, every stop of it, after confirmation; the actor stays in the model |
 
-Stops are added from the network graph, not here; the properties of the route do not list them. The menu of a flow takes it [off the route](#taking-a-flow-off-its-route).
+Stops are added here or from the network graph; the properties of the route do not list them. The menu of a flow takes it [off the route](#taking-a-flow-off-its-route).
 
 ### Toolbar, palettes and domains
 

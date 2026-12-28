@@ -715,7 +715,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
     if (!owner || (!parentId && owner !== page.actorId && owner !== page.routeId)) continue;
     const item = kind === "held_item" ? itemById.get(refId(content.item) ?? "") : undefined;
     const heldName = kind === "held_item" ? pick(content.name, language) : "";
-    const label = item ? (parentId || !heldName ? pick(item.name, language) : `${pick(item.name, language)} (${heldName})`) : kind === "held_item" ? "" : pick(content.name, language);
+    const label = item ? (!heldName ? pick(item.name, language) : `${pick(item.name, language)} (${heldName})`) : kind === "held_item" ? "" : pick(content.name, language);
     const tagStyle = item ? tagStyleOf(item.tags, tagStyles) : undefined;
     const typeStyle = kind === "held_item"
       ? toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE)

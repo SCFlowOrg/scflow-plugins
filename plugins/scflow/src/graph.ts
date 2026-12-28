@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, createItemsFromTypes, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, routeStopActors, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, createItemsFromTypes, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, entitySchemaOf, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -836,6 +836,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   } as never);
 
   const offLayout = ctx.graphs.provide("flow-layout", "scflow:graph", {
+    // A detail graph has no lane: the layout would move nothing there.
+    applies: (context: unknown) => kindOf(context) === "network",
     direction: (view: GraphViewSnapshot) => {
       const docId = docOf({ params: view.params });
       return docId ? directions.get(keyOf(view)) ?? "left-to-right" : "left-to-right";
@@ -1236,6 +1238,18 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     selectEdges({ ...payload, edgeIds: created });
   };
 
+  const addStops = async (payload: Payload, docId: string, graphId: string, routeId: string, actorIds: string[]) => {
+    if (core.isReadOnly(docId)) return;
+    const locator = core.locatorOf(docId);
+    const stops = new Set(await routeStopActors(core.mcl, locator, routeId));
+    const added = [...new Set(actorIds)].filter((id) => !stops.has(id));
+    if (!added.length) return;
+    await addRouteStops(core.mcl, locator, routeId, added);
+    await core.runModelAction(docId, "graph/arrange", { graph: graphId });
+    fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+    await refresh(docId);
+  };
+
   ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId || !payload?.items?.length || isProduct(payload)) return;
@@ -1268,6 +1282,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const openGraph = await graphOf(docId, payload);
     const insideRoute = openGraph ? await graphRouteOf(core.mcl, core.locatorOf(docId), openGraph) : undefined;
     if (insideRoute) {
+      // An actor of the model dropped on the graph of a route becomes a stop, after the others.
+      if (actorIds.length && actorIds.length === payload.items.length) return addStops(payload, docId, openGraph!, insideRoute, actorIds);
       if (actorIds.length || typeIds.length || scopeIds.length || scopeTypeIds.length || routeTypeIds.length || routeIds.length) return refuse(services?.dialogs, "insideRoute");
       if (!payload.targetEdgeId || payload.targetNodeId) {
         const container = await resolveContainer(core.mcl, core.locatorOf(docId), openGraph!, payload.targetNodeId);

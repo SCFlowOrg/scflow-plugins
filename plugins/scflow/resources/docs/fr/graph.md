@@ -169,8 +169,9 @@ contour**, avec les seuls items détenus que la route touche.
   des boîtes.
 - Cliquez une boîte pour voir l'arrêt de son acteur : son rang, qui ordonne les
   arrêts, et ses heures de passage. Suppr sur une boîte retire l'acteur de la
-  route, avec tous ses arrêts ; l'acteur reste dans le modèle. Les arrêts
-  s'ajoutent depuis le graphe du réseau.
+  route, avec tous ses arrêts ; l'acteur reste dans le modèle.
+- Déposez un acteur de la palette d'entités pour ajouter un arrêt à la fin de la
+  route ; le graphe est alors rangé à nouveau.
 - Cliquez dans le vide pour sélectionner la route. Sur le graphe d'un acteur ou
   d'un produit, le clic sélectionne l'acteur ou l'item.
 - Changer le sens du flux range à nouveau le graphe.

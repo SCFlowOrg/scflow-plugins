@@ -507,3 +507,26 @@ test("changing the direction of the graph of a route arranges it again", async (
   await s.invoke("scflow/graph.orientation", { context });
   expect(await order()).not.toEqual(before);
 });
+
+test("an actor dropped on the graph of a route becomes its last stop, once", async () => {
+  const { s, context, nodes, stops } = await routeGraphOf();
+  const added = await s.act("scflow/create_actor", { name: "D", type: (await s.query({ kind: "query", schema: "scflow.actor_type" }))[0]!.id });
+  const drop = () => s.invoke("scflow/graph.drop", { context, items: [{ kind: "scflow/actor", id: String(added.id), source: { params: { docId: "doc" } } }] });
+  await drop();
+  expect((await stops()).map((x) => x.actor)).toEqual([...s.actors, added].map((a) => a.id));
+  expect((await nodes()).map((n) => n.label).sort()).toEqual(["A", "B", "C", "D"]);
+  await drop();
+  expect(await stops()).toHaveLength(4);
+});
+
+test("the box of an actor shows the name of its held item after the item", async () => {
+  const s = await setup();
+  await s.act("scflow/create_item", { name: "Bolt", type: s.part.id });
+  await s.refresh();
+  await showItem(s, s.nodes[0], "Bolt");
+  const held = (await s.query({ kind: "query", schema: "scflow.held_item" }))[0]!;
+  await s.act("scflow/update_held_item", { id: held.id, name: "stock" });
+  const node = (await projectNodes(s.core.mcl, s.locator, s.graph, "en")).find((n) => n.kind === "held_item")!;
+  expect(node.parentId).toBe(s.nodes[0]);
+  expect(node.label).toBe("Bolt (stock)");
+});
