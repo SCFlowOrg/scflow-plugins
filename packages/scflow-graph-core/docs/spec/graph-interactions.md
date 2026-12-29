@@ -62,7 +62,7 @@ A move changes the `scope` of an actor: into a lane it takes its scope, out of e
 
 - **An actor created in a lane** takes the scope of the lane; one created outside every lane has no scope.
 - **The graph of an actor takes no actor and no scope**: a gesture that would create one is refused.
-- **A flow** is created between two held items. The gesture between two actors [that show no held item creates a route instead](routes.md#linking-two-actors). Another gesture between two actors, or between two held items of two actors, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. The gesture between two held items of one actor creates a conversion.
+- **A flow** is created between two held items. The gesture between two actors [that show no held item creates a route instead](routes.md#linking-two-actors). Another gesture between two actors, or between two held items of two actors, uses `scflow/create_flow` with the actors and the item, which holds the missing held items. Two held items of one actor are not linked by a flow: [the gesture creates or completes a transformation](#linking-two-held-items-of-one-holder).
 - **A flow type** dropped on an edge is given to its flows (a line, a group, or the flows of a route leg), in one undo step. While a flow type is selected in the type palette, a flow drawn on the graph or created by dropping an item on an edge takes it; a gesture without an item then picks an item of its domain. A type of another domain is refused with the reason.
 - **An item dropped on the graph of an actor** is held by that actor. On a network graph, an item dropped outside every actor is refused.
 - Deleting a scope from the model asks the impact; removing its lane from the graph of the network does not.
@@ -81,3 +81,19 @@ A move changes the `scope` of an actor: into a lane it takes its scope, out of e
 *Feature.*
 
 The assistant works on the page of the graph that is active. The details of its context are in [the context of the assistant](../../../ai-assistant-core/docs/spec/assistant-context.md). The graph of an actor changes the default actor of what it reads and creates, and never limits it.
+
+## Linking Two Held Items Of One Holder
+
+What happens inside one actor or one route is a transformation. The produced side decides, as in a bill of materials.
+
+| Gesture | Effect |
+| --- | --- |
+| A to B, no transformation of the holder producing B | a new transformation from A to B |
+| A to B, exactly one producing B | A is added to its inputs |
+| A to B, several producing B | a new transformation |
+| A to a junction or a transformation node | A is added to its inputs |
+| A junction or a transformation node to C | C is added to its outputs |
+
+- A new transformation is named after the item produced, numbered when the name is taken, and has the type of the latest transformation of the holder.
+- Another way to make a product starts by moving an input in the properties of the transformation, which list its inputs and outputs.
+- An edge of a transformation selects the transformation and lights all its edges. Deleting it removes its line; a transformation left without input or output is deleted.

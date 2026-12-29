@@ -14,6 +14,7 @@ import { placeRouteContent } from "./routeGraph";
 import { lanesFilteredOut, projectShown } from "./domains";
 import { projectEdges, type GraphEdgeView } from "./edges";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
+import { withoutJunctions } from "./transformations";
 import { graphDirection, laneOrientationOf, projectNodes, refId, type GraphNodeView } from "./index";
 import { laneGroupOf, nameGroupsOfGesture, writeLaneGroup } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
@@ -197,7 +198,9 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
     return { nodes: (await projectNodes(mcl, locator, graphId, "en")).filter((node) => !node.parentId).length };
   }
   // Only what the graph shows is laid out.
-  const { nodes: views, edges } = await projectShown(mcl, locator, graphId, "en");
+  const shownDrawing = await projectShown(mcl, locator, graphId, "en");
+  // Junctions follow the boxes they join: the placement sees what they join.
+  const { nodes: views, edges } = withoutJunctions(shownDrawing.nodes, shownDrawing.edges);
   const shownIds = new Set(views.map((node) => node.id));
   const keyOf = (node: GraphNodeView) => node.actorId!;
   const roots = views.filter((node) => node.kind === "actor" && !node.parentId && node.actorId);

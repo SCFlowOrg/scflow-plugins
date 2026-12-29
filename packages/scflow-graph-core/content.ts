@@ -5,6 +5,7 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
+import { edgeDrawn, nodeTransformations } from "./transformations";
 import { LANE_GAP } from "./placement";
 import { productItemsOf } from "./productGraph";
 import { graphActorOf, graphRouteOf } from "./context";
@@ -103,7 +104,9 @@ export async function lackingContent(mcl: MclAccess, locator: string, graphId: s
   if (!holder) return [];
   const drawn = new Set((await graphNodes(mcl, locator, graphId)).flatMap((node) => [refId(node.held_item), refId(node.transformation), refId(node.actor)]));
   const rows = await Promise.all(["scflow.held_item", "scflow.transformation"].map((schema) => run(mcl, locator, { kind: "query", schema, filters: { holder } }))) as Row[][];
-  const wanted = rows.flat().map((row) => String(row.id));
+  // A transformation drawn as edges needs no node.
+  const drawnAsEdges = edgeDrawn(await rowsOf(mcl, locator, "scflow.transformation_line"), await nodeTransformations(mcl, locator, graphId));
+  const wanted = rows.flat().map((row) => String(row.id)).filter((id) => !drawnAsEdges.has(id));
   if (routeId) {
     const flows = await run(mcl, locator, { kind: "query", schema: "scflow.flow" });
     const stops = await routeStopActors(mcl, locator, routeId);
@@ -163,7 +166,7 @@ const middle = (values: number[]) => (Math.min(...values) + Math.max(...values))
 /**
  * Closes actors on a graph, or shows their content again; an actor the graph lacks is shown first. A closed actor
  * loses the nodes of what it holds and takes no new one. Showing its content draws its transformations and every item
- * it holds: the ones its flows, conversions and transformation lines use, and the ones it was given. The box and the
+ * it holds: the ones its flows and transformation lines use, and the ones it was given. The box and the
  * plain node share their centre. The model is unchanged. Returns how many nodes went or came.
  *
  * Closing gives back the room opening took: the places are those from before, as long as nothing on the graph was

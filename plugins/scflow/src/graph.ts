@@ -15,7 +15,7 @@ import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./decl
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, flowSideAt, flowsOfEdge, flowsWithEnds, refId, viewKeyOfActor, productItemsOf, productViewOf, freeRevealed, type LineageView } from "scflow-graph-core";
+import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, flowSideAt, flowsOfEdge, flowsWithEnds, refId, viewKeyOfActor, productItemsOf, productViewOf, transformationDisplays, freeRevealed, type LineageView } from "scflow-graph-core";
 import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -42,10 +42,8 @@ export const TYPE_KIND = "scflow/type";
 export const HELD_ITEM_SELECTION = "core-plugin:held_item";
 export const ITEM_SELECTION = "core-plugin:item";
 export const TRANSFORMATION_SELECTION = "core-plugin:transformation";
-export const CONVERSION_SELECTION = "core-plugin:conversion";
 export const TYPE_SELECTIONS = new Set(["core-plugin:actor_type", "core-plugin:item_type", "core-plugin:transformation_type", "core-plugin:flow_type", "core-plugin:route_type", "core-plugin:route", "core-plugin:scope", "core-plugin:scope_type", "core-plugin:tag_node_style", "core-plugin:tag_edge_style"]);
 export const SCOPE_SELECTION = "core-plugin:scope";
-export const TRANSFORMATION_LINE_SELECTION = "core-plugin:transformation_line";
 
 type Payload = Record<string, unknown> & {
   docId?: string;
@@ -173,6 +171,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // ---- cache of projected nodes, per document, refreshed on every change ----
   const cache = new Map<string, GraphNodeView[]>();
   const edgeCache = new Map<string, GraphEdgeView[]>();
+  /** By graph: the transformations that edges can draw, and whether it shows them as nodes. */
+  const transformationForms = new Map<string, Map<string, boolean>>();
   const laneCache = new Map<string, GraphLaneView[]>();
   const annotationCache = new Map<string, GraphAnnotationView[]>();
   const actorTypePalette = new Map<string, PaletteNodeView[]>();
@@ -305,6 +305,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       cache.set(key, nodes);
       shellNodes.set(key, nodes.map((node) => toShellNode(inLocale(node))));
       edgeCache.set(key, edges);
+      transformationForms.set(key, graphId ? await transformationDisplays(core.mcl, locator, graphId) : new Map());
       shellEdges.set(key, edges.map(toShellEdge));
       legendCache.set(key, legend);
       const previousGrid = grids.get(key);
@@ -588,6 +589,25 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     };
   };
 
+  /** The nodes selected in the tab a toolbar stands over. */
+  const pickedNodeIds = (context: unknown) => {
+    const docId = docOf(context as Record<string, unknown>);
+    const known = new Set((cache.get(keyOf(context)) ?? []).filter((node) => node.kind !== "junction").map((node) => node.id));
+    return [...new Set(ctx.selection.getAll(context as never).filter((entry) => entry.context?.docId === docId)
+      .flatMap((entry) => (Array.isArray(entry.context?.graphNodeIds) ? entry.context.graphNodeIds as string[] : [])))]
+      .filter((id) => known.has(id));
+  };
+  const arrangeState = (least: number) => ({
+    subscribe,
+    get: (context: unknown) => ({ visible: kindOf(context) !== "product", enabled: pickedNodeIds(context).length >= least }),
+  });
+  /** The selected transformations edges can draw, each with whether the graph shows it as a node. */
+  const pickedTransformations = (context: unknown): Array<[string, boolean]> => {
+    const forms = transformationForms.get(keyOf(context));
+    const ids = ctx.selection.getAll(context as never).filter((entry) => entry.kind === TRANSFORMATION_SELECTION).flatMap((entry) => entry.ids);
+    return [...new Set(ids)].flatMap((id) => (forms?.has(id) ? [[id, forms.get(id)!] as [string, boolean]] : []));
+  };
+
   ctx.ui.define({
     icons,
     tables: { ...groups.tables },
@@ -620,6 +640,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
           if (actorsWithContent(context as Payload, true).length) return { visible: true, enabled: true, title: ctx.i18n.key("graph.showContent") };
           if (actorsWithContent(context as Payload, false).length) return { visible: true, enabled: true, icon: icons.eyeOff, title: ctx.i18n.key("graph.hideContent") };
           return { visible: true, enabled: false };
+        },
+      },
+      // The graph of a product is computed: its nodes are not aligned by hand.
+      alignState: arrangeState(2),
+      spaceState: arrangeState(3),
+      transformationNodeState: {
+        subscribe,
+        get: (context: unknown) => {
+          const shown = pickedTransformations(context);
+          return { visible: true, enabled: shown.length > 0 && !core.isReadOnly(docOf(context as Record<string, unknown>) ?? ""), checked: shown.length > 0 && shown.every(([, asNode]) => asNode) };
         },
       },
       graphOpenState: {
@@ -774,6 +804,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               const docId = docOf(context as Record<string, unknown>);
               for (const edge of docId ? edgeCache.get(keyOf(context)) ?? [] : []) if (edge.kind === "route_leg" && routes.has(edge.routeId ?? "")) out.add(edge.id);
               continue;
+            }
+            // A transformation selected elsewhere than on its edges highlights them all.
+            if (selection.kind === TRANSFORMATION_SELECTION && !tapped.length) {
+              const docId = docOf(context as Record<string, unknown>);
+              for (const edge of docId ? edgeCache.get(keyOf(context)) ?? [] : []) if (edge.transformationId && selection.ids.includes(edge.transformationId)) out.add(edge.id);
             }
             const ids = new Set(selection.kind === STOP_SELECTION ? actorIdsOf([selection]) : selection.ids);
             const graphNodeIds = selection.context?.graphNodeIds;
@@ -1028,6 +1063,53 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (await graphRouteOf(core.mcl, locator, graphId)) {
       await core.runModelAction(docId, "graph/arrange", { graph: graphId });
       fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+    }
+    await refresh(docId);
+  });
+
+  for (const mode of ["align", "space"] as const) {
+    ctx.registerHandler<Payload>(`scflow/graph.${mode}`, ({ payload }) => {
+      const docId = docOf(payload);
+      if (!docId || core.isReadOnly(docId) || isProduct(payload)) return;
+      // The shell gives the positions back through `positionsEvent`, in one undo step.
+      ctx.graphs.arrange(payload as never, pickedNodeIds(payload), mode);
+    });
+  }
+
+  /** Shows transformations as nodes in the graph of the payload, or as edges again. */
+  const setTransformationNodes = async (payload: Payload, ids: string[], asNode: boolean) => {
+    const docId = docOf(payload);
+    if (!docId || core.isReadOnly(docId)) return;
+    const graphId = await graphOf(docId, payload);
+    if (!graphId) return;
+    for (const transformation of ids) await core.runModelAction(docId, "graph/set_transformation_node", { graph: graphId, transformation, as_node: asNode });
+    await refresh(docId);
+    // Selected again by what draws them now: the edges or the node selected before are gone.
+    const tabId = payload.context?.tabId ?? payload.tabId;
+    const wanted = new Set(ids);
+    const graphNodeIds = (cache.get(keyOf(payload)) ?? []).filter((node) => node.transformationId && wanted.has(node.transformationId)).map((node) => node.id);
+    const graphEdgeIds = (edgeCache.get(keyOf(payload)) ?? []).filter((edge) => edge.transformationId && wanted.has(edge.transformationId)).map((edge) => edge.id);
+    const params = { docId, viewKey: graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) };
+    ctx.selection.set({ tabId, context: { tabId } } as never, { kind: TRANSFORMATION_SELECTION, ids, context: {
+      docId, schema: "scflow.transformation", tabId, params, ...(graphNodeIds.length ? { graphNodeIds } : { graphEdgeIds }),
+    } });
+  };
+  ctx.registerHandler<Payload>("scflow/graph.transformation.node", async ({ payload }) => {
+    const picked = pickedTransformations(payload);
+    if (picked.length) await setTransformationNodes(payload, picked.map(([id]) => id), !picked.every(([, asNode]) => asNode));
+  });
+  // The inputs and outputs of a transformation, edited in its properties: a move is an action of its own.
+  ctx.registerHandler<Payload & { rowId?: string; key?: string; value?: unknown }>("scflow/transformation.line.set", async ({ payload }) => {
+    const docId = ctx.selection.currentAll.get().find((entry) => entry.kind === TRANSFORMATION_SELECTION)?.context?.docId;
+    if (typeof docId !== "string" || core.isReadOnly(docId) || !payload?.rowId || typeof payload.value !== "string" || !payload.value) return;
+    const line = await rowOf(docId, "scflow.transformation_line", payload.rowId);
+    if (!line) return;
+    if (payload.key === "transformation") {
+      await core.runModelAction(docId, "scflow/move_transformation_line", { id: payload.rowId, transformation: payload.value });
+    } else if (payload.key === "held_item" && payload.value !== refId(line["held_item"])) {
+      // The new line first, so that the transformation never loses its last input or output.
+      await core.runModelAction(docId, "scflow/connect_transformation_line", { transformation: refId(line["transformation"])!, held_item: payload.value, role: line["role"] });
+      await core.runModelAction(docId, "scflow/disconnect_transformation_line", { id: payload.rowId });
     }
     await refresh(docId);
   });
@@ -1640,8 +1722,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!docId || !edges.length) return ctx.selection.set(payload as never, null);
     // Compound selection: the model entities (shared) first, then the geometry of the edges (per graph).
     const flowIds = [...new Set(edges.flatMap((edge) => edge.kind === "flow_group" ? edge.flowIds ?? [] : edge.flowId ? [edge.flowId] : []))];
-    const lineIds = [...new Set(edges.flatMap((edge) => edge.transformationLineId ? [edge.transformationLineId] : []))];
-    const conversionIds = [...new Set(edges.flatMap((edge) => edge.conversionId ? [edge.conversionId] : []))];
+    // An edge of a transformation selects the transformation, whichever line it draws.
+    const transformationIds = [...new Set(edges.flatMap((edge) => edge.transformationId ? [edge.transformationId] : []))];
     // A grouped edge selects all its flows; a leg selects its route. Either stays one visual edge.
     const routeIds = [...new Set(edges.flatMap((edge) => edge.kind === "route_leg" && edge.routeId ? [edge.routeId] : []))];
     const viewContext = { docId, params: { docId, viewKey: graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) }, tabId: payload.context?.tabId ?? payload.tabId, graphEdgeIds: ids };
@@ -1650,10 +1732,9 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(routeIds.length ? [{ kind: ROUTE_SELECTION, ids: routeIds, context: { docId, schema: "scflow.route", graphEdgeIds: ids, fromGraph: true } }] : []),
       ...(routeIds.length ? [{ kind: ROUTE_VIEW_SELECTION, ids: routeIds, context: viewContext }] : []),
       ...(groupViews.length ? [{ kind: FLOW_GROUP_SELECTION, ids: groupViews.map((v) => v.id), context: viewContext }] : []),
-      ...(conversionIds.length ? [{ kind: CONVERSION_SELECTION, ids: conversionIds, context: { docId, schema: "scflow.conversion" } }] : []),
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
       ...(edges.some((e) => e.missingRoute) ? [{ kind: MISSING_ROUTE_SELECTION, ids: edges.filter((e) => e.missingRoute).map((e) => e.id), context: viewContext }] : []),
-      ...(lineIds.length ? [{ kind: TRANSFORMATION_LINE_SELECTION, ids: lineIds, context: { docId, schema: "scflow.transformation_line" } }] : []),
+      ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { ...viewContext, schema: "scflow.transformation" } }] : []),
       { kind: EDGE_GEOMETRY_SELECTION, ids: edges.map((e) => e.id), context: viewContext },
     ];
     ctx.selection.set(payload as never, entries);
@@ -1847,8 +1928,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       const of = (direction: "in" | "out") => marked.filter((node) => node.direction === direction).map((node) => node.declarationId!);
       return removeDeclarations(docId, of("in"), of("out"));
     }
-    // The key removes from the graph of the network; the other graphs only delete from the model.
-    if (kindOf(payload) === "network") return removeFromGraph(docId, payload, nodeIds, laneIds);
+    // The key removes from the graph of the network; the other graphs only delete from the model. An edge of a
+    // transformation has no node to remove: deleting it removes its line, on every graph.
+    const lineEdges = (edgeCache.get(keyOf(payload)) ?? []).filter((edge) => edgeIds.includes(edge.id) && edge.kind === "transformation_line");
+    if (kindOf(payload) === "network" && (nodeIds.length || laneIds.length || !lineEdges.length)) return removeFromGraph(docId, payload, nodeIds, laneIds);
     // On the graph of a route, the box of an actor is taken off the route and the actor stays.
     const routeId = contextInfo.get(keyOf(payload))?.routeId;
     const nodes = cache.get(keyOf(payload)) ?? [];
@@ -1884,7 +1967,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (await removeStops(services.dialogs, docId, stopIds)) ctx.selection.prune(STOP_SELECTION, stopIds);
       return;
     }
-    const targets = targetsFromSelection(entries);
+    // A transformation selected by its edges: the lines of those edges go, not the whole transformation.
+    const picked = new Set(entries.filter((e) => e.kind === TRANSFORMATION_SELECTION).flatMap((e) => (Array.isArray(e.context?.graphEdgeIds) ? e.context.graphEdgeIds as string[] : [])));
+    const lineTargets = [...edgeCache.values()].flat().filter((edge) => picked.has(edge.id) && edge.kind === "transformation_line");
+    const targets = [
+      ...targetsFromSelection(entries.filter((e) => !(lineTargets.length && e.kind === TRANSFORMATION_SELECTION))),
+      ...targetsFromGraph([], lineTargets, [], lineTargets.map((edge) => edge.id)),
+    ];
     if (!targets.length) return;
     if (!await confirmDelete(services.dialogs, docId, targets)) return;
     await deleteTargets(core.mcl, core.locatorOf(docId), targets);
@@ -1925,6 +2014,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     ctx.selection.set(payload as never, { kind: GRAPH_SELECTION, ids: [graphId], context: { docId, schema: "graph.flow_graph" } });
   });
 
-  offSections = registerGraphSections(ctx, { ...core, selectedRows: itemRows }, { subscribe, nodesOf });
+  offSections = registerGraphSections(ctx, { ...core, selectedRows: itemRows }, {
+    subscribe,
+    nodesOf,
+    transformationsOf: (context: unknown, ids: readonly string[]) => {
+      const forms = transformationForms.get(keyOf(context));
+      return ids.flatMap((id) => (forms?.has(id) ? [{ id, as_node: forms.get(id)! }] : []));
+    },
+    setTransformationNodes,
+  });
   return () => { offSections(); offLayout(); offViews(); detailGraphs.dispose(); disposeContextBadge(); disposeProductView(); groups.dispose(); declarations.dispose(); };
 }

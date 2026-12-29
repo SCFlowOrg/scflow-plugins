@@ -2,6 +2,7 @@
  * The graph of a route: the inside of one route and, around it, the actors of its stops in outline. Its nodes are
  * records, as on the graph of an actor. A position once set stays; `graph/arrange` computes them all again.
  */
+import { edgeDrawn, lineLinks, nodeTransformations } from "./transformations";
 import type { MclAccess } from "@scfloworg/core";
 import { graphGridOf, snapPoint } from "./grid";
 import { runRecords as run } from "./modelActions";
@@ -38,6 +39,7 @@ export async function placeRouteContent(mcl: MclAccess, locator: string, graphId
   const own = flows.filter((flow) => refOf(flow.route) === routeId);
   const inner = new Set(transformations.filter((t) => refOf(t.holder) === routeId).map((t) => String(t.id)));
   const innerLines = lines.filter((line) => inner.has(refOf(line.transformation)));
+  const drawnAsEdges = edgeDrawn(innerLines, await nodeTransformations(mcl, locator, graphId));
   const holderOf = new Map(held.map((h) => [String(h.id), refOf(h.holder)]));
   const stopSet = new Set(actors);
   /** The held items of the stop actors that the route touches. */
@@ -50,20 +52,14 @@ export async function placeRouteContent(mcl: MclAccess, locator: string, graphId
   const boxed = new Map(actors.map((actor) => [actor, held.map((h) => String(h.id)).filter((id) => holderOf.get(id) === actor && (touched.has(id) || recorded.has(id)))]));
   const free = [
     ...held.filter((h) => refOf(h.holder) === routeId).map((h) => ({ kind: "held_item" as const, id: String(h.id) })),
-    ...[...inner].map((id) => ({ kind: "transformation" as const, id })),
+    ...[...inner].filter((id) => !drawnAsEdges.has(id)).map((id) => ({ kind: "transformation" as const, id })),
   ];
 
   // ---- the places: the givers upstream, the content of the route in the middle, the receivers downstream ----
   const gives = new Set([...own.map((flow) => holderOf.get(refOf(flow.from_held_item))), ...innerLines.filter((line) => line.role !== "produced").map((line) => holderOf.get(refOf(line.held_item)))]);
   const receives = new Set([...own.map((flow) => holderOf.get(refOf(flow.to_held_item))), ...innerLines.filter((line) => line.role === "produced").map((line) => holderOf.get(refOf(line.held_item)))]);
   const upstream = (actor: string, index: number) => (gives.has(actor) === receives.has(actor) ? index < (actors.length - 1) / 2 : gives.has(actor));
-  const links = [
-    ...innerLines.map((line) => {
-      const [item, transformation] = [refOf(line.held_item), refOf(line.transformation)];
-      return line.role === "produced" ? { source: transformation, target: item } : { source: item, target: transformation };
-    }),
-    ...(await rowsOf(mcl, locator, "scflow.conversion")).map((c) => ({ source: refOf(c.from_held_item), target: refOf(c.to_held_item) })),
-  ].filter((link) => free.some((f) => f.id === link.source) && free.some((f) => f.id === link.target))
+  const links = lineLinks(innerLines, drawnAsEdges).filter((link) => free.some((f) => f.id === link.source) && free.some((f) => f.id === link.target))
     .map((link) => ({ ...link, depth: 1, domain: "" }));
   const levels = actorLevels(free.map((f) => f.id), links);
   const last = Math.max(0, ...free.map((f) => levels.get(f.id) ?? 0));

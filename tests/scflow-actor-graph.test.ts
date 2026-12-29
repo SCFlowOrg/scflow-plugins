@@ -22,16 +22,16 @@ test("the graph of an actor draws its transformation linked to its items, and no
   const graph = await ensureGraph(mcl, locator, "Inside", "left-to-right", "graph:2", String(plant.id));
   await fillPage(mcl, locator, graph);
   const nodes = await projectNodes(mcl, locator, graph, "en");
-  expect(nodes.map((node) => node.label).sort()).toEqual(["Part", "Raw", "Work of Plant"]);
-  const work = nodes.find((node) => node.label === "Work of Plant")!;
-  const lines = (await projectEdges(mcl, locator, graph, "en", nodes)).filter((edge) => edge.kind === "transformation_line");
-  expect(lines.filter((edge) => [edge.source, edge.target].includes(work.id))).toHaveLength(2);
-  // Raw goes in, Part comes out: the columns read along the flow.
+  // One input and one output: the transformation is the edge between them, with a junction on it.
+  expect(nodes.filter((node) => node.kind !== "junction").map((node) => node.label).sort()).toEqual(["Part", "Raw"]);
   const x = (label: string) => nodes.find((node) => node.label === label)!.x;
-  expect(x("Raw")).toBeLessThan(x("Work of Plant"));
-  expect(x("Work of Plant")).toBeLessThan(x("Part"));
+  const lines = (await projectEdges(mcl, locator, graph, "en", nodes)).filter((edge) => edge.kind === "transformation_line");
+  expect(lines).toHaveLength(1);
+  // Raw goes in, Part comes out: the columns read along the flow.
+  expect(x("Raw")).toBeLessThan(x("Part"));
   // Each box keeps the room of a node: none covers another.
-  for (const [index, a] of nodes.entries()) for (const b of nodes.slice(index + 1)) {
+  const boxes = nodes.filter((node) => node.kind !== "junction");
+  for (const [index, a] of boxes.entries()) for (const b of boxes.slice(index + 1)) {
     expect(Math.abs(a.x - b.x) >= 120 || Math.abs(a.y - b.y) >= 60).toBe(true);
   }
   // Opening the graph again adds nothing twice.
@@ -63,10 +63,9 @@ test("the graph of an actor with information alone reads against the graph, with
   const nodes = await projectNodes(mcl, locator, graph, "en");
   const x = (label: string) => nodes.find((node) => node.label === label)!.x;
   expect([x("History"), x("Stock")]).toEqual([x("Order"), x("Order")]);
-  expect(x("Order")).toBeLessThan(x("Forecasting"));
-  expect(x("Releasing")).toBe(x("Forecasting"));
-  expect(x("Forecast")).toBeLessThan(x("Purchasing"));
-  expect(x("Purchasing")).toBeLessThan(x("Purchase"));
+  expect(x("Order")).toBeLessThan(x("Forecast"));
+  expect(x("Work order")).toBeGreaterThan(x("Order"));
+  expect(x("Forecast")).toBeLessThan(x("Purchase"));
 });
 
 async function actorGraph() {
@@ -82,20 +81,23 @@ async function actorGraph() {
   await exec("scflow/hold_item", { holder: "Plant", item: "Part", name: "In" });
   await exec("scflow/hold_item", { holder: "Plant", item: "Part", name: "Out" });
   const held = await query("scflow.held_item");
-  await exec("scflow/create_flow", { from_held_item: held[0]!.id, to_held_item: held[1]!.id });
+  await exec("scflow/create_transformation_type", { name: "Make" });
+  const making = await exec("scflow/create_transformation", { holder: "Plant", type: "Make", name: "Work" });
+  await exec("scflow/connect_transformation_line", { transformation: making.id, held_item: held[0]!.id, role: "consumed" });
+  await exec("scflow/connect_transformation_line", { transformation: making.id, held_item: held[1]!.id, role: "produced" });
   await exec("scflow/create_flow", { source: "Plant", destination: "Shop", item: "Part" });
   const graph = await ensureGraph(mcl, locator, "Inside", "left-to-right", "graph:2", String(plant.id));
   return { exec, query, mcl, locator, network, graph, plant: String(plant.id), item: String(item.id), type: String(type.id) };
 }
 
-test("the graph of an actor draws its held items and internal flows, and no flow with the outside", async () => {
+test("the graph of an actor draws its held items and transformations, and no flow with the outside", async () => {
   const f = await actorGraph();
   await fillPage(f.mcl, f.locator, f.graph);
   const nodes = await projectNodes(f.mcl, f.locator, f.graph, "en");
-  expect(nodes.every((node) => node.kind === "held_item" && !node.parentId)).toBe(true);
+  expect(nodes.every((node) => (node.kind === "held_item" || node.kind === "junction") && !node.parentId)).toBe(true);
   expect(await projectLanes(f.mcl, f.locator, f.graph, "en")).toEqual([]);
-  const flows = (await projectEdges(f.mcl, f.locator, f.graph, "en", nodes)).filter((edge) => edge.kind !== "transformation_line");
-  expect(flows).toHaveLength(1);
+  const edges = await projectEdges(f.mcl, f.locator, f.graph, "en", nodes);
+  expect(edges.map((edge) => edge.kind)).toEqual(["transformation_line"]);
   expect(await viewKeyOfActor(f.mcl, f.locator, f.plant)).toBe("graph:2");
 });
 

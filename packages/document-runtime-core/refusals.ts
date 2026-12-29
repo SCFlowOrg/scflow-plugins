@@ -30,15 +30,12 @@ const RULES: Record<string, string> = {
   route_flow_type_domain: "the domain of its flow type must be among the domains of the type of its route",
   held_item_domain: "the domain of the item must be among the domains of the type of its holder",
   transformation_line_holder: "its held item must be held by the holder of its transformation, or, for a route, by an actor of one of its stops",
-  conversion_item_domain: "the two items of a conversion must be of the same domain",
   flow_same_item: "the two held items of a flow must carry the same item",
-  flow_distinct_held_items: "a flow must link two different held items",
-  conversion_same_holder: "the two held items of a conversion must belong to the same holder",
-  conversion_distinct_held_items: "a conversion must link two different held items",
+  flow_distinct_holders: "a flow must link two different holders; what happens inside one is a transformation",
 };
 
 const NAMED = ["scflow.actor", "scflow.actor_type", "scflow.item", "scflow.item_type", "scflow.scope", "scflow.flow_type", "scflow.route", "scflow.route_type", "scflow.transformation", "scflow.transformation_type", "scflow.location", "graph.flow_graph"];
-const LINKED = ["scflow.flow", "scflow.held_item", "scflow.conversion", "scflow.route_stop", "scflow.transformation_line"];
+const LINKED = ["scflow.flow", "scflow.held_item", "scflow.route_stop", "scflow.transformation_line"];
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const kindOf = (schema: string) => schema.slice(schema.lastIndexOf(".") + 1).replaceAll("_", " ");
@@ -67,7 +64,7 @@ function namer(read: ReadById) {
     return actor === "…" ? nameOf("scflow.route", value) : actor;
   };
   const linked = async (schema: string, row: Row): Promise<string> => {
-    // A flow and a conversion link held items: their holders and items are the ones of these.
+    // A flow links held items: its holders and item are the ones of these.
     const heldOf = async (value: unknown): Promise<Row | undefined> => {
       const id = keyOf(value);
       return id ? await rowOf("scflow.held_item", id) : undefined;
@@ -82,10 +79,6 @@ function namer(read: ReadById) {
       return `the flow from ${await holderName(from?.holder)} to ${await holderName(to?.holder)}${details.length ? ` (${details.join(", ")})` : ""}`;
     }
     if (schema === "scflow.held_item") return `the item ${await nameOf("scflow.item", row.item)} held by ${await holderName(row.holder)}`;
-    if (schema === "scflow.conversion") {
-      const [from, to] = [await heldOf(row.from_held_item), await heldOf(row.to_held_item)];
-      return `the conversion of ${await nameOf("scflow.item", from?.item)} into ${await nameOf("scflow.item", to?.item)} at ${await holderName(from?.holder)}`;
-    }
     if (schema === "scflow.route_stop") return `the stop of route ${await nameOf("scflow.route", row.route)} at ${await nameOf("scflow.actor", row.actor)}`;
     if (schema === "scflow.transformation_line") return `a line of transformation ${await nameOf("scflow.transformation", row.transformation)}`;
     return `a ${kindOf(schema)}`;

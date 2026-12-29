@@ -13,10 +13,9 @@ const edge = (id: string, source: string, target: string, kind = "flow_group"): 
 const routed = (edges: RoutingEdge[], nodes: RoutingNode[], direction: "left-to-right" | "right-to-left" = "left-to-right") =>
   Object.fromEntries(defaultRoutings(edges, nodes, direction));
 
-test("conversions and transformation lines are straight", () => {
+test("transformation lines are straight", () => {
   const nodes = [node("a", 0, 0), node("b", 300, 200)];
-  expect(routed([edge("c", "a", "b", "conversion"), edge("t", "a", "b", "transformation_line")], nodes)).toEqual({
-    c: { routing: "straight", taxiTurn: 0.5 },
+  expect(routed([edge("t", "a", "b", "transformation_line")], nodes)).toEqual({
     t: { routing: "straight", taxiTurn: 0.5 },
   });
 });

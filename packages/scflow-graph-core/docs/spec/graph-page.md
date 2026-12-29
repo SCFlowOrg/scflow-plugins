@@ -12,7 +12,7 @@ A graph shows the **network**, the **inside of one actor** or the [inside of one
 
 - `flow_graph` has an optional relation `actor`, to a `scflow.actor`. It is empty for a graph of the network and of a route.
 - A **network graph** draws every actor it was given, with the scopes as lanes.
-- The **graph of an actor** draws what the actor holds and transforms, its conversions, and the flows between its own held items. The actor itself is not drawn: the graph is its inside.
+- The **graph of an actor** draws what the actor holds and transforms, and the flows between its own held items. The actor itself is not drawn: the graph is its inside.
 - Several graphs may have the same context: they differ by their domains, their orientation and their geometry.
 - When the actor of a graph is deleted, the graph is deleted with it, with its nodes and edges. A graph never falls back to another context.
 
@@ -49,8 +49,8 @@ A **lane** of a network graph is drawn for a scope. **An actor is never drawn as
 
 On a network graph, an actor node is **open** when it shows content in its box, and **plain** otherwise.
 
-- An actor opens when it transforms items (it has a transformation or a conversion), or when it is **given** a held item: a person drops an item on it, or a held item is created for it other than by a flow alone.
-- An open actor shows every held item used by a flow, a conversion or a transformation line, however it came to be: a gesture, an action, an assistant or an import. The order in which the model was described does not matter.
+- An actor opens when it transforms items (it has a transformation), or when it is **given** a held item: a person drops an item on it, or a held item is created for it other than by a flow alone.
+- An open actor shows every held item used by a flow or a transformation line, however it came to be: a gesture, an action, an assistant or an import. The order in which the model was described does not matter.
 - A held item a person dropped stays shown even when nothing uses it yet.
 - Any other actor stays a plain node: a flow that only carries an item from or to it reaches the actor itself.
 - A graph already saved is not changed: an open actor gets what it lacks when a gesture, an action or an import next changes what it holds, or its flows.
@@ -61,8 +61,8 @@ On a network graph, an actor node is **open** when it shows content in its box, 
 
 A box **first drawn**, when its actor opens or its content is shown again, places what it holds in columns, **along the flows**, in the direction of the graph: a chain reads inputs, transformations, outputs.
 
-- The order comes from the conversions and transformation lines of the actor, and from its flows with the outside. A flow with no level (depth 0) gives none; a reverse one is read backwards.
-- What only comes in goes in the first column, what only goes out in the last, and what both comes in and goes out without a conversion or a line in the middle.
+- The order comes from the transformation lines of the actor, and from its flows with the outside. A flow with no level (depth 0) gives none; a reverse one is read backwards.
+- What only comes in goes in the first column, what only goes out in the last, and what both comes in and goes out without a line in the middle.
 - What nothing orders takes the free places. A box with nothing to order is a grid, as square as possible.
 - **Nothing outside the box moves.** What would cover a node of its lane goes further down; the nodes of the other lanes do not count, as a lane that grows pushes them away. It stays under the header of its lane. Its lane grows to hold it; where another lane lies beyond a vertical lane, that lane keeps its width and the columns wrap, in reading order.
 - A box already drawn is not laid out again: what is added to it takes the first free place.
@@ -73,8 +73,8 @@ A box **first drawn**, when its actor opens or its content is shown again, place
 
 A user **closes** an actor on one graph with **Hide content**, and opens it again with **Show content**, to choose the level of detail of that graph. The choice is `graph_node.closed`: it belongs to the graph and changes nothing in the model.
 
-- A closed actor draws no held item and no transformation, whatever adds one to it afterwards: a gesture, an action, an import or an assistant. Its flows reach the actor itself, and no conversion or transformation line is drawn.
-- **Show content** draws its transformations and every item it holds: the ones its flows, conversions and transformation lines use, and the ones it was given.
+- A closed actor draws no held item and no transformation, whatever adds one to it afterwards: a gesture, an action, an import or an assistant. Its flows reach the actor itself, and no transformation line is drawn.
+- **Show content** draws its transformations and every item it holds: the ones its flows and transformation lines use, and the ones it was given.
 - The plain node takes the middle of the box it had.
 - Showing by name an item or a transformation of a closed actor (`graph/show`) opens it.
 - An actor removed from a graph and shown again is not closed.
@@ -88,7 +88,7 @@ A user **closes** an actor on one graph with **Hide content**, and opens it agai
 
 - Its held items are ordinary held item nodes, with the look of their item type, and the name of the held item in their label so that two held items of one item stay apart.
 - Its transformations are free nodes, linked to the held items by their lines.
-- The conversions and the flows between two of its held items are drawn between their nodes.
+- The flows between two of its held items are drawn between their nodes.
 - A flow between the actor and another actor is **not drawn**, since its other end is not on the graph.
 - The graph follows the model: what the actor comes to hold or transform is added to it, where the placement puts it.
 - A position once set stays. Nothing pins a held item.
@@ -116,7 +116,7 @@ A flow is drawn, unless [its route stands for it](routes.md#route-edges), betwee
 - The flows between the same two nodes, in either direction, of one flow type, or of one domain when they have none, make one edge. All the flows of an edge have the same type, so its look comes from that type.
 - **What an edge shows**: its arrows, one when every flow goes the same way and two otherwise; its label, as the graph chose (the type, the items or nothing); and, when it holds more than one flow, their number, such as `Delivery ×12`. With the items as label, the names of the first two or three, then `+n`.
 - An edge has a record, with its geometry, only after the first edit of its geometry.
-- **An edge with no record takes its shape from the positions**, and follows the nodes. Conversions and transformation lines are straight. Any other edge is first given a shape by the places of its two nodes (straight when they are aligned or when it goes against the direction of the graph, else a taxi). It then takes another one, straight or a taxi turning at the source, halfway or at the target, only if that one **crosses fewer lanes and nodes**, its ends and their lanes not counted. The edges between the same two nodes keep one shape.
+- **An edge with no record takes its shape from the positions**, and follows the nodes. Transformation lines are straight. Any other edge is first given a shape by the places of its two nodes (straight when they are aligned or when it goes against the direction of the graph, else a taxi). It then takes another one, straight or a taxi turning at the source, halfway or at the target, only if that one **crosses fewer lanes and nodes**, its ends and their lanes not counted. The edges between the same two nodes keep one shape.
 
 ## Domain Filters
 
@@ -125,7 +125,7 @@ A flow is drawn, unless [its route stands for it](routes.md#route-edges), betwee
 A graph shows some flow domains. The choice is `flow_graph.domains`, saved with the graph; empty, it is every domain, or the domains of its items for the graph of a product. A new network graph is created showing the physical domain only; the graphs of an actor, of a route and of a product are created with no choice.
 
 - **The toolbar** has one toggle button per flow domain, whether or not the model has something in it. The last domain shown cannot be turned off.
-- A domain off hides its flows, routes and held items, with their conversions and transformation lines.
+- A domain off hides its flows, routes and held items, with their transformation lines.
 - **A transformation** stays while one of its lines is shown; one with no line stays.
 - **An actor** with nothing in the shown domains is hidden: no held item, flow or [route edge](routes.md#domains-of-a-route-edge) in them. An actor with none of these is judged on the domains of its type. A lane the filter empties is hidden too; a lane with no node at all stays. In the graph of a product, an actor stays while its box shows something.
 - **Changing the domains shown moves nothing that was visible.** What a domain brings back keeps its place; where it would cover something visible, it goes further down, to the first free place (not the graph of a product, which computes its layout). Projecting a graph moves nothing. The graph of a product is placed with every domain, so that its nodes keep their places.
@@ -180,3 +180,9 @@ Nodes are placed before lanes, and lanes are fitted around what they receive.
 - the edges, with the number of flows of each.
 
 The description keeps its rule that keys are in the vocabulary of the actions, never ids of graph records.
+
+## Transformations
+
+- A transformation with inputs and outputs and a single one on either side is drawn as edges from each input to each output, joined at a junction: one arrow per output. With one input and one output it is one edge, whose junction shows on hover or selection.
+- A transformation with several inputs and several outputs, or with none on one side, is a node.
+- A graph may show any transformation as a node; the choice belongs to the graph. The model holds nothing about the drawing.

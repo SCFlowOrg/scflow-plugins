@@ -65,8 +65,8 @@ test("a note whose entity is not in the graph is not drawn", async () => {
   } finally { await core.disposeDocument("doc"); }
 });
 
-test("a note on a conversion targets the conversion edge", async () => {
-  const { core, locator, act, graph, actor, query } = await setup("notes-conversion");
+test("a note on a line of a transformation drawn as an edge targets that edge", async () => {
+  const { core, locator, act, graph, actor, query } = await setup("notes-line");
   try {
     const { addItemsToActor, createEdge, projectAnnotations, projectEdges, projectNodes, resolveContainer } = await import("scflow-graph-core");
     const [part] = ((await writeRecords(core.mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
@@ -74,18 +74,19 @@ test("a note on a conversion targets the conversion edge", async () => {
     const nodes = await projectNodes(core.mcl, locator, graph, "en");
     const actorNode = nodes.find((n) => n.actorId === actor)!;
     const container = (await resolveContainer(core.mcl, locator, graph, actorNode!.id))!;
-    const [a, b] = await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [partId, partId] }, container, { x: 0, y: 0 });
+    const [product] = ((await writeRecords(core.mcl, locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Product" }, domain: "physical" } } as never)).after as Record<string, unknown>[]);
+    const [a, b] = await addItemsToActor(core.mcl, locator, graph, { itemTypeIds: [partId, String(product!.id)] }, container, { x: 0, y: 0 });
     const inner = await projectNodes(core.mcl, locator, graph, "en");
     const na = inner.find((n) => n.heldItemId === a)!.id;
     const nb = inner.find((n) => n.heldItemId === b)!.id;
     expect((await createEdge(core.mcl, locator, graph, na, nb)).length).toBe(1);
-    const [conversion] = await query("scflow.conversion");
-    const [conversionEdge] = (await projectEdges(core.mcl, locator, graph, "en")).filter((e) => e.kind === "conversion");
-    const note = await act<{ id: string }>("scflow/add_note", { annotated: String(conversion!.id), content: "Cook 5 min" });
+    const [line] = await query("scflow.transformation_line");
+    const [edge] = (await projectEdges(core.mcl, locator, graph, "en")).filter((e) => e.kind === "transformation_line");
+    const note = await act<{ id: string }>("scflow/add_note", { annotated: String(line!.id), content: "Cook 5 min" });
     await showNote(core.mcl, locator, graph, note.id);
     const views = await projectAnnotations(core.mcl, locator, graph, "en");
     expect(views).toHaveLength(1);
-    expect(views[0]).toMatchObject({ noteId: note.id, text: "Cook 5 min", target: { type: "edge", id: conversionEdge!.id } });
+    expect(views[0]).toMatchObject({ noteId: note.id, text: "Cook 5 min", target: { type: "edge", id: edge!.id } });
   } finally { await core.disposeDocument("doc"); }
 });
 

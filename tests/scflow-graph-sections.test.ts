@@ -16,7 +16,7 @@ test("the panel of an actor with content shows or hides it on the graph", async 
     registerHandler: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
     emit: (event: string, payload: unknown) => void emitted.push([event, payload]),
   } as unknown as PluginContext;
-  registerGraphSections(ctx, {} as never, { subscribe: (l) => { listener = l; return () => {}; }, nodesOf: () => nodes });
+  registerGraphSections(ctx, {} as never, { subscribe: (l) => { listener = l; return () => {}; }, nodesOf: () => nodes, transformationsOf: () => [], setTransformationNodes: async () => {} });
   const rows = () => forms[0].values.get({ selection: { context } });
   expect(forms[0].tab).toBe("panel.thisGraph");
   expect(forms[0].fields.map((f: any) => f.key)).toEqual(["content_shown", "font_size"]);

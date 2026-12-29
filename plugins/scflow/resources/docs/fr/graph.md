@@ -169,6 +169,28 @@ items.
 - Un clic droit sur un lien groupé le **transforme en route**, et sur un flux
   qui passe par une route le **retire de la route** : le flux est conservé.
 
+## Les transformations
+
+Ce qui se passe à l'intérieur d'un acteur ou d'une route est une transformation.
+
+- Glissez d'un de ses items détenus vers un autre : celui d'arrivée est ce que la
+  transformation produit. Si une transformation le produit déjà, l'item de départ
+  en devient une entrée de plus ; sinon une nouvelle est créée.
+- Une transformation avec une seule entrée ou une seule sortie est dessinée par
+  des flèches qui se rejoignent à une jonction ; avec une de chaque, une seule
+  flèche. Avec plusieurs des deux côtés, c'est un nœud.
+- Déposez sur la jonction pour ajouter une entrée, ou glissez depuis elle pour
+  ajouter une sortie.
+- Cliquez une flèche pour sélectionner sa transformation. **Suppr** retire
+  l'entrée ou la sortie que la flèche dessine.
+- **Afficher la transformation comme nœud** (barre d'outils, ou onglet **Dans ce
+  graphe**) la dessine en nœud dans ce graphe seulement.
+- Les propriétés d'une transformation listent ses entrées et ses sorties : vous
+  pouvez en ajouter, en retirer, ou en déplacer une vers une autre
+  transformation.
+- **Aligner** (deux nœuds ou plus) et **Espacer régulièrement** (trois ou plus)
+  rangent les nœuds sélectionnés.
+
 ## Le graphe d'une route
 
 **Ouvrir** sur un tronçon sélectionné montre l'intérieur de la route : ce qu'elle
@@ -177,7 +199,7 @@ contour**, avec les seuls items détenus que la route touche.
 
 - Glissez entre deux items détenus, dont un au moins dans une boîte d'acteur, pour
   créer un flux de la route. Entre deux items détenus de la route, le geste crée
-  une conversion.
+  ou complète une transformation.
 - Déposez un item hors de toute boîte pour que la route le détienne, ou sur une
   boîte pour que cet acteur le détienne. Un type de transformation se dépose hors
   des boîtes.
@@ -213,7 +235,7 @@ contour**, avec les seuls items détenus que la route touche.
 
 Le bouton **Nouveau graphe d'un produit…** du panneau Documents demande un item
 et crée son graphe : d'où vient le produit et où il va, à travers les flux, les
-conversions et les transformations. Les coproduits et les autres usages d'un
+transformations. Les coproduits et les autres usages d'un
 composant n'y sont pas. Les acteurs sont des boîtes autour de ce qu'ils
 détiennent, l'intérieur d'un acteur dans sa boîte.
 

@@ -125,17 +125,26 @@ export async function filterByDomains(mcl: MclAccess, locator: string, graphId: 
     }
     return true;
   };
-  const content = drawing.nodes.filter((node) => node.kind !== "actor" && node.kind !== "boundary" && nodeShown(node));
+  const content = drawing.nodes.filter((node) => node.kind !== "actor" && node.kind !== "boundary" && node.kind !== "junction" && nodeShown(node));
   const holders = new Set(content.map((node) => node.parentId));
   const roots = drawing.nodes.filter((node) => node.kind === "actor" && (product.length ? holders.has(node.id) || (node.closed === true && actorShown(node.actorId!)) : holders.has(node.id) || actorShown(node.actorId!)));
   const kept = new Set([...roots, ...content.filter((node) => !node.parentId || roots.some((root) => root.id === node.parentId))].map((node) => node.id));
   for (const node of drawing.nodes) if (node.kind === "boundary" && kept.has(node.boundaryOf!)) kept.add(node.id);
+  const edgeShown = (edge: GraphEdgeView) => (edge.domains?.length ? edge.domains.some(visible) : visible(edge.domain));
+  // A junction stays while a box is left on each of its sides.
+  for (const node of drawing.nodes) {
+    if (node.kind !== "junction") continue;
+    const own = drawing.edges.filter((edge) => edgeShown(edge) && (node.junctionEdge === edge.id
+      ? kept.has(edge.source) && kept.has(edge.target)
+      : (edge.source === node.id && kept.has(edge.target)) || (edge.target === node.id && kept.has(edge.source))));
+    if (node.junctionEdge ? own.length : own.some((edge) => edge.source === node.id) && own.some((edge) => edge.target === node.id)) kept.add(node.id);
+  }
 
   const hadContent = new Set(drawing.nodes.flatMap((node) => node.parentId ?? []));
   const nodes = drawing.nodes.filter((node) => kept.has(node.id))
     // A box whose whole content is filtered out has nothing to show or hide.
     .map((node) => (hadContent.has(node.id) && !holders.has(node.id) ? { ...node, hasContent: false } : node));
-  return { nodes, edges: drawing.edges.filter((edge) => (edge.domains?.length ? edge.domains.some(visible) : visible(edge.domain)) && kept.has(edge.source) && kept.has(edge.target)) };
+  return { nodes, edges: drawing.edges.filter((edge) => edgeShown(edge) && kept.has(edge.source) && kept.has(edge.target)) };
 }
 
 /**

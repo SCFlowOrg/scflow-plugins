@@ -124,11 +124,12 @@ test("palette + creates tag styles with unique placeholder tags, listed in the p
 async function setupStyledEdges() {
   const s = await setup();
   const [part] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Part" }, domain: "physical" } });
+  const [product] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Product" }, domain: "physical" } });
   const [assembly] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.transformation_type", input: { name: { en: "Assembly" } } });
   const actorNode = (await projectNodes(s.mcl, s.locator, s.graph, "en")).find((node) => node.actorId === s.a);
   if (!actorNode) throw new Error("Missing actor node");
   const container = { nodeId: actorNode.id, actorId: s.a };
-  await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [String(part.id), String(part.id)] }, container, { x: 10, y: 10 });
+  await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [String(part.id), String(product.id)] }, container, { x: 10, y: 10 });
   await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [String(assembly.id)], container, { x: 20, y: 20 });
   const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
   const items = nodes.filter((node) => node.kind === "held_item");
@@ -141,20 +142,18 @@ async function setupStyledEdges() {
   await createEdge(s.mcl, s.locator, s.graph, transformation.id, target.id);
   await createEdge(s.mcl, s.locator, s.graph, actorNode.id, otherActor.id);
   const [style] = await run(s.mcl, s.locator, { kind: "create", schema: "graph.tag_edge_style", input: { tag: "shared", name: { en: "Shared" }, color: "#0000ff", line_style: "dashed" } });
-  for (const schema of ["scflow.flow", "scflow.conversion", "scflow.transformation_line"]) {
+  for (const schema of ["scflow.flow", "scflow.transformation_line"]) {
     await run(s.mcl, s.locator, { kind: "update", schema, filters: {}, input: { tags: ["shared"] } });
   }
   return { ...s, nodes, styleId: String(style.id) };
 }
 
-for (const kind of ["conversion", "transformation_line"] as const) {
-  test(`shared edge tag styles apply to ${kind} records`, async () => {
-    const s = await setupStyledEdges();
-    const edges = (await projectEdges(s.mcl, s.locator, s.graph, "en")).filter((edge) => edge.kind === kind);
-    expect(edges.length).toBe(kind === "conversion" ? 1 : 2);
-    for (const edge of edges) expect(edge).toMatchObject({ tagStyleId: s.styleId, color: "#0000ff", lineStyle: "dashed" });
-  });
-}
+test("shared edge tag styles apply to transformation_line records", async () => {
+  const s = await setupStyledEdges();
+  const edges = (await projectEdges(s.mcl, s.locator, s.graph, "en")).filter((edge) => edge.kind === "transformation_line");
+  expect(edges.length).toBe(2);
+  for (const edge of edges) expect(edge).toMatchObject({ tagStyleId: s.styleId, color: "#0000ff", lineStyle: "dashed" });
+});
 
 test("a tag style used by several kinds of edge has one legend entry", async () => {
   const s = await setupStyledEdges();

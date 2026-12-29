@@ -95,7 +95,7 @@ test("the marks of an actor graph cover nothing", async () => {
   const { nodes, edges } = await projectShown(mcl, locator, graph, "en");
   const marks = (await actorMarks(mcl, locator, graph, nodes, "en", edges)).nodes;
   expect(marks.length).toBeGreaterThan(0);
-  for (const mark of marks) for (const node of nodes) {
+  for (const mark of marks) for (const node of nodes.filter((entry) => entry.kind !== "junction")) {
     expect(Math.abs(mark.x - node.x) >= (mark.width! + 120) / 2 || Math.abs(mark.y - node.y) >= (mark.height! + 60) / 2).toBe(true);
   }
 });

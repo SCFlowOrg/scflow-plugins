@@ -6,6 +6,7 @@
  * declares the outside (a source, a demand). The balance is judged on the whole model, so a branch that is not
  * drawn never opens one.
  */
+import { edgeDrawn, lineLinks, nodeTransformations } from "./transformations";
 import * as dagre from "@dagrejs/dagre";
 import type { MclAccess } from "@scfloworg/core";
 import { balanceOf } from "@scfloworg/module-scflow-core";
@@ -52,8 +53,8 @@ export interface Boundary {
 async function productContent(mcl: MclAccess, locator: string, graphId: string): Promise<{ lineage: Lineage; layout: Lineage; boundaries: Boundary[] } | undefined> {
   const items = await productItemsOf(mcl, locator, graphId);
   if (!items.length) return undefined;
-  const [held, flows, conversions, lines, itemRows, itemTypes, sources, demands] = await Promise.all(
-    ["scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.item", "scflow.item_type", "scflow.source", "scflow.demand"]
+  const [held, flows, lines, itemRows, itemTypes, sources, demands] = await Promise.all(
+    ["scflow.held_item", "scflow.flow", "scflow.transformation_line", "scflow.item", "scflow.item_type", "scflow.source", "scflow.demand"]
       .map((schema) => query(mcl, locator, schema)),
   ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const typeOfItem = new Map(itemRows.map((i) => [String(i.id), refId(i.type) ?? ""]));
@@ -63,7 +64,6 @@ async function productContent(mcl: MclAccess, locator: string, graphId: string):
   const model = {
     held: held.map((h) => ({ id: String(h.id), item: refId(h.item) ?? "" })),
     flows: flows.map((f) => ({ ...ends(f), bidirectional: f.bidirectional === true })),
-    conversions: conversions.map(ends),
     lines: lines.map((l) => ({
       id: String(l.id), transformation: refId(l.transformation) ?? "", role: l.role === "produced" ? "produced" as const : "consumed" as const, held: refId(l.held_item) ?? "",
     })),
@@ -77,7 +77,6 @@ async function productContent(mcl: MclAccess, locator: string, graphId: string):
   const open = new Map(balanceOf({
     heldItems: held.map((h) => ({ id: String(h.id), holder: refId(h.holder) ?? "", item: refId(h.item) ?? "" })),
     flows: model.flows.map((f) => ({ from_held_item: f.from, to_held_item: f.to, bidirectional: f.bidirectional })),
-    conversions: model.conversions.map((c) => ({ from_held_item: c.from, to_held_item: c.to })),
     lines: model.lines.map((l) => ({ held_item: l.held, role: l.role })),
     sources: sources.map(onHeld),
     demands: demands.map(onHeld),
@@ -112,16 +111,19 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
   const content = await productContent(mcl, locator, graphId);
   if (!content) return undefined;
   const { lineage, layout: whole } = content;
-  const [graphs, held, flows, conversions, lines, transformations, actors] = await Promise.all(
-    ["graph.flow_graph", "scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.transformation", "scflow.actor"]
+  const [graphs, held, flows, lines, transformations, actors] = await Promise.all(
+    ["graph.flow_graph", "scflow.held_item", "scflow.flow", "scflow.transformation_line", "scflow.transformation", "scflow.actor"]
       .map((schema) => query(mcl, locator, schema)),
   ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const rankdir = graphs.find((g) => g.id === graphId)?.orientation === "right-to-left" ? "RL" : "LR";
   const actorById = new Map(actors.map((a) => [String(a.id), a]));
 
+  // A transformation drawn as edges takes no place of its own.
+  const drawnAsEdges = edgeDrawn(lines, await nodeTransformations(mcl, locator, graphId));
+
   const leaves = [
     ...held.filter((h) => whole.held.has(String(h.id))).map((h) => ({ id: `product:held:${h.id}`, actor: refId(h.holder) ?? "", record: { kind: "held_item", held_item: String(h.id) } })),
-    ...transformations.filter((t) => whole.transformations.has(String(t.id))).map((t) => ({ id: `product:transformation:${t.id}`, actor: refId(t.holder) ?? "", record: { kind: "transformation", transformation: String(t.id) } })),
+    ...transformations.filter((t) => whole.transformations.has(String(t.id)) && !drawnAsEdges.has(String(t.id))).map((t) => ({ id: `product:transformation:${t.id}`, actor: refId(t.holder) ?? "", record: { kind: "transformation", transformation: String(t.id) } })),
   ].filter((leaf) => actorById.has(leaf.actor));
 
   const boxes = new Set(leaves.map((leaf) => leaf.actor));
@@ -143,15 +145,10 @@ export async function productNodes(mcl: MclAccess, locator: string, graphId: str
   const link = (from: string, to: string, name: string) => {
     if (from !== to && layout.hasNode(from) && layout.hasNode(to)) layout.setEdge(from, to, {}, name);
   };
-  for (const [rows, kept] of [[flows, whole.flows], [conversions, whole.conversions]] as const) {
-    for (const row of rows) if (kept.has(String(row.id))) link(heldNode(row.from_held_item), heldNode(row.to_held_item), String(row.id));
-  }
-  for (const line of lines) {
-    if (!whole.lines.has(String(line.id))) continue;
-    const ends = [heldNode(line.held_item), `product:transformation:${refId(line.transformation)}`] as const;
-    const [from, to] = line.role === "produced" ? [ends[1], ends[0]] : ends;
-    link(from, to, String(line.id));
-  }
+  for (const row of flows) if (whole.flows.has(String(row.id))) link(heldNode(row.from_held_item), heldNode(row.to_held_item), String(row.id));
+  const inside = lines.filter((line) => whole.lines.has(String(line.id)));
+  const nodeOfLineEnd = (id: string) => (layout.hasNode(`product:held:${id}`) ? `product:held:${id}` : `product:transformation:${id}`);
+  lineLinks(inside, drawnAsEdges).forEach(({ source, target }, index) => link(nodeOfLineEnd(source), nodeOfLineEnd(target), `line:${index}`));
   for (const marker of markers) {
     const held = `product:held:${marker.held}`;
     link(...(marker.direction === "in" ? [marker.id, held] : [held, marker.id]) as [string, string], marker.id);

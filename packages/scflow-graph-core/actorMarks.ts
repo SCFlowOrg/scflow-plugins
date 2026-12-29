@@ -42,8 +42,8 @@ export async function actorMarks(
   const { actorId, routeId } = await graphContext(mcl, locator, graphId);
   const out = { nodes: [] as GraphNodeView[], edges: [] as GraphEdgeView[] };
   if ((await productItemsOf(mcl, locator, graphId)).length) return out;
-  const [held, flows, conversions, lines, sources, demands, actors, items, itemTypes, flowTypes, graphs, routes] = await Promise.all(
-    ["scflow.held_item", "scflow.flow", "scflow.conversion", "scflow.transformation_line", "scflow.source", "scflow.demand", "scflow.actor", "scflow.item", "scflow.item_type", "scflow.flow_type", "graph.flow_graph", "scflow.route"]
+  const [held, flows, lines, sources, demands, actors, items, itemTypes, flowTypes, graphs, routes] = await Promise.all(
+    ["scflow.held_item", "scflow.flow", "scflow.transformation_line", "scflow.source", "scflow.demand", "scflow.actor", "scflow.item", "scflow.item_type", "scflow.flow_type", "graph.flow_graph", "scflow.route"]
       .map((schema) => query(mcl, locator, schema)),
   ) as [Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
   const byId = (rows: Row[]) => new Map(rows.map((row) => [String(row.id), row]));
@@ -55,7 +55,6 @@ export async function actorMarks(
   const open = new Map(balanceOf({
     heldItems: held.map((h) => ({ id: String(h.id), holder: refId(h.holder) ?? "", item: refId(h.item) ?? "" })),
     flows: flows.map((f) => ({ ...ends(f), bidirectional: f.bidirectional === true })),
-    conversions: conversions.map(ends),
     lines: lines.map((l) => ({ held_item: refId(l.held_item) ?? "", role: String(l.role) })),
     sources: sources.map(onHeld),
     demands: demands.map(onHeld),

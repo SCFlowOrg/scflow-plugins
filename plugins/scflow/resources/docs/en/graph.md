@@ -153,6 +153,26 @@ items only.
 - Right-click a grouped edge to **turn it into a route**, and a flow that
   travels on a route to **remove it from the route**: the flow is kept.
 
+## Transformations
+
+What happens inside one actor or one route is a transformation.
+
+- Drag from one of its held items to another: the item you end on is what the
+  transformation produces. If one transformation already produces it, the item
+  you start from becomes one more of its inputs; else a new one is created.
+- A transformation with a single input or a single output is drawn as arrows
+  that meet at a junction; with one of each, a single arrow. With several on
+  both sides, it is a node.
+- Drop on the junction to add an input, or drag from it to add an output.
+- Click an arrow to select its transformation. **Delete** removes the input or
+  output the arrow draws.
+- **Show the transformation as a node** (toolbar, or the **In this graph** tab)
+  draws it as a node in this graph only.
+- The properties of a transformation list its inputs and outputs: add, remove,
+  or move one to another transformation.
+- **Align** (two nodes or more) and **Space evenly** (three or more) tidy the
+  selected nodes.
+
 ## The graph of a route
 
 **Open** on a selected route edge shows the inside of the route: what it holds and
@@ -160,7 +180,8 @@ transforms in the middle, and around it the actors of its stops, **in outline**,
 with only the held items the route touches.
 
 - Drag between two held items, one in an actor box at least, to create a flow of
-  the route. Between two held items of the route, it creates a conversion.
+  the route. Between two held items of the route, it creates or completes a
+  transformation.
 - Drop an item outside every box to have the route hold it, or on a box to have
   that actor hold it. A transformation type goes outside the boxes.
 - Click a box to see the stop of its actor: its rank, which orders the stops, and
@@ -193,7 +214,7 @@ with only the held items the route touches.
 
 The **New graph of a product…** button of the Documents panel asks for an item
 and creates its graph: where the product comes from and where it goes, through
-flows, conversions and transformations. Co-products and the other uses of a
+flows and transformations. Co-products and the other uses of a
 component are left out. Actors are boxes around what they hold.
 
 The list of the toolbar picks **Upstream**, **Downstream** or both. The cut is
