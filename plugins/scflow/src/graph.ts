@@ -9,7 +9,7 @@ import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, con
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, entitySchemaOf, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
-import { activeGraphViewKey, graphViewKey, registerGraphViews, registerDetailGraphs, registerDetailIcons, type DETAIL_ICONS } from "./graphViews";
+import { activeGraphViewKey, graphViewKey, isNetworkView, registerGraphViews, registerDetailGraphs, registerDetailIcons, type DETAIL_ICONS } from "./graphViews";
 import { registerProductViews } from "./productViews";
 import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./declarations";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
@@ -997,6 +997,28 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
         .catch((error) => console.error("[scflow] the graph could not be completed", error)), 0);
     }
     detailGraphs.open(docId, routeId ? { routeId } : actorId!, payload.context?.tabId ?? payload.tabId, views.some((view) => view.key === existing) ? existing : undefined);
+  });
+  // What an assistant added inside an actor is shown on the graph of that actor, and the network stays the graph in
+  // use, so the next request starts from it. A user working on another kind of graph is left there.
+  ctx.registerHandler<{ docId: string; actorId: string }>("scflow/graph.follow", async ({ payload: { docId, actorId } }) => {
+    if (!docs || core.isReadOnly(docId)) return;
+    const views = docs.model.get().documents.find((doc) => doc.id === docId)?.views ?? [];
+    const activeKey = activeGraphViewKey(docs, docId, ctx.views);
+    const active = views.find((view) => view.key === activeKey);
+    const source = ctx.views.capture(docId).tabs.find((tab) => tab.params?.viewKey === activeKey);
+    if (!active || !isNetworkView(active) || !source) return;
+    // A refused batch leaves no actor.
+    const actors = (await core.mcl.runCommand(core.locatorOf(docId), { kind: "query", schema: "scflow.actor" } as never)).after as { id?: unknown }[];
+    if (!actors.some((actor) => actor.id === actorId)) return;
+    const existing = await viewKeyOfActor(core.mcl, core.locatorOf(docId), actorId);
+    if (existing) {
+      // Not awaited: the write waits for the end of the transaction this handler runs in.
+      setTimeout(() => void core.runOutsideHistory(docId, "graph/ensure_graph", { view_key: existing, name: ctx.i18n.t("graph.default"), complete: true })
+        .then(() => refresh(docId))
+        .catch((error) => console.error("[scflow] the graph could not be completed", error)), 0);
+    }
+    detailGraphs.open(docId, actorId, source.id, views.some((view) => view.key === existing) ? existing : undefined,
+      () => ctx.emit("documents/view.open", { docId, key: activeKey }));
   });
   const badgeMemo = new Map<string, { label: string; scoped: boolean }>();
   const disposeContextBadge = ctx.place({

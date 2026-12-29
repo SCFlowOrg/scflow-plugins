@@ -114,7 +114,12 @@ const plugin: PluginDefinition = {
     // `nodeSize` comes with the framework after 0.2.18: an older shell gives none and nothing is checked.
     const frameworkNode = (ctx.graphs as { nodeSize?: { width: number; height: number; gap: number } }).nodeSize;
     if (frameworkNode && !matchesNodeMetrics(frameworkNode)) console.warn("[scflow] node size and gap differ from the framework's", frameworkNode);
-    core.registerModelActions([...withGraphFollowUp(business, graphName, defaultOrientation, viewKeyOf), ] as never);
+    // Deferred: the batch that says it is not saved yet.
+    const showInside = (locator: string, actorId: string) => {
+      const doc = docs?.model.get().documents.find((entry) => core.isOpen(entry.id) && core.locatorOf(entry.id) === locator);
+      if (doc) setTimeout(() => ctx.emit("scflow/graph.follow", { docId: doc.id, actorId }, { origin: "ui" }), 0);
+    };
+    core.registerModelActions([...withGraphFollowUp(business, graphName, defaultOrientation, viewKeyOf, showInside), ] as never);
     disposeImport = core.registerImportFollowUp(graphImportFollowUp({
       graphName,
       orientation: defaultOrientation,

@@ -22,7 +22,7 @@ export function registerDetailGraphs(ctx: PluginContext, docs?: DocumentsApi) {
     }, 0);
     timers.add(timer);
   };
-  const pending = new Map<string, { sourceTabId: string }>();
+  const pending = new Map<string, { sourceTabId: string; then?: () => void }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let disposed = false;
   // In the transaction that opened the tab: an event queued behind it would leave the tab over its source until the
@@ -54,17 +54,19 @@ export function registerDetailGraphs(ctx: PluginContext, docs?: DocumentsApi) {
     if (!request || !["graph", "scflow:graph"].includes(payload.typeId)) return;
     pending.delete(payload.docId);
     place(payload.docId, payload.key, request.sourceTabId);
+    if (request.then) later(request.then);
   });
   return {
-    /** Opens the graph of an actor, of a route or of a product: its tab when it has one, else a new view for `page` (an actor id, a route or an item), whose graph is made at once. */
-    open(docId: string, page: string | { itemId: string } | { routeId: string }, sourceTabId: string | undefined, existingKey?: string) {
+    /** Opens the graph of an actor, of a route or of a product: its tab when it has one, else a new view for `page` (an actor id, a route or an item), whose graph is made at once. `then` runs once it is in place. */
+    open(docId: string, page: string | { itemId: string } | { routeId: string }, sourceTabId: string | undefined, existingKey?: string, then?: () => void) {
       if (existingKey) {
         // A graph already in a tab only takes the focus, where it is.
         const shown = !!ctx.views?.capture(docId).tabs.some((tab) => tab.params?.viewKey === existingKey);
         ctx.emit("documents/view.open", { docId, key: existingKey });
         if (sourceTabId && !shown) place(docId, existingKey, sourceTabId);
+        if (then) later(then);
       } else {
-        if (sourceTabId) pending.set(docId, { sourceTabId });
+        if (sourceTabId) pending.set(docId, { sourceTabId, then });
         ctx.emit("documents/view.create", { docId, typeId: "graph", params: typeof page === "string" ? { contextActor: page } : "routeId" in page ? { contextRoute: page.routeId } : page });
       }
     },
@@ -139,7 +141,7 @@ export function activeGraphViewKey(docs: DocumentsApi | undefined, docId: string
 }
 
 /** A graph of the network: a view that names no actor, route or product. */
-const isNetworkView = (view: { typeId: string; params?: Record<string, unknown> }) =>
+export const isNetworkView = (view: { typeId: string; params?: Record<string, unknown> }) =>
   (view.typeId === "graph" || view.typeId === "scflow:graph") && !view.params?.contextActor && !view.params?.contextRoute && !view.params?.itemId;
 
 /**

@@ -1246,6 +1246,7 @@ export async function addCreatedToGraph(
   locator: string,
   graphId: string,
   before: ModelSnapshot,
+  { keepClosed = false }: { keepClosed?: boolean } = {},
 ): Promise<{ nodes: string[] }> {
   if ((await productItemsOf(mcl, locator, graphId)).length) return { nodes: [] };
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema: `scflow.${schema}` });
@@ -1267,6 +1268,7 @@ export async function addCreatedToGraph(
     held: (await query("held_item")).filter((h) => !before.heldItems.has(String(h.id))),
     transformations: (await query("transformation")).filter((t) => !before.transformations?.has(String(t.id))),
     flows,
+    keepClosed,
   });
   // A transformation that new lines turned into a node gets one.
   await recordTransformationNodes(mcl, locator, graphId, (await query("transformation_line"))
@@ -1293,6 +1295,8 @@ export interface Placement {
   flows?: Row[];
   /** Actors a gesture changed: the ones that are open show what they use. */
   open?: string[];
+  /** An actor this call would open is closed instead; one that is open already stays so. */
+  keepClosed?: boolean;
   /** Actors whose box, when this call first draws it, is centred on their plain node. */
   centred?: string[];
 }
@@ -1469,6 +1473,15 @@ export async function placeInGraph(
       if (!transforming.has(owner) && !holds(owner)) continue;
       planned(owner, { kind: "held_item", id });
       shown.add(id);
+    }
+    if (added.keepClosed) {
+      for (const owner of [...contentPlan.keys()]) {
+        if (existingCount.get(owner)) continue;
+        const root = nodeOfActor.get(owner)!;
+        await run(mcl, locator, { kind: "update", schema: "graph.graph_node", filters: { id: root.id }, input: { closed: true } });
+        root.closed = true;
+        contentPlan.delete(owner);
+      }
     }
     for (const [owner, plan] of contentPlan) {
       if (existingCount.get(owner)) continue;

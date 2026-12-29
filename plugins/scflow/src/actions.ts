@@ -33,18 +33,37 @@ export interface GraphTarget {
   viewKeyOf?: (locator: string) => string | undefined;
   /** Told when the plan of an import failed before anything was written: the import stays, its elements unplaced. */
   onPlaceFailed?: (error: unknown) => void;
+  /** Told the actor whose inside an assistant changed last, to show its graph once the change is saved. */
+  onActorInside?: (locator: string, actorId: string) => void;
 }
 
 /**
  * What the graphs follow of the changes since `before`: what was created is shown in the graph of the active
  * view. Writes nothing when nothing was created.
  */
-async function showCreated(mcl: MclAccess, locator: string, before: ModelSnapshot, target: GraphTarget): Promise<void> {
+async function showCreated(mcl: MclAccess, locator: string, before: ModelSnapshot, target: GraphTarget, assistant = false): Promise<void> {
   const after = await snapshotModel(mcl, locator);
   if (!createdSince(before, after)) return;
   const viewKey = target.viewKeyOf?.(locator);
   const graphId = (await findGraph(mcl, locator, viewKey)) ?? (await ensureGraph(mcl, locator, target.graphName ?? "Graph", target.orientation?.() ?? "left-to-right", viewKey));
-  await addCreatedToGraph(mcl, locator, graphId, before);
+  // An assistant leaves the network at one level: what it adds inside an actor is read on the graph of that actor.
+  await addCreatedToGraph(mcl, locator, graphId, before, { keepClosed: assistant });
+  const actorId = assistant && target.onActorInside ? await lastActorInside(mcl, locator, before, after) : undefined;
+  if (actorId) target.onActorInside!(locator, actorId);
+}
+
+/** The actor that got the last new transformation or transformation line since `before`; a route is not one. */
+async function lastActorInside(mcl: MclAccess, locator: string, before: ModelSnapshot, after: ModelSnapshot): Promise<string | undefined> {
+  const rows = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema: `scflow.${schema}` } as never)).after as Record<string, unknown>[];
+  const idOf = (value: unknown) => String((value as { id?: unknown } | null)?.id ?? value);
+  const transformations = await rows("transformation");
+  const changed = new Set([
+    ...transformations.filter((row) => !before.transformations.has(String(row.id))).map((row) => String(row.id)),
+    // The key of a line ends with its transformation (`ModelSnapshot.lines`).
+    ...[...after.lines].filter((line) => !before.lines.has(line)).map((line) => line.slice(line.indexOf(":") + 1)),
+  ]);
+  const actors = new Set((await rows("actor")).map((row) => String(row.id)));
+  return transformations.filter((row) => changed.has(String(row.id))).map((row) => idOf(row.holder)).filter((id) => actors.has(id)).at(-1);
 }
 
 /**
@@ -59,8 +78,8 @@ export const followsGraph = (action: DeclaredAction): boolean => action.id.start
  * document's graph, inside the same transaction (one undo step). A document
  * without a graph yet (a new document) gets one as soon as something is created.
  */
-export function withGraphFollowUp(actions: readonly DeclaredAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right", viewKeyOf: (locator: string) => string | undefined = () => undefined): FollowedAction[] {
-  const target: GraphTarget = { graphName, orientation, viewKeyOf };
+export function withGraphFollowUp(actions: readonly DeclaredAction[], graphName = "Graph", orientation: () => FlowDirection = () => "left-to-right", viewKeyOf: (locator: string) => string | undefined = () => undefined, onActorInside?: GraphTarget["onActorInside"]): FollowedAction[] {
+  const target: GraphTarget = { graphName, orientation, viewKeyOf, onActorInside };
   /** The model before the first step of a transaction of the framework, by document, until its end. */
   const beforeBatch = new Map<string, ModelSnapshot>();
   return actions.map(({ run: _run, ...action }) => ({
@@ -70,13 +89,13 @@ export function withGraphFollowUp(actions: readonly DeclaredAction[], graphName 
       const first = context?.atEnd(`graph-follow-up:${locator}`, async () => {
         const recorded = beforeBatch.get(locator);
         beforeBatch.delete(locator);
-        if (recorded) await showCreated(mcl, locator, recorded, target);
+        if (recorded) await showCreated(mcl, locator, recorded, target, context.assistant);
       });
       if (first) beforeBatch.set(locator, await snapshotModel(mcl, locator));
       if (context?.inFramework) return executeModelAction(mcl, locator, action.id, params);
       const before = await snapshotModel(mcl, locator);
       const result = await executeModelAction(mcl, locator, action.id, params);
-      await showCreated(mcl, locator, before, target);
+      await showCreated(mcl, locator, before, target, context?.assistant);
       return result;
     },
   }));
