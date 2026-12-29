@@ -29,8 +29,10 @@ export { flowSideAt, flowsOfEdge, flowsWithEnds } from "./reconnect";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
-import { productGraphIds, productItemsOf, productNodes, productLineage } from "./productGraph";
-export { productGraphIds, productItemsOf, productLineage, productViewOf } from "./productGraph";
+import { productGraphIds, productItemsOf, productLayoutOf, productNodes, productLineage } from "./productGraph";
+import { bomPlaces, bomTree } from "./productBom";
+export { productGraphIds, productItemsOf, productLayoutOf, productLineage, productViewOf } from "./productGraph";
+export { bomTree, type BomModel, type BomNode } from "./productBom";
 export { lineageOf, type Lineage, type LineageModel, type LineageView } from "./lineage";
 import { contentLayout, type ContentFlows, type ContentLayout } from "./contentLayout";
 import { arrangeFirstNetwork, arrangeGraph } from "./arrange";
@@ -345,6 +347,8 @@ export async function defaultTransformationType(mcl: MclAccess, locator: string,
  */
 export async function createEdge(mcl: MclAccess, locator: string, graphId: string, source: string, target: string, flowTypeId?: string): Promise<string[]> {
   const ends = (await projectNodes(mcl, locator, graphId, "en")).filter((n) => n.id === source || n.id === target);
+  // A bill of materials is read only.
+  if (ends.some((n) => n.bom)) return [];
   const created = await createOfGesture(mcl, locator, graphId, source, target, flowTypeId);
   if (created.length) await showOpenContent(mcl, locator, graphId, ends.flatMap((n) => n.actorId ?? n.ownerActorId ?? []));
   return created;
@@ -657,6 +661,8 @@ export interface GraphNodeView {
   linkedRoutes?: Array<{ id: string; name: string }>;
   /** The flows a mark of other actors or of routes stands for: dropping it on a held item redirects them. */
   flowIds?: string[];
+  /** Node of a bill of materials: the node above it, and whether it is made or comes from elsewhere than it is consumed. */
+  bom?: { parent?: string; elsewhere?: boolean };
   /** Actor node of the graph of a route: an actor of a stop, drawn in outline. */
   outline?: boolean;
   /** Held item or transformation node of the graph of a route that the route itself holds. */
@@ -694,11 +700,62 @@ export const FLOW_TYPE_NODE_STYLE: NodeStyle = { color: "#64748b", icon: "", sha
 export const ROUTE_NODE_STYLE: NodeStyle = { color: "#0ea5e9", icon: "", shape: "hexagon" };
 
 /**
+ * The nodes of the bill of materials of a product: a held item per item, labelled with who makes it, and a node per
+ * variant of an item obtained in several ways.
+ */
+async function bomNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
+  const [followed, held, items, itemTypes, flows, lines, actors, routes, transformationTypes, transformations, tagStyleRows] = await Promise.all([
+    productItemsOf(mcl, locator, graphId),
+    ...["held_item", "item", "item_type", "flow", "transformation_line", "actor", "route", "transformation_type", "transformation"]
+      .map((schema) => run(mcl, locator, { kind: "query", schema: `scflow.${schema}` })),
+    optionalGraphRows(mcl, locator, "graph.tag_node_style"),
+  ]) as [string[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[], Row[]];
+  const byId = (rows: Row[]) => new Map(rows.map((row) => [String(row.id), row]));
+  const itemById = byId(items), itemTypeById = byId(itemTypes), transformationById = byId(transformations), transformationTypeById = byId(transformationTypes);
+  const holderName = byId([...actors, ...routes]);
+  const tagStyles = tagStyleMap(tagStyleRows);
+  const tree = bomTree({
+    held: held.map((h) => ({ id: String(h.id), item: refId(h.item) ?? "", holder: refId(h.holder) ?? "" })),
+    flows: flows.map((f) => ({ from: refId(f.from_held_item) ?? "", to: refId(f.to_held_item) ?? "", bidirectional: f.bidirectional === true })),
+    lines: lines.map((l) => ({ transformation: refId(l.transformation) ?? "", role: l.role === "produced" ? "produced" as const : "consumed" as const, held: refId(l.held_item) ?? "" })),
+    listed: (item) => itemTypeById.get(refId(itemById.get(item)?.type) ?? "")?.domain === "physical",
+  }, followed);
+  const places = bomPlaces(tree, { x: NODE_SIZE.width + NODE_GAP, y: NODE_SIZE.height * 2 });
+  const nodeId = (key: string) => `product:bom:${key}`;
+  return tree.map((node): GraphNodeView => {
+    const item = itemById.get(node.item);
+    const names = node.holders.map((id) => pick(holderName.get(id)?.name, language)).join(", ");
+    const tagStyle = tagStyleOf(item?.tags, tagStyles);
+    const base = {
+      id: nodeId(node.key), ...places.get(node.key)!, width: undefined, height: undefined, fontSize: undefined,
+      bom: { ...(node.parent ? { parent: nodeId(node.parent) } : {}), ...(node.elsewhere ? { elsewhere: true } : {}) },
+      ...(node.holders.length === 1 ? { ownerActorId: node.holders[0] } : {}),
+    };
+    if (node.kind === "variant" && node.transformation) {
+      const transformation = transformationById.get(node.transformation);
+      return {
+        ...base, kind: "transformation", transformationId: node.transformation, typeId: refId(transformation?.type), label: names,
+        style: toStyle(transformationTypeById.get(refId(transformation?.type) ?? ""), TRANSFORMATION_NODE_STYLE),
+      };
+    }
+    return {
+      ...base, kind: "held_item", heldItemId: node.held, itemId: node.item, typeId: refId(item?.type),
+      tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
+      label: [node.kind === "variant" ? "" : pick(item?.name, language), names].filter(Boolean).join("\n"),
+      style: toStyle(tagStyle, toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE), true),
+    };
+  });
+}
+
+/**
  * Nodes of a graph with labels resolved in `language`: its actors, never one inside another. The held items and
  * transformations of an actor get its node as `parentId`; on the graph of an actor they are free nodes.
  * Item and transformation nodes are hidden when their actor has no node.
  */
 export async function projectNodes(mcl: MclAccess, locator: string, graphId: string, language: string): Promise<GraphNodeView[]> {
+  if ((await productItemsOf(mcl, locator, graphId)).length && await productLayoutOf(mcl, locator, graphId) === "bom") {
+    return bomNodes(mcl, locator, graphId, language);
+  }
   const product = await productNodes(mcl, locator, graphId);
   const [nodes, actors, types, held, items, transformations, itemTypes, transformationTypes, tagStyleRows] = await Promise.all([
     product ? product.records : run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),

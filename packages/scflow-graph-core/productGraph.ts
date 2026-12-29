@@ -40,6 +40,11 @@ export async function productViewOf(mcl: MclAccess, locator: string, graphId: st
   return view === "upstream" || view === "downstream" ? view : "both";
 }
 
+/** How the graph of a product is drawn; along the flows when it says nothing. */
+export async function productLayoutOf(mcl: MclAccess, locator: string, graphId: string): Promise<"flow" | "bom"> {
+  return (await query(mcl, locator, "graph.flow_graph")).find((g) => g.id === graphId)?.product_layout === "bom" ? "bom" : "flow";
+}
+
 /** A side of a held item that leads outside what is modelled: declared, or missing. */
 export interface Boundary {
   held: string;

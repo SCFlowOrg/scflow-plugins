@@ -187,3 +187,18 @@ The description keeps its rule that keys are in the vocabulary of the actions, n
 - A transformation with inputs and outputs and a single one on either side is drawn as edges from each input to each output, joined at a junction: one arrow per output. With one input and one output it is one edge, whose junction shows on hover or selection.
 - A transformation with several inputs and several outputs, or with none on one side, is a node.
 - A graph may show any transformation as a node; the choice belongs to the graph. The model holds nothing about the drawing.
+
+## Bill Of Materials Of A Product
+
+*Feature.*
+
+The graph of a product is drawn along its flows, or as the **bill of materials** of its items: `flow_graph.product_layout`, set by two buttons of the toolbar (`graph/set_product_layout`).
+
+- **A tree from the top**: each followed item, and below it what the transformations that make it consume, those of routes included. A component used in two places is repeated under each. An item already among its ancestors is shown once more and not opened again.
+- **Flows are not drawn.** They tell where a consumed item is made or comes from, however many steps it takes.
+- **Each item tells who makes it**, the actor or the route, or where it comes from when nothing makes it. The link to a component made or coming from elsewhere than where it is consumed is dashed.
+- **Variants**: an item obtained with different sets of components, coming as it is among them, has one branch node per set, naming who does it.
+- Physical items only, whatever domains the graph shows; upstream or downstream does not apply. No quantity: the model has none.
+- **Read only**: no link, drop, move or deletion. A click selects the item or the transformation.
+- Positions are computed at each read, as for the flows.
+

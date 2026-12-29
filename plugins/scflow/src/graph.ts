@@ -15,7 +15,7 @@ import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./decl
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
 import { toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, flowSideAt, flowsOfEdge, flowsWithEnds, refId, viewKeyOfActor, productItemsOf, productViewOf, transformationDisplays, freeRevealed, type LineageView } from "scflow-graph-core";
+import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, flowSideAt, flowsOfEdge, flowsWithEnds, refId, viewKeyOfActor, productItemsOf, productLayoutOf, productViewOf, transformationDisplays, freeRevealed, type LineageView } from "scflow-graph-core";
 import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -120,6 +120,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   const isProduct = (source: unknown) => productKeys.has(keyOf(source));
   /** Which way each graph of a product looks, mirrored from its graph. */
   const productViewsOfGraphs = new Map<string, LineageView>();
+  const productLayouts = new Map<string, "flow" | "bom">();
   /** The words of a marker of the graph of a product, in the locale of the interface. */
   const inLocale = (node: GraphNodeView): GraphNodeView => node.kind !== "boundary" || node.linkedActors || node.linkedRoutes ? node
     : { ...node, label: ctx.i18n.t(node.direction === "in" ? (node.missing ? "graph.missingSource" : "graph.source") : (node.missing ? "graph.missingDestination" : "graph.demand")) };
@@ -292,8 +293,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       if (graphId && (await productItemsOf(core.mcl, locator, graphId)).length) {
         productKeys.add(key);
         productViewsOfGraphs.set(key, await productViewOf(core.mcl, locator, graphId));
+        productLayouts.set(key, await productLayoutOf(core.mcl, locator, graphId));
       } else {
         productKeys.delete(key);
+        productLayouts.delete(key);
         productViewsOfGraphs.delete(key);
       }
       const drawing = graphId ? await projectShown(core.mcl, locator, graphId, ctx.i18n.locale) : { nodes: [], edges: [] };
@@ -422,6 +425,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     edgeTaxi: arrowIcon("M4 19h8V5h8", ""),
     edgeCurved: arrowIcon("M4 19C4 8 20 16 20 5", ""),
     edgeAuto: arrowIcon("m6 19 6-14 6 14", "M8.5 14h7"),
+    layoutFlow: arrowIcon("M4 12h16", "m15 7 5 5-5 5"),
+    layoutBom: arrowIcon("M12 4v7M5 20v-9h14v9", ""),
     eyeOff: arrowIcon("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z", "M3 3l18 18"),
   };
 
@@ -614,6 +619,14 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return [...new Set(ids)].flatMap((id) => (forms?.has(id) ? [[id, forms.get(id)!] as [string, boolean]] : []));
   };
 
+  /** One of the two layout buttons of the graph of a product, pressed on the layout it shows. */
+  const layoutState = (layout: "flow" | "bom") => ({
+    subscribe,
+    get: (context: unknown) => (kindOf(context) === "product"
+      ? { visible: true, checked: (productLayouts.get(keyOf(context)) ?? "flow") === layout }
+      : { visible: false }),
+  });
+
   ctx.ui.define({
     icons,
     tables: { ...groups.tables },
@@ -622,6 +635,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...geometry.states,
       actorGraphState: onKinds(["actor", "route"]),
       productGraphState: onKinds(["product"]),
+      layoutFlowState: layoutState("flow"),
+      layoutBomState: layoutState("bom"),
       // The last product of a graph cannot be removed.
       removeProductState: {
         subscribe,
@@ -1036,6 +1051,18 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
     await refresh(docId);
   });
+
+  for (const layout of ["flow", "bom"] as const) {
+    ctx.registerHandler<Payload>(`scflow/graph.product.layout.${layout}`, async ({ payload }) => {
+      const docId = docOf(payload);
+      if (!docId || core.isReadOnly(docId) || !isProduct(payload) || productLayouts.get(keyOf(payload)) === layout) return;
+      const graphId = await graphOf(docId, payload);
+      if (!graphId) return;
+      await core.runModelAction(docId, "graph/set_product_layout", { graph: graphId, product_layout: layout });
+      fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+      await refresh(docId);
+    });
+  }
 
   /** Selects what a detail graph shows the inside of; false on a graph of the network. */
   const selectContext = (payload: Payload): boolean => {
@@ -1915,7 +1942,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   ctx.registerHandler<Payload & { edgeIds?: string[]; laneIds?: string[] }>("scflow/graph.remove", async ({ payload, services }) => {
     const docId = docOf(payload);
-    if (!docId) return;
+    if (!docId || productLayouts.get(keyOf(payload)) === "bom") return;
     const nodeIds = payload?.nodeIds ?? [];
     const edgeIds = payload?.edgeIds ?? [];
     // Edges or nodes drawn moments ago may not be in the cache yet: refresh once.
