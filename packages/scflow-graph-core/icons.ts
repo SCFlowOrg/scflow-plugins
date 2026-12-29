@@ -9,7 +9,7 @@ export const ICON_DOMAINS = ["physical", "information", "financial", "service"] 
 export type IconDomain = (typeof ICON_DOMAINS)[number];
 
 export const ICONS_BY_DOMAIN: Record<IconDomain, readonly string[]> = {
-  physical: ["person", "users", "factory", "warehouse", "store", "building", "truck", "ship", "airplane", "train", "forklift", "package", "boxes", "container", "shoppingCart", "shoppingBag", "anchor", "fuel"],
+  physical: ["person", "users", "factory", "warehouse", "store", "building", "truck", "ship", "airplane", "train", "forklift", "bike", "package", "boxes", "container", "shoppingCart", "shoppingBag", "anchor", "fuel"],
   information: ["database", "server", "cloud", "chip", "cpu", "document", "fileText", "globe", "barcode"],
   financial: ["money", "banknote", "wallet", "landmark", "receipt"],
   service: ["person", "users", "gear", "handshake", "shieldCheck", "clipboard", "flask", "microscope"],
