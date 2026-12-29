@@ -1087,6 +1087,18 @@ export interface GraphNode {
 	collapsed?: boolean | undefined;
 	/** Number shown on a closed node's button (e.g. hidden descendants). */
 	hiddenCount?: number | undefined;
+	/**
+	 * Makes the node a junction: a point of the drawing where the edges of one
+	 * relation meet, holding no business object. The graph derives its position
+	 * from the nodes it joins and ignores `position`, size and label; it cannot
+	 * be dragged or selected, and placement and fit ignore it. Without `edgeId`
+	 * the junction joins its own edges. With `edgeId` it sits on that edge and
+	 * shows only while the edge is hovered or selected or a link is being drawn,
+	 * unless an edge ends on it.
+	 */
+	junction?: {
+		edgeId?: string | undefined;
+	} | undefined;
 	kind?: string | undefined;
 	payload?: Record<string, unknown> | undefined;
 }
@@ -2136,6 +2148,7 @@ export interface ModelDefinition {
 	fields: Record<string, string>;
 }
 export type ServiceOverrides = Partial<Omit<Services, "platform">>;
+export type GraphArrangeMode = "align" | "space";
 export interface GraphViewNode extends GraphNode {
 	position: GraphPosition;
 	width: number;
@@ -2187,6 +2200,13 @@ export interface GraphViewsApi {
 	 * event.
 	 */
 	applyPositions(target: GraphViewTarget, nodePositions: GraphNodePlacement[]): boolean;
+	/**
+	 * Align the centres of these nodes, or space them evenly, in the direction
+	 * the selection already has (a row or a column). The result goes through
+	 * `applyPositions`: one transaction, on the grid while it is on. Returns false
+	 * with too few nodes (2 to align, 3 to space) or no positions event.
+	 */
+	arrange(target: GraphViewTarget, nodeIds: readonly string[], mode: GraphArrangeMode): boolean;
 	/** Offer a capability for a graph view type (`viewId`). */
 	provide<T>(capability: string, viewId: string, implementation: T): () => void;
 	/** Capability implementations by view id. */

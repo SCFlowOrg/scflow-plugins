@@ -249,6 +249,23 @@ axes: the cell in column `i` and row `j` is the point
 graph-lab has a *Snap to grid* button and a cell size button on its graph
 toolbar, kept per document for the session.
 
+## Aligning and spacing nodes
+
+`ctx.graphs.arrange(view, nodeIds, mode)` arranges a multi-node selection. The
+direction is read from the selection: centres spread wider than tall form a row,
+taller than wide a column.
+
+- **`"align"`** (2 nodes or more): the centres of a row take one height, those
+  of a column one abscissa, at their mean. When that would pile nodes up and
+  the other direction would not, the other one is taken.
+- **`"space"`** (3 nodes or more): equal gaps between borders along the row or
+  column; the two extreme nodes stay.
+
+The result goes through `applyPositions`, so it is one transaction and falls on
+the grid while the grid is on: gaps may then differ by one cell, and an off-grid
+node also moves across the direction. A node never leaves its lane, even if
+that breaks the alignment. Containers and junctions are left out.
+
 ## Moving nodes and keys
 
 What the graph shows is what the owner stores. A release reports
@@ -343,6 +360,35 @@ from the chord midpoint (default 40; geometry in `src/kernel/graph-curve.ts`).
 The selected edge shows a round handle on the curve's middle; dragging it
 reports `(edgeId, { curveDistance })` through the same `edgeRouteEvent`, and a
 double-click flips the bend to the other side.
+
+### Junctions
+
+Edges have two ends. The edges of a relation that joins more (two inputs and
+one output, a trunk and its branches) meet at a junction: a node with
+`junction: {}`, a small dot holding no business object. The owner draws the
+legs, from each input to the junction and from the junction to each output,
+gives them one `chainId` so they light together, and usually sets
+`arrows: "none"` on the input legs.
+
+- **Position.** The graph derives it from the nodes the junction joins and
+  follows them: in the free gap between inputs and outputs, level with the side
+  that has a single node, so the trunk is straight. Two junctions never
+  overlap. `position`, size and `label` of the node are ignored.
+- **One input, one output.** Draw one ordinary edge and add a node with
+  `junction: { edgeId }`: it sits on that edge, short of its middle, and shows
+  only while the edge or the dot is hovered, the edge is selected or a link is
+  being drawn, and stays shown once an edge ends on it. A tap on it selects
+  the edge.
+- **Routes.** A leg with no `taxiTurn` draws an L into or out of the junction;
+  a curved leg with no `curveDistance` runs tangent to the trunk.
+- **Gestures.** A junction is not moved, selected, resized or renamed. A link
+  drawn onto it or from it (a plain drag) is reported by `onEdgeCreate` with
+  its id as `target` or `source`.
+- **Placement.** `ctx.graphs.snapshot` leaves junctions out and gives direct
+  edges from input to output, so layouts and fit ignore them.
+  `ctx.graphs.dump` keeps the junction node, without position.
+
+graph-lab's *Junctions* example shows them.
 
 ### Moving an end of an edge
 
