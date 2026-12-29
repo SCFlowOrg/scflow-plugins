@@ -84,9 +84,10 @@ scalar_types:
     extends: string
     enum: ["", inside, above, below]
 
+  # auto: the shape follows the positions of the nodes, as without a record.
   - name: graph_edge_routing
     extends: string
-    enum: [taxi, straight, curved]
+    enum: [taxi, straight, curved, auto]
 
   - name: graph_edge_line_style
     extends: string
@@ -1435,7 +1436,8 @@ actions:
           ref: scflow.transformation_line
         routing:
           type: string
-          enum: [taxi, straight, curved]
+          enum: [taxi, straight, curved, auto]
+          description: auto follows the positions of the nodes and keeps the rest of the geometry.
         taxi_turn:
           type: number
           minimum: 0

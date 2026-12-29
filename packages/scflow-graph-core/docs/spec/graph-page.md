@@ -117,6 +117,7 @@ A flow is drawn, unless [its route stands for it](routes.md#route-edges), betwee
 - **What an edge shows**: its arrows, one when every flow goes the same way and two otherwise; its label, as the graph chose (the type, the items or nothing); and, when it holds more than one flow, their number, such as `Delivery ×12`. With the items as label, the names of the first two or three, then `+n`.
 - An edge has a record, with its geometry, only after the first edit of its geometry.
 - **An edge with no record takes its shape from the positions**, and follows the nodes. Transformation lines are straight. Any other edge is first given a shape by the places of its two nodes (straight when they are aligned or when it goes against the direction of the graph, else a taxi). It then takes another one, straight or a taxi turning at the source, halfway or at the target, only if that one **crosses fewer lanes and nodes**, its ends and their lanes not counted. The edges between the same two nodes keep one shape.
+- **The routing of the selected edges is set from the toolbar**: straight, taxi, curved or automatic. Automatic gives the shape back to the positions and keeps the rest of the geometry of the edge; shaping it by hand again fixes the path it is drawn with.
 
 ## Domain Filters
 

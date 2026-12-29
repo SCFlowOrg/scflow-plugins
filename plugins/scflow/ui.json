@@ -471,6 +471,10 @@
       "routeStop.removeConfirm": "Remove",
       "graph.align": "Align the selected nodes",
       "graph.space": "Space the selected nodes evenly",
+      "graph.routing.straight": "Straight line",
+      "graph.routing.taxi": "Right-angled line",
+      "graph.routing.curved": "Curved line",
+      "graph.routing.auto": "Automatic line",
       "graph.transformationNode": "Show the transformation as a node",
       "graph.showAsNode": "Show as node",
       "graphStep.title": "Transformation",
@@ -952,6 +956,10 @@
       "routeStop.removeConfirm": "Retirer",
       "graph.align": "Aligner les nœuds sélectionnés",
       "graph.space": "Espacer régulièrement les nœuds sélectionnés",
+      "graph.routing.straight": "Tracé droit",
+      "graph.routing.taxi": "Tracé taxi",
+      "graph.routing.curved": "Tracé courbe",
+      "graph.routing.auto": "Tracé automatique",
       "graph.transformationNode": "Afficher la transformation comme nœud",
       "graph.showAsNode": "Afficher comme nœud",
       "graphStep.title": "Transformation",
@@ -3604,6 +3612,54 @@
       }
     },
     {
+      "id": "graphRoutingStraight",
+      "title": "graph.routing.straight",
+      "event": "scflow/graph.edge.routing.straight",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "edgeStraight",
+      "state": {
+        "ref": "routingStraightState"
+      }
+    },
+    {
+      "id": "graphRoutingTaxi",
+      "title": "graph.routing.taxi",
+      "event": "scflow/graph.edge.routing.taxi",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "edgeTaxi",
+      "state": {
+        "ref": "routingTaxiState"
+      }
+    },
+    {
+      "id": "graphRoutingCurved",
+      "title": "graph.routing.curved",
+      "event": "scflow/graph.edge.routing.curved",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "edgeCurved",
+      "state": {
+        "ref": "routingCurvedState"
+      }
+    },
+    {
+      "id": "graphRoutingAuto",
+      "title": "graph.routing.auto",
+      "event": "scflow/graph.edge.routing.auto",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "edgeAuto",
+      "state": {
+        "ref": "routingAutoState"
+      }
+    },
+    {
       "id": "graphTransformationNode",
       "title": "graph.transformationNode",
       "event": "scflow/graph.transformation.node",
@@ -3758,6 +3814,30 @@
       "toolbar": "view:scflow:graph",
       "group": "view",
       "order": 25
+    },
+    {
+      "commandId": "graphRoutingStraight",
+      "toolbar": "view:scflow:graph",
+      "group": "selection",
+      "order": 53
+    },
+    {
+      "commandId": "graphRoutingTaxi",
+      "toolbar": "view:scflow:graph",
+      "group": "selection",
+      "order": 54
+    },
+    {
+      "commandId": "graphRoutingCurved",
+      "toolbar": "view:scflow:graph",
+      "group": "selection",
+      "order": 55
+    },
+    {
+      "commandId": "graphRoutingAuto",
+      "toolbar": "view:scflow:graph",
+      "group": "selection",
+      "order": 56
     }
   ],
   "panels": [

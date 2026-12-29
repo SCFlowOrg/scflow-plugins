@@ -5,8 +5,8 @@
 import { expect, test } from "bun:test";
 import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
 import { withoutUnset } from "document-runtime-core/routing";
-import { addScopeLanes, createEdge, ensureGraph, placeActors, projectEdges, projectNodes, shapeEdge } from "scflow-graph-core";
-import { geometryValues } from "../plugins/scflow/src/edgeGeometry";
+import { addScopeLanes, createEdge, edgeTargetOf, ensureGraph, placeActors, projectEdges, projectNodes, shapeEdge } from "scflow-graph-core";
+import { geometryValues, routingChoice } from "../plugins/scflow/src/edgeGeometry";
 import { createScflowTestRuntime, ensureDefaultItem } from "./helpers/runtime";
 
 type Row = Record<string, unknown>;
@@ -97,4 +97,32 @@ test("the outline color of a tag style wins over the one of the flow type", asyn
   expect(await view()).toMatchObject({ lineStyle: "dashed", outlineColor: "#111111" });
   await exec("graph/style_tag", { tag: "critical", element: "edge", outline_color: "#ef4444" });
   expect(await view()).toMatchObject({ outlineColor: "#ef4444" });
+});
+
+test("auto gives the shape back to the positions and keeps the rest; shaping by hand fixes it again", async () => {
+  const { exec, locator, graph, view, query, core } = await setup();
+  const target = async () => ({ graph, ...edgeTargetOf(await view()) });
+
+  // An edge without a record is automatic already: none is created.
+  await exec("graph/shape_edge", { ...(await target()), routing: "auto" });
+  expect((await view()).recordId).toBeUndefined();
+
+  await exec("graph/shape_edge", { ...(await target()), routing: "taxi", taxi_direction: "vertical", gap: 6 });
+  expect(routingChoice(await view())).toBe("taxi");
+  await exec("graph/shape_edge", { ...(await target()), routing: "auto" });
+  // The nodes are aligned: the computed shape is straight.
+  const auto = await view();
+  expect(auto).toMatchObject({ routing: "straight", autoRouting: true, gap: 6 });
+  expect(auto.taxiDirection).toBeUndefined();
+  expect(routingChoice(auto)).toBe("auto");
+
+  // Another field leaves the shape automatic.
+  await shapeEdge(core.mcl, locator, graph, auto, { gap: 8 });
+  expect(await view()).toMatchObject({ autoRouting: true, gap: 8 });
+
+  // A dragged handle writes the drawn routing with its turn.
+  const id = await shapeEdge(core.mcl, locator, graph, await view(), { taxi_turn: 0.25 });
+  expect(await view()).toMatchObject({ routing: "straight", taxiTurn: 0.25, gap: 8 });
+  expect((await view()).autoRouting).toBeUndefined();
+  expect((await query("graph.graph_edge", id)).routing).toBe("straight");
 });

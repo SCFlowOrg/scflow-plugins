@@ -42,6 +42,8 @@ export interface EdgeGeometry {
   taxiTurn: number;
   curveDistance: number;
   taxiDirection?: "horizontal" | "vertical";
+  /** The record leaves the shape to the positions of the nodes (`routing: auto`). */
+  autoRouting?: true;
   parallelIndex?: number;
   gap?: number;
   labelPlacement?: "along";
@@ -119,6 +121,7 @@ export function geometryOf(record: Row | undefined, kind: GraphEdgeKind): EdgeGe
     levels: Number(record?.layout_levels) > 0 ? Number(record!.layout_levels) : 1,
   };
   if (!record) return geometry;
+  if (record.routing === "auto") geometry.autoRouting = true;
   if (record.taxi_direction === "horizontal" || record.taxi_direction === "vertical") geometry.taxiDirection = record.taxi_direction;
   if (typeof record.parallel_index === "number" && record.parallel_index >= 0) geometry.parallelIndex = record.parallel_index;
   if (typeof record.gap === "number" && record.gap > 0) geometry.gap = record.gap;
@@ -215,8 +218,13 @@ export async function ensureEdgeRecord(mcl: MclAccess, locator: string, graphId:
 export async function shapeEdge(mcl: MclAccess, locator: string, graphId: string, view: GraphEdgeView, input: GeometryInput): Promise<string> {
   const changes: Row = { ...input };
   if (typeof changes.taxi_turn === "number") changes.taxi_turn = Math.min(1, Math.max(0, changes.taxi_turn));
+  // Shaping an automatic edge by hand fixes the path it is drawn with, as the first edit does.
+  const reshaped = changes.routing !== "auto" && ["routing", "taxi_turn", "taxi_direction", "curve_distance"].some((key) => key in changes);
+  const drawn: Row = view.autoRouting && reshaped
+    ? { routing: view.routing, taxi_turn: view.taxiTurn, curve_distance: view.curveDistance, taxi_direction: view.taxiDirection ?? "auto" }
+    : {};
   const id = await ensureEdgeRecord(mcl, locator, graphId, view);
-  await run(mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { id }, input: changes });
+  await run(mcl, locator, { kind: "update", schema: "graph.graph_edge", filters: { id }, input: { ...drawn, ...changes } });
   return id;
 }
 
@@ -445,12 +453,14 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     out.push(finish({ id: `edge:${node.id}`, kind: "boundary", source, target, domain: "", label: "", bidirectional: false, lineStyle: "dashed", color: node.style.color }));
   }
 
-  // ---- routing of the edges no user has shaped, from the positions (routing.ts) ----
+  // ---- routing of the edges no user has shaped, or left automatic, from the positions (routing.ts) ----
   const lanes = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }))
     .map((lane) => ({ x: Number(lane.x ?? 0), y: Number(lane.y ?? 0), width: Number(lane.width ?? 0), height: Number(lane.height ?? 0) }));
   const defaults = defaultRoutings(out, nodes.filter((n) => n.kind !== "junction"), graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right", lanes);
   return out.map((edge) => {
-    const routing = edge.recordId ? undefined : defaults.get(edge.id);
+    const routing = edge.recordId && !edge.autoRouting ? undefined : defaults.get(edge.id);
+    // The turn direction an automatic record still holds does not apply to the computed shape.
+    if (edge.autoRouting) delete edge.taxiDirection;
     const reconnect = reconnectTargets(edge, nodes, flowById, heldById, routeStops);
     return { ...edge, ...routing, ...(reconnect ? { reconnect } : {}) };
   });
