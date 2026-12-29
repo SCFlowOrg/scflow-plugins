@@ -3,7 +3,7 @@ import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { writeRecords } from "./helpers/records";
 import { createTestDocument } from "./helpers/runtime";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
-import { GRAPH_SCHEMAS, ensureGraph, findGraph, lineageOf, projectEdges, projectNodes, type LineageModel } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, ensureGraph, bomTree, createEdge, findGraph, lineageOf, projectEdges, projectNodes, type LineageModel } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -159,3 +159,50 @@ describe("graph of a product", () => {
     expect(await held()).toEqual([s.held.supplier, s.held.plantRm, s.held.subRm, s.held.lineRm, s.held.lineFg, s.held.subFg, s.held.plantFg].sort());
   });
 });
+
+test("as a bill of materials, lists each component under its parent with who makes it, and takes no gesture", async () => {
+  const s = await setup();
+  const graph = String((await s.open()).graph);
+  await executeModelAction(s.mcl, s.locator, "graph/set_product_layout", { graph, product_layout: "bom" });
+  const nodes = await projectNodes(s.mcl, s.locator, graph, "en");
+  // Made by the plant and by the line from the same component: one branch. The raw material comes from the supplier.
+  expect(nodes.map((n) => n.label)).toEqual(["FG\nPlant, Line", "RM\nSupplier"]);
+  expect(nodes[1]!.y).toBeGreaterThan(nodes[0]!.y);
+  const edges = await projectEdges(s.mcl, s.locator, graph, "en", nodes);
+  expect(edges.map((e) => [e.source, e.target, e.lineStyle])).toEqual([[nodes[0]!.id, nodes[1]!.id, "dashed"]]);
+  expect(await createEdge(s.mcl, s.locator, graph, nodes[1]!.id, nodes[0]!.id)).toEqual([]);
+});
+
+test("a bill of materials repeats a shared component, splits variants, takes what a route makes and stops on a loop", () => {
+  const at = (id: string) => ({ id, holder: id.split(":")[0]!, item: id.split(":")[1]! });
+  const line = (transformation: string, role: "consumed" | "produced", held: string) => ({ transformation, role, held });
+  const tree = bomTree({
+    held: ["plant:bike", "plant:wheel", "plant:frame", "plant:steel", "workshop:wheel", "workshop:steel", "truck:frame", "truck:steel", "workshop:rim", "plant:bike2"].map(at),
+    flows: [{ from: "workshop:wheel", to: "plant:wheel" }, { from: "truck:frame", to: "plant:frame" }],
+    lines: [
+      line("assemble", "consumed", "plant:wheel"), line("assemble", "consumed", "plant:frame"), line("assemble", "produced", "plant:bike"),
+      line("lace", "consumed", "workshop:steel"), line("lace", "produced", "workshop:wheel"),
+      line("press", "consumed", "workshop:rim"), line("press", "produced", "workshop:wheel"),
+      line("weld", "consumed", "truck:steel"), line("weld", "produced", "truck:frame"),
+    ],
+    listed: () => true,
+  }, ["bike"]);
+  expect(tree.map((n) => [n.key, n.holders.join(), n.elsewhere === true])).toEqual([
+    ["bike", "plant", false],
+    ["bike/wheel", "", true],
+    ["bike/wheel/~0", "workshop", false],
+    ["bike/wheel/~0/steel", "workshop", false],
+    ["bike/wheel/~1", "workshop", false],
+    ["bike/wheel/~1/rim", "workshop", false],
+    ["bike/frame", "truck", true],
+    ["bike/frame/steel", "truck", false],
+  ]);
+  const loop = bomTree({
+    held: ["a:x", "a:y"].map(at),
+    flows: [],
+    lines: [line("t", "consumed", "a:y"), line("t", "produced", "a:x"), line("u", "consumed", "a:x"), line("u", "produced", "a:y")],
+    listed: () => true,
+  }, ["x"]);
+  expect(loop.map((n) => n.key)).toEqual(["x", "x/y", "x/y/x"]);
+});
+

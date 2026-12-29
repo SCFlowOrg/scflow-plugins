@@ -247,6 +247,12 @@ const BODIES: Record<string, Body> = {
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { product_view: params.product_view } });
     return { graph: graphId, product_view: params.product_view };
   },
+  async set_product_layout(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    if (!(await productItemsOf(mcl, locator, graphId)).length) throw new Error("only the graph of a product has a bill of materials");
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { product_layout: params.product_layout } });
+    return { graph: graphId, product_layout: params.product_layout };
+  },
   async set_lane_orientation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
     const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });

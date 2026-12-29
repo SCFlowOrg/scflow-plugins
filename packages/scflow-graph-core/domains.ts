@@ -72,7 +72,8 @@ export interface Drawing {
  */
 export async function filterByDomains(mcl: MclAccess, locator: string, graphId: string, drawing: Drawing): Promise<Drawing> {
   const shown = new Set<string>(await graphDomains(mcl, locator, graphId));
-  if (shown.size === FLOW_DOMAINS.length) return drawing;
+  // A bill of materials lists physical items only, whatever the graph shows.
+  if (shown.size === FLOW_DOMAINS.length || drawing.nodes.some((node) => node.bom)) return drawing;
   const [actors, actorTypes, held, items, itemTypes, flows, flowTypes, routes, routeTypes, stops, lines, product] = await Promise.all([
     ...["actor", "actor_type", "held_item", "item", "item_type", "flow", "flow_type", "route", "route_type", "route_stop", "transformation_line"]
       .map((schema) => query(mcl, locator, `scflow.${schema}`)),

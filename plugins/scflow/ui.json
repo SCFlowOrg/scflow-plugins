@@ -50,6 +50,8 @@
       "graph.empty": "Empty graph, add scopes and actors…",
       "graph.default": "Graph",
       "graph.productTitle": "Graph of {name}",
+      "graph.productLayout.flow": "Flows",
+      "graph.productLayout.bom": "Bill of materials",
       "graph.productView": "Upstream or downstream",
       "graph.productView.both": "Upstream and downstream",
       "graph.productView.upstream": "Upstream",
@@ -535,6 +537,8 @@
       "graph.empty": "Graphe vide, ajouter des périmètres et des acteurs…",
       "graph.default": "Graphe",
       "graph.productTitle": "Graphe de {name}",
+      "graph.productLayout.flow": "Flux",
+      "graph.productLayout.bom": "Nomenclature",
       "graph.productView": "Amont ou aval",
       "graph.productView.both": "Amont et aval",
       "graph.productView.upstream": "Amont",
@@ -3660,6 +3664,30 @@
       }
     },
     {
+      "id": "graphLayoutFlow",
+      "title": "graph.productLayout.flow",
+      "event": "scflow/graph.product.layout.flow",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "layoutFlow",
+      "state": {
+        "ref": "layoutFlowState"
+      }
+    },
+    {
+      "id": "graphLayoutBom",
+      "title": "graph.productLayout.bom",
+      "event": "scflow/graph.product.layout.bom",
+      "payload": {
+        "ref": "graphTarget"
+      },
+      "icon": "layoutBom",
+      "state": {
+        "ref": "layoutBomState"
+      }
+    },
+    {
       "id": "graphTransformationNode",
       "title": "graph.transformationNode",
       "event": "scflow/graph.transformation.node",
@@ -3838,6 +3866,18 @@
       "toolbar": "view:scflow:graph",
       "group": "selection",
       "order": 56
+    },
+    {
+      "commandId": "graphLayoutFlow",
+      "toolbar": "view:scflow:graph",
+      "group": "shown",
+      "order": 8
+    },
+    {
+      "commandId": "graphLayoutBom",
+      "toolbar": "view:scflow:graph",
+      "group": "shown",
+      "order": 9
     }
   ],
   "panels": [

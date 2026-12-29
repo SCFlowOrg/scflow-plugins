@@ -292,6 +292,17 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     };
   };
 
+  // ---- a bill of materials: one edge from each item to each of its components ----
+  if (nodes.some((node) => node.bom)) {
+    return nodes.flatMap((node) => (node.bom?.parent ? [{
+      ...finish({
+        id: `edge:${node.id}`, kind: "boundary", source: node.bom.parent, target: node.id, domain: "", label: "", bidirectional: false,
+        lineStyle: node.bom.elsewhere ? "dashed" : "solid", noArrow: true,
+      }),
+      routing: "taxi" as const, taxiDirection: "vertical" as const,
+    }] : []));
+  }
+
   // ---- flows, resolved to the nodes they are drawn between ----
   const actorNodes = new Map(nodes.flatMap((n) => (n.kind === "actor" && n.actorId ? [[n.actorId, n] as const] : [])));
   /** The node of an actor. An end that reaches no node is not drawn. */
