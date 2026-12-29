@@ -2,7 +2,8 @@
  * The property form of an edge holds its geometry in the graph, on the tab of what belongs to this
  * graph: its look is edited on its type or its tags. It reads the projected edge, so it shows an
  * edge without a record, and the first edit creates the record. The bend and the
- * curve are set by their handle only.
+ * curve are set by their handle only. The toolbar of the graph sets the routing of the selected
+ * edges, or leaves it automatic.
  */
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
@@ -20,10 +21,19 @@ export interface EdgeGeometryDeps {
   graphOf(docId: string, source: unknown): Promise<string | null>;
   refresh(docId: string): Promise<void>;
   subscribe(listener: () => void): () => void;
+  /** Whether the graph of this view keeps a geometry of its edges. */
+  shapes(source: unknown): boolean;
 }
 
 /** Fields a user can empty: emptying one writes the value that means "not set". */
 const NOT_SET: Row = { parallel_index: -1, gap: 0, font_size: 0, layout_levels: 1 };
+
+/** The routing buttons of the graph toolbar. */
+const ROUTING_CHOICES = ["straight", "taxi", "curved", "auto"] as const;
+
+/** The button an edge presses: automatic until its shape is written. */
+export const routingChoice = (edge: GraphEdgeView): (typeof ROUTING_CHOICES)[number] =>
+  !edge.recordId || edge.autoRouting ? "auto" : edge.routing;
 
 /** The values of the form for one edge. */
 export function geometryValues(edge: GraphEdgeView): Row {
@@ -64,6 +74,36 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
     },
   };
 
+  /** The edges selected in the tab a toolbar stands over. */
+  const pickedOf = (context: unknown) => {
+    const docId = deps.docOf(context);
+    const ids = new Set((ctx.selection.getAll(context as never) as Selection[])
+      .filter((entry) => entry.kind === EDGE_GEOMETRY_SELECTION && entry.context?.docId === docId).flatMap((entry) => entry.ids));
+    return { docId, views: ids.size && deps.shapes(context) ? deps.edgesOf(deps.keyOf(context)).filter((e) => ids.has(e.id)) : [] };
+  };
+
+  /** A routing button: there while an edge is selected, pressed when all of them have its routing. */
+  const routingState = (choice: (typeof ROUTING_CHOICES)[number]) => ({
+    subscribe: deps.subscribe,
+    get: (context: unknown) => {
+      const { docId, views } = pickedOf(context);
+      if (!docId || !views.length) return { visible: false };
+      return { visible: true, checked: views.every((view) => routingChoice(view) === choice), enabled: !core.isReadOnly(docId) };
+    },
+  });
+  const states = Object.fromEntries(ROUTING_CHOICES.map((choice) => [`routing${choice[0]!.toUpperCase()}${choice.slice(1)}State`, routingState(choice)]));
+
+  for (const routing of ROUTING_CHOICES) {
+    ctx.registerHandler<Row>(`scflow/graph.edge.routing.${routing}`, async ({ payload }) => {
+      const { docId, views } = pickedOf(payload);
+      if (!docId || !views.length || core.isReadOnly(docId)) return;
+      const graphId = await deps.graphOf(docId, payload);
+      if (!graphId) return;
+      for (const view of views) await executeModelAction(core.mcl, core.locatorOf(docId), "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), routing });
+      await deps.refresh(docId);
+    });
+  }
+
   ctx.registerHandler<Row & { key?: string; value?: unknown }>("scflow/edgeGeometry.set", async ({ payload }) => {
     const selection = (ctx.selection.currentAll.get() as Selection[]).find((e) => e.kind === EDGE_GEOMETRY_SELECTION);
     const { docId, views } = viewsOf(selection);
@@ -78,5 +118,5 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
     await deps.refresh(docId);
   });
 
-  return { values };
+  return { values, states };
 }

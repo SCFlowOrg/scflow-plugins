@@ -418,6 +418,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     arrowLeft: arrowIcon("M19 12H5", "m11 6-6 6 6 6"),
     lanesVertical: arrowIcon("M3 3h18v18H3z", "M9 3v18M15 3v18"),
     lanesHorizontal: arrowIcon("M3 3h18v18H3z", "M3 9h18M3 15h18"),
+    edgeStraight: arrowIcon("M5 19 19 5", ""),
+    edgeTaxi: arrowIcon("M4 19h8V5h8", ""),
+    edgeCurved: arrowIcon("M4 19C4 8 20 16 20 5", ""),
+    edgeAuto: arrowIcon("m6 19 6-14 6 14", "M8.5 14h7"),
     eyeOff: arrowIcon("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z", "M3 3l18 18"),
   };
 
@@ -556,6 +560,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     graphOf: (docId, source) => graphOf(docId, source),
     refresh: (docId) => refresh(docId),
     subscribe,
+    // The graph of a product is computed: its edges take no geometry.
+    shapes: (source) => paletteContexts.get(keyOf(source))?.kind !== "product",
   });
 
   /** A domain button: pressed when the graph shows the domain. */
@@ -613,6 +619,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     tables: { ...groups.tables },
     states: {
       ...(groups.states as unknown as Record<string, never>),
+      ...geometry.states,
       actorGraphState: onKinds(["actor", "route"]),
       productGraphState: onKinds(["product"]),
       // The last product of a graph cannot be removed.
@@ -1692,7 +1699,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const graphId = view ? await graphOf(docId, payload) : null;
     if (!view || !graphId) return;
     await graphAction(docId, "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), ...input });
-    if (!view.recordId) await refresh(docId);
+    if (!view.recordId || view.autoRouting) await refresh(docId);
   });
 
   const selectEdges = (payload: Payload & { edgeId?: string; edgeIds?: string[] }) => {

@@ -229,7 +229,11 @@ const BODIES: Record<string, Body> = {
     if (params.reset !== true && !Object.keys(input).length) throw new Error("give a geometry field, or reset");
     const views = await edgesOfTarget(mcl, locator, await projectEdges(mcl, locator, graphId, "en"), target);
     if (params.reset === true) await resetEdges(mcl, locator, views);
-    else for (const view of views) await shapeEdge(mcl, locator, graphId, view, input);
+    else {
+      // An edge without a record is automatic already: no record to create for that alone.
+      const onlyAuto = input.routing === "auto" && Object.keys(input).length === 1;
+      for (const view of views) if (view.recordId || !onlyAuto) await shapeEdge(mcl, locator, graphId, view, input);
+    }
     return { ...target, graph: graphId, edges: views.length, ...(params.reset === true ? { reset: true } : input) };
   },
   async set_graph_orientation(mcl, locator, params) {
