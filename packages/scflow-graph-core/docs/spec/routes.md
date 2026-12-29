@@ -75,6 +75,7 @@ A held item that an open actor shows, on a network graph or on the graph of an a
 - Routes that already link the two actors do not refuse it.
 - A selected flow type does not apply.
 - Every other link keeps what it creates today: from or to a held item, or with an actor box that shows held items.
+- **A flow created between two actors takes the route that already links them**, whether from a link or from an item dropped on a flow line or a grouped edge: the only route that stops at the source before the destination (at both, in any order, when it is bidirectional) and whose route type has the domain of the item. With none, or with several, the flow has no route.
 
 ### Dropping on the background
 
@@ -115,11 +116,11 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Held item, free node | each held item of the route |
 | Transformation, free node | each transformation of the route |
 | Actor box, in outline | each actor of a stop, once, even when it has several stops |
-| Held item, in an actor box | each held item of a stop actor that the route **touches**: the end of a flow of the route, or on a line of one of its transformations |
+| Held item, in an actor box | each held item of a stop actor, so that a flow or a transformation line can be drawn from or to it |
 | Edge | each flow of the route, and each line of its transformations |
 
 - The route itself is not drawn: the graph is its inside, and its stops are around it.
-- A box **in outline** has the name and the icon of its actor, in a neutral color. It has none of the other content of the actor: no other held item, transformation or flow. A stop actor the route touches nowhere is a plain node, in the same color.
+- A box **in outline** has the name and the icon of its actor, in a neutral color. Of the content of the actor it has the held items only: no transformation, no flow that is not of the route. A stop actor that holds no item is a plain node, in the same color.
 - A transported flow goes from box to box. A route-end flow goes between a box and the content of the route.
 - There is no lane.
 - Source, demand and gap marks stand on the held items of the route, as on the graph of an actor. The held items in the boxes have no mark.
@@ -134,7 +135,7 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Gesture | Result |
 | --- | --- |
 | Item dropped outside every box | held by the route; refused when its domain is not one of the route type |
-| Item dropped on a stop box | held by that actor, and shown even before the route touches it |
+| Item dropped on a stop box | held by that actor |
 | Transformation type dropped outside every box | a transformation of the route |
 | Transformation type dropped on a box | refused |
 | Link between two held items, one in a box at least | a flow of this route |

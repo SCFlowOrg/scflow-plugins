@@ -22,7 +22,7 @@ export async function routeStopActors(mcl: MclAccess, locator: string, routeId: 
 const rowsOf = (mcl: MclAccess, locator: string, schema: string) => run(mcl, locator, { kind: "query", schema });
 
 /**
- * Adds to the graph of a route what it lacks: the box of each stop actor, the held items the route touches there, and
+ * Adds to the graph of a route what it lacks: the box of each stop actor, the held items of that actor, and
  * what the route holds and transforms. With `arrange`, every node of the graph is also placed again. Returns the ids
  * of the new nodes.
  */
@@ -41,15 +41,8 @@ export async function placeRouteContent(mcl: MclAccess, locator: string, graphId
   const innerLines = lines.filter((line) => inner.has(refOf(line.transformation)));
   const drawnAsEdges = edgeDrawn(innerLines, await nodeTransformations(mcl, locator, graphId));
   const holderOf = new Map(held.map((h) => [String(h.id), refOf(h.holder)]));
-  const stopSet = new Set(actors);
-  /** The held items of the stop actors that the route touches. */
-  const touched = new Set([
-    ...own.flatMap((flow) => [refOf(flow.from_held_item), refOf(flow.to_held_item)]),
-    ...innerLines.map((line) => refOf(line.held_item)),
-  ].filter((id) => stopSet.has(holderOf.get(id) ?? "")));
-  const recorded = new Set(records.flatMap((node) => refOf(node.held_item) || []));
-  /** What each box shows: what the route touches and what was put there. */
-  const boxed = new Map(actors.map((actor) => [actor, held.map((h) => String(h.id)).filter((id) => holderOf.get(id) === actor && (touched.has(id) || recorded.has(id)))]));
+  /** What each box shows: every held item of its actor, to draw a flow or a transformation line from or to it. */
+  const boxed = new Map(actors.map((actor) => [actor, held.map((h) => String(h.id)).filter((id) => holderOf.get(id) === actor)]));
   const free = [
     ...held.filter((h) => refOf(h.holder) === routeId).map((h) => ({ kind: "held_item" as const, id: String(h.id) })),
     ...[...inner].filter((id) => !drawnAsEdges.has(id)).map((id) => ({ kind: "transformation" as const, id })),
@@ -86,7 +79,7 @@ export async function placeRouteContent(mcl: MclAccess, locator: string, graphId
     let y = NODE_SIZE.height + Math.round((tallest - heights[index]!) / 2);
     for (const slot of column) {
       slot.ids.forEach((id, i) => places.set(id, snapPoint({ x, y: y + i * stepY }, grid)));
-      // A box starts one gap before what it holds; an actor the route touches nowhere is a plain node.
+      // A box starts one gap before what it holds; an actor that holds nothing is a plain node.
       if (slot.actor) places.set(slot.actor, snapPoint(slot.ids.length ? { x: x - NODE_GAP, y: y - NODE_GAP } : { x, y }, grid));
       y += slot.height;
     }

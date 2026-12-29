@@ -58,11 +58,24 @@ test("the graph of a route shows its content and its stops in outline, once, and
   const nodes = await projectNodes(s.mcl, s.locator, graph, "en");
   expect(nodes.filter((n) => n.kind === "actor").map((n) => [n.label, n.outline])).toEqual([["A", true], ["B", true]]);
   const held = nodes.filter((n) => n.kind === "held_item");
-  expect(held.map((n) => [n.heldItemId, n.ownerIsRoute])).toEqual([[s.onRoad, true]]);
+  expect(held.filter((n) => n.ownerIsRoute).map((n) => n.heldItemId)).toEqual([s.onRoad]);
   expect(await placeRouteContent(s.mcl, s.locator, graph, s.route)).toEqual([]);
   // From the box of a stop into the route: a flow of the route.
   const stop = nodes.find((n) => n.kind === "actor" && n.label === "A")!;
-  await createEdge(s.mcl, s.locator, graph, stop.id, held[0]!.id);
+  await createEdge(s.mcl, s.locator, graph, stop.id, held.find((n) => n.heldItemId === s.onRoad)!.id);
   const flows = await s.run({ kind: "query", schema: "scflow.flow" });
   expect(flows).toEqual([expect.objectContaining({ route: s.route })]);
+});
+
+test("the box of a stop shows the held items of its actor the route does not use yet, and takes a flow from them", async () => {
+  const s = await setup();
+  const graph = await s.routeGraph();
+  await placeRouteContent(s.mcl, s.locator, graph, s.route);
+  const nodes = await projectNodes(s.mcl, s.locator, graph, "en");
+  const held = nodes.filter((n) => n.kind === "held_item");
+  expect(held.map((n) => n.heldItemId).sort()).toEqual([s.atA, s.onRoad].sort());
+  const at = (heldId: string) => held.find((n) => n.heldItemId === heldId)!;
+  expect(at(s.atA).parentId).toBe(nodes.find((n) => n.kind === "actor" && n.label === "A")!.id);
+  await createEdge(s.mcl, s.locator, graph, at(s.atA).id, at(s.onRoad).id);
+  expect(await s.run({ kind: "query", schema: "scflow.flow" })).toEqual([expect.objectContaining({ from_held_item: s.atA, to_held_item: s.onRoad, route: s.route })]);
 });

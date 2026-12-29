@@ -105,6 +105,29 @@ export async function routeTypesForLink(mcl: MclAccess, locator: string, source:
   return types.filter((type) => Array.isArray(type.domains) && (type.domains as string[]).some((domain) => common.includes(domain)));
 }
 
+/**
+ * The route a new flow between two actors takes: the only one that stops at the source before the destination (at both,
+ * in any order, when it is bidirectional) and whose route type has the domain of the item. Undefined with none, or with
+ * several: the gesture does not pick one.
+ */
+export async function routeForFlow(mcl: MclAccess, locator: string, source: string, destination: string, itemId: string): Promise<string | undefined> {
+  if (source === destination) return undefined;
+  const [routes, types, stops, items, itemTypes] = await Promise.all(
+    ["scflow.route", "scflow.route_type", "scflow.route_stop", "scflow.item", "scflow.item_type"].map((schema) => run(mcl, locator, { kind: "query", schema })),
+  );
+  const itemType = refOf(items!.find((i) => String(i.id) === itemId)?.type);
+  const domain = itemTypes!.find((t) => String(t.id) === itemType)?.domain;
+  const serving = routes!.filter((route) => {
+    const domains = types!.find((t) => String(t.id) === refOf(route.route_type))?.domains;
+    if (!Array.isArray(domains) || !domains.includes(domain)) return false;
+    const stopsOf = (actor: string) => stops!.filter((s) => refOf(s.route) === String(route.id) && refOf(s.actor) === actor).map((s) => Number(s.sequence));
+    const from = stopsOf(source), to = stopsOf(destination);
+    if (!from.length || !to.length) return false;
+    return route.bidirectional === true || Math.min(...from) < Math.max(...to);
+  });
+  return serving.length === 1 ? String(serving[0]!.id) : undefined;
+}
+
 /** Appends one stop per actor to a route, after its last stop. */
 export async function addRouteStops(mcl: MclAccess, locator: string, routeId: string, actorIds: string[]): Promise<void> {
   for (const actor of actorIds) await executeModelAction(mcl, locator, "scflow/add_route_stop", { route: routeId, actor });
