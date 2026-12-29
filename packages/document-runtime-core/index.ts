@@ -56,6 +56,8 @@ export interface HostAction {
 export interface HostActionContext {
   /** The action runs inside a transaction of the framework, which prepares it before the commit. */
   inFramework: boolean;
+  /** An assistant asked for the action (`runStep`). */
+  assistant: boolean;
   /**
    * Runs `task` just before the transaction is prepared, or before the next action that is not a host
    * action reads the document. Returns `true` when the key was not registered yet in this transaction, so
@@ -383,13 +385,14 @@ export function createDocumentRuntime() {
     }
   }
 
-  async function runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
+  async function runModelAction<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>, assistant = false): Promise<T> {
     const doc = documentOf(docId);
     const host = hostActions.get(actionId);
     // Only a transaction opened by the framework is prepared later, so only it can defer work to its end.
     const inFramework = transactions.has(docId);
     const context: HostActionContext = {
       inFramework,
+      assistant,
       atEnd(key, task) {
         if (!inFramework) return false;
         const tasks = endTasks.get(docId) ?? new Map<string, () => Promise<void>>();
@@ -477,13 +480,13 @@ export function createDocumentRuntime() {
      * step or of the batch when it is prepared says which step, why and with names.
      */
     async runStep<T = unknown>(docId: string, actionId: string, params: Record<string, unknown>): Promise<T> {
-      if (!transactions.has(docId)) return runModelAction<T>(docId, actionId, params);
+      if (!transactions.has(docId)) return runModelAction<T>(docId, actionId, params, true);
       const steps = stepLogs.get(docId) ?? [];
       stepLogs.set(docId, steps);
       const step: RunStep = { action: actionId, params };
       const index = steps.push(step) - 1;
       try {
-        const result = await runModelAction<T>(docId, actionId, params);
+        const result = await runModelAction<T>(docId, actionId, params, true);
         const id = (result as { id?: unknown } | null | undefined)?.id;
         if (typeof id === "string") step.result = id;
         return result;

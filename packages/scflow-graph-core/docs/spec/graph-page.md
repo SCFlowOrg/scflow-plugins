@@ -50,6 +50,7 @@ A **lane** of a network graph is drawn for a scope. **An actor is never drawn as
 On a network graph, an actor node is **open** when it shows content in its box, and **plain** otherwise.
 
 - An actor opens when it transforms items (it has a transformation), or when it is **given** a held item: a person drops an item on it, or a held item is created for it other than by a flow alone.
+- **An assistant opens no actor**: an actor that its change would open is [closed](#closed-actors) instead, and one already open stays open. When that change adds a transformation, or an input or an output of one, the [graph of the actor](#the-graph-of-an-actor) opens below the network, for the last actor changed. The network stays the graph in use. Nothing opens when the user works on the graph of an actor, a route or a product.
 - An open actor shows every held item used by a flow or a transformation line, however it came to be: a gesture, an action, an assistant or an import. The order in which the model was described does not matter.
 - A held item a person dropped stays shown even when nothing uses it yet.
 - Any other actor stays a plain node: a flow that only carries an item from or to it reaches the actor itself.
