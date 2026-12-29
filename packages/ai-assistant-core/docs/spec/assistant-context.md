@@ -43,7 +43,7 @@ The plugin `ai-assistant` holds no business content. A business plugin gives it 
 - An actor is created in a given scope through the parameter `scope` of `scflow/create_actor`. An explicit scope in the request always wins.
 - A new flow is created between actors, and the action holds the held items that are missing.
 - The assistant says in its answer where it created what it created: the scope of an actor, the actor of what it holds.
-- The guidelines say that an actor holds no actor: a site that needs a network of its own belongs in another document.
+- The guidelines say that an actor holds no actor, and that the **level of detail** comes from the request: the finest places or roles it names are actors, and the unit that groups them is a scope. A unit with nothing named inside is one actor. A unit wanted both as one box and in detail has its detail in another document. When a later message names the parts of an actor, the assistant proposes to make it a scope and asks first.
 - The guidelines say that an actor belongs to a **scope with a meaning**, by default its SCOR process (Plan, Source, Make, Deliver, Return, in English in every language), unless the user asks for no scope. A scope named by the request or selected wins.
 - The guidelines say that an actor type or an item type created by the assistant gets an **icon**, that an actor type is drawn as its icon alone, and that an item type says what the item is, not only its flow domain.
 - The guidelines give the **French words** of the glossary for an answer in French.
