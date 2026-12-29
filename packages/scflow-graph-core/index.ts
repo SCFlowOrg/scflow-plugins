@@ -16,8 +16,10 @@ export { SCFLOW_MODULE } from "./scflowModule";
 import { graphActorOf, graphPaletteContext, graphRouteOf, nodeLanes, pageOf, scopeLaneOf, type Page } from "./context";
 import { placeRouteContent } from "./routeGraph";
 export { placeRouteContent, routeStopActors } from "./routeGraph";
-import { conversionViewId, flowViewId, lineViewId } from "./edgeGroups";
-export { conversionViewId, flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, withFlowCount, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
+import { flowViewId, lineViewId } from "./edgeGroups";
+import { edgeDrawn, junctionViewId, lineLinks, nodeTransformations } from "./transformations";
+export { edgeDrawn, junctionViewId, lineLinks, nodeTransformations, setTransformationNode, transformationDisplays, withoutJunctions } from "./transformations";
+export { flowViewId, groupFlows, groupViewId, legViewId, lineViewId, namesLabel, withFlowCount, type DrawnFlow, type EdgeGrouping, type FlowGroup, type GroupKey, type RouteFacts, type RouteLeg } from "./edgeGroups";
 import { projectEdges, typeLook, type EdgeLineStyle, type GraphEdgeView } from "./edges";
 import { routeTypeIcon } from "./icons";
 export { defaultRoutings, type DefaultRouting, type RoutingEdge, type RoutingNode } from "./routing";
@@ -26,7 +28,7 @@ export { flowSideAt, flowsOfEdge, flowsWithEnds } from "./reconnect";
 export { layoutDepth, type DepthInput, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import { graphGridOf, snapPoint, snapSize } from "./grid";
 export { graphGridOf, snapPoint, NO_GRID, type GraphGridView } from "./grid";
-import { productGraphIds, productItemsOf, productNodes } from "./productGraph";
+import { productGraphIds, productItemsOf, productNodes, productLineage } from "./productGraph";
 export { productGraphIds, productItemsOf, productLineage, productViewOf } from "./productGraph";
 export { lineageOf, type Lineage, type LineageModel, type LineageView } from "./lineage";
 import { contentLayout, type ContentFlows, type ContentLayout } from "./contentLayout";
@@ -276,7 +278,11 @@ function flowActorOf(node: GraphNodeView | undefined): string | undefined {
 export type EdgeIntent =
   | { kind: "flow"; source: string; destination: string; item?: string; fromHeld?: string; toHeld?: string }
   | { kind: "transformation_line"; role: "consumed" | "produced"; transformation: string; heldItem: string }
-  | { kind: "conversion"; actor: string; fromHeld: string; toHeld: string };
+  /** A link between two held items of one holder: a transformation created or completed. */
+  | { kind: "step"; holder: string; fromHeld: string; toHeld: string };
+
+/** The transformation a node stands for: its node, or its junction. */
+const transformationOf = (node: GraphNodeView): string | undefined => node.transformationId ?? node.junctionOf;
 
 export function classifyEdge(nodes: GraphNodeView[], source: string, target: string): EdgeIntent | null {
   if (!source || !target || source === target) return null;
@@ -284,16 +290,16 @@ export function classifyEdge(nodes: GraphNodeView[], source: string, target: str
   const to = nodes.find((n) => n.id === target);
   if (!from || !to) return null;
   const sameOwner = !!from.ownerActorId && from.ownerActorId === to.ownerActorId;
-  if (from.kind === "held_item" && to.kind === "transformation") {
-    return sameOwner ? { kind: "transformation_line", role: "consumed", transformation: to.transformationId!, heldItem: from.heldItemId! } : null;
+  if (from.kind === "held_item" && transformationOf(to)) {
+    return sameOwner ? { kind: "transformation_line", role: "consumed", transformation: transformationOf(to)!, heldItem: from.heldItemId! } : null;
   }
-  if (from.kind === "transformation" && to.kind === "held_item") {
-    return sameOwner ? { kind: "transformation_line", role: "produced", transformation: from.transformationId!, heldItem: to.heldItemId! } : null;
+  if (transformationOf(from) && to.kind === "held_item") {
+    return sameOwner ? { kind: "transformation_line", role: "produced", transformation: transformationOf(from)!, heldItem: to.heldItemId! } : null;
   }
   if (from.kind === "held_item" && to.kind === "held_item" && sameOwner) {
     // Two held items: the same item is fine under two names, the same held item twice is not.
     if (!from.heldItemId || !to.heldItemId || from.heldItemId === to.heldItemId) return null;
-    return { kind: "conversion", actor: from.ownerActorId!, fromHeld: from.heldItemId, toHeld: to.heldItemId };
+    return { kind: "step", holder: from.ownerActorId!, fromHeld: from.heldItemId, toHeld: to.heldItemId };
   }
   const a = flowActorOf(from);
   const b = flowActorOf(to);
@@ -318,8 +324,8 @@ export async function getEdgeDomains(mcl: MclAccess, locator: string, graphId: s
 }
 
 /**
- * The transformation type used for an implicit item -> item transformation:
- * the type of the actor's latest transformation, else the first type by name.
+ * The type of a transformation a gesture creates: the one of the latest
+ * transformation of its holder, else the first type by name.
  */
 export async function defaultTransformationType(mcl: MclAccess, locator: string, actorId: string): Promise<string | null> {
   const own = await run(mcl, locator, { kind: "query", schema: "scflow.transformation", filters: { holder: actorId } });
@@ -332,7 +338,7 @@ export async function defaultTransformationType(mcl: MclAccess, locator: string,
 
 /**
  * Creates what the endpoints of a gesture imply: one flow (when the actors share
- * a domain), a transformation line, or a conversion (item -> item in one actor).
+ * a domain), a transformation line, or a transformation (item -> item in one holder).
  * No edge record: edges are drawn from the model. Returns the view id of what
  * was created; a flow is named `flow~<id>`, drawn by its own line, a group or a leg.
  */
@@ -344,25 +350,25 @@ export async function createEdge(mcl: MclAccess, locator: string, graphId: strin
 }
 
 /**
- * What a gesture creates on the graph of a route: a line of one of its transformations, a conversion between two of its
- * held items, or a flow of the route between two held items, one in a box at least. An actor with no held item shown
+ * What a gesture creates on the graph of a route: a line of one of its transformations, a transformation between two
+ * of its held items, or a flow of the route between two held items, one in a box at least. An actor with no held item shown
  * stands for its box. Two boxes are refused.
  */
 export function classifyRouteEdge(nodes: GraphNodeView[], routeId: string, source: string, target: string): EdgeIntent | null {
   const from = nodes.find((n) => n.id === source);
   const to = nodes.find((n) => n.id === target);
   if (!from || !to || from === to) return null;
-  if (from.kind === "transformation" || to.kind === "transformation") {
-    const [transformation, held, role] = from.kind === "transformation" ? [from, to, "produced" as const] : [to, from, "consumed" as const];
+  if (transformationOf(from) || transformationOf(to)) {
+    const [transformation, held, role] = transformationOf(from) ? [from, to, "produced" as const] : [to, from, "consumed" as const];
     return transformation.ownerActorId === routeId && held.heldItemId
-      ? { kind: "transformation_line", role, transformation: transformation.transformationId!, heldItem: held.heldItemId } : null;
+      ? { kind: "transformation_line", role, transformation: transformationOf(transformation)!, heldItem: held.heldItemId } : null;
   }
   if (from.kind !== "held_item" && to.kind !== "held_item") return null;
   const a = flowActorOf(from), b = flowActorOf(to);
   if (!a || !b) return null;
   const items = [...new Set([from.itemId, to.itemId].filter((i): i is string => !!i))];
   if (a === routeId && b === routeId) {
-    return from.heldItemId === to.heldItemId ? null : { kind: "conversion", actor: routeId, fromHeld: from.heldItemId!, toHeld: to.heldItemId! };
+    return from.heldItemId === to.heldItemId ? null : { kind: "step", holder: routeId, fromHeld: from.heldItemId!, toHeld: to.heldItemId! };
   }
   if (items.length > 1 || (from.heldItemId && from.heldItemId === to.heldItemId)) return null;
   if (a === b && !(from.heldItemId && to.heldItemId)) return null;
@@ -370,6 +376,59 @@ export function classifyRouteEdge(nodes: GraphNodeView[], routeId: string, sourc
     kind: "flow", source: a, destination: b, item: items[0],
     ...(from.heldItemId ? { fromHeld: from.heldItemId } : {}), ...(to.heldItemId ? { toHeld: to.heldItemId } : {}),
   };
+}
+
+/**
+ * A link from one held item of a holder to another. The produced side decides, as in a bill of materials: the one
+ * transformation that produces the target gets the source as an input; with none, or several, a new one is created.
+ * Returns the view id of the input line.
+ */
+async function createStep(mcl: MclAccess, locator: string, graphId: string, { holder, fromHeld, toHeld }: Extract<EdgeIntent, { kind: "step" }>): Promise<string[]> {
+  const [transformations, lines, held, items] = await Promise.all(["scflow.transformation", "scflow.transformation_line", "scflow.held_item", "scflow.item"]
+    .map((schema) => run(mcl, locator, { kind: "query", schema }))) as [Row[], Row[], Row[], Row[]];
+  const own = new Set(transformations.filter((t) => refId(t.holder) === holder).map((t) => String(t.id)));
+  const producers = [...new Set(lines.filter((line) => line.role === "produced" && refId(line.held_item) === toHeld && own.has(refId(line.transformation) ?? ""))
+    .map((line) => refId(line.transformation)!))];
+  let transformation = producers.length === 1 ? producers[0]! : undefined;
+  if (transformation && lines.some((line) => line.role !== "produced" && refId(line.transformation) === transformation && refId(line.held_item) === fromHeld)) return [];
+  const connect = (role: "consumed" | "produced", heldItem: string) =>
+    executeModelAction(mcl, locator, "scflow/connect_transformation_line", { transformation, role, held_item: heldItem });
+  const created = !transformation;
+  if (!transformation) {
+    const type = await defaultTransformationType(mcl, locator, holder)
+      ?? String((await executeModelAction(mcl, locator, "scflow/create_transformation_type", { name: { en: "Transformation", fr: "Transformation" } })).id);
+    // Named after the item produced, numbered when the holder has that name already.
+    const item = items.find((row) => row.id === refId(held.find((h) => h.id === toHeld)?.item));
+    const name = await uniqueNameOf(mcl, locator, "scflow.transformation", item, "Transformation", (row) => refId(row.holder) === holder);
+    transformation = String((await executeModelAction(mcl, locator, "scflow/create_transformation", { name, type, holder })).id);
+  }
+  const line = await connect("consumed", fromHeld);
+  if (created) await connect("produced", toHeld);
+  await recordTransformationNodes(mcl, locator, graphId, [transformation]);
+  return [lineViewId(String(line.id))];
+}
+
+/**
+ * Records the node of those of `ids` that a graph draws as a node and has none for, between the items it shows of
+ * them: a transformation that stops being edges appears where its edges joined.
+ */
+export async function recordTransformationNodes(mcl: MclAccess, locator: string, graphId: string, ids: readonly string[]): Promise<void> {
+  if (!ids.length || (await productItemsOf(mcl, locator, graphId)).length) return;
+  const [nodes, lines] = await Promise.all([
+    run(mcl, locator, { kind: "query", schema: "graph.graph_node", filters: { graph: graphId } }),
+    run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
+  ]);
+  const drawn = edgeDrawn(lines, await nodeTransformations(mcl, locator, graphId));
+  const grid = await graphGridOf(mcl, locator, graphId);
+  const input = [...new Set(ids)].flatMap((id) => {
+    if (drawn.has(id) || nodes.some((node) => refId(node.transformation) === id)) return [];
+    const own = new Set(lines.filter((line) => refId(line.transformation) === id).map((line) => refId(line.held_item)));
+    const around = nodes.filter((node) => own.has(refId(node.held_item)));
+    if (!around.length) return [];
+    const mean = (axis: "x" | "y") => around.reduce((sum, node) => sum + Number(node[axis] ?? 0), 0) / around.length;
+    return [{ graph: graphId, kind: "transformation", transformation: id, ...snapPoint({ x: mean("x"), y: mean("y") }, grid) }];
+  });
+  if (input.length) await run(mcl, locator, { kind: "create", schema: "graph.graph_node", input });
 }
 
 /** A flow of the route of a graph, from the gesture that links two of its ends. */
@@ -410,15 +469,10 @@ async function createOfGesture(mcl: MclAccess, locator: string, graphId: string,
     const line = await executeModelAction(mcl, locator, "scflow/connect_transformation_line", {
       transformation: intent.transformation, role: intent.role, held_item: intent.heldItem,
     });
+    await recordTransformationNodes(mcl, locator, graphId, [intent.transformation]);
     return [lineViewId(String(line.id))];
   }
-  if (intent.kind === "conversion") {
-    // scflow/create_conversion refuses items of different domains (nothing is created).
-    const conversion = await executeModelAction(mcl, locator, "scflow/create_conversion", {
-      from_held_item: intent.fromHeld, to_held_item: intent.toHeld,
-    });
-    return [conversionViewId(String(conversion.id))];
-  }
+  if (intent.kind === "step") return createStep(mcl, locator, graphId, intent);
   const common = await getCommonFlowDomains(mcl, locator, intent);
   if (common.length === 0) return [];
   if (intent.item) {
@@ -584,7 +638,10 @@ export interface GraphNodeView {
   fontSize?: number;
   id: string;
   /** `boundary`: an open, declared or, on the graph of an actor, linked side of a held item; computed, never stored. */
-  kind: "actor" | "held_item" | "transformation" | "boundary";
+  kind: "actor" | "held_item" | "transformation" | "junction" | "boundary";
+  /** Junction: the transformation whose edges join there, and the edge it sits on when it has one input and one output. */
+  junctionOf?: string;
+  junctionEdge?: string;
   /** Boundary node: the held item node it stands by, which side, and whether nothing declares it. */
   boundaryOf?: string;
   /** Boundary node: the held item it stands by. */
@@ -673,7 +730,10 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
   // A box of the graph of a route shows no transformation of its actor.
   const transforms = (holder: string) => (page.routeId ? holder === page.routeId : drawable(holder));
   // The graph of a product computes its nodes from the model: every one of them is drawn.
-  const live = product ? nodes : nodes.filter((n) =>
+  const lines = await run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" });
+  const drawnAsEdges = edgeDrawn(lines, await nodeTransformations(mcl, locator, graphId));
+  const recorded = product ? nodes : nodes.filter((n) => n.kind !== "transformation" || !drawnAsEdges.has(refId(n.transformation) ?? ""));
+  const live = product ? recorded : recorded.filter((n) =>
     n.kind === "held_item" ? heldById.has(refId(n.held_item) ?? "") && drawable(refId(heldById.get(refId(n.held_item) ?? "")?.holder) ?? "")
     : n.kind === "transformation" ? transforms(refId(transformationById.get(refId(n.transformation) ?? "")?.holder) ?? "")
     : n.kind === "actor" || !n.kind ? page.actors.has(refId(n.actor) ?? "")
@@ -735,6 +795,31 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       style,
       typeId: item ? refId(item.type) : kind === "transformation" ? refId(content.type) : undefined,
       tagStyleId: tagStyle ? String(tagStyle.id) : undefined,
+    });
+  }
+  // The junction of each transformation drawn as edges, where the graph shows a box on both of its sides.
+  const lineage = product ? await productLineage(mcl, locator, graphId) : undefined;
+  for (const id of drawnAsEdges) {
+    const transformation = transformationById.get(id);
+    const owner = refId(transformation?.holder);
+    if (!owner || !transforms(owner) || (lineage && !lineage.transformations.has(id))) continue;
+    const own = lines.filter((line) => refId(line.transformation) === id);
+    const boxes = (role: "consumed" | "produced") => {
+      const held = new Set(own.filter((line) => line.role === role).map((line) => refId(line.held_item)));
+      return views.filter((node) => node.kind === "held_item" && held.has(node.heldItemId));
+    };
+    const inputs = boxes("consumed"), outputs = boxes("produced");
+    if (!inputs.length || !outputs.length) continue;
+    const around = [...inputs, ...outputs];
+    const mean = (axis: "x" | "y") => around.reduce((sum, node) => sum + node[axis], 0) / around.length;
+    const consumed = own.filter((line) => line.role === "consumed");
+    const parentId = nodeOfActor.get(owner);
+    views.push({
+      id: junctionViewId(id), kind: "junction", junctionOf: id, ownerActorId: owner, ...(parentId ? { parentId } : {}),
+      // One input and one output: the junction sits on their one edge.
+      ...(consumed.length === 1 && own.length === 2 ? { junctionEdge: lineViewId(String(consumed[0]!.id)) } : {}),
+      ...(owner === page.routeId ? { ownerIsRoute: true } : {}),
+      x: mean("x"), y: mean("y"), label: "", style: TRANSFORMATION_NODE_STYLE,
     });
   }
   return views;
@@ -1075,17 +1160,21 @@ export async function scopeOfLane(mcl: MclAccess, locator: string, laneId: strin
 
 /** Ids of scopes, actors, flows and held items before a batch edit (e.g. an AI script). */
 export interface ModelSnapshot {
+  /** Each transformation line with its transformation, so that a moved one counts as new. */
+  lines: Set<string>;
   scopes: Set<string>;
   actors: Set<string>;
   flows: Set<string>;
   heldItems: Set<string>;
-  conversions: Set<string>;
   transformations: Set<string>;
 }
 
+const lineKey = (line: Row) => `${String(line.id)}:${refId(line.transformation)}`;
+
 export async function snapshotModel(mcl: MclAccess, locator: string): Promise<ModelSnapshot> {
   const ids = async (schema: string) => new Set((await run(mcl, locator, { kind: "query", schema: `scflow.${schema}` })).map((r) => String(r.id)));
-  return { scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("held_item"), conversions: await ids("conversion"), transformations: await ids("transformation") };
+  const lines = await run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" });
+  return { lines: new Set(lines.map(lineKey)), scopes: await ids("scope"), actors: await ids("actor"), flows: await ids("flow"), heldItems: await ids("held_item"), transformations: await ids("transformation") };
 }
 
 /**
@@ -1117,9 +1206,11 @@ export async function addCreatedToGraph(
     scopes: newScopes.map((s) => String(s.id)),
     held: (await query("held_item")).filter((h) => !before.heldItems.has(String(h.id))),
     transformations: (await query("transformation")).filter((t) => !before.transformations?.has(String(t.id))),
-    conversions: (await query("conversion")).filter((c) => !before.conversions?.has(String(c.id))),
     flows,
   });
+  // A transformation that new lines turned into a node gets one.
+  await recordTransformationNodes(mcl, locator, graphId, (await query("transformation_line"))
+    .filter((line) => !before.lines?.has(lineKey(line))).flatMap((line) => refId(line.transformation) ?? []));
   // A first network with lanes beside its physical chain is laid out as a whole.
   if (empty && nodes.length) await arrangeFirstNetwork(mcl, locator, graphId);
   return { nodes };
@@ -1135,10 +1226,9 @@ export interface Placement {
   joined?: string[];
   /** Scopes that get a lane. */
   scopes?: string[];
-  /** Held items, transformations and conversions to draw inside their actor. */
+  /** Held items and transformations to draw inside their actor. */
   held?: Row[];
   transformations?: Row[];
-  conversions?: Row[];
   /** New flows: they alone do not open an actor. */
   flows?: Row[];
   /** Actors a gesture changed: the ones that are open show what they use. */
@@ -1257,16 +1347,17 @@ export async function placeInGraph(
   const touched = new Set([
     ...createdNodes.map(actorOf),
     ...(added.open ?? []),
-    ...[...(added.held ?? []), ...(added.transformations ?? []), ...(added.conversions ?? [])].map((row) => refId(row.holder) ?? ""),
+    ...[...(added.held ?? []), ...(added.transformations ?? [])].map((row) => refId(row.holder) ?? ""),
     ...flows.flatMap((f) => [refId(f.source) ?? "", refId(f.destination) ?? ""]),
   ]);
   if (touched.size) {
-    const [heldRows, transformationRows, conversionRows, lineRows] = await Promise.all([
+    const [heldRows, transformationRows, lineRows] = await Promise.all([
       run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
       run(mcl, locator, { kind: "query", schema: "scflow.transformation" }),
-      run(mcl, locator, { kind: "query", schema: "scflow.conversion" }),
       run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }),
     ]);
+    // A transformation drawn as edges takes no room and gets no node.
+    const drawnAsEdges = edgeDrawn(lineRows, await nodeTransformations(mcl, locator, graphId));
     const heldOwner = new Map(heldRows.map((h) => [String(h.id), refId(h.holder) ?? ""]));
     const transformationOwner = new Map(transformationRows.map((t) => [String(t.id), refId(t.holder) ?? ""]));
     const counted = (node: Row, owner: string | undefined) => {
@@ -1282,7 +1373,7 @@ export async function placeInGraph(
     };
     for (const node of nodes) {
       if (node.kind === "held_item") counted(node, heldOwner.get(refId(node.held_item) ?? ""));
-      else if (node.kind === "transformation") counted(node, transformationOwner.get(refId(node.transformation) ?? ""));
+      else if (node.kind === "transformation" && !drawnAsEdges.has(refId(node.transformation) ?? "")) counted(node, transformationOwner.get(refId(node.transformation) ?? ""));
     }
     const planned = (owner: string, entry: Content) => contentPlan.set(owner, [...(contentPlan.get(owner) ?? []), entry]);
     const container = (owner: string) => nodeOfActor.has(owner) && nodeOfActor.get(owner)!.closed !== true;
@@ -1302,13 +1393,13 @@ export async function placeInGraph(
     const drawn = new Set(nodes.map((n) => refId(n.transformation)));
     for (const transformation of added.transformations ?? []) {
       const owner = refId(transformation.holder) ?? "";
-      if (!drawn.has(String(transformation.id)) && container(owner)) planned(owner, { kind: "transformation", id: String(transformation.id) });
+      if (!drawn.has(String(transformation.id)) && !drawnAsEdges.has(String(transformation.id)) && container(owner)) planned(owner, { kind: "transformation", id: String(transformation.id) });
     }
-    // An actor is open when it transforms items or shows one already; it then shows every held item a flow, a
-    // conversion or a transformation line uses.
-    const transforming = new Set([...transformationOwner.values(), ...conversionRows.map((c) => heldOwner.get(refId(c.from_held_item) ?? "") ?? "")]);
+    // An actor is open when it transforms items or shows one already; it then shows every held item a flow or a
+    // transformation line uses.
+    const transforming = new Set(transformationOwner.values());
     const used = new Set([
-      ...[...allFlows, ...conversionRows].flatMap((row) => [refId(row.from_held_item), refId(row.to_held_item)]),
+      ...allFlows.flatMap((row) => [refId(row.from_held_item), refId(row.to_held_item)]),
       ...lineRows.map((line) => refId(line.held_item)),
     ]);
     for (const held of heldRows) {
@@ -1331,14 +1422,8 @@ export async function placeInGraph(
         if (own(from)) (depth > 0 ? outputs : inputs).add(from!);
         else (depth > 0 ? inputs : outputs).add(to!);
       }
-      const links = [
-        ...conversionRows.map((c) => ({ source: refId(c.from_held_item) ?? "", target: refId(c.to_held_item) ?? "" })),
-        ...lineRows.map((line) => {
-          const [item, transformation] = [refId(line.held_item) ?? "", refId(line.transformation) ?? ""];
-          return line.role === "produced" ? { source: transformation, target: item } : { source: item, target: transformation };
-        }),
-      ];
-      const all = [...heldRows.filter((h) => refId(h.holder) === owner), ...transformationRows.filter((t) => refId(t.holder) === owner)].map((row) => String(row.id));
+      const links = lineLinks(lineRows, drawnAsEdges);
+      const all = [...heldRows.filter((h) => refId(h.holder) === owner), ...transformationRows.filter((t) => refId(t.holder) === owner && !drawnAsEdges.has(String(t.id)))].map((row) => String(row.id));
       const inside = new Set(all);
       const flowsOfOwner = { all, inputs, outputs, links: links.filter(({ source, target }) => inside.has(source) && inside.has(target)) };
       flowsOf.set(owner, flowsOfOwner);
@@ -1680,17 +1765,18 @@ async function placeActorContent(
   const shown = new Set(nodes.map((n) => refId(n.held_item)).filter(Boolean));
   const fresh = held.filter((h) => refId(h.holder) === actorId && !shown.has(String(h.id)));
   const drawnTransformations = new Set(nodes.map((n) => refId(n.transformation)).filter(Boolean));
-  const freshTransformations = transformations.filter((t) => refId(t.holder) === actorId && !drawnTransformations.has(String(t.id)));
+  const drawnAsEdges = edgeDrawn(await run(mcl, locator, { kind: "query", schema: "scflow.transformation_line" }), await nodeTransformations(mcl, locator, graphId));
+  const freshTransformations = transformations.filter((t) => refId(t.holder) === actorId && !drawnTransformations.has(String(t.id)) && !drawnAsEdges.has(String(t.id)));
   if (!fresh.length && !freshTransformations.length) return [];
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
-  const [flows, conversions, lines, allTransformations, allHeld] = await Promise.all([
-    query("scflow.flow"), query("scflow.conversion"), query("scflow.transformation_line"), query("scflow.transformation"), query("scflow.held_item"),
+  const [flows, lines, allTransformations, allHeld] = await Promise.all([
+    query("scflow.flow"), query("scflow.transformation_line"), query("scflow.transformation"), query("scflow.held_item"),
   ]);
   const ownTransformations = new Set(allTransformations.filter((t) => refId(t.holder) === actorId).map((t) => String(t.id)));
   const ownLines = lines.filter((line) => ownTransformations.has(refId(line.transformation) ?? ""));
   const own = new Set(allHeld.filter((h) => refId(h.holder) === actorId).map((h) => String(h.id)));
-  // The links between two held items of the actor: its internal flows and its conversions.
-  const links = [...flows, ...conversions].filter((link) => own.has(refId(link.from_held_item) ?? "") && own.has(refId(link.to_held_item) ?? ""));
+  // The links between two held items of the actor: its internal flows.
+  const links = flows.filter((link) => own.has(refId(link.from_held_item) ?? "") && own.has(refId(link.to_held_item) ?? ""));
   const xs = nodes.map((n) => Number(n.x)), ys = nodes.map((n) => Number(n.y));
   // A column is left between the sources and the ends for the transformations.
   const firstX = xs.length ? Math.min(...xs) : 0, lastX = Math.max(xs.length ? Math.max(...xs) : 0, firstX + size.stepX * (ownLines.length ? 2 : 1));
@@ -2097,7 +2183,7 @@ export interface GraphAnnotationView {
 
 /**
  * Graph element showing an entity: the node of an actor, held item or
- * transformation, the flow or conversion edge of a flow or conversion, the lane
+ * transformation, the edge of a flow, a transformation or one of its lines, the lane
  * of a scope. Null when the graph does not show it.
  */
 export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: string, entityId: string, shown?: { nodes: GraphNodeView[]; edges: GraphEdgeView[] }): Promise<AnnotationTarget | null> {
@@ -2105,7 +2191,7 @@ export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: st
   const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.heldItemId === entityId || n.transformationId === entityId);
   if (node) return { type: "node", id: node.id };
   const edges = shown?.edges ?? await projectEdges(mcl, locator, graphId, "en", nodes);
-  const edge = edges.find((e) => (e.kind === "flow" && e.flowId === entityId) || (e.kind === "flow_group" && e.flowIds?.includes(entityId)) || (e.kind === "conversion" && e.conversionId === entityId));
+  const edge = edges.find((e) => (e.kind === "flow" && e.flowId === entityId) || (e.kind === "flow_group" && e.flowIds?.includes(entityId)) || e.transformationId === entityId || e.transformationLineIds?.includes(entityId));
   if (edge) return { type: "edge", id: edge.id };
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const lane = lanes.find((l) => refId(l.scope) === entityId);

@@ -7,6 +7,7 @@
  * body only reads what the current model holds. They act on the given graph, or
  * on the document's graph when omitted.
  */
+import { setTransformationNode } from "./transformations";
 import type { MclAccess } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
@@ -207,6 +208,11 @@ const BODIES: Record<string, Body> = {
     const changed = await setActorContent(mcl, locator, graphId, params.actors as string[], params.shown === true);
     return { graph: graphId, shown: params.shown === true, changed };
   },
+  async set_transformation_node(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    await setTransformationNode(mcl, locator, graphId, String(params.transformation), params.as_node === true);
+    return { graph: graphId, transformation: params.transformation, as_node: params.as_node === true };
+  },
   async place_node(mcl, locator, params) {
     const graphId = await composedGraphOf(mcl, locator, params.graph);
     const target = changes(params, ["actor", "route", "item", "occurrence", "transformation"]) as NodeTarget;
@@ -217,7 +223,7 @@ const BODIES: Record<string, Body> = {
   },
   async shape_edge(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
-    const target = changes(params, ["flow", "actor", "other_actor", "flow_type", "domain", "route", "stop", "stop_actor", "conversion", "transformation_line"]) as EdgeTarget;
+    const target = changes(params, ["flow", "actor", "other_actor", "flow_type", "domain", "route", "stop", "stop_actor", "transformation_line"]) as EdgeTarget;
     const input = changes(params, GEOMETRY_FIELDS) as GeometryInput;
     if (params.reset === true && Object.keys(input).length) throw new Error("reset gives the default geometry: give no other geometry with it");
     if (params.reset !== true && !Object.keys(input).length) throw new Error("give a geometry field, or reset");

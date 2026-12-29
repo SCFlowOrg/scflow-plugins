@@ -166,7 +166,7 @@ export interface ScopeReading {
 }
 
 /**
- * The whole model, or one scope of it: its actors, their held items and transformations, and the flows and conversions
+ * The whole model, or one scope of it: its actors, their held items and transformations, and the flows
  * between those held items. A route: the route, its stops and their actors, what it holds and transforms, the held items
  * of its stops it touches, and its flows. Other schemas (types, items, routes, locations) are the shared vocabulary and stay whole.
  * `scope` is a name; without it, everything, or what the actor `actorId` or the route `routeId` of the context holds. Throws with the names of
@@ -193,7 +193,6 @@ export async function readScope(mcl: MclAccess, locator: string, language: strin
       "scflow.transformation": (r) => content.transformations.has(String(r.id)),
       "scflow.transformation_line": (r) => content.transformations.has(refId(r.transformation) ?? ""),
       "scflow.flow": (r) => flows.has(String(r.id)),
-      "scflow.conversion": (r) => content.own.includes(refId(r.from_held_item) ?? "") && content.own.includes(refId(r.to_held_item) ?? ""),
     };
     return { select: (schema, rows) => (keepers[schema] ? rows.filter(keepers[schema]) : rows) };
   }
@@ -206,7 +205,6 @@ export async function readScope(mcl: MclAccess, locator: string, language: strin
     "scflow.held_item": (r) => held.has(String(r.id)),
     "scflow.transformation": (r) => actors.has(refId(r.holder) ?? ""),
     "scflow.flow": (r) => held.has(refId(r.from_held_item) ?? "") && held.has(refId(r.to_held_item) ?? ""),
-    "scflow.conversion": (r) => held.has(refId(r.from_held_item) ?? "") && held.has(refId(r.to_held_item) ?? ""),
   };
   return {
     ...(id ? { scope: nameIn(model.scopes, id, language)! } : {}),

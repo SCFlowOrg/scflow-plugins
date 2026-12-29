@@ -40,7 +40,7 @@ A flow between two different actors that has no route is **missing its route**. 
 - It is drawn as any flow, grouped or as a line on an item, with the look of its flow type and tags.
 - Its label starts with `⚠`, whatever `flow_graph.flow_labels` says; with no label, the label is `⚠` alone. A grouped edge holds only flows without a route, so one sign stands for all of them.
 - The properties of the edge say that the route is missing. **Turn into a route** on the edge, a route type and a route [dropped on it](#dropping-on-a-flow) give it one.
-- A flow inside one holder needs no route and is never marked, and neither is a conversion.
+- A flow inside one holder needs no route and is never marked.
 
 ## Marks Of Route-End Flows
 
@@ -116,10 +116,10 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Transformation, free node | each transformation of the route |
 | Actor box, in outline | each actor of a stop, once, even when it has several stops |
 | Held item, in an actor box | each held item of a stop actor that the route **touches**: the end of a flow of the route, or on a line of one of its transformations |
-| Edge | each flow of the route, each line of its transformations, and each conversion between two of its held items |
+| Edge | each flow of the route, and each line of its transformations |
 
 - The route itself is not drawn: the graph is its inside, and its stops are around it.
-- A box **in outline** has the name and the icon of its actor, in a neutral color. It has none of the other content of the actor: no other held item, transformation, conversion or flow. A stop actor the route touches nowhere is a plain node, in the same color.
+- A box **in outline** has the name and the icon of its actor, in a neutral color. It has none of the other content of the actor: no other held item, transformation or flow. A stop actor the route touches nowhere is a plain node, in the same color.
 - A transported flow goes from box to box. A route-end flow goes between a box and the content of the route.
 - There is no lane.
 - Source, demand and gap marks stand on the held items of the route, as on the graph of an actor. The held items in the boxes have no mark.
@@ -138,7 +138,7 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Transformation type dropped outside every box | a transformation of the route |
 | Transformation type dropped on a box | refused |
 | Link between two held items, one in a box at least | a flow of this route |
-| Link between two held items of the route | a conversion |
+| Link between two held items of the route | a transformation, [as for an actor](graph-interactions.md#linking-two-held-items-of-one-holder) |
 | Link between a held item (of the route or of a box) and a transformation | a line of the transformation |
 | Actor dropped | a new last stop of the route, then the graph is arranged again; an actor already a stop changes nothing |
 | Link between two boxes, an actor type, a scope or a route dropped | refused |
@@ -160,7 +160,7 @@ Stops are added here or from the network graph; the properties of the route do n
 
 ## Open Questions
 
-- **The model is not published.** This note assumes that `route` of a flow is set on route-end flows too, and that a conversion between two held items of a route is allowed. If the module decides otherwise, the rows above that use them change.
+- **The model is not published.** This note assumes that `route` of a flow is set on route-end flows too, and that a transformation between two held items of a route is allowed. If the module decides otherwise, the rows above that use them change.
 - **Where a flow travels on a route with several stops** is not used to hide it leg by leg: a route is drawn or hidden as a whole. A route with many stops and one open actor may then draw its whole line for one flow. To revisit if models show it.
 - **A missing route** is told by a sign in the label. A dedicated look (a badge or a tooltip on an edge) would need a change of the framework.
 - **The assistant** on the graph of a route (current context, reading scope) is specified in [the context of the assistant](../../../ai-assistant-core/docs/spec/assistant-context.md).

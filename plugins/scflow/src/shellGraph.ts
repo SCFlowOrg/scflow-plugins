@@ -6,6 +6,8 @@ import type { GraphEdgeView, GraphNodeView } from "scflow-graph-core";
 
 export function toShellNode(n: GraphNodeView) {
   return {
+    // A junction is a point of the drawing: the shell places it from what it joins.
+    ...(n.kind === "junction" ? { junction: n.junctionEdge ? { edgeId: n.junctionEdge } : {} } : {}),
     id: n.id,
     label: n.label,
     kind: n.kind,
@@ -19,14 +21,14 @@ export function toShellNode(n: GraphNodeView) {
     fontSize: n.fontSize,
     laneId: n.laneId,
     parentId: n.parentId ?? null,
-    payload: { actorId: n.actorId, heldItemId: n.heldItemId, transformationId: n.transformationId },
+    payload: { actorId: n.actorId, heldItemId: n.heldItemId, transformationId: n.transformationId ?? n.junctionOf },
   };
 }
 
 export function toShellEdge(e: GraphEdgeView) {
   return {
-    ...(e.kind === "route_leg" ? { chainId: `route:${e.routeId}` } : {}),
-    arrows: e.bidirectional ? ("both" as const) : ("forward" as const),
+    ...(e.kind === "route_leg" ? { chainId: `route:${e.routeId}` } : e.chainId ? { chainId: e.chainId } : {}),
+    arrows: e.noArrow ? ("none" as const) : e.bidirectional ? ("both" as const) : ("forward" as const),
     id: e.id,
     source: e.source,
     target: e.target,
@@ -43,9 +45,9 @@ export function toShellEdge(e: GraphEdgeView) {
     fontSize: e.fontSize,
     parallelIndex: e.parallelIndex,
     taxiDirection: e.taxiDirection,
-    taxiTurn: e.taxiTurn,
-    curveDistance: e.curveDistance,
+    taxiTurn: e.chainId && !e.recordId ? undefined : e.taxiTurn,
+    curveDistance: e.chainId && !e.recordId ? undefined : e.curveDistance,
     reconnect: e.reconnect,
-    payload: { flowId: e.flowId, flowIds: e.flowIds, routeId: e.routeId, conversionId: e.conversionId, transformationLineId: e.transformationLineId },
+    payload: { flowId: e.flowId, flowIds: e.flowIds, routeId: e.routeId, transformationId: e.transformationId, transformationLineId: e.transformationLineId },
   };
 }

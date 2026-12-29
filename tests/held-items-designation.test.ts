@@ -160,7 +160,6 @@ describe("the declared tables and forms", () => {
   test("the tables of actors and flows show the scope and the held items; the form of an actor shows its held items", () => {
     expect(view("actor").config.columns.find((c: any) => c.key === "scope").config.targetSchema).toBe("scope");
     expect(view("flow").config.columns.map((c: any) => c.key)).toEqual(expect.arrayContaining(["from_held_item", "to_held_item"]));
-    expect(view("conversion").config.columns.map((c: any) => c.key)).toEqual(expect.arrayContaining(["from_held_item", "to_held_item"]));
     expect(form("actor").fields.find((f: any) => f.key === "held_items").config.columns.map((c: any) => c.key)).toEqual(expect.arrayContaining(["item", "name"]));
   });
 

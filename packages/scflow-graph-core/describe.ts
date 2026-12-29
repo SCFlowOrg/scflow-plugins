@@ -14,6 +14,7 @@ import { projectLanes, refId, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
 import { SCFLOW_MODULE } from "./scflowModule";
 import { edgeTargetOf, nodeTargetOf } from "./targets";
+import { withoutJunctions } from "./transformations";
 
 type Row = Record<string, unknown>;
 
@@ -44,7 +45,9 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
   const scopes = nameScopesOf([SCFLOW_MODULE as never]);
   const [graph] = await run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } });
   if (!graph) throw new Error("there is no such graph");
-  const { nodes, edges } = await projectShown(mcl, locator, graphId, language);
+  const drawing = await projectShown(mcl, locator, graphId, language);
+  // A junction is a point of the drawing: the description links what it joins.
+  const { nodes, edges } = withoutJunctions(drawing.nodes, drawing.edges);
   const references = await namedReferences(mcl, locator, scopes);
   const named = (id: string) => references.get(id)?.reference ?? id;
   const namedKey = (key: object) => Object.fromEntries(Object.entries(key).map(([name, value]) => [name, typeof value === "string" ? named(value) : value]));
@@ -90,6 +93,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
       const from = byId.get(edge.source), to = byId.get(edge.target);
       return {
         kind: edge.kind, key: namedKey(edgeTargetOf(edge)), label: edge.label,
+        ...(edge.transformationId ? { transformation: named(edge.transformationId) } : {}),
         from: from ? keyOfNode(from) : undefined, to: to ? keyOfNode(to) : undefined,
         ...(edge.memberFlowIds?.length ? { flows: edge.memberFlowIds } : {}),
         ...(edge.bidirectional ? { bidirectional: true } : {}),

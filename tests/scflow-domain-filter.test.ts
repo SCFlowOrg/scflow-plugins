@@ -78,13 +78,13 @@ describe("domain filter of a graph", () => {
     expect(await s.actorsShown()).toEqual(["Plant", "Supplier"]);
     expect(nodes.filter((n) => n.itemId === s.items.order)).toEqual([]);
     expect(edges.every((edge) => edge.domain === "physical")).toBe(true);
-    expect(nodes.some((n) => n.kind === "transformation")).toBe(true);
+    expect(nodes.some((n) => n.kind === "junction")).toBe(true);
     // Nothing moves.
     for (const node of nodes) expect(node).toMatchObject({ x: before.find((n) => n.id === node.id)!.x, y: before.find((n) => n.id === node.id)!.y });
     await s.choose(["information"]);
     const other = await projectShown(s.mcl, s.locator, s.graph, "en");
     // The transformation has physical lines only: it goes with them.
-    expect(other.nodes.some((n) => n.kind === "transformation")).toBe(false);
+    expect(other.nodes.some((n) => n.kind === "junction")).toBe(false);
     expect(await s.actorsShown()).toEqual(["Plant", "Shop"]);
   });
 

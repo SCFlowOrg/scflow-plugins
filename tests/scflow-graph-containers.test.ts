@@ -39,9 +39,10 @@ describe("graph containers", () => {
     expect(nodes.find((n) => n.transformationId === t)).toMatchObject({ kind: "transformation", parentId: s.siteNode, label: "Assembly" });
   });
 
-  test("arrows: item -> transformation consumed, transformation -> item produced, item -> item conversion", async () => {
+  test("arrows: item -> transformation consumed, transformation -> item produced, item -> item transformation", async () => {
     const s = await setup();
-    const [a, b] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part, s.part] }, s.container, at);
+    const [product] = await run(s.mcl, s.locator, { kind: "create", schema: "scflow.item_type", input: { name: { en: "Product" }, domain: "physical" } });
+    const [a, b] = await addItemsToActor(s.mcl, s.locator, s.graph, { itemTypeIds: [s.part, String(product.id)] }, s.container, at);
     const [t] = await addTransformationsFromTypes(s.mcl, s.locator, s.graph, [s.assembly], s.container, at);
     const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
     const n = (pred: (x: any) => boolean) => nodes.find(pred)!.id;
@@ -50,15 +51,11 @@ describe("graph containers", () => {
     expect((await createEdge(s.mcl, s.locator, s.graph, nt, nb)).length).toBe(1);
     const lines = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.transformation_line" });
     expect(lines.map((l) => l.role).sort()).toEqual(["consumed", "produced"]);
-    expect((await createEdge(s.mcl, s.locator, s.graph, na, nb)).length).toBe(1);
-    expect((await run(s.mcl, s.locator, { kind: "query", schema: "scflow.transformation" })).length).toBe(1);
-    const [conversion] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.conversion" });
-    const [itemA] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.held_item", filters: { id: a } });
-    const [itemB] = await run(s.mcl, s.locator, { kind: "query", schema: "scflow.held_item", filters: { id: b } });
-    expect(conversion).toMatchObject({ from_item: itemA!.item, to_item: itemB!.item });
-    const edges = await projectEdges(s.mcl, s.locator, s.graph, "en");
-    expect(edges.map((e) => e.kind).sort()).toEqual(["conversion", "transformation_line", "transformation_line"]);
-    expect(edges.find((e) => e.kind === "conversion")).toMatchObject({ conversionId: conversion!.id, source: na, target: nb });
+    // The product is made by one transformation already, and the part is its input: nothing to add.
+    expect(await createEdge(s.mcl, s.locator, s.graph, na, nb)).toEqual([]);
+    // The other way round makes a step of its own, drawn as one edge with its junction.
+    expect((await createEdge(s.mcl, s.locator, s.graph, nb, na)).length).toBe(1);
+    expect((await run(s.mcl, s.locator, { kind: "query", schema: "scflow.transformation" })).length).toBe(2);
   });
 
   test("arrows between items of different actors create flows; transformation to another actor is refused", async () => {

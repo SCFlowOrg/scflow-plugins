@@ -3,10 +3,10 @@ import ui from "../plugins/scflow/ui.json";
 import { createTableWriter } from "../plugins/core-plugin/src/tableWriter";
 import { createTestDocument } from "./helpers/runtime";
 
-test("a selected transformation has a property form with its name, type, description and tags", () => {
+test("a selected transformation has a property form with its name, type, description, tags, inputs and outputs", () => {
   const form = ui.propertyForms.find((f) => f.selection === "core-plugin:transformation")!;
   const fields = form.fields as Array<{ key: string; readonly?: boolean }>;
-  expect(fields.map((f) => f.key)).toEqual(["name", "description", "type", "holder", "tags"]);
+  expect(fields.map((f) => f.key)).toEqual(["name", "description", "type", "holder", "tags", "lines"]);
   // The model declares the type constant, and an owner change would break the lines.
   expect(fields.filter((f) => f.readonly).map((f) => f.key)).toEqual(["type", "holder"]);
 });

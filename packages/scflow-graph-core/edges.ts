@@ -1,6 +1,6 @@
 /**
  * Edges of a graph. An edge draws a business entity (a flow group, a route leg,
- * the line of a flow on an item box, a conversion, a transformation line): it is
+ * the line of a flow on an item box, a transformation line): it is
  * derived from the model and the visible nodes. Its look comes from the flow
  * type or route type, then the tags; its labels and layout depth from the
  * settings of the graph. A `graph_edge` record holds the geometry only, keyed by
@@ -10,18 +10,19 @@ import type { MclAccess } from "@scfloworg/core";
 import { runRecords as run } from "./modelActions";
 import { layoutDepth, type FlowTypeDirection, type LayoutCorrection } from "./depth";
 import {
-  conversionViewId, flowViewId, groupFlows, lineViewId, namesLabel, routeDomains, withFlowCount, withMissingRoute,
+  flowViewId, groupFlows, lineViewId, namesLabel, routeDomains, withFlowCount, withMissingRoute,
   type DrawnFlow, type GroupKey, type RouteFacts,
 } from "./edgeGroups";
 import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, type GraphNodeView } from "./index";
 import { productLineage } from "./productGraph";
 import { reconnectTargets } from "./reconnect";
+import { junctionViewId } from "./transformations";
 import { defaultRoutings } from "./routing";
 
 type Row = Record<string, unknown>;
 
 /** `boundary`: the dashed link of a boundary node, in the graph of a product. */
-export type GraphEdgeKind = "flow_group" | "route_leg" | "flow" | "conversion" | "transformation_line" | "boundary";
+export type GraphEdgeKind = "flow_group" | "route_leg" | "flow" | "transformation_line" | "boundary";
 export type EdgeRouting = "taxi" | "straight" | "curved";
 export type EdgeLineStyle = "solid" | "dashed" | "dotted";
 
@@ -80,10 +81,16 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   routed?: boolean;
   /** Leg: the domains of the flows its route transports, else of its type; shown while one is. `domain` is the one the layout reads. */
   domains?: string[];
-  conversionId?: string;
   /** Item of a line on an item box. */
   itemId?: string;
   transformationLineId?: string;
+  /** Transformation line: its transformation, and every line the edge stands for. */
+  transformationId?: string;
+  transformationLineIds?: string[];
+  /** Leg of a junction: what the lines of one transformation share. */
+  chainId?: string;
+  /** Leg into a junction: the arrow is on the leg that leaves it. */
+  noArrow?: boolean;
   /** Its graph_edge record, once its geometry has been edited. */
   recordId?: string;
   label: string;
@@ -151,7 +158,7 @@ function sharedTags(rows: Row[]): string[] {
   return (lists[0] ?? []).filter((tag) => lists.every((list) => list.includes(tag)));
 }
 
-type KeyedView = Pick<GraphEdgeView, "kind" | "groupKey" | "routeId" | "routeStopId" | "flowId" | "conversionId" | "transformationLineId">;
+type KeyedView = Pick<GraphEdgeView, "kind" | "groupKey" | "routeId" | "routeStopId" | "flowId" | "transformationLineId">;
 
 /** The record of an edge view among the records of its graph. */
 export function recordOfView(records: readonly Row[], view: KeyedView): Row | undefined {
@@ -167,7 +174,6 @@ export function recordOfView(records: readonly Row[], view: KeyedView): Row | un
   }
   if (view.kind === "route_leg") return same.find((r) => refId(r.route) === view.routeId && refId(r.route_stop) === view.routeStopId);
   if (view.kind === "flow") return same.find((r) => refId(r.flow) === view.flowId);
-  if (view.kind === "conversion") return same.find((r) => refId(r.conversion) === view.conversionId);
   return same.find((r) => refId(r.transformation_line) === view.transformationLineId);
 }
 
@@ -182,7 +188,6 @@ function recordKey(view: KeyedView): Row {
   }
   if (view.kind === "route_leg") return { route: view.routeId, route_stop: view.routeStopId };
   if (view.kind === "flow") return { flow: view.flowId };
-  if (view.kind === "conversion") return { conversion: view.conversionId };
   return { transformation_line: view.transformationLineId };
 }
 
@@ -238,11 +243,11 @@ const levelDomain = (domains: readonly string[], mainDomain: string): string =>
 export async function projectEdges(mcl: MclAccess, locator: string, graphId: string, language: string, shown?: GraphNodeView[]): Promise<GraphEdgeView[]> {
   const query = (schema: string) => run(mcl, locator, { kind: "query", schema });
   const nodes = shown ?? await projectNodes(mcl, locator, graphId, language);
-  const [graphs, records, allFlows, flowTypes, items, itemTypes, allRoutes, routeTypes, routeStops, allConversions, allLines, held, tagStyleRows] = await Promise.all([
+  const [graphs, records, allFlows, flowTypes, items, itemTypes, allRoutes, routeTypes, routeStops, allLines, held, tagStyleRows] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "graph.flow_graph", filters: { id: graphId } }),
     run(mcl, locator, { kind: "query", schema: "graph.graph_edge", filters: { graph: graphId } }),
     query("scflow.flow"), query("scflow.flow_type"), query("scflow.item"), query("scflow.item_type"),
-    query("scflow.route"), query("scflow.route_type"), query("scflow.route_stop"), query("scflow.conversion"),
+    query("scflow.route"), query("scflow.route_type"), query("scflow.route_stop"),
     query("scflow.transformation_line"), query("scflow.held_item"),
     optionalGraphRows(mcl, locator, "graph.tag_edge_style"),
   ]);
@@ -250,15 +255,13 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   // The graph of a product draws the edges of its lineage only, and the routes that carry one of those flows.
   const lineage = await productLineage(mcl, locator, graphId);
   const inLineage = (rows: Row[], kept: Set<string> | undefined) => (kept ? rows.filter((row) => kept.has(String(row.id))) : rows);
-  let flows = inLineage(allFlows, lineage?.flows), conversions = inLineage(allConversions, lineage?.conversions);
+  let flows = inLineage(allFlows, lineage?.flows);
   const lines = inLineage(allLines, lineage?.lines);
   let routes = inLineage(allRoutes, lineage && new Set(flows.flatMap((flow) => refId(flow.route) ?? [])));
-  const holderOfHeld = new Map(held.map((h) => [String(h.id), refId(h.holder) ?? ""]));
-  // The graph of a route draws its flows and the conversions between its held items, and no route.
+  // The graph of a route draws its flows, and no route.
   const inside = refId(graph?.route);
   if (inside) {
     flows = flows.filter((flow) => refId(flow.route) === inside);
-    conversions = conversions.filter((conversion) => holderOfHeld.get(refId(conversion.from_held_item) ?? "") === inside);
     routes = [];
   }
   const byId = (rows: readonly Row[]) => new Map(rows.map((row) => [String(row.id), row]));
@@ -399,33 +402,41 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     }));
   }
 
-  // ---- conversions and transformation lines, between boxes of one actor ----
+  // ---- transformation lines, between boxes and the transformation node or junction ----
   const domainOfItem = (itemId: string | undefined) => String(itemTypeById.get(refId(itemById.get(itemId ?? "")?.type) ?? "")?.domain ?? "");
-  for (const conversion of conversions) {
-    // A conversion links two held items; one held item may be drawn in several boxes.
-    const from = nodes.filter((n) => n.kind === "held_item" && n.heldItemId === refId(conversion.from_held_item));
-    const to = nodes.filter((n) => n.kind === "held_item" && n.heldItemId === refId(conversion.to_held_item));
-    const source = closest(from, to[0]);
-    const target = closest(to, source);
-    if (!source || !target || source.id === target.id) continue;
-    out.push(finish({
-      id: conversionViewId(String(conversion.id)), kind: "conversion", source: source.id, target: target.id,
-      conversionId: String(conversion.id), domain: domainOfItem(refId(conversion.from_item)), label: "", bidirectional: false,
-      ...withTags({ lineStyle: "solid" }, conversion.tags, tagStyles),
-    }));
-  }
   const heldById = byId(held);
+  const tagsOf = (row: Row) => (Array.isArray(row.tags) ? (row.tags as unknown[]) : []);
+  const lineEdge = (line: Row, source: string, target: string, more: Partial<GraphEdgeView> = {}, tags: unknown = line.tags) => out.push(finish({
+    id: lineViewId(String(line.id)), kind: "transformation_line", source, target,
+    transformationLineId: String(line.id), transformationLineIds: [String(line.id)], transformationId: refId(line.transformation),
+    domain: domainOfItem(refId(heldById.get(refId(line.held_item) ?? "")?.item)), label: "", bidirectional: false,
+    ...withTags({ lineStyle: "solid" }, tags, tagStyles), ...more,
+  }));
+  /** The box of the held item of a line closest to `near`. */
+  const boxOfLine = (line: Row, near: GraphNodeView | undefined) => closest(heldBoxes(refId(line.held_item)), near);
+  const junctions = new Map(nodes.flatMap((n) => (n.kind === "junction" ? [[n.junctionOf!, n] as const] : [])));
   for (const line of lines) {
-    const heldId = refId(line.held_item) ?? "";
-    const transformation = nodes.find((n) => n.kind === "transformation" && n.transformationId === refId(line.transformation));
-    const box = closest(nodes.filter((n) => n.heldItemId === heldId), transformation);
-    if (!transformation || !box) continue;
-    const [source, target] = line.role === "produced" ? [transformation, box] : [box, transformation];
-    out.push(finish({
-      id: lineViewId(String(line.id)), kind: "transformation_line", source: source.id, target: target.id,
-      transformationLineId: String(line.id), domain: domainOfItem(refId(heldById.get(heldId)?.item)), label: "", bidirectional: false,
-      ...withTags({ lineStyle: "solid" }, line.tags, tagStyles),
-    }));
+    const transformationId = refId(line.transformation) ?? "";
+    const junction = junctions.get(transformationId);
+    const transformation = junction ?? nodes.find((n) => n.kind === "transformation" && n.transformationId === transformationId);
+    if (!transformation) continue;
+    const box = boxOfLine(line, transformation);
+    if (!box) continue;
+    const produced = line.role === "produced";
+    if (junction?.junctionEdge) {
+      // One input and one output: one edge, standing for both lines, keyed by the consumed one.
+      if (produced) continue;
+      const output = lines.find((other) => other.role === "produced" && refId(other.transformation) === transformationId);
+      const target = output && boxOfLine(output, junction);
+      if (!output || !target || target.id === box.id) continue;
+      lineEdge(line, box.id, target.id, {
+        transformationLineIds: [String(line.id), String(output.id)], chainId: `transformation:${transformationId}`,
+        domain: domainOfItem(refId(heldById.get(refId(output.held_item) ?? "")?.item)),
+      }, [...tagsOf(line), ...tagsOf(output)]);
+      continue;
+    }
+    const [source, target] = produced ? [transformation, box] : [box, transformation];
+    lineEdge(line, source.id, target.id, { chainId: `transformation:${transformationId}`, ...(junction && !produced ? { noArrow: true } : {}) });
   }
 
   for (const node of nodes) {
@@ -437,7 +448,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   // ---- routing of the edges no user has shaped, from the positions (routing.ts) ----
   const lanes = (await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } }))
     .map((lane) => ({ x: Number(lane.x ?? 0), y: Number(lane.y ?? 0), width: Number(lane.width ?? 0), height: Number(lane.height ?? 0) }));
-  const defaults = defaultRoutings(out, nodes, graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right", lanes);
+  const defaults = defaultRoutings(out, nodes.filter((n) => n.kind !== "junction"), graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right", lanes);
   return out.map((edge) => {
     const routing = edge.recordId ? undefined : defaults.get(edge.id);
     const reconnect = reconnectTargets(edge, nodes, flowById, heldById, routeStops);

@@ -33,7 +33,7 @@ The plugin `ai-assistant` holds no business content. A business plugin gives it 
 
 - `describe_dataset` takes an optional `scope`, by name. It then describes the actors of that scope, their held items, the transformations and the flows between them, with the limit of fifty instances per schema.
 - Without `scope`, it describes the whole model, or on the graph of an actor what that actor holds.
-- Without `scope` on the graph of a route, it describes the route, its stops and their actors, what it holds and transforms with the lines, the held items of its stops that it touches, its flows and the conversions between its held items.
+- Without `scope` on the graph of a route, it describes the route, its stops and their actors, what it holds and transforms with the lines, the held items of its stops that it touches, and its flows.
 - A read of a scope that does not exist is refused, with the names of the scopes.
 
 ## Writing

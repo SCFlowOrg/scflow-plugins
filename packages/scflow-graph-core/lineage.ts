@@ -1,5 +1,5 @@
 /**
- * The strict lineage of items, walked from held item to held item through flows, conversions and transformations.
+ * The strict lineage of items, walked from held item to held item through flows and transformations.
  * Upstream holds only what leads to a held item of an item followed, downstream only what such a held item
  * becomes: neither turns sideways, so co-products and the other uses of a component are left out. Pure.
  *
@@ -9,7 +9,6 @@
 export interface LineageModel {
   held: readonly { id: string; item: string }[];
   flows: readonly { id: string; from: string; to: string; bidirectional?: boolean }[];
-  conversions: readonly { id: string; from: string; to: string }[];
   /** `role`: whether the transformation consumes or produces the held item. */
   lines: readonly { id: string; transformation: string; role: "consumed" | "produced"; held: string }[];
   /** The flow domain of an item; `""` when unknown. */
@@ -26,14 +25,13 @@ export interface Lineage {
   held: Set<string>;
   transformations: Set<string>;
   flows: Set<string>;
-  conversions: Set<string>;
   lines: Set<string>;
 }
 
 interface Arc {
   from: string;
   to: string;
-  schema?: "flows" | "conversions" | "lines";
+  schema?: "flows" | "lines";
   id?: string;
 }
 
@@ -45,13 +43,9 @@ function cutsOf(model: LineageModel, items: readonly string[]): string[] {
   const itemOf = new Map(model.held.map((h) => [h.id, h.item]));
   const made = new Set([
     ...model.lines.filter((l) => l.role === "produced").map((l) => l.held),
-    ...model.conversions.filter((c) => itemOf.get(c.from) !== itemOf.get(c.to)).map((c) => c.to),
     ...(model.sources ?? []),
   ]);
-  const entered = new Set([
-    ...model.flows.flatMap((f) => (f.bidirectional ? [f.from, f.to] : [f.to])),
-    ...model.conversions.map((c) => c.to),
-  ]);
+  const entered = new Set(model.flows.flatMap((f) => (f.bidirectional ? [f.from, f.to] : [f.to])));
   return items.flatMap((item) => {
     const held = model.held.filter((h) => h.item === item).map((h) => h.id);
     const cuts = held.filter((id) => made.has(id) || !entered.has(id));
@@ -70,7 +64,6 @@ export function lineageOf(model: LineageModel, items: readonly string[], view: L
       { from: f.from, to: f.to, schema: "flows", id: f.id },
       ...(f.bidirectional ? [{ from: f.to, to: f.from, schema: "flows" as const, id: f.id }] : []),
     ]),
-    ...model.conversions.map((c): Arc => ({ from: c.from, to: c.to, schema: "conversions", id: c.id })),
     ...model.lines.map((l): Arc => (l.role === "produced"
       ? { from: step(l.transformation), to: l.held, schema: "lines", id: l.id }
       : { from: l.held, to: step(l.transformation), schema: "lines", id: l.id })),
@@ -96,7 +89,7 @@ export function lineageOf(model: LineageModel, items: readonly string[], view: L
   const downstream = () => reach("from", "to");
   const sides = view === "upstream" ? [upstream()] : view === "downstream" ? [downstream()] : [upstream(), downstream()];
 
-  const lineage: Lineage = { held: new Set(), transformations: new Set(), flows: new Set(), conversions: new Set(), lines: new Set() };
+  const lineage: Lineage = { held: new Set(), transformations: new Set(), flows: new Set(), lines: new Set() };
   for (const key of new Set(sides.flatMap((side) => [...side]))) {
     if (key.startsWith("t:")) lineage.transformations.add(key.slice(2));
     else lineage.held.add(key);

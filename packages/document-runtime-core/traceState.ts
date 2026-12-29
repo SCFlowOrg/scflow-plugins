@@ -18,7 +18,7 @@ export interface DocumentContent {
 const GRAPH_KEYS: Record<string, readonly string[]> = {
   "graph.graph_lane": ["graph", "scope"],
   "graph.graph_node": ["graph", "kind", "actor", "held_item", "transformation", "scope"],
-  "graph.graph_edge": ["graph", "kind", "actor", "other_actor", "scope", "other_scope", "flow_type", "domain", "route", "route_stop", "flow", "conversion", "transformation_line"],
+  "graph.graph_edge": ["graph", "kind", "actor", "other_actor", "scope", "other_scope", "flow_type", "domain", "route", "route_stop", "flow", "transformation_line"],
   "graph.graph_annotation": ["graph", "note"],
 };
 

@@ -17,7 +17,7 @@ export interface ContentLayout {
 export interface ContentFlows {
   /** Every held item and transformation of the actor, drawn or not: an undrawn one still orders the others. */
   all: readonly string[];
-  /** Conversions and transformation lines between them. */
+  /** Transformation lines between them. */
   links: readonly LevelLink[];
   /** What a flow with the outside brings in, and takes out. */
   inputs: ReadonlySet<string>;

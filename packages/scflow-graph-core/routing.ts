@@ -4,7 +4,7 @@
  * edge placed by the layout, the assistant or a spreadsheet import follows the
  * nodes, and the first edit writes it on the edge record, which then wins.
  *
- * Conversions and transformation lines, inside one actor, are straight. Every
+ * Transformation lines, inside one actor, are straight. Every
  * other edge is decided with the edges between the same two nodes, in either
  * direction, so that the shell spreads them side by side:
  * 1. one of them goes against the direction of the graph: all straight;
@@ -60,7 +60,7 @@ const TAXI: DefaultRouting = { routing: "taxi", taxiTurn: 0.5 };
 /** With the horizontal axis, a turn of 0 puts the corner at (source.x, target.y). */
 const L_AT_SOURCE: DefaultRouting = { routing: "taxi", taxiTurn: 0, taxiDirection: "horizontal" };
 
-const INSIDE_ACTOR = new Set(["conversion", "transformation_line"]);
+const INSIDE_ACTOR = new Set(["transformation_line"]);
 
 type Point = { x: number; y: number };
 

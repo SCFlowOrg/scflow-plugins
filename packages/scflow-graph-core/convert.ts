@@ -147,18 +147,21 @@ function toHolders(data: Legacy): void {
 
 /**
  * Moves a dump from the old shape of the model to the one of `scflow:core` 5, in place: scopes classify actors (a
- * legacy scope takes one scope type), an actor holds no actor, and a flow or a conversion links held items. What the
- * new model cannot hold is reported: the parent of an actor, a flow with no item, or that would link a held item to
- * itself, or that another flow already makes, and what depends on a dropped flow.
+ * legacy scope takes one scope type), an actor holds no actor, and a flow links the held items of two actors. What the
+ * new model cannot hold is reported: the parent of an actor, a conversion, a flow with no item, or that would link
+ * an actor to itself, or that another flow already makes, and what depends on a dropped flow.
  */
 function toHeldItems(data: Legacy, drop: (schema: string, property?: string, count?: number) => void): Set<Instance> {
   const dropped = new Set<Instance>();
   const scopes = Object.values(data["scope"] ?? {});
   const actors = Object.values(data["actor"] ?? {});
   const flows = Object.entries(data["flow"] ?? {});
-  const conversions = Object.entries(data["conversion"] ?? {});
+  const conversions = Object.keys(data["conversion"] ?? {});
   const types = Object.values(data["actor_type"] ?? {});
-  if (!scopes.length && !actors.length && !flows.length && !conversions.length && !types.length) return dropped;
+  // The conversion is gone from the model: none is carried over, and the section goes whole.
+  if (conversions.length) drop("conversion", undefined, conversions.length);
+  delete data["conversion"];
+  if (!scopes.length && !actors.length && !flows.length && !types.length) return dropped;
   const create = (schema: string, instance: Instance): string => {
     const id = crypto.randomUUID();
     (data[schema] ??= {})[id] = { id, ...instance };
@@ -206,20 +209,6 @@ function toHeldItems(data: Legacy, drop: (schema: string, property?: string, cou
     flow["from_held_item"] = from;
     flow["to_held_item"] = to;
     delete flow["source"]; delete flow["destination"]; delete flow["item"];
-  }
-  const taken = new Set<string>();
-  for (const [key, conversion] of conversions) {
-    if (conversion["from_item"] === conversion["to_item"] || !conversion["actor"]) {
-      drop("conversion", "to_item");
-      delete data["conversion"]![key];
-      continue;
-    }
-    const link = `${String(conversion["actor"])}|${String(conversion["from_item"])}|${String(conversion["to_item"])}`;
-    if (taken.has(link)) { drop("conversion", "duplicate"); delete data["conversion"]![key]; continue; }
-    taken.add(link);
-    conversion["from_held_item"] = heldAt(conversion["actor"], conversion["from_item"]);
-    conversion["to_held_item"] = heldAt(conversion["actor"], conversion["to_item"]);
-    delete conversion["actor"]; delete conversion["from_item"]; delete conversion["to_item"];
   }
   // A graph shows the network, or the inside of its context actor. Showing other actors, and folding one, are gone.
   for (const graph of Object.values(data["flow_graph"] ?? {})) {

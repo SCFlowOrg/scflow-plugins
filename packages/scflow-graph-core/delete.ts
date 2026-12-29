@@ -11,14 +11,15 @@ import type { GraphEdgeView, GraphNodeView } from "./index";
 
 export type DeleteSchema =
   | "actor" | "actor_type" | "scope" | "item" | "item_type"
-  | "flow" | "conversion" | "transformation" | "transformation_type" | "held_item"
+  | "flow" | "transformation_line" | "transformation" | "transformation_type" | "held_item"
   | "route" | "route_type" | "flow_type";
 
 export interface DeleteTarget { schema: DeleteSchema; ref: string }
 
 const DELETE_ACTION: Record<DeleteSchema, { id: string; param: string }> = {
   flow: { id: "scflow/delete_flow", param: "id" },
-  conversion: { id: "scflow/delete_conversion", param: "id" },
+  // A transformation left without input or output is deleted with its line.
+  transformation_line: { id: "scflow/disconnect_transformation_line", param: "id" },
   held_item: { id: "scflow/release_held_item", param: "id" },
   transformation: { id: "scflow/delete_transformation", param: "id" },
   item: { id: "scflow/delete_item", param: "id" },
@@ -34,7 +35,7 @@ const DELETE_ACTION: Record<DeleteSchema, { id: string; param: string }> = {
   flow_type: { id: "scflow/delete_flow_type", param: "id" },
 };
 /** Narrow entities first, so a wider cascade never deletes a later target. */
-const ORDER: DeleteSchema[] = ["flow", "conversion", "held_item", "transformation", "item", "actor", "transformation_type", "item_type", "actor_type", "scope", "route", "route_type", "flow_type"];
+const ORDER: DeleteSchema[] = ["flow", "transformation_line", "held_item", "transformation", "item", "actor", "transformation_type", "item_type", "actor_type", "scope", "route", "route_type", "flow_type"];
 
 function dedupe(targets: DeleteTarget[]): DeleteTarget[] {
   const seen = new Set<string>();
@@ -46,7 +47,7 @@ function dedupe(targets: DeleteTarget[]): DeleteTarget[] {
   });
 }
 
-/** Model targets of selected graph nodes and edges; containment/transformation edges have none. */
+/** Model targets of selected graph nodes and edges; containment edges have none. */
 export function targetsFromGraph(nodes: GraphNodeView[], edges: GraphEdgeView[], nodeIds: string[], edgeIds: string[]): DeleteTarget[] {
   const byNode = new Map(nodes.map((n) => [n.id, n]));
   const byEdge = new Map(edges.map((e) => [e.id, e]));
@@ -64,7 +65,7 @@ export function targetsFromGraph(nodes: GraphNodeView[], edges: GraphEdgeView[],
     // A grouped edge stands for its flows, a leg for its route (its flows are kept).
     else if (e?.kind === "flow_group") for (const ref of e.flowIds ?? []) out.push({ schema: "flow", ref });
     else if (e?.kind === "route_leg" && e.routeId) out.push({ schema: "route", ref: e.routeId });
-    else if (e?.kind === "conversion" && e.conversionId) out.push({ schema: "conversion", ref: e.conversionId });
+    else if (e?.kind === "transformation_line" && e.transformationLineId) out.push({ schema: "transformation_line", ref: e.transformationLineId });
   }
   return dedupe(out);
 }
@@ -113,12 +114,44 @@ type Row = Record<string, unknown>;
 const refOf = (v: unknown) => (typeof v === "string" ? v : v && typeof v === "object" ? String((v as Row).id ?? "") : "");
 
 export async function inspectDelete(mcl: MclAccess, locator: string, targets: DeleteTarget[]): Promise<GraphDeleteImpact> {
-  const impact = await executeModelAction<GraphDeleteImpact>(mcl, locator, "scflow/inspect_delete_impact", { targets });
+  const lineTargets = targets.filter((t) => t.schema === "transformation_line").map((t) => t.ref);
+  const others = targets.filter((t) => t.schema !== "transformation_line");
+  const impact = others.length
+    ? await executeModelAction<GraphDeleteImpact>(mcl, locator, "scflow/inspect_delete_impact", { targets: others })
+    : emptyImpact();
+  if (lineTargets.length) await addLineImpact(mcl, locator, impact, lineTargets);
   const routes = new Set([...impact.targets.filter((t) => t.schema === "route"), ...impact.cascaded.routes].map((r) => r.id));
   if (!routes.size) return impact;
   const gone = new Set([...impact.targets, ...impact.cascaded.flows].map((entry) => entry.id));
   const { after } = await mcl.runCommand(locator, { kind: "query", schema: "scflow.flow" } as never);
   return { ...impact, flowsOffRoute: (after as Row[]).filter((f) => routes.has(refOf(f.route)) && !gone.has(String(f.id))).length };
+}
+
+/** `scflow/inspect_delete_impact` takes no line: the lines picked, and the transformations they leave without input or output. */
+async function addLineImpact(mcl: MclAccess, locator: string, impact: GraphDeleteImpact, ids: string[]): Promise<void> {
+  const { after } = await mcl.runCommand(locator, { kind: "query", schema: "scflow.transformation_line" } as never);
+  const lines = after as Row[];
+  const picked = new Set(ids);
+  const gone = new Set(impact.cascaded.transformations.map((entry) => entry.id));
+  for (const line of lines.filter((entry) => picked.has(String(entry.id)))) {
+    const transformation = refOf(line.transformation);
+    if (gone.has(transformation)) continue;
+    const left = lines.some((other) => refOf(other.transformation) === transformation && other.role === line.role && !picked.has(String(other.id)));
+    if (left) continue;
+    gone.add(transformation);
+    impact.counts.transformations += 1;
+  }
+  impact.counts.transformationLines += ids.length;
+  // A line has no name: its transformation names what is deleted.
+  const { after: transformations } = await mcl.runCommand(locator, { kind: "query", schema: "scflow.transformation" } as never);
+  const named = new Map((transformations as Row[]).map((row) => [String(row.id), String(row.name ?? "")]));
+  impact.targets.push(...lines.filter((entry) => picked.has(String(entry.id)))
+    .map((line) => ({ schema: "transformation_line", id: String(line.id), label: named.get(refOf(line.transformation)) ?? "" }) as never));
+}
+
+function emptyImpact(): GraphDeleteImpact {
+  const counts = { routes: 0, routeStops: 0, actors: 0, flows: 0, items: 0, heldItems: 0, transformations: 0, transformationLines: 0, notes: 0 };
+  return { targets: [], cascaded: { routes: [], flows: [], transformations: [] }, counts } as unknown as GraphDeleteImpact;
 }
 
 /** Runs the cascading delete of every target, narrowest first; targets already removed by a cascade are skipped. */
@@ -127,7 +160,7 @@ export async function deleteTargets(mcl: MclAccess, locator: string, targets: De
   for (const target of sorted) {
     const { id, param } = DELETE_ACTION[target.schema];
     const params: Record<string, unknown> = { [param]: target.ref };
-    if (target.schema !== "flow" && target.schema !== "held_item") params.cascade = true;
+    if (target.schema !== "flow" && target.schema !== "held_item" && target.schema !== "transformation_line") params.cascade = true;
     try {
       await executeModelAction(mcl, locator, id, params);
     } catch (error) {

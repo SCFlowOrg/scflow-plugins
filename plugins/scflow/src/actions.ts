@@ -22,7 +22,7 @@ export type FollowedAction = DeclaredAction & {
 
 /** Whether the model holds something the graph may show that `before` did not. */
 function createdSince(before: ModelSnapshot, after: ModelSnapshot): boolean {
-  return (["scopes", "actors", "flows", "heldItems", "conversions", "transformations"] as const).some((kind) =>
+  return (["scopes", "actors", "flows", "lines", "heldItems", "transformations"] as const).some((kind) =>
     [...after[kind]].some((id) => !before[kind].has(id)));
 }
 

@@ -13,6 +13,9 @@ interface Source {
   subscribe(listener: () => void): () => void;
   /** The projected nodes of the graph a selection context names. */
   nodesOf(context: unknown): readonly GraphNodeView[];
+  /** Those of `ids` that edges can draw, with whether the graph of `context` shows them as nodes. */
+  transformationsOf(context: unknown, ids: readonly string[]): Array<{ id: string; as_node: boolean }>;
+  setTransformationNodes(payload: Payload, ids: string[], asNode: boolean): Promise<void>;
 }
 
 type Payload = { key?: string; value?: unknown; context?: Record<string, unknown> };
@@ -66,10 +69,30 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
     event: "scflow/graph.item.set",
   });
 
+  // Selected on a graph by its edges or its node: whether this graph shows it as a node.
+  const step = () => ctx.ui.registerPropertyForm({
+    id: "graph_transformation",
+    selection: "core-plugin:transformation",
+    title: ctx.i18n.key("graphStep.title"),
+    order: 27,
+    tab: ctx.i18n.key("panel.thisGraph"),
+    fields: [{ key: "as_node", type: "boolean", label: ctx.i18n.key("graph.showAsNode"), order: 10 }],
+    values: {
+      subscribe: source.subscribe,
+      get: (context: unknown) => {
+        const selected = ctx.selection.currentAll.get().find((entry) => entry.kind === "core-plugin:transformation");
+        return selected ? source.transformationsOf(selected.context, selected.ids) : [];
+      },
+    },
+    event: "scflow/graph.transformation.set",
+  });
+
   const registered = new Map<string, () => void>();
   const sync = () => {
     const wanted = new Map<string, () => () => void>();
     for (const entry of ctx.selection.currentAll.get()) {
+      const onGraph = Array.isArray(entry.context?.["graphNodeIds"]) || Array.isArray(entry.context?.["graphEdgeIds"]);
+      if (entry.kind === "core-plugin:transformation" && onGraph && source.transformationsOf(entry.context, entry.ids).length) wanted.set("step", step);
       if (!Array.isArray(entry.context?.["graphNodeIds"])) continue;
       const withContent = pickedNodes(entry.context, entry.context).some(({ content }) => "content_shown" in content);
       if (LOOK_KINDS.includes(entry.kind)) {
@@ -99,6 +122,10 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
   ctx.registerHandler<Payload>("scflow/graph.look.set", ({ payload }) => {
     if (payload?.key === "content_shown") ctx.emit(`scflow/graph.content.${payload.value ? "show" : "hide"}`, { context: payload.context });
     else write(payload, "graphNodeIds", "graph.graph_node");
+  });
+  ctx.registerHandler<Payload>("scflow/graph.transformation.set", ({ payload }) => {
+    const selected = ctx.selection.currentAll.get().find((entry) => entry.kind === "core-plugin:transformation");
+    if (selected) return source.setTransformationNodes({ context: selected.context as Record<string, unknown> }, selected.ids, payload?.value === true);
   });
   ctx.registerHandler<Payload>("scflow/graph.item.set", ({ payload }) => write(payload, "itemIds", "scflow.item"));
 

@@ -15,7 +15,6 @@ function model(held: string[], flows: [string, string][], transformations: Recor
   return {
     held: held.map((id) => ({ id, item: id.split(":")[1]! })),
     flows: flows.map(([from, to]) => ({ id: `${from}>${to}`, from, to })),
-    conversions: [],
     lines: Object.entries(transformations).flatMap(([transformation, [inputs, outputs]]) => [
       ...inputs.map((h) => ({ id: `${transformation}<${h}`, transformation, role: "consumed" as const, held: h })),
       ...outputs.map((h) => ({ id: `${transformation}>${h}`, transformation, role: "produced" as const, held: h })),
@@ -94,7 +93,9 @@ describe("graph of a product", () => {
     const actors = new Map(nodes.filter((n) => n.kind === "actor").map((n) => [n.actorId, n]));
     expect([...actors.keys()].sort()).toEqual([s.supplier, s.plant, s.sub, s.line, s.shop].sort());
     expect(actors.get(s.line)!.parentId).toBeUndefined();
-    expect(nodes.filter((n) => n.kind === "transformation").map((n) => n.label).sort()).toEqual(["Make", "Subcontract"]);
+    // Each has one input: both are edges, joined at a junction.
+    expect(nodes.filter((n) => n.kind === "transformation")).toHaveLength(0);
+    expect(nodes.filter((n) => n.kind === "junction")).toHaveLength(2);
     // The co-product stays out.
     expect(nodes.some((n) => n.heldItemId === s.held.plantOther)).toBe(false);
     const x = (heldId: string) => nodes.find((n) => n.heldItemId === heldId)!.x;
@@ -102,7 +103,7 @@ describe("graph of a product", () => {
     expect(x(s.held.plantFg)).toBeLessThan(x(s.held.shop));
     const edges = await projectEdges(s.mcl, s.locator, graph, "en", nodes);
     expect(edges.filter((e) => e.kind === "flow")).toHaveLength(6);
-    expect(edges.filter((e) => e.kind === "transformation_line")).toHaveLength(4);
+    expect(edges.filter((e) => e.kind === "transformation_line")).toHaveLength(3);
     expect(await s.rows("graph.graph_node")).toHaveLength(0);
   });
 

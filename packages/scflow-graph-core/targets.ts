@@ -32,7 +32,6 @@ export interface EdgeTarget {
   route?: string;
   stop?: string;
   stop_actor?: string;
-  conversion?: string;
   transformation_line?: string;
 }
 
@@ -60,20 +59,19 @@ export function contentOfNodes(nodes: readonly GraphNodeView[], ids: readonly st
 export function edgeTargetOf(view: GraphEdgeView): EdgeTarget {
   if (view.kind === "route_leg") return { route: view.routeId, stop: view.routeStopId };
   if (view.kind === "flow") return { flow: view.flowId };
-  if (view.kind === "conversion") return { conversion: view.conversionId };
   if (view.kind === "transformation_line") return { transformation_line: view.transformationLineId };
   const key = view.groupKey!;
   return { actor: key.actor, other_actor: key.otherActor, ...(key.flowTypeId ? { flow_type: key.flowTypeId } : { domain: key.domain || "none" }) };
 }
 
-const TARGET_FORMS = "name the edge by one of: flow; actor and other_actor (with flow_type, or domain for flows without a type); route and stop or stop_actor; conversion; transformation_line";
+const TARGET_FORMS = "name the edge by one of: flow; actor and other_actor (with flow_type, or domain for flows without a type); route and stop or stop_actor; transformation_line";
 
 /**
  * The edges of `views` a target names. A flow names the edge that draws it,
  * which may stand for other flows too; a route and an actor may end several legs.
  */
 export async function edgesOfTarget(mcl: MclAccess, locator: string, views: readonly GraphEdgeView[], target: EdgeTarget): Promise<GraphEdgeView[]> {
-  const forms = [target.flow, target.actor ?? target.other_actor, target.route, target.conversion, target.transformation_line].filter((value) => value !== undefined);
+  const forms = [target.flow, target.actor ?? target.other_actor, target.route, target.transformation_line].filter((value) => value !== undefined);
   if (forms.length !== 1) throw new Error(TARGET_FORMS);
   let found: GraphEdgeView[];
   if (target.flow) {
@@ -87,10 +85,8 @@ export async function edgesOfTarget(mcl: MclAccess, locator: string, views: read
       stops = new Set(rows.filter((row: Row) => refId(row.route) === target.route && refId(row.actor) === target.stop_actor).map((row) => String(row.id)));
     }
     found = views.filter((edge) => edge.kind === "route_leg" && edge.routeId === target.route && stops.has(edge.routeStopId ?? ""));
-  } else if (target.conversion) {
-    found = views.filter((edge) => edge.conversionId === target.conversion);
   } else if (target.transformation_line) {
-    found = views.filter((edge) => edge.transformationLineId === target.transformation_line);
+    found = views.filter((edge) => edge.transformationLineIds?.includes(target.transformation_line!));
   } else {
     if (!target.actor || !target.other_actor) throw new Error(TARGET_FORMS);
     const ends = [target.actor, target.other_actor].sort();

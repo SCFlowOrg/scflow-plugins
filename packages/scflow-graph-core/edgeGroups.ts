@@ -89,7 +89,6 @@ export interface EdgeGrouping {
 export const flowViewId = (flowId: string) => `flow~${flowId}`;
 export const groupViewId = (key: GroupKey) => `group~${key.actor}~${key.otherActor}~${key.flowTypeId ? `t:${key.flowTypeId}` : `d:${key.domain}`}`;
 export const legViewId = (routeId: string, stopId: string) => `leg~${routeId}~${stopId}`;
-export const conversionViewId = (id: string) => `conversion~${id}`;
 export const lineViewId = (id: string) => `line~${id}`;
 
 /** The sign of a flow that is missing its route, before the label of its edge. */

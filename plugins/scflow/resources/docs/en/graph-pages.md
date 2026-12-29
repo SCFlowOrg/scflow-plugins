@@ -60,7 +60,7 @@ assistant never opens a tab.
 3. Opening a graph that is already open gives its tab the focus.
 
 The graph of an actor is created the first time you open it, with the items the
-actor holds, its transformations, its conversions and the flows between its own
+actor holds, its transformations and the flows between its own
 stocks. Its flows with other actors are not drawn. If you delete the actor, its
 graph is deleted and its tab closes.
 

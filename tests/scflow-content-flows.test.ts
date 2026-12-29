@@ -35,7 +35,8 @@ async function setup() {
   const nodes = () => projectNodes(mcl, locator, graph, "en");
   const nodeOf = async (match: { actorId?: string; heldItemId?: string; transformationId?: string }) =>
     (await nodes()).find((n) => (match.actorId ? n.actorId === match.actorId && n.kind === "actor" : match.heldItemId ? n.heldItemId === match.heldItemId : n.transformationId === match.transformationId))!;
-  const chain = async () => [await nodeOf({ heldItemId: held.part }), await nodeOf({ transformationId: transformation }), await nodeOf({ heldItemId: held.product })];
+  // One input and one output: the transformation is an edge, and the chain is the part then the product.
+  const chain = async () => [await nodeOf({ heldItemId: held.part }), await nodeOf({ heldItemId: held.product })];
   /** The factory alone on the graph, drawn closed. */
   const closedFactory = async (at = { x: 400, y: 400 }) => {
     await placeActors(mcl, locator, graph, [factory], at);
@@ -46,14 +47,13 @@ async function setup() {
 }
 
 describe("content of a box along its flows", () => {
-  test("part, transformation and product follow each other, left to right", async () => {
+  test("part and product follow each other, left to right", async () => {
     const s = await setup();
     await s.closedFactory();
     await s.show();
-    const [part, made, product] = await s.chain();
-    expect(part!.x).toBeLessThan(made!.x);
-    expect(made!.x).toBeLessThan(product!.x);
-    expect(new Set([part!.y, made!.y, product!.y]).size).toBe(1);
+    const [part, product] = await s.chain();
+    expect(part!.x).toBeLessThan(product!.x);
+    expect(new Set([part!.y, product!.y]).size).toBe(1);
     // The label, linked to nothing, takes a free place.
     const label = await s.nodeOf({ heldItemId: s.held.label });
     expect((await s.chain()).some((n) => n.x === label.x && n.y === label.y)).toBe(false);
@@ -64,9 +64,8 @@ describe("content of a box along its flows", () => {
     await toggleGraphDirection(s.mcl, s.locator, s.graph);
     await s.closedFactory();
     await s.show();
-    const [part, made, product] = await s.chain();
-    expect(part!.x).toBeGreaterThan(made!.x);
-    expect(made!.x).toBeGreaterThan(product!.x);
+    const [part, product] = await s.chain();
+    expect(part!.x).toBeGreaterThan(product!.x);
   });
 
   test("the other nodes keep their place, and closing and showing again keeps the box", async () => {
@@ -105,18 +104,16 @@ describe("content of a box along its flows", () => {
     expect((await lanes()).map((l) => [l.x, l.width])).toEqual(widths);
     const after = await s.nodeOf({ actorId: s.shop });
     expect([after.x, after.y]).toEqual([shop.x, shop.y]);
-    const [part, made, product] = await s.chain();
-    // Reading order: the part before the transformation, the product after them.
-    expect(part!.y < made!.y || part!.x < made!.x).toBe(true);
-    expect(made!.y < product!.y || made!.x < product!.x).toBe(true);
+    const [part, product] = await s.chain();
+    // Reading order: the part before the product.
+    expect(part!.y < product!.y || part!.x < product!.x).toBe(true);
   });
 
   test("an actor the graph lacks is shown with its whole chain", async () => {
     const s = await setup();
     await s.show();
-    const [part, made, product] = await s.chain();
-    expect(part!.x).toBeLessThan(made!.x);
-    expect(made!.x).toBeLessThan(product!.x);
+    const [part, product] = await s.chain();
+    expect(part!.x).toBeLessThan(product!.x);
   });
 });
 
