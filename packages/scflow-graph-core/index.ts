@@ -7,6 +7,7 @@ import type { MclAccess } from "@scfloworg/core";
 import { getCommonFlowDomains } from "@scfloworg/module-scflow-core";
 import { namedReferences, nameScopesOf } from "names-core";
 import { executeModelAction, runRecords } from "./modelActions";
+import { routeForFlow } from "./routes";
 import { SCFLOW_MODULE } from "./scflowModule";
 export { executeModelAction } from "./modelActions";
 import { applyLaneMoves, laneGroupOf, settleLanes, type LaneBox } from "./laneGroups";
@@ -491,23 +492,25 @@ async function createOfGesture(mcl: MclAccess, locator: string, graphId: string,
   // A flow always carries an item: the one of the gesture, else one the actors share and no flow carries yet.
   const item = intent.item ?? await itemForFlow(mcl, locator, intent.source, intent.destination, domains);
   if (!item) return [];
-  // Two flows cannot link the same two held items off a route: the gesture is refused when one does.
-  if (await flowExists(mcl, locator, intent, item)) return [];
+  // The flow takes the route that already links the two actors.
+  const onRoute = await routeForFlow(mcl, locator, intent.source, intent.destination, item);
+  // Two flows cannot link the same two held items off a route or on the same one: the gesture is refused when one does.
+  if (await flowExists(mcl, locator, intent, item, onRoute)) return [];
   const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", intent.fromHeld && intent.toHeld
-    ? { from_held_item: intent.fromHeld, to_held_item: intent.toHeld, ...(flowTypeId ? { type: flowTypeId } : {}) }
-    : { source: intent.source, destination: intent.destination, item, ...(flowTypeId ? { type: flowTypeId } : {}) });
+    ? { from_held_item: intent.fromHeld, to_held_item: intent.toHeld, ...(onRoute ? { route: onRoute } : {}), ...(flowTypeId ? { type: flowTypeId } : {}) }
+    : { source: intent.source, destination: intent.destination, item, ...(onRoute ? { route: onRoute } : {}), ...(flowTypeId ? { type: flowTypeId } : {}) });
   return [flowViewId(String(flow.id))];
 }
 
-/** Whether a flow off any route already links the held items a gesture would link, with no name. */
-async function flowExists(mcl: MclAccess, locator: string, intent: Extract<EdgeIntent, { kind: "flow" }>, item: string): Promise<boolean> {
+/** Whether a flow, off any route or on the given one, already links the held items a gesture would link, with no name. */
+async function flowExists(mcl: MclAccess, locator: string, intent: Extract<EdgeIntent, { kind: "flow" }>, item: string, routeId?: string): Promise<boolean> {
   const [flows, held] = await Promise.all([
     run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
     run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
   ]);
   const heldOf = (actor: string) => held.find((h) => refId(h.holder) === actor && refId(h.item) === item && !h.name)?.id;
   const [from, to] = intent.fromHeld && intent.toHeld ? [intent.fromHeld, intent.toHeld] : [heldOf(intent.source), heldOf(intent.destination)];
-  return !!from && !!to && flows.some((f) => refId(f.from_held_item) === from && refId(f.to_held_item) === to && !refId(f.route));
+  return !!from && !!to && flows.some((f) => refId(f.from_held_item) === from && refId(f.to_held_item) === to && (!refId(f.route) || refId(f.route) === routeId));
 }
 
 /**
@@ -522,7 +525,7 @@ async function itemForFlow(mcl: MclAccess, locator: string, source: string, dest
     run(mcl, locator, { kind: "query", schema: "scflow.held_item" }),
     run(mcl, locator, { kind: "query", schema: "scflow.flow" }),
   ]);
-  const carried = new Set(flows.filter((f) => f.source === source && f.destination === destination && !refId(f.route)).map((f) => refId(f.item)));
+  const carried = new Set(flows.filter((f) => f.source === source && f.destination === destination).map((f) => refId(f.item)));
   const typeDomain = new Map(types.map((t) => [String(t.id), t.domain]));
   const holders = (itemId: string) => new Set(held.filter((h) => refId(h.item) === itemId).map((h) => refId(h.holder)));
   const rank = (item: Row) => { const who = holders(String(item.id)); return (who.has(source) && who.has(destination)) ? 0 : (who.has(source) || who.has(destination)) ? 1 : 2; };
@@ -545,7 +548,7 @@ export async function createFlowOnEdge(mcl: MclAccess, locator: string, graphId:
   };
   const [source, destination] = view.kind === "route_leg" && view.stopActors ? view.stopActors : [actorOf(view.source), actorOf(view.target)];
   if (!source || !destination || (view.kind !== "flow_group" && view.kind !== "route_leg" && view.kind !== "flow")) return null;
-  const routeId = view.kind === "route_leg" ? view.routeId : await graphRouteOf(mcl, locator, graphId);
+  const routeId = view.kind === "route_leg" ? view.routeId : await graphRouteOf(mcl, locator, graphId) ?? await routeForFlow(mcl, locator, source, destination, itemId);
   const groupType = view.kind !== "route_leg" && view.flowTypeId && (await itemDomains(mcl, locator, [itemId])).get(itemId) === view.domain ? view.flowTypeId : undefined;
   const type = flowTypeId ?? groupType;
   const flow = await executeModelAction<Row>(mcl, locator, "scflow/create_flow", {

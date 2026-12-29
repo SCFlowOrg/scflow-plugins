@@ -621,3 +621,22 @@ test("an end of a link dropped on another actor moves all its flows there", asyn
   await s.invoke("scflow/graph.edge.end", { context, edgeId: edge.id, end: "target", nodeId: s.nodes[2] });
   expect((await flows()).map((f) => [f.id, f.source, f.destination])).toEqual([[id, a, c]]);
 });
+
+test("a flow created between two actors takes the only route that links them in its direction", async () => {
+  const s = await setup();
+  await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
+  const [route] = await s.query({ kind: "query", schema: "scflow.route" });
+  for (const name of ["Bolt", "Nut", "Screw"]) {
+    const item = await s.act("scflow/create_item", { name, type: s.part.id });
+    for (const a of s.actors) await s.act("scflow/hold_item", { holder: a.id, item: item.id });
+  }
+  await s.act("scflow/create_item", { name: "Tray", type: s.part.id });
+  await showItem(s, s.nodes[0], "Tray");
+  const routesOfFlows = async () => (await s.query({ kind: "query", schema: "scflow.flow" })).map((f) => f.route ?? null);
+  await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
+  await s.invoke("scflow/graph.edge.create", { source: s.nodes[0], target: s.nodes[1] });
+  expect(await routesOfFlows()).toEqual([route!.id, route!.id]);
+  // Against the order of the stops, the route does not serve the flow.
+  await s.invoke("scflow/graph.edge.create", { source: s.nodes[1], target: s.nodes[0] });
+  expect(await routesOfFlows()).toEqual([route!.id, route!.id, null]);
+});
