@@ -31,6 +31,11 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
   const itemFields: FormField[] = (ui.propertyForms.find((form) => form.id === "item")!.fields as Array<Record<string, unknown>>)
     .map((field) => ({ ...field, label: ctx.i18n.key(String(field["label"])) }) as unknown as FormField);
   const contentField: FormField = { key: "content_shown", type: "boolean", label: ctx.i18n.key("graph.showContent"), order: 5 };
+  // "" keeps the position of the type: the node has no choice of its own.
+  const positionField: FormField = {
+    key: "label_position", type: "enum", label: ctx.i18n.key("graph_node.label_position"), order: 20,
+    config: { options: ["", "above", "inside", "below"].map((value) => ({ value, label: ctx.i18n.key(`graph_node.label_position.${value || "type"}`) })) },
+  };
   const pickedNodes = (context: unknown, selected: Record<string, unknown> | undefined) => {
     const picked = new Set(idsOf(selected?.["graphNodeIds"]));
     const nodes = source.nodesOf(context);
@@ -48,7 +53,7 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
     fields,
     values: {
       subscribe: source.subscribe,
-      get: (context: unknown) => pickedNodes(context, selectionContext(context)).map(({ node, content }) => ({ id: node.id, font_size: node.fontSize, ...content })),
+      get: (context: unknown) => pickedNodes(context, selectionContext(context)).map(({ node, content }) => ({ id: node.id, font_size: node.fontSize, label_position: node.labelPosition ?? "", ...content })),
     },
     event: "scflow/graph.look.set",
   });
@@ -94,9 +99,10 @@ export function registerGraphSections(ctx: PluginContext, core: CorePluginApi, s
       const onGraph = Array.isArray(entry.context?.["graphNodeIds"]) || Array.isArray(entry.context?.["graphEdgeIds"]);
       if (entry.kind === "core-plugin:transformation" && onGraph && source.transformationsOf(entry.context, entry.ids).length) wanted.set("step", step);
       if (!Array.isArray(entry.context?.["graphNodeIds"])) continue;
-      const withContent = pickedNodes(entry.context, entry.context).some(({ content }) => "content_shown" in content);
+      const picked = pickedNodes(entry.context, entry.context);
+      const withContent = picked.some(({ content }) => "content_shown" in content);
       if (LOOK_KINDS.includes(entry.kind)) {
-        const fields = [...(withContent ? [contentField] : []), ...lookFields];
+        const fields = [...(withContent ? [contentField] : []), ...lookFields, positionField];
         wanted.set(`look:${entry.kind}:${fields.map((field) => field.key).join()}`, () => look(entry.kind, fields));
       }
       if (entry.kind === HELD_KIND) wanted.set("item", item);

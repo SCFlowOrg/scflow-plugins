@@ -71,7 +71,7 @@ const EDGE_LOOK_KEYS = ["color", "line_style", "variant", "width", "outline_colo
 const ROUTE_LOOK_KEYS = [...EDGE_LOOK_KEYS, "icon"];
 const TAG_LOOK_KEYS = { node: NODE_LOOK_KEYS, edge: ["color", "line_style", "outline_color"] } as const;
 const CONTENT_KEYS = ["scopes", "actors", "items", "transformations"] as const;
-const NODE_GEOMETRY_KEYS = ["x", "y", "width", "height", "font_size"];
+const NODE_GEOMETRY_KEYS = ["x", "y", "width", "height", "font_size", "label_position"];
 
 function styleBody(schema: string, keys: readonly string[] = NODE_LOOK_KEYS): Body {
   return async (mcl, locator, params) => {

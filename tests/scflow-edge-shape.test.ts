@@ -126,3 +126,17 @@ test("auto gives the shape back to the positions and keeps the rest; shaping by 
   expect((await view()).autoRouting).toBeUndefined();
   expect((await query("graph.graph_edge", id)).routing).toBe("straight");
 });
+
+test("a node can choose the position of its label, or follow its type again", async () => {
+  const { core, locator, graph, node, writer } = await setup();
+  const shown = async () => (await projectNodes(core.mcl, locator, graph, "en")).find((n) => n.id === node)!;
+  const ofType = (await shown()).style.labelPosition;
+
+  await writer.setProperty("doc", "graph.graph_node", node, "label_position", "below");
+  await core.runModelAction("doc", "graph/arrange", { graph });
+  expect(await shown()).toMatchObject({ labelPosition: "below", style: { labelPosition: "below" } });
+
+  await writer.setProperty("doc", "graph.graph_node", node, "label_position", "");
+  expect((await shown()).labelPosition).toBeUndefined();
+  expect((await shown()).style.labelPosition).toBe(ofType);
+});

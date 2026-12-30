@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 8.1.0
+version: 8.2.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -325,6 +325,10 @@ schemas:
         null_value: 0
         minimum: 0
         maximum: 32
+      # Position of the label of this node; "" keeps the one of its type or tag.
+      - name: label_position
+        type: graph_label_position
+        default_value: ""
 
   - name: graph_edge
     description: >-
@@ -1362,7 +1366,7 @@ actions:
   - id: graph/place_node
     title: Place node
     description: >-
-      Sets the position, the size or the label size of a node of a graph: an actor, a held item
+      Sets the position, the size, the label size or the label position of a node of a graph: an actor, a held item
       (actor and item, or route and item on the graph of a route) or a transformation.
     kind: action
     exposure: hidden
@@ -1410,12 +1414,17 @@ actions:
           minimum: 0
           maximum: 32
           description: 0 for the default.
+        label_position:
+          type: string
+          enum: ['', inside, above, below]
+          description: Empty for the position of its type or tag.
       anyOf:
         - required: [x]
         - required: ['y']
         - required: [width]
         - required: [height]
         - required: [font_size]
+        - required: [label_position]
       additionalProperties: false
   - id: graph/shape_edge
     title: Shape edge

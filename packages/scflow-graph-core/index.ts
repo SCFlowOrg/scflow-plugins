@@ -681,6 +681,8 @@ export interface GraphNodeView {
   parentId?: string;
   label: string;
   style: NodeStyle;
+  /** The label position chosen for this node on this graph; absent when it follows its type or tag. */
+  labelPosition?: NodeStyle["labelPosition"];
   /** Actor type or item type of the node (legend sections). */
   typeId?: string;
   /** Tag style applied to the node, if any. */
@@ -744,6 +746,15 @@ async function bomNodes(mcl: MclAccess, locator: string, graphId: string, langua
       label: [node.kind === "variant" ? "" : pick(item?.name, language), names].filter(Boolean).join("\n"),
       style: toStyle(tagStyle, toStyle(itemTypeById.get(refId(item?.type) ?? ""), ITEM_NODE_STYLE), true),
     };
+  });
+}
+
+/** The views with the label position their own record chooses over the one of their type or tag. */
+function withOwnLabelPosition(views: GraphNodeView[], records: Row[]): GraphNodeView[] {
+  const chosen = new Map(records.flatMap((n) => (n.label_position ? [[String(n.id), n.label_position as NodeStyle["labelPosition"]] as const] : [])));
+  return views.map((view) => {
+    const labelPosition = chosen.get(view.id);
+    return labelPosition ? { ...view, labelPosition, style: { ...view.style, labelPosition } } : view;
   });
 }
 
@@ -882,7 +893,7 @@ export async function projectNodes(mcl: MclAccess, locator: string, graphId: str
       x: mean("x"), y: mean("y"), label: "", style: TRANSFORMATION_NODE_STYLE,
     });
   }
-  return views;
+  return withOwnLabelPosition(views, live);
 }
 
 const OUTLINE_COLOR = "#94a3b8";
