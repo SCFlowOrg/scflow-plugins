@@ -14,13 +14,13 @@ import manifest from "./module.yaml";
 import styleFromImage from "./skills/style-from-image.md" with { type: "text" };
 import {
   addScopeLanes, arrangeGraph, describeGraph, edgesOfTarget, ensureGraph, ensureNodeRecord, findGraph, hideEntities, hideNote, moveAnnotation, nodeLanes, projectEdges, setActorContent,
-  productItemsOf, refId, resetEdges, shapeEdge, showEntities, showNote, GEOMETRY_FIELDS,
+  graphDirection, productItemsOf, refId, resetEdges, shapeEdge, showEntities, showNote, GEOMETRY_FIELDS,
   type ArrangeCell, type ContentEntities, type EdgeTarget, type FlowDirection, type GeometryInput, type NodeTarget,
 } from "./index";
 import { executeModelAction, runRecords as run } from "./modelActions";
 import { fillPage } from "./content";
 import { arrangeGroupedLanes, indexInGroup, laneBoxes, laneGroupOf, settleLanes, writeLaneGroup } from "./laneGroups";
-import { fitLanes } from "./orientation";
+import { fitLanes, mirrorGraph } from "./orientation";
 
 /** The lane of a scope in a graph, created when the graph has none. */
 async function laneOfScope(mcl: MclAccess, locator: string, graphId: string, scopeId: string): Promise<string> {
@@ -238,7 +238,10 @@ const BODIES: Record<string, Body> = {
   },
   async set_graph_orientation(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
+    const before = await graphDirection(mcl, locator, graphId);
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { orientation: params.orientation } });
+    // The graph of a product is computed from the model, in its direction.
+    if (before !== params.orientation && !(await productItemsOf(mcl, locator, graphId)).length) await mirrorGraph(mcl, locator, graphId);
     return { graph: graphId, orientation: params.orientation };
   },
   async set_product_view(mcl, locator, params) {
