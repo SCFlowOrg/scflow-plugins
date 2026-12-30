@@ -193,7 +193,7 @@ The description keeps its rule that keys are in the vocabulary of the actions, n
 
 *Feature.*
 
-The graph of a product is drawn along its flows, or as the **bill of materials** of its items: `flow_graph.product_layout`, set by two buttons of the toolbar (`graph/set_product_layout`).
+The graph of a product is drawn along its flows, or as the **bill of materials** of its items: `flow_graph.product_layout`, set by one toolbar button, pressed for the bill of materials (`graph/set_product_layout`).
 
 - **A tree from the top**: each followed item, and below it what the transformations that make it consume, those of routes included. A component used in two places is repeated under each. An item already among its ancestors is shown once more and not opened again.
 - **Flows are not drawn.** They tell where a consumed item is made or comes from, however many steps it takes.

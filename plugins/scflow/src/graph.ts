@@ -425,7 +425,6 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     edgeTaxi: arrowIcon("M4 19h8V5h8", ""),
     edgeCurved: arrowIcon("M4 19C4 8 20 16 20 5", ""),
     edgeAuto: arrowIcon("m6 19 6-14 6 14", "M8.5 14h7"),
-    layoutFlow: arrowIcon("M4 12h16", "m15 7 5 5-5 5"),
     layoutBom: arrowIcon("M12 4v7M5 20v-9h14v9", ""),
     eyeOff: arrowIcon("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z", "M3 3l18 18"),
   };
@@ -619,13 +618,13 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     return [...new Set(ids)].flatMap((id) => (forms?.has(id) ? [[id, forms.get(id)!] as [string, boolean]] : []));
   };
 
-  /** One of the two layout buttons of the graph of a product, pressed on the layout it shows. */
-  const layoutState = (layout: "flow" | "bom") => ({
+  /** The bill of materials button of the graph of a product, pressed while it shows it. */
+  const layoutBomState = {
     subscribe,
     get: (context: unknown) => (kindOf(context) === "product"
-      ? { visible: true, checked: (productLayouts.get(keyOf(context)) ?? "flow") === layout }
+      ? { visible: true, checked: productLayouts.get(keyOf(context)) === "bom" }
       : { visible: false }),
-  });
+  };
 
   ctx.ui.define({
     icons,
@@ -635,8 +634,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...geometry.states,
       actorGraphState: onKinds(["actor", "route"]),
       productGraphState: onKinds(["product"]),
-      layoutFlowState: layoutState("flow"),
-      layoutBomState: layoutState("bom"),
+      layoutBomState,
       // The last product of a graph cannot be removed.
       removeProductState: {
         subscribe,
@@ -1074,17 +1072,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await refresh(docId);
   });
 
-  for (const layout of ["flow", "bom"] as const) {
-    ctx.registerHandler<Payload>(`scflow/graph.product.layout.${layout}`, async ({ payload }) => {
-      const docId = docOf(payload);
-      if (!docId || core.isReadOnly(docId) || !isProduct(payload) || productLayouts.get(keyOf(payload)) === layout) return;
-      const graphId = await graphOf(docId, payload);
-      if (!graphId) return;
-      await core.runModelAction(docId, "graph/set_product_layout", { graph: graphId, product_layout: layout });
-      fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
-      await refresh(docId);
-    });
-  }
+  ctx.registerHandler<Payload>("scflow/graph.product.layout.toggle", async ({ payload }) => {
+    const docId = docOf(payload);
+    if (!docId || core.isReadOnly(docId) || !isProduct(payload)) return;
+    const graphId = await graphOf(docId, payload);
+    if (!graphId) return;
+    const layout = productLayouts.get(keyOf(payload)) === "bom" ? "flow" : "bom";
+    await core.runModelAction(docId, "graph/set_product_layout", { graph: graphId, product_layout: layout });
+    fitRequests.set(keyOf(payload), (fitRequests.get(keyOf(payload)) ?? 0) + 1);
+    await refresh(docId);
+  });
 
   /** Selects what a detail graph shows the inside of; false on a graph of the network. */
   const selectContext = (payload: Payload): boolean => {
