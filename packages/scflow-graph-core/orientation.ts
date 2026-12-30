@@ -8,7 +8,7 @@ import { nodeLanes } from "./context";
 import { graphGridOf, snapSize } from "./grid";
 import { applyLaneMoves, laneBoxes, settleLanes } from "./laneGroups";
 import { runRecords as run } from "./modelActions";
-import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH } from "./placement";
+import { DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, HORIZONTAL_LANE_LENGTH, NODE_SIZE } from "./placement";
 
 /** The room a lane keeps after the position of its farthest node, as the placement does. */
 const NODE_ROOM = 170;
@@ -39,4 +39,33 @@ export async function fitLanes(mcl: MclAccess, locator: string, graphId: string)
   if (!moves.length) return;
   await applyLaneMoves(mcl, locator, graphId, moves);
   await settleLanes(mcl, locator, graphId);
+}
+
+/**
+ * Mirrors the drawing of a graph from left to right, when its direction changes: lanes and nodes swap sides
+ * inside the same bounds, so what a hand placed keeps its arrangement and mirroring again gives it back. A
+ * curved edge bends to the other side. The callout of a note keeps its offset from its entity.
+ */
+export async function mirrorGraph(mcl: MclAccess, locator: string, graphId: string): Promise<void> {
+  const rows = (schema: string) => run(mcl, locator, { kind: "query", schema, filters: { graph: graphId } });
+  const [lanes, nodes, edges] = [await rows("graph.graph_lane"), await rows("graph.graph_node"), await rows("graph.graph_edge")];
+  const spans = [
+    ...lanes.map((lane) => [Number(lane.x ?? 0), Number(lane.x ?? 0) + Number(lane.width ?? 0)]),
+    ...nodes.map((node) => {
+      const half = (Number(node.width) || NODE_SIZE.width) / 2;
+      return [Number(node.x ?? 0) - half, Number(node.x ?? 0) + half];
+    }),
+  ];
+  if (!spans.length) return;
+  const grid = await graphGridOf(mcl, locator, graphId);
+  const sum = Math.min(...spans.map(([from]) => from!)) + Math.max(...spans.map(([, to]) => to!));
+  // A whole number of cells keeps on the grid what stands on it.
+  const axis = grid.enabled ? Math.round(sum / grid.cellSize) * grid.cellSize : sum;
+  const update = (schema: string, id: unknown, input: Record<string, unknown>) =>
+    run(mcl, locator, { kind: "update", schema, filters: { id: String(id) }, input });
+  for (const lane of lanes) await update("graph.graph_lane", lane.id, { x: axis - Number(lane.x ?? 0) - Number(lane.width ?? 0) });
+  for (const node of nodes) await update("graph.graph_node", node.id, { x: axis - Number(node.x ?? 0) });
+  for (const edge of edges.filter((edge) => edge.routing === "curved")) {
+    await update("graph.graph_edge", edge.id, { curve_distance: -Number(edge.curve_distance ?? 40) });
+  }
 }

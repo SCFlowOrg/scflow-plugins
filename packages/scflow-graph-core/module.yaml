@@ -942,10 +942,13 @@ actions:
   # ---- reading: settings of a graph ------------------------------------------
   - id: graph/set_graph_orientation
     title: Set graph orientation
-    description: Sets the direction a graph is read in.
+    description: Sets the direction a graph is read in; the drawing is mirrored when it changes.
     kind: action
     writes:
       - flow_graph
+      - graph_lane
+      - graph_node
+      - graph_edge
     parameters:
       type: object
       properties:

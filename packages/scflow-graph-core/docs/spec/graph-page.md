@@ -14,6 +14,7 @@ A graph shows the **network**, the **inside of one actor** or the [inside of one
 - A **network graph** draws every actor it was given, with the scopes as lanes.
 - The **graph of an actor** draws what the actor holds and transforms, and the flows between its own held items. The actor itself is not drawn: the graph is its inside.
 - Several graphs may have the same context: they differ by their domains, their orientation and their geometry.
+- **Changing the direction of a graph mirrors its drawing**: lanes, nodes and curved edges swap sides, and changing it again gives the drawing back. The graph of a product is computed in its new direction.
 - When the actor of a graph is deleted, the graph is deleted with it, with its nodes and edges. A graph never falls back to another context.
 
 ## Lanes

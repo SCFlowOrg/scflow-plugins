@@ -31,7 +31,7 @@ async function lanesOrder(direction: FlowDirection) {
   const actors = await query("scflow.actor");
   const nodes = await query("graph.graph_node");
   const x = (name: string) => Number(nodes.find((n) => refId(n.actor) === actors.find((a) => a.name === name)?.id)?.x);
-  return { order: lanes.map((lane) => (scopes.find((s) => s.id === refId(lane.scope))?.name as { en?: string } | undefined)?.en), x };
+  return { exec, query, order: lanes.map((lane) => (scopes.find((s) => s.id === refId(lane.scope))?.name as { en?: string } | undefined)?.en), x };
 }
 
 test("new lanes follow the flow from left to right", async () => {
@@ -46,4 +46,26 @@ test("new lanes follow the flow from right to left", async () => {
   expect(order).toEqual(["Customers", "Plants", "Suppliers"]);
   expect(x("S1")).toBeGreaterThan(x("P1"));
   expect(x("P1")).toBeGreaterThan(x("C1"));
+});
+
+test("changing the direction mirrors lanes and nodes, and changing it back gives the drawing again", async () => {
+  const { exec, query } = await lanesOrder("left-to-right");
+  const drawing = async () => {
+    const lanes = await query("graph.graph_lane");
+    const nodes = await query("graph.graph_node");
+    return {
+      lanes: lanes.sort((a, b) => Number(a.x) - Number(b.x)).map((lane) => lane.id),
+      nodes: nodes.sort((a, b) => Number(a.x) - Number(b.x)).map((node) => node.id),
+      at: Object.fromEntries([...lanes, ...nodes].map((row) => [String(row.id), [row.x, row.y]])),
+    };
+  };
+  const before = await drawing();
+  await exec("graph/set_graph_orientation", { orientation: "right-to-left" });
+  const mirrored = await drawing();
+  expect(mirrored.lanes).toEqual([...before.lanes].reverse());
+  expect(mirrored.nodes).toEqual([...before.nodes].reverse());
+  await exec("graph/set_graph_orientation", { orientation: "right-to-left" });
+  expect(await drawing()).toEqual(mirrored);
+  await exec("graph/set_graph_orientation", { orientation: "left-to-right" });
+  expect(await drawing()).toEqual(before);
 });
