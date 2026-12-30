@@ -299,6 +299,7 @@ const plugin: PluginDefinition = {
       freezeProperty: (schema, key, reason) => void frozen.set(`${schema}.${key}`, reason),
       isReadOnly: runtime.isReadOnly,
       modulesOf: runtime.modulesOf,
+      guidelines: runtime.guidelines,
       languagesOf: runtime.languagesOf,
       setLanguages: runtime.setLanguages,
       ensureModule: runtime.ensureModule,

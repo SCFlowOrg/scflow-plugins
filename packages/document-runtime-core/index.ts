@@ -166,6 +166,11 @@ export interface CorePluginApi {
   freezeProperty(schema: string, key: string, reason: string): void;
   /** The modules of an open document; `undefined` when it is not open. */
   modulesOf(docId: string): readonly string[] | undefined;
+  /**
+   * The guidelines of the modules of an open document: the rules an assistant follows to model with them, those
+   * of a module after those of its dependencies; `[]` when it is not open.
+   */
+  guidelines(docId: string): Promise<string[]>;
   onChange(docId: string | null, listener: (docId: string) => void): () => void;
   /** Ordered languages of an open document, the first being the source language; `[]` when not stated or not open. */
   languagesOf(docId: string): readonly string[];
@@ -424,6 +429,12 @@ export function createDocumentRuntime() {
     isReadOnly: (docId: string) => documentOf(docId).readOnly,
     modulesOf: (docId: string): readonly string[] | undefined =>
       documents.get(docId)?.dataset.modules.map((entry) => entry.module),
+    /** The Markdown guidelines of the modules of an open document, dependencies first. */
+    async guidelines(docId: string): Promise<string[]> {
+      const modules = documents.get(docId)?.dataset.modules.map((entry) => entry.module);
+      if (!modules) return [];
+      return (await environment.guidelines.load(modules)).map((entry) => entry.instructions);
+    },
     /** The name of an installed schema, for the short names of views; an unknown name stays as it is. */
     qualify: (name: string) => qualified.get(name) ?? name,
     /** A row with the values of its facets also under `namespace.property`, for the cells of a table. */
