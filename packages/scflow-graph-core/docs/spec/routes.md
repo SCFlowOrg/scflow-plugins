@@ -116,11 +116,11 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Held item, free node | each held item of the route |
 | Transformation, free node | each transformation of the route |
 | Actor box, in outline | each actor of a stop, once, even when it has several stops |
-| Held item, in an actor box | each held item of a stop actor, so that a flow or a transformation line can be drawn from or to it |
+| Held item, in an actor box | each held item of a stop actor that the route **touches**: the end of a flow of the route, or on a line of one of its transformations |
 | Edge | each flow of the route, and each line of its transformations |
 
 - The route itself is not drawn: the graph is its inside, and its stops are around it.
-- A box **in outline** has the name and the icon of its actor, in a neutral color. Of the content of the actor it has the held items only: no transformation, no flow that is not of the route. A stop actor that holds no item is a plain node, in the same color.
+- A box **in outline** has the name and the icon of its actor, in a neutral color. It has none of the other content of the actor: no other held item, transformation or flow. A stop actor the route touches nowhere is a plain node, in the same color.
 - A transported flow goes from box to box. A route-end flow goes between a box and the content of the route.
 - There is no lane.
 - Source, demand and gap marks stand on the held items of the route, as on the graph of an actor. The held items in the boxes have no mark.
@@ -135,7 +135,7 @@ A graph shows the network, the inside of one actor, or the **inside of one route
 | Gesture | Result |
 | --- | --- |
 | Item dropped outside every box | held by the route; refused when its domain is not one of the route type |
-| Item dropped on a stop box | held by that actor |
+| Item dropped on a stop box | held by that actor, and shown even before the route touches it |
 | Transformation type dropped outside every box | a transformation of the route |
 | Transformation type dropped on a box | refused |
 | Link between two held items, one in a box at least | a flow of this route |
