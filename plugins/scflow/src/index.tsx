@@ -17,6 +17,7 @@ import { contextProvider } from "./assistant";
 import { trackNetworkGraph } from "./graphViews";
 import { registerDocs } from "./docs";
 import { registerNotes } from "./notes";
+import { registerTags } from "./tags";
 import { registerOverrideType } from "./override";
 import { registerDomainIconType, useDomainIconCells } from "./domainIcon";
 import { registerDomainType, useDomainCells } from "./domains";
@@ -33,6 +34,7 @@ const PRESENTATION_SCHEMAS = [
 ];
 let disposeGraph: (() => void) | undefined;
 let disposeNotes: (() => void) | undefined;
+let disposeTags: (() => void) | undefined;
 let disposeImport: (() => void) | undefined;
 
 const AI_GUIDELINES = [
@@ -116,6 +118,7 @@ const plugin: PluginDefinition = {
     }));
     ctx.ui.apply(panels.ui);
     disposeNotes = registerNotes(ctx, core);
+    disposeTags = registerTags(ctx, core);
 
     core.registerDocumentType({
       id: DOC_TYPE,
@@ -147,6 +150,8 @@ const plugin: PluginDefinition = {
     disposeGraph = undefined;
     disposeNotes?.();
     disposeNotes = undefined;
+    disposeTags?.();
+    disposeTags = undefined;
     disposeImport?.();
     disposeImport = undefined;
   },

@@ -1,5 +1,10 @@
-/** The element a graph highlights without selecting it, such as the one of a note clicked in the Notes panel. */
-export interface Highlight { docId: string; id: string }
+/** What a graph highlights without selecting it: the element of a clicked note, or the carriers of a clicked tag. */
+export interface Highlight {
+  docId: string;
+  ids: string[];
+  /** What asked for it, such as `note:<id>` or `tag:<tag>`, so that only one is shown as active. */
+  source: string;
+}
 
 let current: Highlight | null = null;
 const listeners = new Set<() => void>();
@@ -7,7 +12,7 @@ const listeners = new Set<() => void>();
 export const highlight = {
   get: () => current,
   set: (next: Highlight | null) => {
-    if (next?.id === current?.id && next?.docId === current?.docId) return;
+    if (JSON.stringify(next) === JSON.stringify(current)) return;
     current = next;
     listeners.forEach((listener) => listener());
   },

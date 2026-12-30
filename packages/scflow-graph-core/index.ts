@@ -2441,3 +2441,4 @@ export * from "./palette";
 export * from "./actorMarks";
 
 export { ANNOTABLE, drawnAs, listNotes, type ListedNote, type NoteFilter } from "./notes";
+export { listTags, type ListedTag } from "./tags";
