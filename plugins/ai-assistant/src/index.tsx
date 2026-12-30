@@ -6,8 +6,9 @@
  * plugin only contributes read tools (describe the model and the active
  * document) and one assistant panel. Every change goes through model actions
  * (business actions or core-plugin's synthesized CRUD actions): the assistant
- * never writes MCL. Business plugins add domain guidelines per document type
- * through `addGuidelines`. The methods of the modules (skills) come from
+ * never writes MCL. `describe_model` gives the guidelines of the modules of the
+ * document, then those a business plugin adds per document type through
+ * `addGuidelines`, about the application. The methods of the modules (skills) come from
  * core-plugin's catalogue, offered with `useSkills`.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
@@ -86,7 +87,7 @@ const plugin: PluginDefinition = {
           const doc = activeDoc();
           if (!doc) return noDoc;
           const model = describeModel(await core.installedManifests() as never);
-          return { ...model, guidelines: doc ? [...(guidelines.get(doc.typeId) ?? [])] : [] };
+          return { ...model, guidelines: [...await core.guidelines(doc.id), ...(guidelines.get(doc.typeId) ?? [])] };
         },
       },
       {
