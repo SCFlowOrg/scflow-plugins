@@ -74,7 +74,8 @@ ai?.registerManifestTools("my-plugin", manifest, {
 ```
 
 `kind: "read"` runs as soon as the model asks. `kind: "action"` is shown in the
-conversation and only runs once the user approves it, as a UI transaction.
+conversation and only runs once the user approves it, as a UI transaction, or
+at once when the user turned auto mode on for that assistant.
 Tools disappear with their plugin.
 
 ## Creating your own assistant

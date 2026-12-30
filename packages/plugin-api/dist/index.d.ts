@@ -2654,7 +2654,8 @@ declare function parseScript(markdown: string): ParsedScript;
  * tool registry (MCP-style) other plugins fill in. It contributes NO panel of
  * its own: a plugin that wants an assistant calls `createAssistant()` and the
  * shell renders the reusable conversation component in that plugin's panel.
- * Read tools run right away; action tools wait for the user's approval.
+ * Read tools run right away; action tools wait for the user's approval, unless
+ * the user turned auto mode on for the assistant.
  *
  * Flow, as everywhere else: UI -> event -> handler -> store -> UI refresh.
  */
