@@ -19,11 +19,11 @@ test("the panel of an actor with content shows or hides it on the graph", async 
   registerGraphSections(ctx, {} as never, { subscribe: (l) => { listener = l; return () => {}; }, nodesOf: () => nodes, transformationsOf: () => [], setTransformationNodes: async () => {} });
   const rows = () => forms[0].values.get({ selection: { context } });
   expect(forms[0].tab).toBe("panel.thisGraph");
-  expect(forms[0].fields.map((f: any) => f.key)).toEqual(["content_shown", "font_size"]);
-  expect(rows()).toEqual([{ id: "n1", font_size: undefined, content_shown: true }]);
+  expect(forms[0].fields.map((f: any) => f.key)).toEqual(["content_shown", "font_size", "label_position"]);
+  expect(rows()).toEqual([{ id: "n1", font_size: undefined, label_position: "", content_shown: true }]);
   handlers.get("scflow/graph.look.set")!({ payload: { key: "content_shown", value: false, context } });
   expect(emitted).toEqual([["scflow/graph.content.hide", { context }]]);
   nodes = [{ id: "n1", kind: "actor", actorId: "a1" }];
   listener();
-  expect(forms[0].fields.map((f: any) => f.key)).toEqual(["font_size"]);
+  expect(forms[0].fields.map((f: any) => f.key)).toEqual(["font_size", "label_position"]);
 });
