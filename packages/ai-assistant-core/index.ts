@@ -6,6 +6,9 @@
  */
 import type { MclAccess } from "@scfloworg/core";
 import { namedReferences, type NameScopes } from "names-core";
+import { NOTE_SCHEMA, summariseNotes, type NoteSummary, type SearchAccess } from "./notes";
+
+export { NOTE_SCHEMA, readNotes, searchModel, summariseNotes, type NoteSummary, type SearchAccess, type SearchRequest } from "./notes";
 
 export { nameScopesOf, namedReferences, referencesOf, type NameScopes, type ReferenceOf } from "names-core";
 
@@ -101,6 +104,8 @@ export interface DatasetDescription {
    * title and content: the context of the document. Absent when there is none.
    */
   document_notes?: Row[];
+  /** Which elements have notes, without their text: `read_notes` gives it. Absent when none has. */
+  element_notes?: NoteSummary[];
 }
 
 /** Schema of the notes about the whole document; they are the context of the dataset, not one of its entities. */
@@ -155,6 +160,11 @@ export async function describeDataset(
       rows = (await mcl.runCommand(locator, { kind: "query", schema } as never)).after as Row[];
     } catch {
       continue; // extension schemas are not addressable: their fields come with the target
+    }
+    if (schema === NOTE_SCHEMA && rows.length > 0) {
+      // A note cut short loses information: only say where the notes are.
+      description.element_notes = await summariseNotes(mcl as SearchAccess, locator, scopes);
+      continue;
     }
     if (schema !== DOCUMENT_NOTE_SCHEMA) rows = select(schema, rows);
     if (rows.length === 0) continue;
@@ -316,6 +326,8 @@ export function buildSystemPrompt(guidelines: string[] = []): string {
     "Begin each turn by calling current_context: it gives the graph the user is looking at (the whole network, or the inside of one actor or of one route) with the selection, the notes of the document, the scopes and the shared vocabulary. Then call describe_model, then describe_dataset, before proposing changes.",
     "The current graph is the default, never a limit: on the graph of an actor or of a route, create and read inside it when the request names no other. describe_dataset reads the whole model, or that actor or route on its graph; give its `scope` to read the actors of one scope only.",
     "The document_notes that describe_dataset returns are the context of the document, such as its purpose and its assumptions: read them before answering, and follow them.",
+    "The notes of the elements carry information the model does not hold, such as lead times or capacities. describe_dataset only says which elements have notes, in element_notes: before answering from them, call read_notes on every element the question concerns, such as every actor and flow of a path. search_model finds words in notes, names and descriptions; give it variants (delay|lead time). A search with no result does not prove the information is missing: read the notes of the elements concerned first.",
+    "In an answer drawn from notes, name the elements whose notes you used, and say which elements concerned have no such information.",
     "Every change is made with action tools; there is no other way to write. Business actions (such as scflow-create_actor) fill defaults and keep the model consistent: prefer them. Generic actions named <plugin>-create_<schema>, <plugin>-update_<schema> and <plugin>-delete_<schema> cover the other schemas.",
     "Each action call is one approved, undoable step. Whenever a request needs more than one change, call actions_batch once with all of them, never several action tools in the same answer: the user approves one card and the whole change is one undo step.",
     "Write the steps of actions_batch as its description says: the action ids of its enum, and its syntax for using the result of an earlier step.",

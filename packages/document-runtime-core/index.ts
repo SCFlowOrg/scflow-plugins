@@ -7,7 +7,7 @@
  * run on the dataset of the document, which gives it. The workspace creates,
  * opens and saves the documents.
  */
-import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest } from "@scfloworg/core";
+import { languagesOf, moduleDigest, type MclAccess, type ModuleManifest, type TextSearch, type TextSearchResult } from "@scfloworg/core";
 import { flattenFacets } from "./facets";
 import { explainRefusal, type RunStep } from "./refusals";
 import { keepExported, keepSheets } from "./spreadsheetScope";
@@ -99,6 +99,7 @@ export interface OpeningReport {
 /** The access to documents; a helper reaches the actions of a document through `runAction`. */
 export interface DocumentAccess extends MclAccess {
   runAction(locator: string, id: string, params: unknown): Promise<unknown>;
+  searchText(locator: string, search: TextSearch): Promise<TextSearchResult>;
 }
 
 const VERSION_FIELDS = ["model_major_version", "model_minor_version", "data_major_version", "data_minor_version"] as const;
@@ -306,6 +307,9 @@ export function createDocumentRuntime() {
     async runScript() {
       // An open dataset runs actions and commands; no plugin writes with a script.
       throw new DocumentRuntimeError("script_unsupported", "A document does not run scripts: use an action");
+    },
+    async searchText(locator, search) {
+      return documentOf(docIdAt(locator)).dataset.searchText(search);
     },
     async runAction(locator, id, params) {
       return (await documentOf(docIdAt(locator)).dataset.run(id, params)).result;

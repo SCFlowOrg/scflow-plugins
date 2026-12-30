@@ -12,11 +12,12 @@
  * core-plugin's catalogue, offered with `useSkills`.
  */
 import type { PluginContext, PluginDefinition } from "@app/kernel/plugin-api";
-import { buildSystemPrompt, currentContext, describeByScope, describeModel, nameScopesOf, namedReferences } from "ai-assistant-core";
+import { buildSystemPrompt, currentContext, describeByScope, describeModel, nameScopesOf, readNotes, searchModel, namedReferences } from "ai-assistant-core";
 import "../../core-plugin/src/api";
 import type { AiApi, AiAssistantApi, ContextProvider } from "./ai";
 
-const TOOLS = ["current_context", "describe_model", "describe_dataset"];
+const TOOLS = ["current_context", "describe_model", "describe_dataset", "search_model", "read_notes"];
+const stringsOf = (value: unknown) => (Array.isArray(value) && value.length ? value.map(String) : undefined);
 
 const plugin: PluginDefinition = {
   id: "ai-assistant",
@@ -107,6 +108,43 @@ const plugin: PluginDefinition = {
           const model = describeModel(await core.installedManifests() as never);
           const names = Array.isArray(schemas) && schemas.length ? schemas.map(String) : model.schemas.map((s) => s.name);
           return describeByScope(core.mcl, doc.locator, names, nameScopesOf(await core.installedManifests() as never), providers.get(doc.typeId), typeof scope === "string" ? scope : undefined);
+        },
+      },
+      {
+        name: "search_model",
+        description: "Finds a regular expression in every text of the active document: notes, names, descriptions, tags. Case and accents are ignored. Each hit gives the element it belongs to (its reference, or its id when it has no name), its kind, where the text is and an excerpt. 30 hits at a time.",
+        kind: "read",
+        parameters: {
+          type: "object",
+          properties: {
+            pattern: { type: "string", description: "A regular expression, such as `delay|lead time`" },
+            schemas: { type: "array", items: { type: "string" }, description: "Only these schemas, such as scflow.note; omit for all" },
+            of: { type: "array", items: { type: "string" }, description: "Only these elements and what they hold, by reference or id" },
+            offset: { type: "integer", description: "Hits to skip" },
+          },
+          required: ["pattern"],
+        },
+        execute: async ({ pattern, schemas, of, offset }) => {
+          const doc = activeDoc();
+          if (!doc) return noDoc;
+          return searchModel(core.mcl, doc.locator, { pattern: String(pattern ?? ""), schemas: stringsOf(schemas), of: stringsOf(of), offset: Number(offset) || 0 }, nameScopesOf(await core.installedManifests() as never));
+        },
+      },
+      {
+        name: "read_notes",
+        description: "The notes of elements, in full: those of the elements named in `of` and of what they hold, or all of them without `of`. A batch at a time: while `remaining` is not 0, call again with `next_offset` before concluding.",
+        kind: "read",
+        parameters: {
+          type: "object",
+          properties: {
+            of: { type: "array", items: { type: "string" }, description: "Elements by reference or id; omit for every note" },
+            offset: { type: "integer", description: "next_offset of the previous call" },
+          },
+        },
+        execute: async ({ of, offset }) => {
+          const doc = activeDoc();
+          if (!doc) return noDoc;
+          return readNotes(core.mcl, doc.locator, { of: stringsOf(of), offset: Number(offset) || 0 }, nameScopesOf(await core.installedManifests() as never));
         },
       },
     ]);

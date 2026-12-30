@@ -26,9 +26,9 @@
   "dependencies": {
     "@dagrejs/dagre": "^3.1.5",
     "@scfloworg/actions": "0.2.0-next.4",
-    "@scfloworg/core": "0.2.0-next.6",
+    "@scfloworg/core": "0.2.0-next.7",
     "@scfloworg/docs": "^0.1.0",
-    "@scfloworg/environment": "0.2.0-next.5",
+    "@scfloworg/environment": "0.2.0-next.6",
     "@scfloworg/format-file": "0.2.0-next.3",
     "@scfloworg/format-js": "0.2.0-next.3",
     "@scfloworg/module": "0.2.0-next.4",
