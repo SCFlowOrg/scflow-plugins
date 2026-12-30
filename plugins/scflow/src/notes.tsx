@@ -106,9 +106,10 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     return entity;
   };
 
-  const box = { padding: 8, display: "flex", flexDirection: "column", gap: 8, fontSize: 13 } as const;
-  const card = { border: "1px solid hsl(var(--border, 0 0% 80%))", borderRadius: 6, padding: 8, display: "flex", flexDirection: "column", gap: 6 } as const;
-  const area = { width: "100%", minHeight: 70, font: "inherit", padding: 4, background: "transparent", color: "inherit", border: "1px solid hsl(var(--border, 0 0% 80%))", borderRadius: 4 } as const;
+  // The bottom panel is wide and low: cards sit side by side and wrap.
+  const box = { padding: 8, display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 8, fontSize: 13 } as const;
+  const card = { width: 320, maxWidth: "100%", border: "1px solid var(--border, #ccc)", borderRadius: 6, padding: 8, display: "flex", flexDirection: "column", gap: 6 } as const;
+  const area = { width: "100%", minHeight: 70, font: "inherit", padding: 4, background: "transparent", color: "inherit", border: "1px solid var(--border, #ccc)", borderRadius: 4 } as const;
   const row = { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } as const;
   const muted = { opacity: 0.6 } as const;
 
@@ -210,6 +211,6 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     );
   };
 
-  const offPanel = ctx.contribute({ id: "notes", surface: "rightPanel", component: NotesPanel, title: ctx.i18n.t("notes.title"), order: 50 });
+  const offPanel = ctx.contribute({ id: "notes", surface: "bottomPanel", component: NotesPanel, title: ctx.i18n.t("notes.title"), order: 50 });
   return () => { offPanel(); offSelection(); offTab(); };
 }
