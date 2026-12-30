@@ -22,7 +22,7 @@ const stringsOf = (value: unknown) => (Array.isArray(value) && value.length ? va
 const plugin: PluginDefinition = {
   id: "ai-assistant",
   name: "AI model assistant",
-  version: "0.1.4",
+  version: "0.1.5",
   description: "Natural-language creation and editing of MCL instances, on top of AI Support.",
   dependsOn: ["ai", "core-plugin", "documents"],
 
