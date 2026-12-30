@@ -1,9 +1,10 @@
 /**
  * Notes panel: lists every note of the document, or those of the selected
- * elements (graph, tables or type palette), searches them, highlights the
- * element of a note on the graph, edits them through the scflow note actions
- * and toggles their display in the document's graph. Writes go through
- * handlers, so each one is a single undo step.
+ * elements (graph, tables or type palette), searches them, keeps on demand
+ * those of the current graph, highlights the element of a note on the graph,
+ * adds notes about the document, edits the notes of elements through the scflow
+ * note actions and toggles their display in the document's graph. Writes go
+ * through handlers, so each one is a single undo step.
  */
 import { useEffect, useState } from "react";
 import type { AppSelection, PluginContext } from "@app/kernel/plugin-api";
@@ -23,7 +24,7 @@ interface Picked {
   addTo?: string;
 }
 
-type Payload = { docId?: string; entity?: string; note?: string; content?: Record<string, string>; show?: boolean; align?: "left" | "center" | "right" };
+type Payload = { docId?: string; entity?: string; note?: string; title?: Record<string, string>; content?: Record<string, string>; show?: boolean; align?: "left" | "center" | "right" };
 
 function pickedOf(entries: readonly AppSelection[]): Picked | null {
   let docId: string | undefined;
@@ -57,6 +58,9 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   };
   ctx.registerHandler<Payload>("scflow/notes.add", async ({ payload }) => {
     if (payload?.docId && payload.entity && payload.content) await act(payload.docId, "scflow/add_note", { annotated: payload.entity, content: payload.content });
+  });
+  ctx.registerHandler<Payload>("scflow/notes.addDocumentNote", async ({ payload }) => {
+    if (payload?.docId && payload.title && payload.content) await act(payload.docId, "scflow/add_document_note", { title: payload.title, content: payload.content });
   });
   ctx.registerHandler<Payload>("scflow/notes.update", async ({ payload }) => {
     if (payload?.docId && payload.note && payload.content) await act(payload.docId, "scflow/update_note", { id: payload.note, content: payload.content });
@@ -131,6 +135,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   const area = { width: "100%", minHeight: 70, font: "inherit", padding: 4, background: "transparent", color: "inherit", border: "1px solid var(--border, #ccc)", borderRadius: 4 } as const;
   const row = { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } as const;
   const muted = { opacity: 0.6 } as const;
+  const toolButton = { padding: "2px 10px", borderRadius: 4, border: "1px solid var(--border, #ccc)" } as const;
 
   const NotesPanel = () => {
     // useT() only subscribes to locale changes; plugin messages resolve through ctx.i18n.t.
@@ -146,7 +151,9 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     const [drawn, setDrawn] = useState<Set<string>>(new Set());
     const [editing, setEditing] = useState<string | null>(null);
     const [draft, setDraft] = useState("");
+    const [titleDraft, setTitleDraft] = useState("");
     const [search, setSearch] = useState("");
+    const [inGraph, setInGraph] = useState(false);
     const [all, setAll] = useState(false);
     const [source, setSource] = useState(highlight.get()?.source);
     const lit = source?.startsWith("note:") ? source.slice(5) : null;
@@ -206,6 +213,38 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
       setDraft("");
     };
 
+    const commitDocumentNote = () => {
+      const title = titleDraft.trim();
+      const text = draft.trim();
+      if (!title || !text) return;
+      ctx.emit("scflow/notes.addDocumentNote", { docId, title: { [language]: title }, content: { [language]: text } });
+      // A selection or the graph filter would hide the new note.
+      setAll(true);
+      setInGraph(false);
+      setEditing(null);
+      setTitleDraft("");
+      setDraft("");
+    };
+
+    const documentEditor = () => {
+      const keys = (e: { key: string; metaKey: boolean; ctrlKey: boolean; stopPropagation: () => void }) => {
+        e.stopPropagation();
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commitDocumentNote();
+        if (e.key === "Escape") setEditing(null);
+      };
+      return (
+        <div style={card}>
+          <input type="text" style={{ ...area, minHeight: 0 }} autoFocus value={titleDraft} placeholder={t("notes.titlePlaceholder")} aria-label={t("notes.titlePlaceholder")}
+            onChange={(e) => setTitleDraft(e.target.value)} onKeyDown={keys} />
+          <textarea style={area} value={draft} placeholder={t("notes.placeholder")} onChange={(e) => setDraft(e.target.value)} onKeyDown={keys} />
+          <div style={row}>
+            <button type="button" disabled={!titleDraft.trim() || !draft.trim()} onClick={commitDocumentNote}>{t("notes.save")}</button>
+            <button type="button" onClick={() => setEditing(null)}>{t("notes.cancel")}</button>
+          </div>
+        </div>
+      );
+    };
+
     const editor = (note: ListedNote | null) => (
       <div style={card}>
         <textarea style={area} autoFocus value={draft} placeholder={t("notes.placeholder")} onChange={(e) => setDraft(e.target.value)}
@@ -251,17 +290,26 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
       </div>
     );
 
+    // A lane is not a node: a note on a scope is placeable without being drawn.
+    const visibleNotes = inGraph ? notes.filter((note) => drawn.has(note.id) || placeable.has(note.id)) : notes;
+
     return (
       <div style={box}>
         <div style={{ ...row, width: "100%" }}>
           <input type="search" value={search} placeholder={t("notes.search")} aria-label={t("notes.search")} style={{ ...area, width: 260, minHeight: 0 }}
             onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
-          {picked ? <button type="button" onClick={() => setAll(!all)}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
-          {picked?.addTo && editing !== "new" ? <button type="button" onClick={() => { setEditing("new"); setDraft(""); }}>{t("notes.add")}</button> : null}
+          <label style={row}>
+            <input type="checkbox" checked={inGraph} onChange={(e) => setInGraph(e.target.checked)} />
+            {t("notes.currentGraph")}
+          </label>
+          {picked ? <button type="button" style={toolButton} onClick={() => setAll(!all)}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
+          {picked?.addTo && editing !== "new" ? <button type="button" style={toolButton} onClick={() => { setEditing("new"); setDraft(""); }}>{t("notes.add")}</button> : null}
+          {editing !== "newDocument" ? <button type="button" style={toolButton} onClick={() => { setEditing("newDocument"); setTitleDraft(""); setDraft(""); }}>{t("notes.addDocument")}</button> : null}
         </div>
         {editing === "new" ? editor(null) : null}
-        {notes.length === 0 && editing !== "new" ? <div style={muted}>{t(search.trim() ? "notes.noMatch" : "notes.none")}</div> : null}
-        {notes.map((note) => editing === note.id ? <div key={note.id}>{editor(note)}</div> : viewCard(note))}
+        {editing === "newDocument" ? documentEditor() : null}
+        {visibleNotes.length === 0 && editing !== "new" && editing !== "newDocument" ? <div style={muted}>{t(search.trim() ? "notes.noMatch" : "notes.none")}</div> : null}
+        {visibleNotes.map((note) => editing === note.id ? <div key={note.id}>{editor(note)}</div> : viewCard(note))}
       </div>
     );
   };
