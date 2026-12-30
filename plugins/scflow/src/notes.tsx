@@ -135,6 +135,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   const area = { width: "100%", minHeight: 70, font: "inherit", padding: 4, background: "transparent", color: "inherit", border: "1px solid var(--border, #ccc)", borderRadius: 4 } as const;
   const row = { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } as const;
   const muted = { opacity: 0.6 } as const;
+  const toolButton = { padding: "2px 10px", borderRadius: 4, border: "1px solid var(--border, #ccc)" } as const;
 
   const NotesPanel = () => {
     // useT() only subscribes to locale changes; plugin messages resolve through ctx.i18n.t.
@@ -301,9 +302,9 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
             <input type="checkbox" checked={inGraph} onChange={(e) => setInGraph(e.target.checked)} />
             {t("notes.currentGraph")}
           </label>
-          {picked ? <button type="button" onClick={() => setAll(!all)}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
-          {picked?.addTo && editing !== "new" ? <button type="button" onClick={() => { setEditing("new"); setDraft(""); }}>{t("notes.add")}</button> : null}
-          {editing !== "newDocument" ? <button type="button" onClick={() => { setEditing("newDocument"); setTitleDraft(""); setDraft(""); }}>{t("notes.addDocument")}</button> : null}
+          {picked ? <button type="button" style={toolButton} onClick={() => setAll(!all)}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
+          {picked?.addTo && editing !== "new" ? <button type="button" style={toolButton} onClick={() => { setEditing("new"); setDraft(""); }}>{t("notes.add")}</button> : null}
+          {editing !== "newDocument" ? <button type="button" style={toolButton} onClick={() => { setEditing("newDocument"); setTitleDraft(""); setDraft(""); }}>{t("notes.addDocument")}</button> : null}
         </div>
         {editing === "new" ? editor(null) : null}
         {editing === "newDocument" ? documentEditor() : null}
