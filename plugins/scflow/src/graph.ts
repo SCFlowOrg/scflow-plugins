@@ -6,6 +6,8 @@
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
 import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, routeStopActors, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, createItemsFromTypes, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { drawnAs } from "scflow-graph-core";
+import { highlight } from "./highlight";
 import { defaultOrientation } from "./settings";
 import { registerGraphTextEdit, entitySchemaOf, PALETTE_NAME_SCHEMA } from "./textEdit";
 import { registerEdgeGroups, MISSING_ROUTE_SELECTION, FLOW_GROUP_SELECTION, ROUTE_VIEW_SELECTION, ROUTE_SELECTION } from "./edgeGroups";
@@ -374,6 +376,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     layoutListeners.forEach((l) => l());
   };
   ctx.selection.subscribe(() => listeners.forEach((l) => l()));
+  highlight.subscribe(() => listeners.forEach((l) => l()));
   // A refresh can race a shell transaction (reads refused while it is
   // prepared); retry so new nodes reach the cache and stay selectable.
   const refreshWithRetry = (docId: string, attempt = 0): void =>
@@ -840,6 +843,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               if ((selection.kind === ACTOR_SELECTION || selection.kind === STOP_SELECTION) && n.actorId && ids.has(n.actorId)) out.add(n.id);
               if (selection.kind === (n.direction === "in" ? SOURCE_SELECTION : DEMAND_SELECTION) && n.declarationId && ids.has(n.declarationId)) out.add(n.id);
             }
+          }
+          const lit = highlight.get();
+          if (lit && lit.docId === docOf(context as Record<string, unknown>)) {
+            for (const id of drawnAs(lit.id, nodesOf(context), edgeCache.get(keyOf(context)) ?? [])) out.add(id);
           }
           return [...out];
         },

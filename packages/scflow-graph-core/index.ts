@@ -2439,3 +2439,5 @@ export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, del
 export * from "./domains";
 export * from "./palette";
 export * from "./actorMarks";
+
+export { ANNOTABLE, drawnAs, listNotes, type ListedNote, type NoteFilter } from "./notes";

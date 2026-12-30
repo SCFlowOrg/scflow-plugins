@@ -1,32 +1,44 @@
 /**
- * Notes panel: lists the notes of the selected entity (graph, tables or type
- * palette), edits them through the scflow note actions and toggles their
- * display in the document's graph. Writes go through handlers, so each one is
- * a single undo step.
+ * Notes panel: lists every note of the document, or those of the selected
+ * elements (graph, tables or type palette), searches them, highlights the
+ * element of a note on the graph, edits them through the scflow note actions
+ * and toggles their display in the document's graph. Writes go through
+ * handlers, so each one is a single undo step.
  */
 import { useEffect, useState } from "react";
 import type { AppSelection, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { graphTargetOf, shownNoteAligns } from "scflow-graph-core";
+import { ANNOTABLE, drawnAs, graphTargetOf, listNotes, projectEdges, projectNodes, shownNoteAligns, type ListedNote } from "scflow-graph-core";
+import { highlight } from "./highlight";
 import { activeGraph } from "./graphViews";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
 
-/** Schemas extending `annotable`, in the order a compound selection is searched. */
-const ANNOTABLE = ["flow", "actor", "held_item", "transformation", "transformation_line", "item", "scope", "actor_type", "item_type", "transformation_type"];
 const PALETTE_SCOPE = "panel:scflow.type_palette";
 
-interface Entity { docId: string; id: string }
-interface NoteRow { id: string; content: Record<string, string> }
+interface Picked {
+  docId: string;
+  /** The selected elements. */
+  ids: string[];
+  /** The element a new note annotates: the selected one, when there is exactly one. */
+  addTo?: string;
+}
 
 type Payload = { docId?: string; entity?: string; note?: string; content?: Record<string, string>; show?: boolean; align?: "left" | "center" | "right" };
 
-function entityOf(entries: readonly AppSelection[]): Entity | null {
+function pickedOf(entries: readonly AppSelection[]): Picked | null {
+  let docId: string | undefined;
+  let single = true;
+  const ids: string[] = [];
+  // A compound selection names one element by several schemas, the first of `ANNOTABLE` being the element itself.
   for (const schema of ANNOTABLE) {
     const entry = entries.find((e) => e.kind === `core-plugin:${schema}` && e.ids.length > 0);
-    const docId = (entry?.context as { docId?: unknown } | undefined)?.docId;
-    if (entry && typeof docId === "string") return { docId, id: entry.ids[0]! };
+    const doc = (entry?.context as { docId?: unknown } | undefined)?.docId;
+    if (!entry || typeof doc !== "string") continue;
+    docId ??= doc;
+    if (entry.ids.length > 1) single = false;
+    ids.push(...entry.ids);
   }
-  return null;
+  return docId && ids.length ? { docId, ids, ...(single ? { addTo: ids[0]! } : {}) } : null;
 }
 
 const pick = (map: Record<string, string>, language: string) =>
@@ -74,7 +86,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
   // ---- selection: the most recently changed source (tab or palette) wins ----
   let lastTab = "";
   let lastPalette = "";
-  let current: Entity | null = null;
+  let current: Picked | null = null;
   const listeners = new Set<() => void>();
   const update = () => {
     const tabEntries = ctx.selection.currentAll.get();
@@ -82,28 +94,35 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     const tabKey = JSON.stringify(tabEntries.map((e) => [e.kind, e.ids]));
     const paletteKey = JSON.stringify(paletteEntries.map((e) => [e.kind, e.ids]));
     let next = current;
-    if (paletteKey !== lastPalette && paletteEntries.length) next = entityOf(paletteEntries);
-    else if (tabKey !== lastTab) next = entityOf(tabEntries) ?? (paletteEntries.length && !tabEntries.length ? entityOf(paletteEntries) : null);
+    if (paletteKey !== lastPalette && paletteEntries.length) next = pickedOf(paletteEntries);
+    // A cleared selection falls back to what the palette still marks: every note shows again.
+    else if (tabKey !== lastTab) next = tabKey === paletteKey ? null : pickedOf(tabEntries);
     else if (!tabEntries.length && !paletteEntries.length) next = null;
     lastTab = tabKey;
     lastPalette = paletteKey;
-    if (next?.id !== current?.id || next?.docId !== current?.docId) {
+    if (JSON.stringify(next) !== JSON.stringify(current)) {
       current = next;
+      highlight.set(null);
       listeners.forEach((l) => l());
     }
   };
   const offSelection = ctx.selection.subscribe(update);
   const offTab = ctx.selection.currentAll.subscribe(update);
 
-  const useEntity = (): Entity | null => {
-    const [entity, setEntity] = useState(current);
+  const usePicked = (): { picked: Picked | null; activeDocId: string | undefined } => {
+    const read = () => ({ picked: current, activeDocId: docs?.model.get().activeDocId ?? undefined });
+    const [state, setState] = useState(read);
     useEffect(() => {
-      const l = () => setEntity(current);
+      const l = () => setState((was) => {
+        const next = read();
+        return was.picked === next.picked && was.activeDocId === next.activeDocId ? was : next;
+      });
       listeners.add(l);
+      const off = docs?.model.subscribe(l);
       l();
-      return () => void listeners.delete(l);
+      return () => { listeners.delete(l); off?.(); };
     }, []);
-    return entity;
+    return state;
   };
 
   // The bottom panel is wide and low: cards sit side by side and wrap.
@@ -118,58 +137,78 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     ctx.hooks.useT();
     const t = (key: string) => ctx.i18n.t(key);
     const language = ctx.i18n.locale;
-    const entity = useEntity();
-    const [notes, setNotes] = useState<NoteRow[]>([]);
+    const { picked, activeDocId } = usePicked();
+    const docId = picked?.docId ?? activeDocId;
+    const [notes, setNotes] = useState<ListedNote[]>([]);
     const [shown, setShown] = useState<Map<string, "left" | "center" | "right">>(new Map());
-    const [inGraph, setInGraph] = useState(false);
+    /** Notes the graph can show as annotations, and notes whose element it draws. */
+    const [placeable, setPlaceable] = useState<Set<string>>(new Set());
+    const [drawn, setDrawn] = useState<Set<string>>(new Set());
     const [editing, setEditing] = useState<string | null>(null);
     const [draft, setDraft] = useState("");
+    const [search, setSearch] = useState("");
+    const [all, setAll] = useState(false);
+    const [lit, setLit] = useState<string | null>(null);
+    const restricted = !!picked && !all;
+    const pickedKey = picked?.ids.join();
+
+    useEffect(() => { setAll(false); setEditing(null); }, [docId, pickedKey]);
+    useEffect(() => highlight.subscribe(() => { if (!highlight.get()) setLit(null); }), []);
 
     useEffect(() => {
-      if (!entity) { setNotes([]); return; }
+      if (!docId) { setNotes([]); return; }
       let alive = true;
       const load = async (attempt = 0): Promise<void> => {
-        if (!core.isOpen(entity.docId)) return;
+        if (!core.isOpen(docId)) { setNotes([]); return; }
         try {
-          const locator = core.locatorOf(entity.docId);
-          const rows = await executeModelAction<NoteRow[]>(core.mcl, locator, "scflow/find_notes", { entity: entity.id });
+          const locator = core.locatorOf(docId);
+          const rows = await listNotes(core.mcl, locator, language, { ...(restricted ? { entities: picked!.ids } : {}), search });
           const graphId = await activeGraph(core, docs, locator, ctx.views);
           const visible = graphId ? await shownNoteAligns(core.mcl, locator, graphId) : new Map<string, "left" | "center" | "right">();
-          const target = graphId ? await graphTargetOf(core.mcl, locator, graphId, entity.id) : null;
+          const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, "en") : [];
+          const edges = graphId ? await projectEdges(core.mcl, locator, graphId, "en", nodes) : [];
+          const targets = new Set<string>();
+          const lighted = new Set<string>();
+          for (const note of rows) {
+            if (!note.entity) continue;
+            if (graphId && await graphTargetOf(core.mcl, locator, graphId, note.entity, { nodes, edges })) targets.add(note.id);
+            if (drawnAs(note.entity, nodes, edges).length) lighted.add(note.id);
+          }
           if (!alive) return;
           setNotes(rows);
           setShown(visible);
-          setInGraph(!!target);
+          setPlaceable(targets);
+          setDrawn(lighted);
         } catch {
-          // Reads can be refused while a transaction is prepared, or the entity was deleted.
+          // Reads can be refused while a transaction is prepared.
           if (alive && attempt < 5) setTimeout(() => void load(attempt + 1), 80 * (attempt + 1));
           else if (alive) setNotes([]);
         }
       };
       void load();
-      const off = core.onChange(entity.docId, () => void load());
+      const off = core.onChange(docId, () => void load());
       const offViews = docs?.model.subscribe(() => void load());
       const reload = () => void load();
       reloaders.add(reload);
       return () => { alive = false; off(); offViews?.(); reloaders.delete(reload); };
-    }, [entity?.docId, entity?.id]);
+    }, [docId, pickedKey, restricted, search, language]);
 
-    if (!entity) return <div style={{ ...box, ...muted }}>{t("notes.empty")}</div>;
+    if (!docId) return <div style={{ ...box, ...muted }}>{t("notes.noDocument")}</div>;
 
-    const commit = (note: NoteRow | null) => {
+    const commit = (note: ListedNote | null) => {
       const text = draft.trim();
       if (!text) return;
       const content = { [language]: text };
-      if (note) ctx.emit("scflow/notes.update", { docId: entity.docId, note: note.id, content });
-      else ctx.emit("scflow/notes.add", { docId: entity.docId, entity: entity.id, content });
+      if (note) ctx.emit("scflow/notes.update", { docId, note: note.id, content });
+      else if (picked?.addTo) ctx.emit("scflow/notes.add", { docId, entity: picked.addTo, content });
       setEditing(null);
       setDraft("");
     };
 
-    const editor = (note: NoteRow | null) => (
+    const editor = (note: ListedNote | null) => (
       <div style={card}>
         <textarea style={area} autoFocus value={draft} placeholder={t("notes.placeholder")} onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commit(note); if (e.key === "Escape") setEditing(null); }} />
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commit(note); if (e.key === "Escape") setEditing(null); }} />
         <div style={row}>
           <button type="button" onClick={() => commit(note)}>{t("notes.save")}</button>
           <button type="button" onClick={() => setEditing(null)}>{t("notes.cancel")}</button>
@@ -177,40 +216,57 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
       </div>
     );
 
+    const locate = (note: ListedNote) => {
+      const next = lit === note.id || !note.entity ? null : { docId, id: note.entity };
+      highlight.set(next);
+      setLit(next ? note.id : null);
+    };
+
+    const heading = (note: ListedNote) => [note.kind === "document" ? t("notes.document") : t(`notes.kind.${note.kind}`), note.name].filter(Boolean).join(" : ");
+
+    const viewCard = (note: ListedNote) => (
+      <div key={note.id} style={{ ...card, ...(lit === note.id ? { borderColor: "#2563eb", boxShadow: "0 0 0 1px #2563eb" } : {}) }}>
+        <div style={{ cursor: note.entity ? "pointer" : "default", display: "flex", flexDirection: "column", gap: 4 }} onClick={() => locate(note)}>
+          <strong style={{ fontSize: 12 }}>{heading(note)}</strong>
+          <div style={{ whiteSpace: "pre-wrap" }}>{pick(note.content, language)}</div>
+          {lit === note.id && !drawn.has(note.id) ? <em style={muted}>{t("notes.notInGraph")}</em> : null}
+        </div>
+        {note.entity ? (
+          <div style={row}>
+            <label style={{ ...row, ...(placeable.has(note.id) ? {} : muted) }} title={placeable.has(note.id) ? undefined : t("notes.notInGraph")}>
+              <input type="checkbox" disabled={!placeable.has(note.id)} checked={shown.has(note.id)}
+                onChange={(e) => ctx.emit("scflow/notes.showInGraph", { docId, note: note.id, show: e.target.checked })} />
+              {t("notes.showInGraph")}
+            </label>
+            {shown.has(note.id) ? (["left", "center", "right"] as const).map((align) => (
+              <button key={align} type="button" title={t(`notes.align.${align}`)} aria-pressed={shown.get(note.id) === align}
+                style={{ padding: "0 6px", borderRadius: 4, border: "1px solid currentColor", ...(shown.get(note.id) === align ? { background: "#2563eb", borderColor: "#2563eb", color: "#fff", fontWeight: 700 } : { opacity: 0.6 }) }}
+                onClick={() => ctx.emit("scflow/notes.align", { docId, note: note.id, align })}>
+                {align === "left" ? "⇤" : align === "center" ? "↔" : "⇥"}
+              </button>
+            )) : null}
+            <button type="button" style={{ marginLeft: "auto" }} onClick={() => { setEditing(note.id); setDraft(pick(note.content, language)); }}>{t("notes.edit")}</button>
+            <button type="button" onClick={() => ctx.emit("scflow/notes.remove", { docId, note: note.id })}>{t("notes.delete")}</button>
+          </div>
+        ) : null}
+      </div>
+    );
+
     return (
       <div style={box}>
-        {notes.length === 0 && editing !== "new" ? <div style={muted}>{t("notes.none")}</div> : null}
-        {notes.map((note) => editing === note.id ? <div key={note.id}>{editor(note)}</div> : (
-          <div key={note.id} style={card}>
-            <div style={{ whiteSpace: "pre-wrap", cursor: "text" }} onClick={() => { setEditing(note.id); setDraft(pick(note.content, language)); }}>
-              {pick(note.content, language)}
-            </div>
-            <div style={row}>
-              <label style={{ ...row, ...(inGraph ? {} : muted) }} title={inGraph ? undefined : t("notes.notInGraph")}>
-                <input type="checkbox" disabled={!inGraph} checked={shown.has(note.id)}
-                  onChange={(e) => ctx.emit("scflow/notes.showInGraph", { docId: entity.docId, note: note.id, show: e.target.checked })} />
-                {t("notes.showInGraph")}
-              </label>
-              {shown.has(note.id) ? (["left", "center", "right"] as const).map((align) => (
-                <button key={align} type="button" title={t(`notes.align.${align}`)} aria-pressed={shown.get(note.id) === align}
-                  style={{ padding: "0 6px", borderRadius: 4, border: "1px solid currentColor", ...(shown.get(note.id) === align ? { background: "#2563eb", borderColor: "#2563eb", color: "#fff", fontWeight: 700 } : { opacity: 0.6 }) }}
-                  onClick={() => ctx.emit("scflow/notes.align", { docId: entity.docId, note: note.id, align })}>
-                  {align === "left" ? "⇤" : align === "center" ? "↔" : "⇥"}
-                </button>
-              )) : null}
-              <button type="button" style={{ marginLeft: "auto" }} onClick={() => ctx.emit("scflow/notes.remove", { docId: entity.docId, note: note.id })}>
-                {t("notes.delete")}
-              </button>
-            </div>
-          </div>
-        ))}
-        {editing === "new" ? editor(null) : (
-          <button type="button" onClick={() => { setEditing("new"); setDraft(""); }}>{t("notes.add")}</button>
-        )}
+        <div style={{ ...row, width: "100%" }}>
+          <input type="search" value={search} placeholder={t("notes.search")} aria-label={t("notes.search")} style={{ ...area, width: 260, minHeight: 0 }}
+            onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+          {picked ? <button type="button" onClick={() => setAll(!all)}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
+          {picked?.addTo && editing !== "new" ? <button type="button" onClick={() => { setEditing("new"); setDraft(""); }}>{t("notes.add")}</button> : null}
+        </div>
+        {editing === "new" ? editor(null) : null}
+        {notes.length === 0 && editing !== "new" ? <div style={muted}>{t(search.trim() ? "notes.noMatch" : "notes.none")}</div> : null}
+        {notes.map((note) => editing === note.id ? <div key={note.id}>{editor(note)}</div> : viewCard(note))}
       </div>
     );
   };
 
   const offPanel = ctx.contribute({ id: "notes", surface: "bottomPanel", component: NotesPanel, title: ctx.i18n.t("notes.title"), order: 50 });
-  return () => { offPanel(); offSelection(); offTab(); };
+  return () => { offPanel(); offSelection(); offTab(); highlight.set(null); };
 }
