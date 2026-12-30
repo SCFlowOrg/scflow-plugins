@@ -846,7 +846,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
           }
           const lit = highlight.get();
           if (lit && lit.docId === docOf(context as Record<string, unknown>)) {
-            for (const id of drawnAs(lit.id, nodesOf(context), edgeCache.get(keyOf(context)) ?? [])) out.add(id);
+            for (const entity of lit.ids) for (const id of drawnAs(entity, nodesOf(context), edgeCache.get(keyOf(context)) ?? [])) out.add(id);
           }
           return [...out];
         },

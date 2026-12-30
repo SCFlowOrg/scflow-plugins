@@ -148,12 +148,13 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     const [draft, setDraft] = useState("");
     const [search, setSearch] = useState("");
     const [all, setAll] = useState(false);
-    const [lit, setLit] = useState<string | null>(null);
+    const [source, setSource] = useState(highlight.get()?.source);
+    const lit = source?.startsWith("note:") ? source.slice(5) : null;
     const restricted = !!picked && !all;
     const pickedKey = picked?.ids.join();
 
     useEffect(() => { setAll(false); setEditing(null); }, [docId, pickedKey]);
-    useEffect(() => highlight.subscribe(() => { if (!highlight.get()) setLit(null); }), []);
+    useEffect(() => highlight.subscribe(() => setSource(highlight.get()?.source)), []);
 
     useEffect(() => {
       if (!docId) { setNotes([]); return; }
@@ -217,9 +218,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     );
 
     const locate = (note: ListedNote) => {
-      const next = lit === note.id || !note.entity ? null : { docId, id: note.entity };
-      highlight.set(next);
-      setLit(next ? note.id : null);
+      highlight.set(lit === note.id || !note.entity ? null : { docId, ids: [note.entity], source: `note:${note.id}` });
     };
 
     const heading = (note: ListedNote) => [note.kind === "document" ? t("notes.document") : t(`notes.kind.${note.kind}`), note.name].filter(Boolean).join(" : ");
