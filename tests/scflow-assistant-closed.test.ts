@@ -92,7 +92,8 @@ async function following(activeKey: string) {
   const follow = () => handlers.get("scflow/graph.follow")!({ payload: { docId: "follow", actorId } });
   const created = () => listeners.filter((entry) => entry.name === "documents/view.created")
     .forEach(({ listener }) => listener({ payload: { docId: "follow", key: "graph:3", typeId: "graph" } }));
-  const views_ = () => emitted.filter((event) => event.name.startsWith("documents/view."));
+  // Only what opens a tab: the graph of graph:2 is named and given its icon in the background, at any time.
+  const views_ = () => emitted.filter((event) => ["documents/view.create", "documents/view.open"].includes(event.name));
   return { follow, created, emitted: views_, actorId };
 }
 
