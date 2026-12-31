@@ -130,7 +130,7 @@ A graph of the network or of an actor keeps the tags that group, in the order th
 - The nodes of one scope, or of one actor, whose first grouping tag is the same are drawn in one **box**, from two of them. A held item counts its own tags and those of its item.
 - An edge that every member of a box has, to or from one end, is drawn once, to the box. An edge ending inside a member counts for it. Edges merge only with the same direction, flow type, route type and missing route; the others stay on their members.
 - A member linked to every member of another box has one edge to that box. Two boxes linked in full have one edge between them.
-- Boxes and merged edges are computed, never stored. A merged edge has no geometry record; it selects and deletes what it stands for.
+- Boxes and merged edges are computed, never stored. A merged edge has no geometry record of its own: shaping it writes on every edge it stands for, and it is drawn with what their geometry has in common, the path only when each was shaped by hand. It selects and deletes what it stands for.
 - Grouping moves nothing. Placement and arranging keep the actors of a group side by side.
 - A box stands for its members: selecting or removing it selects or removes them, a drop on it is a drop on what holds it, and no link is drawn from or to it.
 

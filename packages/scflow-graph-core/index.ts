@@ -2440,7 +2440,7 @@ export async function projectLegend(
 export { addRouteStops, createEmptyRoute, createRouteFromGroup, createRouteThroughActors, createRouteType, edgeFlowRows, inspectRoute, linkDomains, routeLinkOf, routeName, routeTypesForLink, setFlowsRoute, type EdgeFlowRow } from "./routes";
 export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema, type GraphDeleteImpact } from "./delete";
 export * from "./domains";
-export { groupByTags, groupTagsOf, mergeEdges, tagBoxes, tagBoxId, type Bundle, type GroupedDrawing, type TagBox } from "./tagGroups";
+export { groupByTags, geometryWrites, groupTagsOf, mergeEdges, tagBoxes, tagBoxId, type Bundle, type GroupedDrawing, type TagBox } from "./tagGroups";
 export * from "./palette";
 export * from "./actorMarks";
 

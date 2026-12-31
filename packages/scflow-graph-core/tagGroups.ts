@@ -6,7 +6,7 @@
 import type { MclAccess } from "@scfloworg/core";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { namesLabel, withFlowCount, withMissingRoute } from "./edgeGroups";
-import { geometryOf, sharedTags, typeLook, withTags, type GraphEdgeView } from "./edges";
+import { geometryOf, sharedTags, typeLook, withTags, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
 import { optionalGraphRows, pick, refId, tagStyleMap, type GraphNodeView } from "./index";
 import { runRecords as run } from "./modelActions";
 import { NODE_SIZE } from "./placement";
@@ -167,6 +167,31 @@ export function mergeEdges(
   return bundles;
 }
 
+/** The fields that make the path of an edge. */
+const SHAPE = ["routing", "taxiTurn", "taxiDirection", "curveDistance"] as const;
+const OTHER_GEOMETRY = ["parallelIndex", "gap", "labelPlacement", "fontSize", "correction", "levels"] as const;
+
+/** The geometry a merged edge is drawn with: what all its edges have in common, their path only when each was shaped. */
+function sharedGeometry(parts: readonly GraphEdgeView[], kind: GraphEdgeKind) {
+  const first = parts[0]!;
+  const alike = (key: (typeof SHAPE | typeof OTHER_GEOMETRY)[number]) => parts.every((part) => part[key] === first[key]);
+  const shaped = parts.every((part) => part.recordId && !part.autoRouting) && SHAPE.every(alike);
+  const kept = [...(shaped ? SHAPE : []), ...OTHER_GEOMETRY].filter((key) => alike(key) && first[key] !== undefined);
+  return { ...geometryOf(undefined, kind), ...Object.fromEntries(kept.map((key) => [key, first[key]])), ...(shaped ? { shaped } : {}) };
+}
+
+/**
+ * What to write, edge by edge, for a change of the geometry of a drawn edge. A merged edge writes on every edge it stands
+ * for: a change of path with the whole path the merged edge is drawn with, so that they stay alike; another field alone,
+ * an edge with no record staying automatic.
+ */
+export function geometryWrites(view: GraphEdgeView, input: GeometryInput): Array<{ edge: GraphEdgeView; input: GeometryInput }> {
+  if (!view.parts) return [{ edge: view, input }];
+  const path = ["routing", "taxi_turn", "taxi_direction", "curve_distance"].some((key) => key in input) && input.routing !== "auto";
+  const drawn = { routing: view.routing, taxi_turn: view.taxiTurn, curve_distance: view.curveDistance, taxi_direction: view.taxiDirection ?? "auto" };
+  return view.parts.map((edge) => ({ edge, input: { ...(path ? drawn : edge.recordId ? {} : { routing: "auto" }), ...input } }));
+}
+
 /**
  * The boxes of a drawing and its edges merged on them. The graph of a product and the graph of a route compute or place
  * their own nodes: they group nothing.
@@ -230,7 +255,7 @@ export async function groupByTags(
   const routeLabels = String(graph?.route_labels ?? "type");
   const unique = (values: Array<string | undefined>) => [...new Set(values.filter((value): value is string => !!value))];
 
-  /** One edge for several: what they share, with no record, hence a default geometry nothing changes. */
+  /** One edge for several: what they share. It has no record of its own: its geometry is that of the edges it stands for. */
   const merged = ({ source, target, parts }: Bundle): GraphEdgeView => {
     const first = parts[0]!;
     const kind = first.kind === "flow" ? "flow_group" : first.kind;
@@ -257,7 +282,8 @@ export async function groupByTags(
     const memberFlowIds = unique(parts.flatMap((part) => part.memberFlowIds ?? (part.flowId ? [part.flowId] : [])));
     return {
       ...look,
-      ...geometryOf(undefined, kind),
+      ...sharedGeometry(parts, kind),
+      parts,
       id: `merged~${source}~${target}~${same(first)}`,
       kind, source, target, merged: true, label, domain: first.domain, bidirectional: first.bidirectional,
       depth: layoutDepth({ domain: first.domain, mainDomain, direction: type?.direction as FlowTypeDirection | undefined }),
@@ -277,5 +303,5 @@ export async function groupByTags(
   ];
   const laneBoxes = lanes.map((lane) => ({ x: Number(lane.x ?? 0), y: Number(lane.y ?? 0), width: Number(lane.width ?? 0), height: Number(lane.height ?? 0) }));
   const defaults = defaultRoutings(edges, routingNodes, graph?.orientation === "right-to-left" ? "right-to-left" : "left-to-right", laneBoxes);
-  return { boxes, boxOf, edges: edges.map((edge) => (edge.merged ? { ...edge, ...defaults.get(edge.id) } : edge)) };
+  return { boxes, boxOf, edges: edges.map((edge) => (edge.merged && !edge.shaped ? { ...edge, ...defaults.get(edge.id) } : edge)) };
 }
