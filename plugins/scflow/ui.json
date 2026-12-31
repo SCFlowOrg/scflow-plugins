@@ -380,6 +380,14 @@
       "graph_edge_variant.line": "Line",
       "graph_edge_variant.block": "Block arrow",
       "graph_edge.gap": "Gap before nodes",
+      "graph_edge.label_content": "Label",
+      "graph_edge_label.graph": "As the graph",
+      "graph_edge_label.type": "Type",
+      "graph_edge_label.items": "Items (flows)",
+      "graph_edge_label.route": "Route (routes)",
+      "graph_edge_label.schedule": "Schedule (routes)",
+      "graph_edge_label.description": "Description",
+      "graph_edge_label.none": "Nothing",
       "graph_edge.label_placement": "Label placement (line)",
       "graph_label_placement.center": "Horizontal, centred",
       "graph_label_placement.along": "Along the line",
@@ -914,6 +922,14 @@
       "graph_edge_variant.line": "Ligne",
       "graph_edge_variant.block": "Flèche pleine",
       "graph_edge.gap": "Espace avant les nœuds",
+      "graph_edge.label_content": "Libellé",
+      "graph_edge_label.graph": "Comme le graphe",
+      "graph_edge_label.type": "Type",
+      "graph_edge_label.items": "Items (flux)",
+      "graph_edge_label.route": "Route (routes)",
+      "graph_edge_label.schedule": "Horaire (routes)",
+      "graph_edge_label.description": "Description",
+      "graph_edge_label.none": "Rien",
       "graph_edge.label_placement": "Position du libellé (ligne)",
       "graph_label_placement.center": "Horizontal, centré",
       "graph_label_placement.along": "Le long de la ligne",
@@ -5532,6 +5548,44 @@
               {
                 "value": "along",
                 "label": "graph_label_placement.along"
+              }
+            ]
+          }
+        },
+        {
+          "key": "label_content",
+          "type": "enum",
+          "label": "graph_edge.label_content",
+          "order": 75,
+          "config": {
+            "options": [
+              {
+                "value": "graph",
+                "label": "graph_edge_label.graph"
+              },
+              {
+                "value": "type",
+                "label": "graph_edge_label.type"
+              },
+              {
+                "value": "items",
+                "label": "graph_edge_label.items"
+              },
+              {
+                "value": "route",
+                "label": "graph_edge_label.route"
+              },
+              {
+                "value": "schedule",
+                "label": "graph_edge_label.schedule"
+              },
+              {
+                "value": "description",
+                "label": "graph_edge_label.description"
+              },
+              {
+                "value": "none",
+                "label": "graph_edge_label.none"
               }
             ]
           }

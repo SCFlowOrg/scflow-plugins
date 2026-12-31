@@ -209,6 +209,10 @@ with only the held items the route touches.
 - **Graph settings** (toolbar) choose what edge labels show (the type name by
   default), the domain that gives the levels of the layout, and a **grid** the
   nodes snap to.
+- One edge can have its own label: **Label**, on the **In this graph** tab. A
+  flow has no name, so choose **Description** to label it: the first line of its
+  description, shortened. An edge that stands for several flows shows it when
+  they all have the same.
 
 ## Group by tag
 

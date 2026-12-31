@@ -17,6 +17,7 @@ import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, 
 import { productLineage } from "./productGraph";
 import { reconnectTargets } from "./reconnect";
 import { junctionViewId } from "./transformations";
+import { descriptionLabel, flowContent, routeContent } from "./edgeLabels";
 import { defaultRoutings } from "./routing";
 
 type Row = Record<string, unknown>;
@@ -47,6 +48,8 @@ export interface EdgeGeometry {
   parallelIndex?: number;
   gap?: number;
   labelPlacement?: "along";
+  /** What the label shows in place of the labels of the graph. */
+  labelContent?: string;
   fontSize?: number;
   /** Correction of the layout depth, and the extra levels of `longer`. */
   correction: LayoutCorrection;
@@ -114,7 +117,7 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
 }
 
 /** The record fields of the geometry of an edge. */
-export const GEOMETRY_FIELDS = ["routing", "taxi_turn", "taxi_direction", "curve_distance", "parallel_index", "gap", "label_placement", "font_size", "layout_correction", "layout_levels"] as const;
+export const GEOMETRY_FIELDS = ["routing", "taxi_turn", "taxi_direction", "curve_distance", "parallel_index", "gap", "label_placement", "font_size", "label_content", "layout_correction", "layout_levels"] as const;
 export type GeometryInput = Partial<Record<(typeof GEOMETRY_FIELDS)[number], unknown>>;
 
 const defaultRouting = (kind: GraphEdgeKind): EdgeRouting => (kind === "transformation_line" ? "straight" : "taxi");
@@ -135,6 +138,7 @@ export function geometryOf(record: Row | undefined, kind: GraphEdgeKind): EdgeGe
   if (typeof record.gap === "number" && record.gap > 0) geometry.gap = record.gap;
   if (typeof record.font_size === "number" && record.font_size > 0) geometry.fontSize = record.font_size;
   if (record.label_placement === "along") geometry.labelPlacement = "along";
+  if (typeof record.label_content === "string" && record.label_content !== "graph") geometry.labelContent = record.label_content;
   return geometry;
 }
 
@@ -371,9 +375,11 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const itemName = (flowId: string) => pick(itemById.get(refId(flowById.get(flowId)?.item) ?? "")?.name, language);
   const directionOf = (typeId: string | undefined) => flowTypeById.get(typeId ?? "")?.direction as FlowTypeDirection | undefined;
   /** What the label of a flow edge shows; an untyped group names its items, so it stays readable. */
-  const flowLabel = (typeId: string | undefined, flowIds: string[], untypedItems: boolean) => {
-    if (flowLabels === "none") return "";
-    if (flowLabels === "type") {
+  const flowLabel = (typeId: string | undefined, flowIds: string[], untypedItems: boolean, view: Parameters<typeof recordOfView>[1]) => {
+    const content = flowContent(recordOfView(records, view)?.label_content, flowLabels);
+    if (content === "none") return "";
+    if (content === "description") return descriptionLabel(flowIds.map((id) => flowById.get(id) ?? {}), language);
+    if (content === "type") {
       if (typeId) return pick(flowTypeById.get(typeId)?.name, language);
       if (!untypedItems) return "";
     }
@@ -393,7 +399,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     out.push(finish({
       id: flowViewId(line.flowId), kind: "flow", source: line.source, target: line.target,
       flowId: line.flowId, itemId: refId(flow.item), flowTypeId: line.flowTypeId, domain: line.domain,
-      label: withMissingRoute(flowLabel(line.flowTypeId, [line.flowId], false), line.missingRoute === true), bidirectional: line.bidirectional,
+      label: withMissingRoute(flowLabel(line.flowTypeId, [line.flowId], false, { kind: "flow", flowId: line.flowId }), line.missingRoute === true), bidirectional: line.bidirectional,
       ...(line.missingRoute ? { missingRoute: true } : {}),
       ...(refId(flowById.get(line.flowId)?.route) ? { routed: true } : {}),
       ...withTags(typeLook(typeOfFlow(flow)), flow.tags, tagStyles),
@@ -406,7 +412,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       id: group.id, kind: "flow_group", source: group.source, target: group.target, groupKey: group.key,
       flowTypeId: typeId, domain: type ? String(type.domain ?? "") : group.key.domain,
       flowIds: group.flowIds, memberIds: group.flowIds.map(flowViewId), memberFlowIds: group.flowIds,
-      label: withMissingRoute(withFlowCount(flowLabel(typeId, group.flowIds, true), group.flowIds.length), group.missingRoute), bidirectional: group.bidirectional,
+      label: withMissingRoute(withFlowCount(flowLabel(typeId, group.flowIds, true, { kind: "flow_group", groupKey: group.key }), group.flowIds.length), group.missingRoute), bidirectional: group.bidirectional,
       ...(group.missingRoute ? { missingRoute: true } : {}),
       ...(group.flowIds.every((id) => refId(flowById.get(id)?.route)) ? { routed: true } : {}),
       ...withTags(typeLook(type), sharedTags(group.flowIds.map((id) => flowById.get(id)!)), tagStyles),
@@ -415,9 +421,11 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   for (const leg of grouped.legs) {
     const route = routeById.get(leg.routeId)!;
     const type = routeTypeById.get(refId(route.route_type) ?? "");
-    const label = routeLabels === "type" ? pick(type?.name, language)
-      : routeLabels === "route" ? pick(route.name, language)
-      : routeLabels === "schedule" ? pick(route.schedule, language) : "";
+    const content = routeContent(recordOfView(records, { kind: "route_leg", routeId: leg.routeId, routeStopId: leg.routeStopId })?.label_content, routeLabels);
+    const label = content === "type" ? pick(type?.name, language)
+      : content === "route" ? pick(route.name, language)
+      : content === "schedule" ? pick(route.schedule, language)
+      : content === "description" ? descriptionLabel([route], language) : "";
     out.push(finish({
       id: leg.id, kind: "route_leg", source: leg.source, target: leg.target,
       routeId: leg.routeId, routeTypeId: type ? String(type.id) : undefined, routeStopId: leg.routeStopId, stopActors: leg.stopActors,
