@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 8.7.0
+version: 8.8.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -57,12 +57,13 @@ scalar_types:
 
   - name: graph_flow_label
     extends: string
-    # What the labels of the flow edges of a graph show.
+    # Whether the flow edges of a graph have labels: `type`, as their flow types say; `none`, hidden. `items` is
+    # accepted from older files and reads as `type`.
     enum: [type, items, none]
 
   - name: graph_route_label
     extends: string
-    # What the labels of the route legs of a graph show.
+    # The same for the route legs and their route types; `route` and `schedule` are accepted from older files.
     enum: [type, route, schedule, none]
 
   - name: graph_node_shape
@@ -120,7 +121,7 @@ scalar_types:
     enum: [graph, shown, hidden]
 
   # What the labels of the edges of one flow type, or of one route type, show, and whether the legs of one route
-  # type show its icon; `graph`: as each graph says. A graph that shows nothing still shows nothing.
+  # type show its icon, in every graph that does not hide them. `graph` is the default: the type name, the icon.
   - name: graph_type_flow_label
     extends: string
     enum: [graph, type, items, description, none]
@@ -834,7 +835,7 @@ actions:
         label_content:
           type: string
           enum: [graph, type, items, description, none]
-          description: What the labels of the edges of this type show; graph, as each graph says. One edge can still choose its own.
+          description: What the labels of the edges of this type show, in every graph that does not hide labels; graph, the default, the type name. One edge can still choose its own.
       required:
         - type
       anyOf:
@@ -870,11 +871,11 @@ actions:
         label_content:
           type: string
           enum: [graph, type, route, schedule, description, none]
-          description: What the labels of the route legs of this type show; graph, as each graph says.
+          description: What the labels of the route legs of this type show, in every graph that does not hide labels; graph, the default, the type name.
         route_icon:
           type: string
           enum: [graph, hidden]
-          description: Whether the legs of this type show its icon; graph, as each graph says.
+          description: Whether the legs of this type show its icon, in every graph that does not hide route icons; graph, the default, shows it.
       required:
         - type
       anyOf:
@@ -1084,10 +1085,9 @@ actions:
   - id: graph/set_edge_labels
     title: Set edge labels
     description: >-
-      Sets what the labels of the edges of a graph show: for the flows, the name of the flow type,
-      the names of the items or nothing; for the route legs, the name of the route type, the name
-      of the route, its schedule or nothing. route_icons says whether the route legs also show the
-      icon of their route type.
+      Shows or hides the labels of the edges of a graph, for the flows and for the route legs: "type",
+      as each flow type or route type says (graph/style_flow_type, graph/style_route_type), or "none",
+      hidden. route_icons says whether the route legs show the icons their route types show.
     kind: action
     writes:
       - flow_graph
@@ -1097,10 +1097,10 @@ actions:
         graph: *graph
         flow_labels:
           type: string
-          enum: [type, items, none]
+          enum: [type, none]
         route_labels:
           type: string
-          enum: [type, route, schedule, none]
+          enum: [type, none]
         route_icons:
           type: boolean
       anyOf:

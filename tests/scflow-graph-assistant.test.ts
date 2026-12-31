@@ -242,7 +242,7 @@ test("an action creates the record it writes: the lane of a scope, the style of 
   await f.assistant("graph/style_route_type", { type: "Route", color: "teal", width: 3, outline_color: "#0f172a" });
   expect((await f.query("scflow.route_type"))[0]!.graph).toMatchObject({ color: "teal", width: 3, outline_color: "#0f172a" });
 
-  await f.assistant("graph/set_edge_labels", { flow_labels: "none", route_labels: "schedule" });
-  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ flow_labels: "none", route_labels: "schedule" });
+  await f.assistant("graph/set_edge_labels", { flow_labels: "none", route_labels: "type" });
+  expect((await f.query("graph.flow_graph"))[0]).toMatchObject({ flow_labels: "none", route_labels: "type" });
   expect(await projectEdges(f.runtime.mcl, f.locator, f.graph, "en")).toEqual([]);
 });

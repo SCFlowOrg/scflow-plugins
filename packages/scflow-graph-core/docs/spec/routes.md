@@ -20,7 +20,7 @@ Routes are drawn on network graphs and on graphs of a product, never on the grap
 - Otherwise the route is **drawn**, all its legs together: a route with no flow, and a route with at least one flow that is not shown on items.
 - A transported flow is drawn as its own line when it is shown on items, else it is behind the edge of its route. A route that stays drawn for one flow still has the lines of the others.
 - A route-end flow and a flow inside a route have no line on a network graph. A route-end flow is behind the edge of its route, or, when it is shown on items, told by a [mark](#marks-of-route-end-flows) on its held item.
-- The edge keeps what a route edge has today: its look from the route type then the tags, its label from `flow_graph.route_labels`, the icon of its route type (`routeTypeIcon`) as `flow_graph.route_icons` says, both of which [its type or its record may change](graph-page.md), its arrows from the `bidirectional` flag of the route, and its geometry per route and stop (`route_leg` records).
+- The edge keeps what a route edge has today: its look from the route type then the tags, its label and the icon of its route type (`routeTypeIcon`) [as its type says, unless the graph hides them or its record chose](graph-page.md), its arrows from the `bidirectional` flag of the route, and its geometry per route and stop (`route_leg` records).
 - Selecting it selects the route. The graph of the route draws its flows.
 - On the graph of a product, only a route that carries a flow of the lineage is drawn or considered, so a route with no flow is not drawn there.
 
