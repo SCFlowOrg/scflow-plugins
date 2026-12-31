@@ -217,6 +217,10 @@ with only the held items the route touches.
   type, else the one of its domains. Turn **Route type icons** off in the graph
   settings, or say it for one leg with **Route type icon** on the **In this
   graph** tab. Route edges grouped together show it when they have the same.
+- To choose for **all the edges of one type**, set **Edge labels** on the flow
+  type or the route type, and **Route type icon** on the route type: it applies
+  to every graph. One edge can still choose its own. A graph whose labels show
+  nothing, or whose route type icons are off, keeps them hidden.
 
 ## Group by tag
 

@@ -17,7 +17,7 @@ import { optionalGraphRows, pick, projectNodes, refId, tagStyleMap, tagStyleOf, 
 import { productLineage } from "./productGraph";
 import { reconnectTargets } from "./reconnect";
 import { junctionViewId } from "./transformations";
-import { descriptionLabel, flowContent, routeContent } from "./edgeLabels";
+import { descriptionLabel, flowContent, routeContent, typeChoice } from "./edgeLabels";
 import { routeTypeIcon } from "./icons";
 import { defaultRoutings } from "./routing";
 
@@ -122,9 +122,9 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   reconnect?: { source: string[]; target: string[] };
 }
 
-/** The icon a route leg shows: that of its route type, unless the edge, else its graph, hides it. */
+/** The icon a route leg shows: that of its route type, unless the edge, else its graph or its type, hides it. */
 function legIcon(type: Row | undefined, chosen: unknown, graphShows: boolean): { icon?: string; iconVariant?: "outline" | "silhouette" } {
-  const icon = (chosen === "shown" || (chosen !== "hidden" && graphShows)) ? routeTypeIcon(type) : "";
+  const icon = (chosen === "shown" || (chosen !== "hidden" && graphShows && typeChoice(type, "route_icon") !== "hidden")) ? routeTypeIcon(type) : "";
   const variant = (type?.graph as { icon_variant?: unknown } | undefined)?.icon_variant;
   return icon ? { icon, ...(variant === "outline" || variant === "silhouette" ? { iconVariant: variant } : {}) } : {};
 }
@@ -391,7 +391,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const directionOf = (typeId: string | undefined) => flowTypeById.get(typeId ?? "")?.direction as FlowTypeDirection | undefined;
   /** What the label of a flow edge shows; an untyped group names its items, so it stays readable. */
   const flowLabel = (typeId: string | undefined, flowIds: string[], untypedItems: boolean, view: Parameters<typeof recordOfView>[1]) => {
-    const content = flowContent(recordOfView(records, view)?.label_content, flowLabels);
+    const content = flowContent(recordOfView(records, view)?.label_content, typeChoice(flowTypeById.get(typeId ?? ""), "label_content"), flowLabels);
     if (content === "none") return "";
     if (content === "description") return descriptionLabel(flowIds.map((id) => flowById.get(id) ?? {}), language);
     if (content === "type") {
@@ -437,7 +437,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
     const route = routeById.get(leg.routeId)!;
     const type = routeTypeById.get(refId(route.route_type) ?? "");
     const record = recordOfView(records, { kind: "route_leg", routeId: leg.routeId, routeStopId: leg.routeStopId });
-    const content = routeContent(record?.label_content, routeLabels);
+    const content = routeContent(record?.label_content, typeChoice(type, "label_content"), routeLabels);
     const label = content === "type" ? pick(type?.name, language)
       : content === "route" ? pick(route.name, language)
       : content === "schedule" ? pick(route.schedule, language)

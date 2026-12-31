@@ -4,7 +4,7 @@
  * Boxes and merged edges are computed from the drawing and never stored.
  */
 import type { MclAccess } from "@scfloworg/core";
-import { descriptionLabel, flowContent, routeContent } from "./edgeLabels";
+import { descriptionLabel, flowContent, routeContent, typeChoice } from "./edgeLabels";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { namesLabel, withFlowCount, withMissingRoute } from "./edgeGroups";
 import { geometryOf, sharedTags, typeLook, withTags, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
@@ -271,7 +271,7 @@ export async function groupByTags(
       const routeType = routeTypeById.get(first.routeTypeId ?? "");
       const own = routeIds.map((id) => routeById.get(id) ?? {});
       look = withTags(typeLook(routeType), sharedTags(own), edgeStyles);
-      const content = routeContent(chosen, routeLabels);
+      const content = routeContent(chosen, typeChoice(routeType, "label_content"), routeLabels);
       label = content === "type" ? pick(routeType?.name, language)
         : content === "route" ? namesLabel(own.map((route) => pick(route.name, language)))
         : content === "schedule" ? namesLabel(own.map((route) => pick(route.schedule, language)))
@@ -281,7 +281,7 @@ export async function groupByTags(
     } else {
       look = withTags(typeLook(type), sharedTags(flowIds.map((id) => flowById.get(id) ?? {})), edgeStyles);
       const names = () => namesLabel(flowIds.map((id) => pick(itemById.get(refId(flowById.get(id)?.item) ?? "")?.name, language)));
-      const content = flowContent(chosen, flowLabels);
+      const content = flowContent(chosen, typeChoice(type, "label_content"), flowLabels);
       const text = content === "none" ? "" : content === "description" ? descriptionLabel(flowIds.map((id) => flowById.get(id) ?? {}), language)
         : content === "type" && first.flowTypeId ? pick(type?.name, language) : names();
       label = withMissingRoute(withFlowCount(text, flowIds.length), first.missingRoute === true);

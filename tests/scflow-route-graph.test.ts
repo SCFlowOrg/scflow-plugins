@@ -105,3 +105,28 @@ test("grouped route edges show the icon their routes share", async () => {
   // Grouped edges of different route types are not all one edge: each shows its own icon.
   expect((await merged()).map(([, icon]) => icon).sort()).toEqual(["server", "truck"]);
 });
+
+test("a route type chooses the label and the icon of its edges, unless the graph shows nothing or the edge chose", async () => {
+  const s = await setup();
+  const type = String((await s.run({ kind: "query", schema: "scflow.route_type" }))[0]!.id);
+  const drawn = async () => { const [edge] = await s.drawn(); return [edge!.label, edge!.icon]; };
+  const shape = async (input: Row) => {
+    for (const write of geometryWrites((await s.drawn())[0]!, input)) await s.act("graph/shape_edge", { graph: s.graph, ...edgeTargetOf(write.edge), ...write.input });
+  };
+  const named = (await drawn())[0];
+  expect(named).toContain("Road");
+  await s.act("graph/style_route_type", { type, label_content: "route", route_icon: "hidden" });
+  expect((await drawn())[0]).not.toBe(named);
+  expect((await drawn())[1]).toBeUndefined();
+  // The edge wins over its type.
+  await shape({ label_content: "type", route_icon: "shown" });
+  expect(await drawn()).toEqual([named, "truck"]);
+  await shape({ label_content: "graph", route_icon: "graph" });
+  // A graph that shows nothing wins over the type, not over the edge.
+  await s.act("graph/style_route_type", { type, label_content: "type", route_icon: "graph" });
+  await s.act("graph/set_edge_labels", { graph: s.graph, route_labels: "none", route_icons: false });
+  expect((await drawn())[0]).not.toContain("Road");
+  expect((await drawn())[1]).toBeUndefined();
+  await shape({ label_content: "type", route_icon: "shown" });
+  expect(await drawn()).toEqual([named, "truck"]);
+});

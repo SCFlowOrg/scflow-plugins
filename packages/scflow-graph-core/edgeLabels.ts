@@ -1,4 +1,4 @@
-/** The label one edge is given in place of the labels of its graph (`graph_edge.label_content`). */
+/** What the labels of the edges show: as the edge, its type or its graph says. */
 import { pick } from "./index";
 
 /** The longest a description is shown as a label. */
@@ -18,10 +18,18 @@ export function descriptionLabel(rows: readonly Record<string, unknown>[], langu
   return lines.size === 1 ? [...lines][0]! : "";
 }
 
-/** What a flow edge shows: the choice of the edge when a flow has it, else that of its graph. */
-export const flowContent = (chosen: unknown, graph: string): string =>
-  chosen === "type" || chosen === "items" || chosen === "description" || chosen === "none" ? chosen : graph;
+/** The choice of the edge, else nothing when its graph shows nothing, else that of its type, else that of its graph. */
+function content(kinds: readonly string[], chosen: unknown, type: unknown, graph: string): string {
+  const known = (value: unknown) => (typeof value === "string" && kinds.includes(value) ? value : undefined);
+  return known(chosen) ?? (graph === "none" ? graph : known(type) ?? graph);
+}
+
+/** What a flow edge shows. A choice a flow edge does not have is that of its graph. */
+export const flowContent = (chosen: unknown, type: unknown, graph: string): string => content(["type", "items", "description", "none"], chosen, type, graph);
 
 /** The same for a route leg. */
-export const routeContent = (chosen: unknown, graph: string): string =>
-  chosen === "type" || chosen === "route" || chosen === "schedule" || chosen === "description" || chosen === "none" ? chosen : graph;
+export const routeContent = (chosen: unknown, type: unknown, graph: string): string => content(["type", "route", "schedule", "description", "none"], chosen, type, graph);
+
+/** What a flow type or a route type chose for its edges, on its look. */
+export const typeChoice = (type: Record<string, unknown> | undefined, field: "label_content" | "route_icon"): unknown =>
+  (type?.graph as Record<string, unknown> | undefined)?.[field];
