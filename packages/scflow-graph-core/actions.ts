@@ -8,6 +8,7 @@
  * on the document's graph when omitted.
  */
 import { setTransformationNode } from "./transformations";
+import { groupTagsOf } from "./tagGroups";
 import type { MclAccess } from "@scfloworg/core";
 import { defineModule } from "@scfloworg/module";
 import manifest from "./module.yaml";
@@ -153,6 +154,15 @@ const BODIES: Record<string, Body> = {
     const domains = params.domains as string[];
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { domains } });
     return { graph: graphId, domains };
+  },
+  async set_tag_grouping(mcl, locator, params) {
+    const graphId = await graphOf(mcl, locator, params.graph);
+    const tag = String(params.tag);
+    const before = await groupTagsOf(mcl, locator, graphId);
+    // A tag marked again keeps its rank: the rank says which tag wins on a node with several.
+    const group_tags = params.grouped ? (before.includes(tag) ? before : [...before, tag]) : before.filter((other) => other !== tag);
+    await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input: { group_tags } });
+    return { graph: graphId, group_tags };
   },
   async set_grid(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);

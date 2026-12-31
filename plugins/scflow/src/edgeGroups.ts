@@ -77,7 +77,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     const key = deps.keyOf(selection.context);
     const all = docId ? deps.edgesOf(key) : [];
     const ids = new Set(selection.ids);
-    const views = kind === "flow_group" ? all.filter((e) => e.kind === "flow_group" && ids.has(e.id)) : all.filter((e) => e.kind === "route_leg" && ids.has(e.routeId ?? ""));
+    const views = kind === "flow_group" ? all.filter((e) => e.kind === "flow_group" && ids.has(e.id)) : all.filter((e) => e.kind === "route_leg" && (e.routeIds ?? [e.routeId ?? ""]).some((id) => ids.has(id)));
     return { docId, key, views, all };
   };
 
@@ -123,7 +123,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
         const { docId, views } = viewsOf(selection, "route_leg");
         if (!docId || !selection) return stable("routeViewValues", null);
         return stable("routeViewValues", selection.ids.map((id) => {
-          return { id, legs: String(views.filter((v) => v.routeId === id).length) };
+          return { id, legs: String(views.filter((v) => (v.routeIds ?? [v.routeId]).includes(id)).length) };
         }));
       },
     },
@@ -182,7 +182,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
   };
   ctx.registerHandler<EdgePayload>("scflow/edgeMenu.createRoute", async ({ payload, services }) => {
     const at = edgeAt(payload);
-    const group = at?.edge.kind === "flow_group" ? at.edge : undefined;
+    const group = at?.edge.kind === "flow_group" && !at.edge.merged ? at.edge : undefined;
     if (!at || !group || core.isReadOnly(at.docId)) return;
     await loadCatalog(at.docId);
     const types = typesOfDomain(at.docId, group.domain ?? "");
@@ -226,7 +226,7 @@ export function registerEdgeGroups(ctx: PluginContext, core: CorePluginApi, deps
     },
     edgeCreateRouteState: {
       subscribe: deps.subscribe,
-      get: (context: unknown) => ({ visible: !(context as EdgePayload)?.edgeId || edgeAt(context as EdgePayload)?.edge.kind === "flow_group" }),
+      get: (context: unknown) => ({ visible: !(context as EdgePayload)?.edgeId || (edgeAt(context as EdgePayload)?.edge.kind === "flow_group" && !edgeAt(context as EdgePayload)?.edge.merged) }),
     },
   };
 

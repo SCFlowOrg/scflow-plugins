@@ -231,6 +231,27 @@ contour**, avec les seuls items détenus que la route touche.
   libellés des liens (par défaut le nom du type), le domaine qui donne les niveaux
   du placement, et une **grille** sur laquelle les nœuds s'alignent.
 
+## Grouper par tag
+
+Dans le panneau **Tags**, le bouton à côté d'un tag le fait grouper dans le
+graphe actif, du réseau ou d'un acteur.
+
+- Les nœuds d'un même périmètre, ou d'un même acteur, qui portent le tag sont
+  dessinés dans une boîte. Un item détenu compte ses tags et ceux de son item.
+  Un nœud avec plusieurs tags groupants va avec le tag marqué en premier.
+- Un lien que tous les membres d'une boîte ont est dessiné une seule fois, vers
+  la boîte : même sens, même type de flux, même type de route. Les autres liens
+  restent sur les membres. Entre deux boîtes, il n'y a qu'un lien quand chaque
+  membre de l'une est lié à chaque membre de l'autre ; sinon, un membre lié à
+  tous les membres de l'autre boîte a un seul lien vers cette boîte.
+- Un lien fusionné sélectionne, et supprime, tous ses flux. Sa forme n'est pas
+  modifiable : arrêtez de grouper le tag pour travailler sur l'un des liens
+  qu'il représente.
+- Faites glisser une boîte par son titre pour la déplacer avec ses membres.
+- Grouper ne déplace rien : les acteurs placés ensuite vont à côté des autres
+  membres, ceux déjà là restent en place, et deux boîtes peuvent se chevaucher
+  jusqu'à ce que vous en déplaciez une.
+
 ## Le graphe d'un produit
 
 Le bouton **Nouveau graphe d'un produit…** du panneau Documents demande un item

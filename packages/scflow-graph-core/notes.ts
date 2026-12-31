@@ -89,13 +89,13 @@ export async function listNotes(mcl: MclAccess, locator: string, language: strin
 }
 
 interface DrawnNode { id: string; actorId?: string; heldItemId?: string; itemId?: string; transformationId?: string; declarationId?: string }
-interface DrawnEdge { id: string; kind?: string; flowId?: string; flowIds?: string[]; routeId?: string; transformationId?: string; transformationLineIds?: string[] }
+interface DrawnEdge { id: string; kind?: string; flowId?: string; flowIds?: string[]; routeId?: string; routeIds?: string[]; transformationId?: string; transformationLineIds?: string[] }
 
 /** The ids of every node and edge of a graph that draw an element. */
 export function drawnAs(entity: string, nodes: readonly DrawnNode[], edges: readonly DrawnEdge[]): string[] {
   return [
     ...nodes.filter((n) => [n.actorId, n.heldItemId, n.itemId, n.transformationId, n.declarationId].includes(entity)),
-    ...edges.filter((e) => e.flowId === entity || e.flowIds?.includes(entity) || (e.kind === "route_leg" && e.routeId === entity)
+    ...edges.filter((e) => e.flowId === entity || e.flowIds?.includes(entity) || (e.kind === "route_leg" && (e.routeIds ? e.routeIds.includes(entity) : e.routeId === entity))
       || e.transformationId === entity || e.transformationLineIds?.includes(entity)),
   ].map((view) => view.id);
 }

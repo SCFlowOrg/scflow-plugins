@@ -15,9 +15,9 @@ import { activeGraphViewKey, graphViewKey, isNetworkView, registerGraphViews, re
 import { registerProductViews } from "./productViews";
 import { registerDeclarations, SOURCE_SELECTION, DEMAND_SELECTION } from "./declarations";
 import { registerEdgeGeometry, EDGE_GEOMETRY_SELECTION } from "./edgeGeometry";
-import { toShellEdge, toShellNode } from "./shellGraph";
+import { toShellBox, toShellEdge, toShellNode } from "./shellGraph";
 import { registerGraphSections } from "./graphSections";
-import { graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, flowSideAt, flowsOfEdge, flowsWithEnds, refId, viewKeyOfActor, productItemsOf, productLayoutOf, productViewOf, transformationDisplays, freeRevealed, type LineageView } from "scflow-graph-core";
+import { groupByTags, type TagBox, graphContext, graphDomains, modelDomains, actorMarks, projectShown, toggledDomains, lanesFilteredOut, lackingContent, FLOW_DOMAINS, flowSideAt, flowsOfEdge, flowsWithEnds, refId, viewKeyOfActor, productItemsOf, productLayoutOf, productViewOf, transformationDisplays, freeRevealed, type LineageView } from "scflow-graph-core";
 import { graphRouteOf, pick, routeLinkOf, routeTypesForLink, viewKeyOfRoute } from "scflow-graph-core";
 
 export const EDGE_SELECTION = "core-plugin:flow";
@@ -174,6 +174,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   // ---- cache of projected nodes, per document, refreshed on every change ----
   const cache = new Map<string, GraphNodeView[]>();
   const edgeCache = new Map<string, GraphEdgeView[]>();
+  /** The boxes of the grouping tags of each view; `cache` holds the nodes only, so a gesture never takes a box for one. */
+  const boxCache = new Map<string, TagBox[]>();
+  const boxOf = (source: unknown, id: string | undefined) => boxCache.get(keyOf(source))?.find((box) => box.id === id);
+  /** The nodes a selection names, a box standing for its members. */
+  const withMembers = (source: unknown, ids: readonly string[]) => [...new Set(ids.flatMap((id) => boxOf(source, id)?.memberIds ?? [id]))];
   /** By graph: the transformations that edges can draw, and whether it shows them as nodes. */
   const transformationForms = new Map<string, Map<string, boolean>>();
   const laneCache = new Map<string, GraphLaneView[]>();
@@ -247,6 +252,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       clearStalePaletteSelections();
       cache.delete(docId);
       edgeCache.delete(docId);
+      boxCache.delete(docId);
       for (const map of [shellNodes, shellEdges, grids]) for (const key of [...map.keys()]) if (graphContexts.get(key)?.docId === docId) map.delete(key);
       for (const key of [...framed]) if (graphContexts.get(key)?.docId === docId) framed.delete(key);
       legendCache.delete(docId);
@@ -303,12 +309,24 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       }
       const drawing = graphId ? await projectShown(core.mcl, locator, graphId, ctx.i18n.locale) : { nodes: [], edges: [] };
       const marks = graphId ? await actorMarks(core.mcl, locator, graphId, drawing.nodes, ctx.i18n.locale, drawing.edges) : { nodes: [], edges: [] };
-      const nodes = [...drawing.nodes, ...marks.nodes], edges = [...drawing.edges, ...marks.edges];
+      const nodes = [...drawing.nodes, ...marks.nodes];
+      const ungrouped = [...drawing.edges, ...marks.edges];
+      const grouped = graphId ? await groupByTags(core.mcl, locator, graphId, { nodes, edges: ungrouped }, ctx.i18n.locale) : { boxes: [], boxOf: new Map<string, string>(), edges: ungrouped };
+      const edges = grouped.edges;
       domainButtons.set(key, graphId ? await graphDomains(core.mcl, locator, graphId) : [...FLOW_DOMAINS]);
       const legend = await projectLegend(core.mcl, locator, nodes, edges, ctx.i18n.locale, legendTitles());
       const grid = graphId ? await graphGridOf(core.mcl, locator, graphId) : NO_GRID;
       cache.set(key, nodes);
-      shellNodes.set(key, nodes.map((node) => toShellNode(inLocale(node))));
+      boxCache.set(key, grouped.boxes);
+      // A junction on an edge that was merged away has nothing to sit on.
+      const drawnNodes = nodes.filter((node) => !node.junctionEdge || edges.some((edge) => edge.id === node.junctionEdge));
+      shellNodes.set(key, [
+        ...grouped.boxes.map(toShellBox),
+        ...drawnNodes.map((node) => {
+          const box = grouped.boxOf.get(node.id);
+          return toShellNode(inLocale(box ? { ...node, parentId: box } : node));
+        }),
+      ]);
       edgeCache.set(key, edges);
       transformationForms.set(key, graphId ? await transformationDisplays(core.mcl, locator, graphId) : new Map());
       shellEdges.set(key, edges.map(toShellEdge));
@@ -825,7 +843,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
               if (tapped.length) continue;
               const routes = new Set(selection.ids);
               const docId = docOf(context as Record<string, unknown>);
-              for (const edge of docId ? edgeCache.get(keyOf(context)) ?? [] : []) if (edge.kind === "route_leg" && routes.has(edge.routeId ?? "")) out.add(edge.id);
+              for (const edge of docId ? edgeCache.get(keyOf(context)) ?? [] : []) if (edge.kind === "route_leg" && (edge.routeIds ?? [edge.routeId ?? ""]).some((id) => routes.has(id))) out.add(edge.id);
               continue;
             }
             // A transformation selected elsewhere than on its edges highlights them all.
@@ -952,7 +970,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload>("scflow/graph.node.open", async ({ payload }) => {
     const docId = docOf(payload);
     const nodeId = payload?.nodeId;
-    if (!docId || !nodeId) return;
+    if (!docId || !nodeId || boxOf(payload, nodeId)) return;
     const find = () => cache.get(keyOf(payload))?.find((node) => node.id === nodeId);
     if (!find()) await refresh(docId).catch(() => undefined);
     const node = find();
@@ -969,7 +987,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const find = () => edgeCache.get(keyOf(payload))?.find((edge) => edge.id === edgeId);
     if (!find()) await refresh(docId).catch(() => undefined);
     const edge = find();
-    if (edge?.kind === "route_leg" && edge.routeId) ctx.emit("scflow/graph.open", { ...payload, routeId: edge.routeId });
+    if (edge?.kind === "route_leg" && edge.routeId && (edge.routeIds?.length ?? 1) === 1) ctx.emit("scflow/graph.open", { ...payload, routeId: edge.routeId });
   });
 
   // A tab opens only on this command. The first opening makes the graph of the actor, with its view; the next ones
@@ -1315,6 +1333,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!edgeOf()) await refresh(docId).catch(() => undefined);
     const edge = edgeOf();
     if (!edge) return;
+    if (edge.merged) return refuse(dialogs, "mergedEdge");
     if (!await setEdgeFlowType(core.mcl, core.locatorOf(docId), edge, flowTypeId)) {
       if (edge.kind === "route_leg") await refuse(dialogs, "flowType");
       return;
@@ -1337,6 +1356,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     if (!edgeOf()) await refresh(docId).catch(() => undefined);
     const edge = edgeOf();
     if (!edge) return;
+    if (edge.merged) return refuse(dialogs, "mergedEdge");
     if (routeTypeIds[0] && edge.kind === "flow_group") {
       const routeId = await createRouteFromGroup(core.mcl, locator, edge.flowIds ?? [], routeTypeIds[0], ctx.i18n.locale);
       await refresh(docId);
@@ -1389,7 +1409,10 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     await refresh(docId);
   };
 
-  ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload, services }) => {
+  ctx.registerHandler<Payload & TransferDropPayload>("scflow/graph.drop", async ({ payload: dropped, services }) => {
+    // A drop on a box of a grouping tag is a drop on what holds the box.
+    const box = boxOf(dropped, dropped?.targetNodeId);
+    const payload = box ? { ...dropped, targetNodeId: box.parentId } : dropped;
     const docId = docOf(payload);
     if (!docId || !payload?.items?.length || isProduct(payload)) return;
     const sameDoc = payload.items.filter((i) => {
@@ -1605,6 +1628,16 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
+    // A box of a grouping tag has no position: its members move, and take the scope of the lane it is dropped in.
+    const box = boxOf(payload, payload.nodeId);
+    if (box) {
+      const members = (cache.get(keyOf(payload)) ?? []).filter((node) => box.memberIds.includes(node.id));
+      if (payload.laneId !== undefined) for (const member of members) {
+        if (member.kind === "actor" && member.actorId) await syncActorScope(core.mcl, locator, member.actorId, payload.laneId);
+      }
+      await applyNodePositions(docId, payload, payload.nodePositions);
+      return;
+    }
     // A drop in a lane changes the model, then places the node: the actor takes the scope of the
     // lane, and `null`, a drop out of every lane, detaches it from its scope.
     const nodes = await projectNodes(core.mcl, locator, graphId, ctx.i18n.locale);
@@ -1675,7 +1708,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     const tabId = payload.context?.tabId ?? payload.tabId;
     if (tabId) ctx.emit("shell/tab.activate", { id: tabId });
     const docId = docOf(payload);
-    const ids = payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []);
+    const ids = withMembers(payload, payload?.nodeIds ?? (payload?.nodeId ? [payload.nodeId] : []));
     const actorsOf = () => {
       const byNode = new Map((docId ? cache.get(keyOf(payload)) ?? [] : []).map((n) => [n.id, n]));
       const picked = ids.map((id) => byNode.get(id)).filter((n): n is GraphNodeView => !!n);
@@ -1748,7 +1781,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(typeof curve === "number" && Number.isFinite(curve) ? { curve_distance: curve } : {}),
     };
     if (!Object.keys(input).length) return;
-    const view = (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.edgeId && e.kind !== "boundary");
+    const view = (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.edgeId && e.kind !== "boundary" && !e.merged);
     const graphId = view ? await graphOf(docId, payload) : null;
     if (!view || !graphId) return;
     await graphAction(docId, "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), ...input });
@@ -1785,7 +1818,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
     // An edge of a transformation selects the transformation, whichever line it draws.
     const transformationIds = [...new Set(edges.flatMap((edge) => edge.transformationId ? [edge.transformationId] : []))];
     // A grouped edge selects all its flows; a leg selects its route. Either stays one visual edge.
-    const routeIds = [...new Set(edges.flatMap((edge) => edge.kind === "route_leg" && edge.routeId ? [edge.routeId] : []))];
+    const routeIds = [...new Set(edges.flatMap((edge) => edge.kind === "route_leg" ? edge.routeIds ?? (edge.routeId ? [edge.routeId] : []) : []))];
     const viewContext = { docId, params: { docId, viewKey: graphViewKey(payload) ?? activeGraphViewKey(docs, docId, ctx.views) }, tabId: payload.context?.tabId ?? payload.tabId, graphEdgeIds: ids };
     const groupViews = edges.filter((e) => e.kind === "flow_group");
     const entries = [
@@ -1795,7 +1828,8 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
       ...(edges.some((e) => e.missingRoute) ? [{ kind: MISSING_ROUTE_SELECTION, ids: edges.filter((e) => e.missingRoute).map((e) => e.id), context: viewContext }] : []),
       ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { ...viewContext, schema: "scflow.transformation" } }] : []),
-      { kind: EDGE_GEOMETRY_SELECTION, ids: edges.map((e) => e.id), context: viewContext },
+      // A merged edge keeps no geometry.
+      ...(edges.some((e) => !e.merged) ? [{ kind: EDGE_GEOMETRY_SELECTION, ids: edges.filter((e) => !e.merged).map((e) => e.id), context: viewContext }] : []),
     ];
     ctx.selection.set(payload as never, entries);
   };
@@ -1878,7 +1912,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
 
   ctx.registerHandler<Payload & { source?: string; target?: string }>("scflow/graph.edge.create", async ({ payload, services }) => {
     const docId = docOf(payload);
-    if (!docId || !payload?.source || !payload.target) return;
+    if (!docId || !payload?.source || !payload.target || boxOf(payload, payload.source) || boxOf(payload, payload.target)) return;
     const locator = core.locatorOf(docId);
     const graphId = await graphOf(docId, payload);
     if (!graphId) return;
@@ -1969,7 +2003,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
   ctx.registerHandler<Payload & { edgeIds?: string[]; laneIds?: string[] }>("scflow/graph.remove", async ({ payload, services }) => {
     const docId = docOf(payload);
     if (!docId || productLayouts.get(keyOf(payload)) === "bom") return;
-    const nodeIds = payload?.nodeIds ?? [];
+    const nodeIds = withMembers(payload, payload?.nodeIds ?? []);
     const edgeIds = payload?.edgeIds ?? [];
     // Edges or nodes drawn moments ago may not be in the cache yet: refresh once.
     const known = new Set([...(edgeCache.get(keyOf(payload)) ?? []).map((e) => e.id), ...(cache.get(keyOf(payload)) ?? []).map((n) => n.id)]);

@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 8.2.0
+version: 8.3.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -185,6 +185,11 @@ schemas:
         maximum: 400
       - name: view_key
         type: string
+      # The tags that group the nodes of this graph (tagGroups.ts), the first marked winning on a node with several.
+      - name: group_tags
+        type: string
+        is_array: true
+        is_unique: true
       # The actor whose inside the graph shows; empty for a graph of the network. The graph goes with its actor.
       - name: actor
         type: scflow.actor
@@ -1079,6 +1084,28 @@ actions:
           uniqueItems: true
       required:
         - domains
+      additionalProperties: false
+  - id: graph/set_tag_grouping
+    title: Group by a tag
+    description: >-
+      Sets whether a tag groups in a graph: the nodes of one scope, or of one actor, that carry it are drawn in one box,
+      and an edge every one of them has is drawn once, to the box. The model is unchanged.
+    kind: action
+    writes:
+      - flow_graph
+    parameters:
+      type: object
+      properties:
+        graph: *graph
+        tag:
+          type: string
+          minLength: 1
+          description: The tag.
+        grouped:
+          type: boolean
+      required:
+        - tag
+        - grouped
       additionalProperties: false
   - id: graph/set_grid
     title: Set the grid of a graph

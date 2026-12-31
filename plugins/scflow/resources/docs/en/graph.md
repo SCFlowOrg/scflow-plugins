@@ -210,6 +210,26 @@ with only the held items the route touches.
   default), the domain that gives the levels of the layout, and a **grid** the
   nodes snap to.
 
+## Group by tag
+
+In the **Tags** panel, the button next to a tag makes it group in the active
+graph, of the network or of an actor.
+
+- The nodes of one scope, or of one actor, that carry the tag are drawn in one
+  box. A held item counts its own tags and those of its item. A node with
+  several grouping tags goes with the tag marked first.
+- An edge that every member of a box has is drawn once, to the box: same
+  direction, same flow type, same route type. The other edges stay on the
+  members. Between two boxes there is one edge when every member of one is
+  linked to every member of the other; failing that, a member linked to every
+  member of the other box has one edge to that box.
+- A merged edge selects, and deletes, all its flows. It has no shape to edit:
+  stop grouping the tag to work on one of the edges it stands for.
+- Drag a box by its title to move it with its members.
+- Grouping moves nothing: actors placed afterwards go next to the other members,
+  those already there stay where they are, so two boxes may overlap until you
+  move one.
+
 ## The graph of a product
 
 The **New graph of a product…** button of the Documents panel asks for an item
