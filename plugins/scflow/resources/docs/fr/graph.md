@@ -227,23 +227,23 @@ contour**, avec les seuls items détenus que la route touche.
   tracé, coude (avec la poignée du lien), place du libellé, et la **correction du
   placement** (onglet **Dans ce graphe**), qui met un nœud au même niveau, à contre-sens ou
   plus loin.
-- Les **réglages du graphe** (barre d'outils) choisissent ce que montrent les
-  libellés des liens (par défaut le nom du type), le domaine qui donne les niveaux
+- Les **réglages du graphe** (barre d'outils) montrent ou masquent les libellés
+  des liens et les icônes des types de route, choisissent le domaine qui donne les niveaux
   du placement, et une **grille** sur laquelle les nœuds s'alignent.
 - Un lien peut avoir son propre libellé : **Libellé**, dans l'onglet **Dans ce
   graphe**. Un flux n'a pas de nom : choisissez **Description** pour le nommer,
   avec la première ligne de sa description, raccourcie. Un lien qui représente
   plusieurs flux l'affiche quand ils ont tous la même.
 - Un tronçon de route montre aussi l'**icône de son type de route**, celle
-  choisie pour le type, sinon celle de ses domaines. Désactivez **Icônes des
-  types de route** dans les réglages du graphe, ou décidez pour un tronçon avec
-  **Icône du type de route**, dans l'onglet **Dans ce graphe**. Des liens de
-  route regroupés la montrent quand ils ont la même.
-- Pour choisir pour **tous les liens d'un type**, réglez **Libellé des liens**
-  sur le type de flux ou de route, et **Icône sur les liens** sur le type de
-  route : le choix vaut dans tous les graphes. Un lien peut encore avoir le
-  sien. Un graphe dont les libellés ne montrent rien, ou dont les icônes des
-  types de route sont désactivées, les garde masqués.
+  choisie pour le type, sinon celle de ses domaines. Décidez pour un tronçon
+  avec **Icône du type de route**, dans l'onglet **Dans ce graphe**. Des liens
+  de route regroupés la montrent quand ils ont la même.
+- **Ce que montrent les liens se choisit sur leur type**, pour tous les graphes :
+  **Libellé des liens** sur le type de flux ou de route (par défaut le nom du
+  type), et **Icône sur les liens** sur le type de route (affichée par défaut).
+  Un graphe ne fait que suivre les types ou masquer : **Libellés des flux**,
+  **Libellés des routes** et **Icônes des types de route** dans ses réglages. Un
+  lien peut encore avoir son propre choix, même sur un graphe qui masque.
 
 ## Grouper par tag
 

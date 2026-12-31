@@ -206,21 +206,22 @@ with only the held items the route touches.
   handle of the edge), label placement, and the **layout correction** (on the
   **In this graph** tab) that moves a node to the same level, against the flow, or further
   away.
-- **Graph settings** (toolbar) choose what edge labels show (the type name by
-  default), the domain that gives the levels of the layout, and a **grid** the
+- **Graph settings** (toolbar) show or hide the edge labels and the route type
+  icons, choose the domain that gives the levels of the layout, and a **grid** the
   nodes snap to.
 - One edge can have its own label: **Label**, on the **In this graph** tab. A
   flow has no name, so choose **Description** to label it: the first line of its
   description, shortened. An edge that stands for several flows shows it when
   they all have the same.
 - A route leg also shows the **icon of its route type**, the one chosen for the
-  type, else the one of its domains. Turn **Route type icons** off in the graph
-  settings, or say it for one leg with **Route type icon** on the **In this
-  graph** tab. Route edges grouped together show it when they have the same.
-- To choose for **all the edges of one type**, set **Edge labels** on the flow
-  type or the route type, and **Route type icon** on the route type: it applies
-  to every graph. One edge can still choose its own. A graph whose labels show
-  nothing, or whose route type icons are off, keeps them hidden.
+  type, else the one of its domains. Say it for one leg with **Route type icon**
+  on the **In this graph** tab. Route edges grouped together show it when they
+  have the same.
+- **What edges show is chosen on their type**, for every graph: **Edge labels**
+  on the flow type or the route type (the type name by default), and **Route type
+  icon** on the route type (shown by default). A graph only follows the types or
+  hides: **Flow labels**, **Route labels** and **Route type icons** in its
+  settings. One edge can still choose its own, even on a graph that hides.
 
 ## Group by tag
 

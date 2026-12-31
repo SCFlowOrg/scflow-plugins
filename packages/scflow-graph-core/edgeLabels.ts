@@ -18,10 +18,10 @@ export function descriptionLabel(rows: readonly Record<string, unknown>[], langu
   return lines.size === 1 ? [...lines][0]! : "";
 }
 
-/** The choice of the edge, else nothing when its graph shows nothing, else that of its type, else that of its graph. */
+/** The choice of the edge, else nothing when its graph hides labels, else that of its type, the type name by default. */
 function content(kinds: readonly string[], chosen: unknown, type: unknown, graph: string): string {
   const known = (value: unknown) => (typeof value === "string" && kinds.includes(value) ? value : undefined);
-  return known(chosen) ?? (graph === "none" ? graph : known(type) ?? graph);
+  return known(chosen) ?? (graph === "none" ? graph : known(type) ?? "type");
 }
 
 /** What a flow edge shows. A choice a flow edge does not have is that of its graph. */
