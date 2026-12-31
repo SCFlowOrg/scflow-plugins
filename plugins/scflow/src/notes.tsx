@@ -203,12 +203,15 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
 
     if (!docId) return <div style={{ ...box, ...muted }}>{t("notes.noDocument")}</div>;
 
+    // The origin makes the event open a transaction, hence an undo step.
+    const write = (event: string, payload: Payload) => ctx.emit(event, payload, { origin: "ui" });
+
     const commit = (note: ListedNote | null) => {
       const text = draft.trim();
       if (!text) return;
       const content = { [language]: text };
-      if (note) ctx.emit("scflow/notes.update", { docId, note: note.id, content });
-      else if (picked?.addTo) ctx.emit("scflow/notes.add", { docId, entity: picked.addTo, content });
+      if (note) write("scflow/notes.update", { docId, note: note.id, content });
+      else if (picked?.addTo) write("scflow/notes.add", { docId, entity: picked.addTo, content });
       setEditing(null);
       setDraft("");
     };
@@ -217,7 +220,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
       const title = titleDraft.trim();
       const text = draft.trim();
       if (!title || !text) return;
-      ctx.emit("scflow/notes.addDocumentNote", { docId, title: { [language]: title }, content: { [language]: text } });
+      write("scflow/notes.addDocumentNote", { docId, title: { [language]: title }, content: { [language]: text } });
       // A selection or the graph filter would hide the new note.
       setAll(true);
       setInGraph(false);
@@ -273,18 +276,18 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
           <div style={row}>
             <label style={{ ...row, ...(placeable.has(note.id) ? {} : muted) }} title={placeable.has(note.id) ? undefined : t("notes.notInGraph")}>
               <input type="checkbox" disabled={!placeable.has(note.id)} checked={shown.has(note.id)}
-                onChange={(e) => ctx.emit("scflow/notes.showInGraph", { docId, note: note.id, show: e.target.checked })} />
+                onChange={(e) => write("scflow/notes.showInGraph", { docId, note: note.id, show: e.target.checked })} />
               {t("notes.showInGraph")}
             </label>
             {shown.has(note.id) ? (["left", "center", "right"] as const).map((align) => (
               <button key={align} type="button" title={t(`notes.align.${align}`)} aria-pressed={shown.get(note.id) === align}
                 style={{ padding: "0 6px", borderRadius: 4, border: "1px solid currentColor", ...(shown.get(note.id) === align ? { background: "#2563eb", borderColor: "#2563eb", color: "#fff", fontWeight: 700 } : { opacity: 0.6 }) }}
-                onClick={() => ctx.emit("scflow/notes.align", { docId, note: note.id, align })}>
+                onClick={() => write("scflow/notes.align", { docId, note: note.id, align })}>
                 {align === "left" ? "⇤" : align === "center" ? "↔" : "⇥"}
               </button>
             )) : null}
             <button type="button" style={{ marginLeft: "auto" }} onClick={() => { setEditing(note.id); setDraft(pick(note.content, language)); }}>{t("notes.edit")}</button>
-            <button type="button" onClick={() => ctx.emit("scflow/notes.remove", { docId, note: note.id })}>{t("notes.delete")}</button>
+            <button type="button" onClick={() => write("scflow/notes.remove", { docId, note: note.id })}>{t("notes.delete")}</button>
           </div>
         ) : null}
       </div>
