@@ -4,6 +4,7 @@
  * Boxes and merged edges are computed from the drawing and never stored.
  */
 import type { MclAccess } from "@scfloworg/core";
+import { descriptionLabel, flowContent, routeContent } from "./edgeLabels";
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { namesLabel, withFlowCount, withMissingRoute } from "./edgeGroups";
 import { geometryOf, sharedTags, typeLook, withTags, type GeometryInput, type GraphEdgeKind, type GraphEdgeView } from "./edges";
@@ -169,7 +170,7 @@ export function mergeEdges(
 
 /** The fields that make the path of an edge. */
 const SHAPE = ["routing", "taxiTurn", "taxiDirection", "curveDistance"] as const;
-const OTHER_GEOMETRY = ["parallelIndex", "gap", "labelPlacement", "fontSize", "correction", "levels"] as const;
+const OTHER_GEOMETRY = ["parallelIndex", "gap", "labelPlacement", "fontSize", "labelContent", "correction", "levels"] as const;
 
 /** The geometry a merged edge is drawn with: what all its edges have in common, their path only when each was shaped. */
 function sharedGeometry(parts: readonly GraphEdgeView[], kind: GraphEdgeKind) {
@@ -263,26 +264,32 @@ export async function groupByTags(
     const routeIds = unique(parts.flatMap((part) => part.routeIds ?? [part.routeId]));
     const lineIds = unique(parts.flatMap((part) => part.transformationLineIds ?? [part.transformationLineId]));
     const type = flowTypeById.get(first.flowTypeId ?? "");
+    const shared = sharedGeometry(parts, kind);
+    const chosen = (shared as { labelContent?: string }).labelContent;
     let look, label = "";
     if (kind === "route_leg") {
       const routeType = routeTypeById.get(first.routeTypeId ?? "");
       const own = routeIds.map((id) => routeById.get(id) ?? {});
       look = withTags(typeLook(routeType), sharedTags(own), edgeStyles);
-      label = routeLabels === "type" ? pick(routeType?.name, language)
-        : routeLabels === "route" ? namesLabel(own.map((route) => pick(route.name, language)))
-        : routeLabels === "schedule" ? namesLabel(own.map((route) => pick(route.schedule, language))) : "";
+      const content = routeContent(chosen, routeLabels);
+      label = content === "type" ? pick(routeType?.name, language)
+        : content === "route" ? namesLabel(own.map((route) => pick(route.name, language)))
+        : content === "schedule" ? namesLabel(own.map((route) => pick(route.schedule, language)))
+        : content === "description" ? descriptionLabel(own, language) : "";
     } else if (kind === "transformation_line") {
       look = withTags({ lineStyle: "solid" }, sharedTags(lineIds.map((id) => lineById.get(id) ?? {})), edgeStyles);
     } else {
       look = withTags(typeLook(type), sharedTags(flowIds.map((id) => flowById.get(id) ?? {})), edgeStyles);
       const names = () => namesLabel(flowIds.map((id) => pick(itemById.get(refId(flowById.get(id)?.item) ?? "")?.name, language)));
-      const text = flowLabels === "none" ? "" : flowLabels === "type" && first.flowTypeId ? pick(type?.name, language) : names();
+      const content = flowContent(chosen, flowLabels);
+      const text = content === "none" ? "" : content === "description" ? descriptionLabel(flowIds.map((id) => flowById.get(id) ?? {}), language)
+        : content === "type" && first.flowTypeId ? pick(type?.name, language) : names();
       label = withMissingRoute(withFlowCount(text, flowIds.length), first.missingRoute === true);
     }
     const memberFlowIds = unique(parts.flatMap((part) => part.memberFlowIds ?? (part.flowId ? [part.flowId] : [])));
     return {
       ...look,
-      ...sharedGeometry(parts, kind),
+      ...shared,
       parts,
       id: `merged~${source}~${target}~${same(first)}`,
       kind, source, target, merged: true, label, domain: first.domain, bidirectional: first.bidirectional,

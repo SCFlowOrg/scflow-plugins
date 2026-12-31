@@ -119,6 +119,27 @@ describe("grouping by tag", () => {
     expect((await drawn()).shaped).toBeUndefined();
   });
 
+  test("an edge may show the description of its flows in place of the label of the graph", async () => {
+    const s = await setup();
+    await s.link("F1", "W", { description: { en: "## **Daily** delivery\nby truck" } });
+    await s.link("F2", "W", { description: { en: "Daily delivery" } });
+    await s.group("factory");
+    const label = async () => (await s.draw()).edges[0]!.label;
+    const choose = async (label_content: string) => {
+      for (const write of geometryWrites((await s.draw()).edges[0]!, { label_content })) await executeModelAction(s.mcl, s.locator, "graph/shape_edge", { graph: s.graph, ...edgeTargetOf(write.edge), ...write.input });
+    };
+    await choose("description");
+    expect(await label()).toContain("Daily delivery");
+    expect(await label()).toContain("×2");
+    await s.group("factory", false);
+    expect((await s.draw()).edges.map((edge) => edge.label.includes("Daily delivery"))).toEqual([true, true]);
+    await s.group("factory");
+    await writeRecords(s.mcl, s.locator, { kind: "update", schema: "scflow.flow", filters: { id: s.flows["F2>W"]! }, input: { description: { en: "Weekly" } } });
+    expect(await label()).not.toContain("delivery");
+    await choose("graph");
+    expect(await label()).toContain("Product");
+  });
+
   test("an edge only some members have stays on them", async () => {
     const s = await setup();
     await s.link("F1", "W");

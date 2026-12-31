@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 8.3.0
+version: 8.4.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -107,6 +107,12 @@ scalar_types:
     extends: string
     # Label of a line edge: horizontal on its middle, or rotated along it.
     enum: [center, along]
+
+  # What the label of one edge shows; `graph`: what the labels of its graph show. A choice a kind of edge
+  # does not have (route on a flow) is that of the graph.
+  - name: graph_edge_label
+    extends: string
+    enum: [graph, type, items, route, schedule, description, none]
 
   - name: graph_taxi_direction
     extends: string
@@ -436,6 +442,9 @@ schemas:
         null_value: 0
         minimum: 0
         maximum: 32
+      - name: label_content
+        type: graph_edge_label
+        default_value: graph
       # Correction of the depth given to the flow layout; the levels count with `longer` only.
       - name: layout_correction
         type: graph_layout_correction
@@ -1525,6 +1534,10 @@ actions:
         label_placement:
           type: string
           enum: [center, along]
+        label_content:
+          type: string
+          enum: [graph, type, items, route, schedule, description, none]
+          description: What the label shows; graph, as the graph says. description is the first line of the description of the flows or routes.
         font_size:
           type: integer
           minimum: 0

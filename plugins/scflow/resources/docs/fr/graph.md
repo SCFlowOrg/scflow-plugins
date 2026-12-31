@@ -230,6 +230,10 @@ contour**, avec les seuls items détenus que la route touche.
 - Les **réglages du graphe** (barre d'outils) choisissent ce que montrent les
   libellés des liens (par défaut le nom du type), le domaine qui donne les niveaux
   du placement, et une **grille** sur laquelle les nœuds s'alignent.
+- Un lien peut avoir son propre libellé : **Libellé**, dans l'onglet **Dans ce
+  graphe**. Un flux n'a pas de nom : choisissez **Description** pour le nommer,
+  avec la première ligne de sa description, raccourcie. Un lien qui représente
+  plusieurs flux l'affiche quand ils ont tous la même.
 
 ## Grouper par tag
 
