@@ -94,10 +94,10 @@ const { Graph } = ctx.ui;
 - Shared icons include `alert` (a warning triangle) and business objects (`ship`, `plane`, `train`, `truck`,
   `warehouse`, `factory`, `cpu`, `package`, `container`, `globe`, `store`,
   `shoppingCart`, `handshake`, `banknote`…) and goods (`sack`, `drum`, `barrel`,
-  `bottle`, `wheat`); silhouettes add `ship`,
+  `bottle`, `wheat`, `drop`); silhouettes add `ship`,
   `airplane`, `train`, `chip`, `package`, `shopping-cart`, `globe`,
   `container`, `handshake`, `money`, `document`, `flask`, `sack`, `drum`,
-  `barrel` and `bottle`.
+  `barrel`, `bottle` and `drop`.
   A name without the icon of the asked variant is drawn with the other one. With
   `shape: "none"`, the graph, the palette cards and the legend all draw the
   silhouette unless the variant is set.
