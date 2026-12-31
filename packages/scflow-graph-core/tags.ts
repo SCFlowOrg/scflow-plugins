@@ -9,6 +9,8 @@ export interface ListedTag {
   /** Elements carrying the tag, by schema without its namespace. */
   counts: Record<string, number>;
   total: number;
+  /** The ids of the elements carrying the tag. */
+  carriers: string[];
   /** What a graph highlights: the carriers, and the held items of a tagged item. */
   lit: string[];
 }
@@ -36,6 +38,6 @@ export async function listTags(mcl: MclAccess, locator: string, language = "en")
     .map(([tag, { counts, carriers }]) => {
       const own = new Set(carriers);
       const ofItems = held.filter((h) => own.has(refOf(h.item))).map((h) => String(h.id));
-      return { tag, counts, total: carriers.length, lit: [...new Set([...carriers, ...ofItems])] };
+      return { tag, counts, total: carriers.length, carriers, lit: [...new Set([...carriers, ...ofItems])] };
     });
 }
