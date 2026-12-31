@@ -170,7 +170,7 @@ export function mergeEdges(
 
 /** The fields that make the path of an edge. */
 const SHAPE = ["routing", "taxiTurn", "taxiDirection", "curveDistance"] as const;
-const OTHER_GEOMETRY = ["parallelIndex", "gap", "labelPlacement", "fontSize", "labelContent", "correction", "levels"] as const;
+const OTHER_GEOMETRY = ["parallelIndex", "gap", "labelPlacement", "fontSize", "labelContent", "routeIcon", "correction", "levels"] as const;
 
 /** The geometry a merged edge is drawn with: what all its edges have in common, their path only when each was shaped. */
 function sharedGeometry(parts: readonly GraphEdgeView[], kind: GraphEdgeKind) {
@@ -287,9 +287,12 @@ export async function groupByTags(
       label = withMissingRoute(withFlowCount(text, flowIds.length), first.missingRoute === true);
     }
     const memberFlowIds = unique(parts.flatMap((part) => part.memberFlowIds ?? (part.flowId ? [part.flowId] : [])));
+    // An icon is drawn when every leg shows the same one.
+    const icon = parts.every((part) => part.icon === first.icon && part.iconVariant === first.iconVariant) ? first.icon : undefined;
     return {
       ...look,
       ...shared,
+      ...(icon ? { icon, ...(first.iconVariant ? { iconVariant: first.iconVariant } : {}) } : {}),
       parts,
       id: `merged~${source}~${target}~${same(first)}`,
       kind, source, target, merged: true, label, domain: first.domain, bidirectional: first.bidirectional,

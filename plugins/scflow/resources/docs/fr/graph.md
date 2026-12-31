@@ -234,6 +234,11 @@ contour**, avec les seuls items détenus que la route touche.
   graphe**. Un flux n'a pas de nom : choisissez **Description** pour le nommer,
   avec la première ligne de sa description, raccourcie. Un lien qui représente
   plusieurs flux l'affiche quand ils ont tous la même.
+- Un tronçon de route montre aussi l'**icône de son type de route**, celle
+  choisie pour le type, sinon celle de ses domaines. Désactivez **Icônes des
+  types de route** dans les réglages du graphe, ou décidez pour un tronçon avec
+  **Icône du type de route**, dans l'onglet **Dans ce graphe**. Des liens de
+  route regroupés la montrent quand ils ont la même.
 
 ## Grouper par tag
 

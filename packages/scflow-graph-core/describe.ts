@@ -69,7 +69,7 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
   return {
     graph: {
       id: graphId, name: nameOf(graph), orientation: graph.orientation, lane_orientation: graph.lane_orientation,
-      main_domain: graph.main_domain || "all", flow_labels: graph.flow_labels, route_labels: graph.route_labels,
+      main_domain: graph.main_domain || "all", flow_labels: graph.flow_labels, route_labels: graph.route_labels, route_icons: graph.route_icons !== false,
       domains: await graphDomains(mcl, locator, graphId),
       grid: grid.enabled, ...(actorId ? { actor: named(actorId) } : {}), ...(routeId ? { route: named(routeId) } : {}),
       ...(others.length ? { other_graphs: others.map((row) => ({ id: row.id, name: nameOf(row) })) } : {}),
@@ -103,6 +103,8 @@ export async function describeGraph(mcl: MclAccess, locator: string, graphId: st
         ...(edge.outlineColor ? { outline_color: edge.outlineColor } : {}),
         ...(edge.correction !== "normal" ? { layout_correction: edge.correction, layout_levels: edge.levels } : {}),
         ...(edge.labelContent ? { label_content: edge.labelContent } : {}),
+        ...(edge.icon ? { icon: edge.icon } : {}),
+        ...(edge.routeIcon ? { route_icon: edge.routeIcon } : {}),
         ...(edge.recordId ? { shaped: true } : {}),
       };
     }),

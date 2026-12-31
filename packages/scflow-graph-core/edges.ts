@@ -18,6 +18,7 @@ import { productLineage } from "./productGraph";
 import { reconnectTargets } from "./reconnect";
 import { junctionViewId } from "./transformations";
 import { descriptionLabel, flowContent, routeContent } from "./edgeLabels";
+import { routeTypeIcon } from "./icons";
 import { defaultRoutings } from "./routing";
 
 type Row = Record<string, unknown>;
@@ -50,6 +51,8 @@ export interface EdgeGeometry {
   labelPlacement?: "along";
   /** What the label shows in place of the labels of the graph. */
   labelContent?: string;
+  /** Whether a leg shows the icon of its route type, in place of the setting of the graph. */
+  routeIcon?: string;
   fontSize?: number;
   /** Correction of the layout depth, and the extra levels of `longer`. */
   correction: LayoutCorrection;
@@ -78,6 +81,9 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   routeStopId?: string;
   /** Stands for several edges, to or from a box of a grouping tag; it has no geometry of its own. */
   merged?: boolean;
+  /** Leg: the icon of its route type, when it is shown. */
+  icon?: string;
+  iconVariant?: "outline" | "silhouette";
   /** Merged legs: their routes. */
   routeIds?: string[];
   /** Merged edge: the edges it stands for; its shape is written on them. */
@@ -116,8 +122,15 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   reconnect?: { source: string[]; target: string[] };
 }
 
+/** The icon a route leg shows: that of its route type, unless the edge, else its graph, hides it. */
+function legIcon(type: Row | undefined, chosen: unknown, graphShows: boolean): { icon?: string; iconVariant?: "outline" | "silhouette" } {
+  const icon = (chosen === "shown" || (chosen !== "hidden" && graphShows)) ? routeTypeIcon(type) : "";
+  const variant = (type?.graph as { icon_variant?: unknown } | undefined)?.icon_variant;
+  return icon ? { icon, ...(variant === "outline" || variant === "silhouette" ? { iconVariant: variant } : {}) } : {};
+}
+
 /** The record fields of the geometry of an edge. */
-export const GEOMETRY_FIELDS = ["routing", "taxi_turn", "taxi_direction", "curve_distance", "parallel_index", "gap", "label_placement", "font_size", "label_content", "layout_correction", "layout_levels"] as const;
+export const GEOMETRY_FIELDS = ["routing", "taxi_turn", "taxi_direction", "curve_distance", "parallel_index", "gap", "label_placement", "font_size", "label_content", "route_icon", "layout_correction", "layout_levels"] as const;
 export type GeometryInput = Partial<Record<(typeof GEOMETRY_FIELDS)[number], unknown>>;
 
 const defaultRouting = (kind: GraphEdgeKind): EdgeRouting => (kind === "transformation_line" ? "straight" : "taxi");
@@ -139,6 +152,7 @@ export function geometryOf(record: Row | undefined, kind: GraphEdgeKind): EdgeGe
   if (typeof record.font_size === "number" && record.font_size > 0) geometry.fontSize = record.font_size;
   if (record.label_placement === "along") geometry.labelPlacement = "along";
   if (typeof record.label_content === "string" && record.label_content !== "graph") geometry.labelContent = record.label_content;
+  if (typeof record.route_icon === "string" && record.route_icon !== "graph") geometry.routeIcon = record.route_icon;
   return geometry;
 }
 
@@ -291,6 +305,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   const mainDomain = String(graph?.main_domain ?? "");
   const flowLabels = String(graph?.flow_labels ?? "type");
   const routeLabels = String(graph?.route_labels ?? "type");
+  const routeIcons = graph?.route_icons !== false;
 
   /** Geometry, record and layout depth of an edge. */
   const finish = (edge: Omit<GraphEdgeView, keyof EdgeGeometry | "depth" | "recordId" | "lineStyle"> & EdgeLook, direction?: FlowTypeDirection): GraphEdgeView => {
@@ -421,7 +436,8 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
   for (const leg of grouped.legs) {
     const route = routeById.get(leg.routeId)!;
     const type = routeTypeById.get(refId(route.route_type) ?? "");
-    const content = routeContent(recordOfView(records, { kind: "route_leg", routeId: leg.routeId, routeStopId: leg.routeStopId })?.label_content, routeLabels);
+    const record = recordOfView(records, { kind: "route_leg", routeId: leg.routeId, routeStopId: leg.routeStopId });
+    const content = routeContent(record?.label_content, routeLabels);
     const label = content === "type" ? pick(type?.name, language)
       : content === "route" ? pick(route.name, language)
       : content === "schedule" ? pick(route.schedule, language)
@@ -433,6 +449,7 @@ export async function projectEdges(mcl: MclAccess, locator: string, graphId: str
       flowIds: flows.filter((f) => refId(f.route) === leg.routeId).map((f) => String(f.id)),
       memberIds: leg.flowIds.map(flowViewId), memberFlowIds: leg.flowIds,
       label, bidirectional: leg.bidirectional,
+      ...legIcon(type, record?.route_icon, routeIcons),
       ...withTags(typeLook(type), route.tags, tagStyles),
     }));
   }

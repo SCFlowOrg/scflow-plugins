@@ -213,6 +213,10 @@ with only the held items the route touches.
   flow has no name, so choose **Description** to label it: the first line of its
   description, shortened. An edge that stands for several flows shows it when
   they all have the same.
+- A route leg also shows the **icon of its route type**, the one chosen for the
+  type, else the one of its domains. Turn **Route type icons** off in the graph
+  settings, or say it for one leg with **Route type icon** on the **In this
+  graph** tab. Route edges grouped together show it when they have the same.
 
 ## Group by tag
 

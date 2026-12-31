@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
-  GRAPH_SCHEMAS, actorMarks, createEdge, createRouteThroughActors, ensureGraph, executeModelAction, placeActors,
+  GRAPH_SCHEMAS, actorMarks, createEdge, createRouteThroughActors, ensureGraph, executeModelAction, geometryWrites, groupByTags, edgeTargetOf, placeActors,
   placeRouteContent, projectEdges, projectNodes, routeLinkOf,
 } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
@@ -65,4 +65,43 @@ test("the graph of a route shows its content and its stops in outline, once, and
   await createEdge(s.mcl, s.locator, graph, stop.id, held[0]!.id);
   const flows = await s.run({ kind: "query", schema: "scflow.flow" });
   expect(flows).toEqual([expect.objectContaining({ route: s.route })]);
+});
+
+test("a route edge shows the icon of its route type, as the graph or the edge says", async () => {
+  const s = await setup();
+  const icon = async () => (await s.drawn())[0]!.icon;
+  // The route type chose no icon: the one of its domains.
+  expect(await icon()).toBe("truck");
+  await s.act("graph/set_edge_labels", { graph: s.graph, route_icons: false });
+  expect(await icon()).toBeUndefined();
+  const choose = async (route_icon: string) => {
+    for (const write of geometryWrites((await s.drawn())[0]!, { route_icon })) await s.act("graph/shape_edge", { graph: s.graph, ...edgeTargetOf(write.edge), ...write.input });
+  };
+  await choose("shown");
+  expect(await icon()).toBe("truck");
+  await s.act("graph/set_edge_labels", { graph: s.graph, route_icons: true });
+  await choose("hidden");
+  expect(await icon()).toBeUndefined();
+  await choose("graph");
+  expect(await icon()).toBe("truck");
+});
+
+test("grouped route edges show the icon their routes share", async () => {
+  const s = await setup();
+  const [a, b] = s.actors as [string, string];
+  const c = String((await s.act("scflow/create_actor", { name: "C", type: (await s.run({ kind: "query", schema: "scflow.actor_type" }))[0]!.id })).id);
+  await placeActors(s.mcl, s.locator, s.graph, [c], { x: 0, y: 200 });
+  for (const id of [a, c]) await s.run({ kind: "update", schema: "scflow.actor", filters: { id }, input: { tags: ["from"] } });
+  const road = String((await s.run({ kind: "query", schema: "scflow.route_type" }))[0]!.id);
+  const second = await createRouteThroughActors(s.mcl, s.locator, road, [c, b], "en");
+  await s.act("graph/set_tag_grouping", { graph: s.graph, tag: "from", grouped: true });
+  const merged = async () => {
+    const nodes = await projectNodes(s.mcl, s.locator, s.graph, "en");
+    return (await groupByTags(s.mcl, s.locator, s.graph, { nodes, edges: await s.drawn() }, "en")).edges.map((e) => [e.merged, e.icon]);
+  };
+  expect(await merged()).toEqual([[true, "truck"]]);
+  const rail = await s.act("scflow/create_route_type", { name: "Data", domains: ["information"] });
+  await s.run({ kind: "update", schema: "scflow.route", filters: { id: second }, input: { route_type: rail.id } });
+  // Grouped edges of different route types are not all one edge: each shows its own icon.
+  expect((await merged()).map(([, icon]) => icon).sort()).toEqual(["server", "truck"]);
 });

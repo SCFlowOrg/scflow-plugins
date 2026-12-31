@@ -139,7 +139,7 @@ const BODIES: Record<string, Body> = {
   },
   async set_edge_labels(mcl, locator, params) {
     const graphId = await graphOf(mcl, locator, params.graph);
-    const input = changes(params, ["flow_labels", "route_labels"]);
+    const input = changes(params, ["flow_labels", "route_labels", "route_icons"]);
     await run(mcl, locator, { kind: "update", schema: "graph.flow_graph", filters: { id: graphId }, input });
     return { graph: graphId, ...input };
   },
