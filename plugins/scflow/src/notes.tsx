@@ -3,13 +3,14 @@
  * elements (graph, tables or type palette), searches them, keeps on demand
  * those of the current graph, highlights the element of a note on the graph,
  * adds notes about the document, edits the notes of elements through the scflow
- * note actions and toggles their display in the document's graph. Writes go
- * through handlers, so each one is a single undo step.
+ * note actions and toggles their display in the document's graph. With an actor
+ * selected, a box also lists the notes of what is inside it. Writes go through
+ * handlers, so each one is a single undo step.
  */
 import { useEffect, useState } from "react";
 import type { AppSelection, PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { ANNOTABLE, drawnAs, graphTargetOf, listNotes, projectEdges, projectNodes, shownNoteAligns, type ListedNote } from "scflow-graph-core";
+import { actorMarks, ANNOTABLE, drawnAs, graphTargetOf, interiorOf, listNotes, projectEdges, projectNodes, shownNoteAligns, type ListedNote } from "scflow-graph-core";
 import { highlight } from "./highlight";
 import { activeGraph } from "./graphViews";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
@@ -20,6 +21,8 @@ interface Picked {
   docId: string;
   /** The selected elements. */
   ids: string[];
+  /** The actors among them, whose inside can be listed too. */
+  actors: string[];
   /** The element a new note annotates: the selected one, when there is exactly one. */
   addTo?: string;
 }
@@ -30,6 +33,7 @@ function pickedOf(entries: readonly AppSelection[]): Picked | null {
   let docId: string | undefined;
   let single = true;
   const ids: string[] = [];
+  const actors: string[] = [];
   // A compound selection names one element by several schemas, the first of `ANNOTABLE` being the element itself.
   for (const schema of ANNOTABLE) {
     const entry = entries.find((e) => e.kind === `core-plugin:${schema}` && e.ids.length > 0);
@@ -38,8 +42,9 @@ function pickedOf(entries: readonly AppSelection[]): Picked | null {
     docId ??= doc;
     if (entry.ids.length > 1) single = false;
     ids.push(...entry.ids);
+    if (schema === "actor") actors.push(...entry.ids);
   }
-  return docId && ids.length ? { docId, ids, ...(single ? { addTo: ids[0]! } : {}) } : null;
+  return docId && ids.length ? { docId, ids, actors, ...(single ? { addTo: ids[0]! } : {}) } : null;
 }
 
 const pick = (map: Record<string, string>, language: string) =>
@@ -155,6 +160,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
     const [search, setSearch] = useState("");
     const [inGraph, setInGraph] = useState(false);
     const [all, setAll] = useState(false);
+    const [inside, setInside] = useState(false);
     const [source, setSource] = useState(highlight.get()?.source);
     const lit = source?.startsWith("note:") ? source.slice(5) : null;
     const restricted = !!picked && !all;
@@ -170,11 +176,14 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
         if (!core.isOpen(docId)) { setNotes([]); return; }
         try {
           const locator = core.locatorOf(docId);
-          const rows = await listNotes(core.mcl, locator, language, { ...(restricted ? { entities: picked!.ids } : {}), search });
+          const entities = restricted ? [...picked!.ids, ...(inside && picked!.actors.length ? await interiorOf(core.mcl, locator, picked!.actors) : [])] : undefined;
+          const rows = await listNotes(core.mcl, locator, language, { ...(entities ? { entities } : {}), search });
           const graphId = await activeGraph(core, docs, locator, ctx.views);
           const visible = graphId ? await shownNoteAligns(core.mcl, locator, graphId) : new Map<string, "left" | "center" | "right">();
-          const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, "en") : [];
-          const edges = graphId ? await projectEdges(core.mcl, locator, graphId, "en", nodes) : [];
+          const boxes = graphId ? await projectNodes(core.mcl, locator, graphId, "en") : [];
+          const edges = graphId ? await projectEdges(core.mcl, locator, graphId, "en", boxes) : [];
+          // The graph of an actor or a route draws sources and demands as marks.
+          const nodes = graphId ? [...boxes, ...(await actorMarks(core.mcl, locator, graphId, boxes, "en", edges)).nodes] : [];
           const targets = new Set<string>();
           const lighted = new Set<string>();
           for (const note of rows) {
@@ -199,7 +208,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
       const reload = () => void load();
       reloaders.add(reload);
       return () => { alive = false; off(); offViews?.(); reloaders.delete(reload); };
-    }, [docId, pickedKey, restricted, search, language]);
+    }, [docId, pickedKey, restricted, inside, search, language]);
 
     if (!docId) return <div style={{ ...box, ...muted }}>{t("notes.noDocument")}</div>;
 
@@ -306,6 +315,12 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
             {t("notes.currentGraph")}
           </label>
           {picked ? <button type="button" style={toolButton} onClick={() => setAll(!all)}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
+          {restricted && picked!.actors.length ? (
+            <label style={row}>
+              <input type="checkbox" checked={inside} onChange={(e) => setInside(e.target.checked)} />
+              {t("notes.inside")}
+            </label>
+          ) : null}
           {picked?.addTo && editing !== "new" ? <button type="button" style={toolButton} onClick={() => { setEditing("new"); setDraft(""); }}>{t("notes.add")}</button> : null}
           {editing !== "newDocument" ? <button type="button" style={toolButton} onClick={() => { setEditing("newDocument"); setTitleDraft(""); setDraft(""); }}>{t("notes.addDocument")}</button> : null}
         </div>

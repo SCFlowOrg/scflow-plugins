@@ -91,6 +91,24 @@ export async function listNotes(mcl: MclAccess, locator: string, language: strin
 interface DrawnNode { id: string; actorId?: string; heldItemId?: string; itemId?: string; transformationId?: string; declarationId?: string }
 interface DrawnEdge { id: string; kind?: string; flowId?: string; flowIds?: string[]; routeId?: string; routeIds?: string[]; transformationId?: string; transformationLineIds?: string[] }
 
+/**
+ * What is inside actors: their held items with the sources and demands of those, their transformations with their
+ * lines. No flow is inside an actor, both ends of a flow never having the same holder.
+ */
+export async function interiorOf(mcl: MclAccess, locator: string, actors: readonly string[]): Promise<string[]> {
+  const rows = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema: `scflow.${schema}` } as never)).after as Row[];
+  const of = async (schema: string, field: string, owners: readonly string[]) => {
+    const wanted = new Set(owners);
+    return (await rows(schema)).filter((row) => wanted.has(refOf(row[field]))).map((row) => String(row.id));
+  };
+  const held = await of("held_item", "holder", actors);
+  const transformations = await of("transformation", "holder", actors);
+  return [
+    ...held, ...await of("source", "held_item", held), ...await of("demand", "held_item", held),
+    ...transformations, ...await of("transformation_line", "transformation", transformations),
+  ];
+}
+
 /** The ids of every node and edge of a graph that draw an element. */
 export function drawnAs(entity: string, nodes: readonly DrawnNode[], edges: readonly DrawnEdge[]): string[] {
   return [

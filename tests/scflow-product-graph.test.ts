@@ -3,7 +3,7 @@ import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import { writeRecords } from "./helpers/records";
 import { createTestDocument } from "./helpers/runtime";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
-import { GRAPH_SCHEMAS, ensureGraph, bomTree, createEdge, findGraph, lineageOf, projectEdges, projectNodes, type LineageModel } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, ensureGraph, bomTree, createEdge, findGraph, graphTargetOf, lineageOf, projectEdges, projectNodes, type LineageModel } from "scflow-graph-core";
 
 const ALL = {
   scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
@@ -139,8 +139,10 @@ describe("graph of a product", () => {
     ]));
     expect(await boundaries(s, graph)).toHaveLength(2);
     await s.create("scflow.source", { held_item: s.held.supplier });
-    await s.create("scflow.demand", { held_item: s.held.shop });
+    const demand = await s.create("scflow.demand", { held_item: s.held.shop });
     expect((await boundaries(s, graph)).map((b) => b.missing)).toEqual([false, false]);
+    // A note on a demand is shown on its mark.
+    expect(await graphTargetOf(s.mcl, s.locator, graph, demand)).toMatchObject({ type: "node" });
     const nodes = await projectNodes(s.mcl, s.locator, graph, "en");
     const links = (await projectEdges(s.mcl, s.locator, graph, "en", nodes)).filter((e) => e.kind === "boundary");
     expect(links).toHaveLength(2);
