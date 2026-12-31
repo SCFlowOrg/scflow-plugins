@@ -73,6 +73,10 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   routeId?: string;
   routeTypeId?: string;
   routeStopId?: string;
+  /** Stands for several edges, to or from a box of a grouping tag; it has no geometry of its own. */
+  merged?: boolean;
+  /** Merged legs: their routes. */
+  routeIds?: string[];
   /** Leg: the actors of its two stops, in the order of the stops. */
   stopActors?: [string, string];
   /** Flow domain of the edge, `""` when unknown. */
@@ -142,7 +146,7 @@ export function typeLook(type: Row | undefined): EdgeLook {
 }
 
 /** The tag style of an edge wins over the type look, field by field. */
-function withTags(look: EdgeLook, tags: unknown, styles: Map<string, Row>): EdgeLook & { tagStyleId?: string } {
+export function withTags(look: EdgeLook, tags: unknown, styles: Map<string, Row>): EdgeLook & { tagStyleId?: string } {
   const style = tagStyleOf(tags, styles);
   if (!style) return look;
   const line = style.line_style as string | undefined;
@@ -156,7 +160,7 @@ function withTags(look: EdgeLook, tags: unknown, styles: Map<string, Row>): Edge
 }
 
 /** The tags every flow of a group carries: a tag style colors the link only when all of it is tagged. */
-function sharedTags(rows: Row[]): string[] {
+export function sharedTags(rows: Row[]): string[] {
   const lists = rows.map((row) => (Array.isArray(row.tags) ? (row.tags as unknown[]).map(String) : []));
   return (lists[0] ?? []).filter((tag) => lists.every((list) => list.includes(tag)));
 }

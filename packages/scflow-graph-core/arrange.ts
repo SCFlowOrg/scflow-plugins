@@ -7,6 +7,7 @@
  * held items and transformations.
  */
 import * as dagre from "@dagrejs/dagre";
+import { actorGroups, gather } from "./tagGroups";
 import type { MclAccess } from "@scfloworg/core";
 import { actorMarks } from "./actorMarks";
 import { graphActorOf, graphRouteOf, nodeLanes } from "./context";
@@ -124,7 +125,10 @@ interface Placed {
  * cell sets the place among the rows given in the region; the other nodes of a
  * column keep their current order and stay close to the nodes they are linked to.
  */
-function assignSlots(placed: Placed[], links: readonly LevelLink[], rows: ReadonlyMap<string, number>): void {
+/** The room the border of the box of a grouping tag takes on each side of its column. */
+const BOX_BORDER = 40;
+
+function assignSlots(placed: Placed[], links: readonly LevelLink[], rows: ReadonlyMap<string, number>, groups: ReadonlyMap<string, string>): void {
   const regions = new Set(placed.map((entry) => entry.region));
   for (const region of regions) {
     const members = placed.filter((entry) => entry.region === region);
@@ -146,14 +150,18 @@ function assignSlots(placed: Placed[], links: readonly LevelLink[], rows: Readon
       let previous = -1;
       const column = members.filter((entry) => entry.level === level && !rows.has(entry.actor))
         .sort((a, b) => a.node.y - b.node.y || a.node.x - b.node.x);
-      for (const entry of column) {
+      let last: string | undefined;
+      // The actors of a grouping tag take rows that follow one another.
+      for (const entry of gather(column, (member) => groups.get(member.actor))) {
         const near = links.flatMap(({ source, target }) => {
           const other = source === entry.actor ? target : target === entry.actor ? source : undefined;
           const slot = other === undefined ? undefined : done.get(other);
           return slot === undefined ? [] : [slot];
         });
         const wanted = near.length ? Math.round(near.reduce((sum, slot) => sum + slot, 0) / near.length) : 0;
-        settle(entry, Math.max(previous + 1, wanted));
+        const group = groups.get(entry.actor);
+        settle(entry, group !== undefined && group === last ? previous + 1 : Math.max(previous + 1, wanted));
+        last = group;
         previous = entry.slot;
       }
     }
@@ -217,7 +225,8 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const levels = materialLevels(actorIds, links, String(graph?.main_domain ?? ""), columns);
   const { nodes: records, laneOf, rootOf } = await nodeLanes(mcl, locator, graphId);
   const placed: Placed[] = roots.map((node) => ({ actor: keyOf(node), node, region: laneOf.get(node.id) ?? "", level: levels.get(keyOf(node)) ?? 0, slot: 0 }));
-  assignSlots(placed, links, rows);
+  const groups = await actorGroups(mcl, locator, graphId);
+  assignSlots(placed, links, rows, groups);
 
   // A container takes the room of its content, so the spacing follows the largest one.
   const extent = (node: GraphNodeView, along: "x" | "y", size: "width" | "height") => {
@@ -290,7 +299,11 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
   const maxLevel = Math.max(0, ...placed.map((entry) => entry.level));
   const membersOf = (region: string) => placed.filter((entry) => entry.region === region);
   // A column is as wide as its widest node in any lane, so the levels line up; a row of a lane as tall as its tallest.
-  const widths = Array.from({ length: maxLevel + 1 }, (_, level) => Math.max(NODE_SIZE.width, ...placed.filter((entry) => entry.level === level).map((entry) => sizes.get(entry.node.id)!.width)));
+  // A column that holds the box of a grouping tag keeps room for its border on each side, so two boxes do not cover
+  // the edges between them.
+  const boxed = new Set(placed.filter((entry) => groups.has(entry.actor) && placed.some((other) => other !== entry && other.region === entry.region && groups.get(other.actor) === groups.get(entry.actor))).map((entry) => entry.level));
+  const border = (level: number) => (boxed.has(level) ? BOX_BORDER : 0);
+  const widths = Array.from({ length: maxLevel + 1 }, (_, level) => Math.max(NODE_SIZE.width, ...placed.filter((entry) => entry.level === level).map((entry) => sizes.get(entry.node.id)!.width)) + 2 * border(level));
   const rowsOf = (members: Placed[]) => Array.from({ length: Math.max(0, ...members.map((entry) => entry.slot)) + 1 }, (_, slot) => Math.max(NODE_SIZE.height, ...members.filter((entry) => entry.slot === slot).map((entry) => sizes.get(entry.node.id)!.height)));
   const total = (spans: number[]) => spans.reduce((sum, span) => sum + span, 0) + Math.max(0, spans.length - 1) * NODE_GAP;
   const spanX = (low: number, high: number) => (horizontal ? LANE_HEADER : 0) + NODE_GAP * 2 + total(widths.slice(low, high + 1));
@@ -305,7 +318,7 @@ export async function arrangeGraph(mcl: MclAccess, locator: string, graphId: str
       const before = rightToLeft ? widths.slice(entry.level + 1, high + 1) : widths.slice(low, entry.level);
       const above = heights.slice(0, entry.slot);
       positions.set(entry.node.id, snapPoint({
-        x: x + headerX + NODE_GAP + NODE_SIZE.width / 2 + total(before) + (before.length ? NODE_GAP : 0),
+        x: x + headerX + NODE_GAP + border(entry.level) + NODE_SIZE.width / 2 + total(before) + (before.length ? NODE_GAP : 0),
         y: y + headerY + NODE_GAP + NODE_SIZE.height / 2 + total(above) + (above.length ? NODE_GAP : 0),
       }, grid));
     }

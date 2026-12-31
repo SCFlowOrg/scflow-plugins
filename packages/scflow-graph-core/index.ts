@@ -40,6 +40,7 @@ import { actorLevels, materialLinks, contentGrid, contentSlot, forwardLinks, sco
 import { layoutDepth, type FlowTypeDirection } from "./depth";
 import { actorLinks } from "./arrange";
 import { alignStacks, orderStacks, type PlacedStack } from "./stackOrder";
+import { actorGroups, gather } from "./tagGroups";
 export { arrangeGraph, actorLinks, type ArrangeCell } from "./arrange";
 export { lanesFilteredOut } from "./domains";
 export { freeRevealed } from "./unmask";
@@ -1560,7 +1561,9 @@ export async function placeInGraph(
       }
     }
     for (const key of held) stacks.delete(key);
-    for (const [key, ids] of orderStacks(stacks, stackLevel, links)) {
+    const groups = stacks.size ? await actorGroups(mcl, locator, graphId) : new Map<string, string>();
+    for (const [key, ordered] of orderStacks(stacks, stackLevel, links)) {
+      const ids = gather(ordered, (actor) => groups.get(actor));
       ids.forEach((id, index) => stackRank.set(id, index));
       const region = key.slice(0, key.lastIndexOf("|"));
       newStacks.set(region, [...(newStacks.get(region) ?? []), { ids, level: stackLevel.get(ids[0]!)! }]);
@@ -2437,6 +2440,7 @@ export async function projectLegend(
 export { addRouteStops, createEmptyRoute, createRouteFromGroup, createRouteThroughActors, createRouteType, edgeFlowRows, inspectRoute, linkDomains, routeLinkOf, routeName, routeTypesForLink, setFlowsRoute, type EdgeFlowRow } from "./routes";
 export { targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, type DeleteSchema, type GraphDeleteImpact } from "./delete";
 export * from "./domains";
+export { groupByTags, groupTagsOf, mergeEdges, tagBoxes, tagBoxId, type Bundle, type GroupedDrawing, type TagBox } from "./tagGroups";
 export * from "./palette";
 export * from "./actorMarks";
 

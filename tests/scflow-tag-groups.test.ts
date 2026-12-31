@@ -1,0 +1,153 @@
+import { describe, expect, test } from "bun:test";
+import { SCHEMAS } from "@scfloworg/module-scflow-core";
+import { GRAPH_SCHEMAS, ensureGraph, groupByTags, groupTagsOf, placeActors, projectShown, showEntities, targetsFromGraph } from "scflow-graph-core";
+import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
+import { writeRecords } from "./helpers/records";
+import { createTestDocument } from "./helpers/runtime";
+
+const ALL = {
+  scalar_types: [...SCHEMAS.scalar_types, ...GRAPH_SCHEMAS.scalar_types],
+  schemas: [...SCHEMAS.schemas, ...GRAPH_SCHEMAS.schemas],
+};
+
+/** Factories and customers, every one of them holding the same product; no flow yet. */
+async function setup() {
+  const { mcl, locator } = await createTestDocument(ALL as never);
+  const create = async (schema: string, input: Record<string, unknown>) =>
+    String(((await writeRecords(mcl, locator, { kind: "create", schema: `scflow.${schema}`, input })).after as { id: string }[])[0]!.id);
+  const siteType = await create("actor_type", { name: { en: "Site" }, domains: ["physical"] });
+  const goods = await create("item_type", { name: { en: "Goods" }, domain: "physical" });
+  const product = await create("item", { name: "Product", type: goods });
+  const actors: Record<string, string> = {}, held: Record<string, string> = {};
+  const actor = async (name: string, tags: string[]) => {
+    actors[name] = await create("actor", { name, type: siteType, tags });
+    held[name] = await create("held_item", { holder: actors[name], item: product });
+  };
+  for (const name of ["F1", "F2"]) await actor(name, ["factory"]);
+  for (const name of ["C1", "C2"]) await actor(name, ["customer"]);
+  await actor("W", []);
+  const flows: Record<string, string> = {};
+  const link = async (from: string, to: string, more: Record<string, unknown> = {}) => {
+    flows[`${from}>${to}`] = await create("flow", { from_held_item: held[from], to_held_item: held[to], ...more });
+  };
+  const graph = await ensureGraph(mcl, locator);
+  const group = (tag: string, grouped = true) => executeModelAction(mcl, locator, "graph/set_tag_grouping", { graph, tag, grouped });
+  const draw = async () => {
+    await placeActors(mcl, locator, graph, Object.values(actors), { x: 100, y: 100 });
+    const drawing = await projectShown(mcl, locator, graph, "en");
+    const grouped = await groupByTags(mcl, locator, graph, drawing, "en");
+    const nameOf = (id: string): string => {
+      const box = grouped.boxes.find((entry) => entry.id === id);
+      if (box) return `[${box.tag}]`;
+      const node = drawing.nodes.find((entry) => entry.id === id)!;
+      return node.kind === "actor" ? node.label : `${nameOf(node.parentId!)}.${node.label}`;
+    };
+    return { ...grouped, drawing, links: grouped.edges.map((edge) => `${nameOf(edge.source)}>${nameOf(edge.target)}`).sort() };
+  };
+  return { mcl, locator, graph, product, create, actors, held, flows, link, group, draw };
+}
+
+describe("grouping by tag", () => {
+  test("the marked tags are kept on the graph in the order they were marked", async () => {
+    const s = await setup();
+    await s.group("factory");
+    await s.group("customer");
+    await s.group("factory");
+    expect(await groupTagsOf(s.mcl, s.locator, s.graph)).toEqual(["factory", "customer"]);
+    await s.group("factory", false);
+    expect(await groupTagsOf(s.mcl, s.locator, s.graph)).toEqual(["customer"]);
+  });
+
+  test("an edge every member has is drawn once, to the box", async () => {
+    const s = await setup();
+    await s.link("F1", "W");
+    await s.link("F2", "W");
+    await s.group("factory");
+    const drawn = await s.draw();
+    expect(drawn.boxes.map((box) => [box.tag, box.memberIds.length])).toEqual([["factory", 2]]);
+    expect(drawn.links).toEqual(["[factory]>W"]);
+    const [edge] = drawn.edges;
+    expect(edge).toMatchObject({ merged: true, kind: "flow_group" });
+    expect([...edge!.flowIds!].sort()).toEqual([s.flows["F1>W"]!, s.flows["F2>W"]!].sort());
+    expect(edge!.recordId).toBeUndefined();
+    expect(edge!.label).toContain("×2");
+    expect(targetsFromGraph([], drawn.edges, [], [edge!.id]).map((target) => target.ref).sort()).toEqual([s.flows["F1>W"]!, s.flows["F2>W"]!].sort());
+  });
+
+  test("two groups linked in full get one edge", async () => {
+    const s = await setup();
+    for (const from of ["F1", "F2"]) for (const to of ["C1", "C2"]) await s.link(from, to);
+    await s.group("factory");
+    await s.group("customer");
+    expect((await s.draw()).links).toEqual(["[factory]>[customer]"]);
+  });
+
+  test("a member linked to a whole group gets one edge to its box, the rest stays on the members", async () => {
+    const s = await setup();
+    await s.link("F1", "C1");
+    await s.link("F1", "C2");
+    await s.link("F2", "C1");
+    await s.group("factory");
+    await s.group("customer");
+    expect((await s.draw()).links).toEqual(["F1>[customer]", "F2>C1"]);
+  });
+
+  test("an edge only some members have stays on them", async () => {
+    const s = await setup();
+    await s.link("F1", "W");
+    await s.group("factory");
+    expect((await s.draw()).links).toEqual(["F1>W"]);
+  });
+
+  test("never merges opposite directions", async () => {
+    const s = await setup();
+    await s.link("F1", "W");
+    await s.link("W", "F2");
+    await s.group("factory");
+    expect((await s.draw()).links).toEqual(["F1>W", "W>F2"]);
+  });
+
+  test("an edge from inside an open actor counts for the actor, and nothing of its content is lost", async () => {
+    const s = await setup();
+    await s.link("F1", "W");
+    await s.link("F2", "W");
+    await s.group("factory");
+    await placeActors(s.mcl, s.locator, s.graph, Object.values(s.actors), { x: 100, y: 100 });
+    // The item of each factory, shown in its node: the flows now start inside the factories.
+    await showEntities(s.mcl, s.locator, s.graph, { items: [s.actors.F1!, s.actors.F2!].map((actor) => ({ actor, item: s.product })) });
+    const drawn = await s.draw();
+    expect(drawn.drawing.nodes.filter((node) => node.kind === "held_item")).toHaveLength(2);
+    expect(drawn.links).toEqual(["[factory]>W"]);
+    for (const node of drawn.drawing.nodes) if (node.parentId) expect(drawn.drawing.nodes.some((other) => other.id === node.parentId)).toBe(true);
+  });
+
+  test("the first grouping tag marked wins, and one node alone makes no box", async () => {
+    const s = await setup();
+    await writeRecords(s.mcl, s.locator, { kind: "update", schema: "scflow.actor", filters: { id: s.actors.F1! }, input: { tags: ["customer", "factory"] } });
+    await s.group("factory");
+    await s.group("customer");
+    const drawn = await s.draw();
+    expect(drawn.boxes.map((box) => [box.tag, box.memberIds.length]).sort()).toEqual([["customer", 2], ["factory", 2]]);
+  });
+
+  test("placement and arrange keep the members of a group in neighbouring rows", async () => {
+    const s = await setup();
+    await s.group("factory");
+    await s.group("customer");
+    const order = [s.actors.F1!, s.actors.C1!, s.actors.F2!, s.actors.C2!];
+    await placeActors(s.mcl, s.locator, s.graph, order, { x: 100, y: 100 });
+    const rows = async () => (await projectShown(s.mcl, s.locator, s.graph, "en")).nodes
+      .filter((node) => ["F1", "F2", "C1", "C2"].includes(node.label)).sort((a, b) => a.y - b.y).map((node) => node.label[0]).join("");
+    await executeModelAction(s.mcl, s.locator, "graph/arrange", { graph: s.graph });
+    expect(["FFCC", "CCFF"]).toContain(await rows());
+  });
+
+  test("without a marked tag the drawing is untouched", async () => {
+    const s = await setup();
+    await s.link("F1", "W");
+    await s.link("F2", "W");
+    const drawn = await s.draw();
+    expect(drawn.boxes).toEqual([]);
+    expect(drawn.links).toEqual(["F1>W", "F2>W"]);
+  });
+});

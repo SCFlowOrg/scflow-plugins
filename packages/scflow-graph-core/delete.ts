@@ -64,8 +64,8 @@ export function targetsFromGraph(nodes: GraphNodeView[], edges: GraphEdgeView[],
     if (e?.kind === "flow" && e.flowId) out.push({ schema: "flow", ref: e.flowId });
     // A grouped edge stands for its flows, a leg for its route (its flows are kept).
     else if (e?.kind === "flow_group") for (const ref of e.flowIds ?? []) out.push({ schema: "flow", ref });
-    else if (e?.kind === "route_leg" && e.routeId) out.push({ schema: "route", ref: e.routeId });
-    else if (e?.kind === "transformation_line" && e.transformationLineId) out.push({ schema: "transformation_line", ref: e.transformationLineId });
+    else if (e?.kind === "route_leg") for (const ref of e.routeIds ?? (e.routeId ? [e.routeId] : [])) out.push({ schema: "route", ref });
+    else if (e?.kind === "transformation_line") for (const ref of e.merged ? e.transformationLineIds ?? [] : e.transformationLineId ? [e.transformationLineId] : []) out.push({ schema: "transformation_line", ref });
   }
   return dedupe(out);
 }

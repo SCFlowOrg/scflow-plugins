@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { ANNOTABLE, drawnAs, listTags, projectEdges, projectNodes, type ListedTag } from "scflow-graph-core";
+import { ANNOTABLE, drawnAs, graphRouteOf, groupTagsOf, listTags, productItemsOf, projectEdges, projectNodes, type ListedTag } from "scflow-graph-core";
 import { activeGraph } from "./graphViews";
 import { highlight } from "./highlight";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
@@ -26,6 +26,13 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
       ctx.emit("scflow/graph.refresh", { docId: payload.docId });
     });
   }
+
+  // Grouping is a reading of one graph: the active one.
+  ctx.registerHandler<Payload & { graph?: string; grouped?: boolean }>("scflow/tags.group", async ({ payload }) => {
+    if (!payload?.docId || !payload.tag || !payload.graph || core.isReadOnly(payload.docId)) return;
+    await executeModelAction(core.mcl, core.locatorOf(payload.docId), "graph/set_tag_grouping", { graph: payload.graph, tag: payload.tag, grouped: payload.grouped === true });
+    ctx.emit("scflow/graph.refresh", { docId: payload.docId });
+  });
 
   /**
    * The elements of a document selected on a graph or a table. What the type
@@ -56,6 +63,8 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
     /** The tags that something drawn on the graph carries. */
     const [drawn, setDrawn] = useState<Set<string>>(new Set());
 
+    /** The graph the grouping buttons act on, with the tags that group there. */
+    const [grouping, setGrouping] = useState<{ graph: string; tags: string[] }>();
     useEffect(() => highlight.subscribe(() => setSource(highlight.get()?.source)), []);
     useEffect(() => docs?.model.subscribe(() => setDocId(docs.model.get().activeDocId ?? undefined)), []);
     useEffect(() => {
@@ -75,7 +84,11 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
           const graphId = listed.length ? await activeGraph(core, docs, locator, ctx.views) : undefined;
           const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, "en") : [];
           const edges = graphId ? await projectEdges(core.mcl, locator, graphId, "en", nodes) : [];
+          // The graph of a route and the graph of a product group nothing.
+          const groups = graphId && !(await graphRouteOf(core.mcl, locator, graphId)) && !(await productItemsOf(core.mcl, locator, graphId)).length;
+          const grouped = groups ? { graph: graphId, tags: await groupTagsOf(core.mcl, locator, graphId) } : undefined;
           if (!alive) return;
+          setGrouping(grouped);
           setTags(listed);
           setDrawn(new Set(listed.filter((entry) => entry.lit.some((id) => drawnAs(id, nodes, edges).length)).map((entry) => entry.tag)));
         } catch {
@@ -114,6 +127,18 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
           onChange={() => write(all ? "scflow/tags.remove" : "scflow/tags.add", entry.tag)} />
       );
     };
+    /** The button that makes a tag group in the active graph. */
+    const groups = (entry: ListedTag) => {
+      const on = !!grouping?.tags.includes(entry.tag);
+      const label = t(!grouping ? "tags.noGroupingGraph" : on ? "tags.ungroup" : "tags.group");
+      return (
+        <button type="button" title={label} aria-label={`#${entry.tag} : ${label}`} aria-pressed={on} disabled={!grouping || core.isReadOnly(docId)}
+          style={{ border: "1px solid var(--border, #ccc)", borderRadius: 4, padding: "0 5px", cursor: "pointer", ...(on ? { borderColor: "#2563eb", boxShadow: "0 0 0 1px #2563eb" } : { opacity: 0.6 }) }}
+          onClick={() => ctx.emit("scflow/tags.group", { docId, tag: entry.tag, graph: grouping!.graph, grouped: !on }, { origin: "ui" })}>
+          ⧉
+        </button>
+      );
+    };
     return (
       <div style={box}>
         <div style={{ ...row, width: "100%", alignItems: "center" }}>
@@ -132,6 +157,7 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
               onClick={() => highlight.set(active === entry ? null : { docId, ids: entry.lit, source: `tag:${entry.tag}` })}>
               #{entry.tag} <span style={muted}>{entry.total}</span>
             </button>
+            {groups(entry)}
           </span>
         ))}
         {active && !drawn.has(active.tag) ? <em style={{ ...muted, width: "100%" }}>{t("tags.notInGraph")}</em> : null}

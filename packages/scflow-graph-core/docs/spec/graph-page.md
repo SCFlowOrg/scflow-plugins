@@ -121,6 +121,19 @@ A flow is drawn, unless [its route stands for it](routes.md#route-edges), betwee
 - **An edge with no record takes its shape from the positions**, and follows the nodes. Transformation lines are straight. Any other edge is first given a shape by the places of its two nodes (straight when they are aligned or when it goes against the direction of the graph, else a taxi). It then takes another one, straight or a taxi turning at the source, halfway or at the target, only if that one **crosses fewer lanes and nodes**, its ends and their lanes not counted. The edges between the same two nodes keep one shape.
 - **The routing of the selected edges is set from the toolbar**: straight, taxi, curved or automatic. Automatic gives the shape back to the positions and keeps the rest of the geometry of the edge; shaping it by hand again fixes the path it is drawn with.
 
+## Tag Groups
+
+*Definition.*
+
+A graph of the network or of an actor keeps the tags that group, in the order they were marked (`group_tags`). The graphs of a route and of a product group nothing.
+
+- The nodes of one scope, or of one actor, whose first grouping tag is the same are drawn in one **box**, from two of them. A held item counts its own tags and those of its item.
+- An edge that every member of a box has, to or from one end, is drawn once, to the box. An edge ending inside a member counts for it. Edges merge only with the same direction, flow type, route type and missing route; the others stay on their members.
+- A member linked to every member of another box has one edge to that box. Two boxes linked in full have one edge between them.
+- Boxes and merged edges are computed, never stored. A merged edge has no geometry record; it selects and deletes what it stands for.
+- Grouping moves nothing. Placement and arranging keep the actors of a group side by side.
+- A box stands for its members: selecting or removing it selects or removes them, a drop on it is a drop on what holds it, and no link is drawn from or to it.
+
 ## Domain Filters
 
 *Feature.*
