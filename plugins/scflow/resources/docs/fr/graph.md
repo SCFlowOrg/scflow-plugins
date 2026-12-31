@@ -239,6 +239,11 @@ contour**, avec les seuls items détenus que la route touche.
   types de route** dans les réglages du graphe, ou décidez pour un tronçon avec
   **Icône du type de route**, dans l'onglet **Dans ce graphe**. Des liens de
   route regroupés la montrent quand ils ont la même.
+- Pour choisir pour **tous les liens d'un type**, réglez **Libellé des liens**
+  sur le type de flux ou de route, et **Icône sur les liens** sur le type de
+  route : le choix vaut dans tous les graphes. Un lien peut encore avoir le
+  sien. Un graphe dont les libellés ne montrent rien, ou dont les icônes des
+  types de route sont désactivées, les garde masqués.
 
 ## Grouper par tag
 

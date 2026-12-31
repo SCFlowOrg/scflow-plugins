@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 8.6.0
+version: 8.7.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -118,6 +118,20 @@ scalar_types:
   - name: graph_edge_icon
     extends: string
     enum: [graph, shown, hidden]
+
+  # What the labels of the edges of one flow type, or of one route type, show, and whether the legs of one route
+  # type show its icon; `graph`: as each graph says. A graph that shows nothing still shows nothing.
+  - name: graph_type_flow_label
+    extends: string
+    enum: [graph, type, items, description, none]
+
+  - name: graph_type_route_label
+    extends: string
+    enum: [graph, type, route, schedule, description, none]
+
+  - name: graph_type_route_icon
+    extends: string
+    enum: [graph, hidden]
 
   - name: graph_taxi_direction
     extends: string
@@ -586,6 +600,9 @@ schemas:
       - name: outline_color
         type: string
         default_value: ""
+      - name: label_content
+        type: graph_type_flow_label
+        default_value: graph
 
   # Look of the legs of the routes of one route type, in every graph, and the icon of the type. Without an icon, the
   # domains of the type give one.
@@ -614,6 +631,12 @@ schemas:
       - name: icon
         type: graph_icon
         default_value: ""
+      - name: label_content
+        type: graph_type_route_label
+        default_value: graph
+      - name: route_icon
+        type: graph_type_route_icon
+        default_value: graph
 
   # Look of the lanes showing one scope in every graph. One style per scope,
   # stored apart once a value is set. An empty color keeps the one of the type
@@ -779,7 +802,7 @@ actions:
       additionalProperties: false
   - id: graph/style_flow_type
     title: Style flow type
-    description: Sets the look of the edges of one flow type. Only the given fields change.
+    description: Sets the look of the edges of one flow type, and what their labels show. Only the given fields change.
     kind: action
     writes:
       - graph_flow_style
@@ -808,18 +831,23 @@ actions:
         outline_color: &outline_color
           type: string
           description: CSS color of the contour of a block arrow, e.g. "#1e293b"; "" for no contour.
+        label_content:
+          type: string
+          enum: [graph, type, items, description, none]
+          description: What the labels of the edges of this type show; graph, as each graph says. One edge can still choose its own.
       required:
         - type
-      anyOf: &edge_look_fields
+      anyOf:
         - required: [color]
         - required: [line_style]
         - required: [variant]
         - required: [width]
         - required: [outline_color]
+        - required: [label_content]
       additionalProperties: false
   - id: graph/style_route_type
     title: Style route type
-    description: Sets the look of the route legs of one route type, and its icon. Only the given fields change.
+    description: Sets the look of the route legs of one route type, its icon, what their labels show and whether they show the icon. Only the given fields change.
     kind: action
     writes:
       - graph_route_style
@@ -839,6 +867,14 @@ actions:
           type: string
           enum: *graph_icons
           description: Icon of the route type; "" for the one of its domains.
+        label_content:
+          type: string
+          enum: [graph, type, route, schedule, description, none]
+          description: What the labels of the route legs of this type show; graph, as each graph says.
+        route_icon:
+          type: string
+          enum: [graph, hidden]
+          description: Whether the legs of this type show its icon; graph, as each graph says.
       required:
         - type
       anyOf:
@@ -848,6 +884,8 @@ actions:
         - required: [width]
         - required: [outline_color]
         - required: [icon]
+        - required: [label_content]
+        - required: [route_icon]
       additionalProperties: false
   - id: graph/style_tag
     title: Style tag

@@ -199,3 +199,17 @@ describe("grouping by tag", () => {
     expect(drawn.links).toEqual(["F1>W", "F2>W"]);
   });
 });
+
+test("a flow type chooses what the labels of its edges show, grouped or not", async () => {
+  const s = await setup();
+  const type = await s.create("flow_type", { name: { en: "Delivery" }, domain: "physical" });
+  await s.link("F1", "W", { type, description: { en: "Daily" } });
+  await s.link("F2", "W", { type, description: { en: "Daily" } });
+  const labels = async () => (await s.draw()).edges.map((edge) => edge.label);
+  await executeModelAction(s.mcl, s.locator, "graph/style_flow_type", { type, label_content: "description" });
+  expect((await labels()).every((label) => label.includes("Daily"))).toBe(true);
+  await s.group("factory");
+  expect(await labels()).toEqual([expect.stringContaining("Daily")]);
+  await executeModelAction(s.mcl, s.locator, "graph/set_edge_labels", { graph: s.graph, flow_labels: "none" });
+  expect((await labels())[0]).not.toContain("Daily");
+});
