@@ -3,7 +3,7 @@
  * click highlights those elements on the graph without selecting them. With
  * elements selected, only the tags they carry are listed until "Show all", a box
  * on each shows whether all, some or none carry it and adds or removes it, and a
- * field creates a tag. With an actor selected, a box also lists the tags of what
+ * field creates a tag. With an actor or a route selected, a box also lists the tags of what
  * is inside it. Writes go through handlers
  * that run the tag actions of scflow, so each gesture is one undo step.
  */
@@ -48,8 +48,8 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
       .filter((e) => ANNOTABLE.includes(e.kind.replace("core-plugin:", "")) && (e.context as { docId?: unknown } | undefined)?.docId === docId)
       .flatMap((e) => e.ids))];
   };
-  const actorsIn = (ids: readonly string[]) => ctx.selection.currentAll.get()
-    .filter((e) => e.kind === "core-plugin:actor").flatMap((e) => e.ids).filter((id) => ids.includes(id));
+  const holdersIn = (ids: readonly string[]) => ctx.selection.currentAll.get()
+    .filter((e) => e.kind === "core-plugin:actor" || e.kind === "core-plugin:route").flatMap((e) => e.ids).filter((id) => ids.includes(id));
   const row = { display: "flex", gap: 8, alignItems: "flex-start", flexWrap: "wrap" } as const;
   const box = { ...row, padding: 8, fontSize: 13 } as const;
   const muted = { opacity: 0.6 } as const;
@@ -66,11 +66,11 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
     const [draft, setDraft] = useState("");
     const [all, setAll] = useState(false);
     const [inside, setInside] = useState(false);
-    /** What is inside the selected actors, when it is listed too. */
+    /** What is inside the selected actors and routes, when it is listed too. */
     const [interior, setInterior] = useState<string[]>([]);
     const pickedKey = picked.join();
-    const actors = actorsIn(picked);
-    const actorKey = actors.join();
+    const holders = holdersIn(picked);
+    const holderKey = holders.join();
     /** The tags that something drawn on the graph carries. */
     const [drawn, setDrawn] = useState<Set<string>>(new Set());
 
@@ -99,7 +99,7 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
           const edges = graphId ? await projectEdges(core.mcl, locator, graphId, "en", boxes) : [];
           // The graph of an actor or a route draws sources and demands as marks.
           const nodes = graphId ? [...boxes, ...(await actorMarks(core.mcl, locator, graphId, boxes, "en", edges)).nodes] : [];
-          const within = inside && actors.length ? await interiorOf(core.mcl, locator, actors) : [];
+          const within = inside && holders.length ? await interiorOf(core.mcl, locator, holders) : [];
           // The graph of a route and the graph of a product group nothing.
           const groups = graphId && !(await graphRouteOf(core.mcl, locator, graphId)) && !(await productItemsOf(core.mcl, locator, graphId)).length;
           const grouped = groups ? { graph: graphId, tags: await groupTagsOf(core.mcl, locator, graphId) } : undefined;
@@ -118,7 +118,7 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
       const off = core.onChange(docId, () => void load());
       const offViews = docs?.model.subscribe(() => void load());
       return () => { alive = false; off(); offViews?.(); };
-    }, [docId, language, inside, actorKey]);
+    }, [docId, language, inside, holderKey]);
 
     if (!docId) return <div style={{ ...box, ...muted }}>{t("tags.noDocument")}</div>;
     const detail = (entry: ListedTag) => Object.entries(entry.counts).map(([kind, count]) => `${t(`notes.kind.${kind}`)} : ${count}`).join(", ");
@@ -169,7 +169,7 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
             style={{ padding: "2px 10px", borderRadius: 4, border: "1px solid var(--border, #ccc)" }}>{t("tags.create")}</button>
           {picked.length ? <button type="button" onClick={() => setAll(!all)}
             style={{ padding: "2px 10px", borderRadius: 4, border: "1px solid var(--border, #ccc)" }}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
-          {restricted && actors.length ? (
+          {restricted && holders.length ? (
             <label style={{ ...row, alignItems: "center" }}>
               <input type="checkbox" checked={inside} onChange={(e) => setInside(e.target.checked)} />
               {t("notes.inside")}

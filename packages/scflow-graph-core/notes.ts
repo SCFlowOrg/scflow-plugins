@@ -92,20 +92,22 @@ interface DrawnNode { id: string; actorId?: string; heldItemId?: string; itemId?
 interface DrawnEdge { id: string; kind?: string; flowId?: string; flowIds?: string[]; routeId?: string; routeIds?: string[]; transformationId?: string; transformationLineIds?: string[] }
 
 /**
- * What is inside actors: their held items with the sources and demands of those, their transformations with their
- * lines. No flow is inside an actor, both ends of a flow never having the same holder.
+ * What is inside actors and routes: their held items with the sources and demands of those, their transformations with
+ * their lines, and the flows that travel on a route. No flow is inside an actor, both ends of a flow never having the
+ * same holder.
  */
-export async function interiorOf(mcl: MclAccess, locator: string, actors: readonly string[]): Promise<string[]> {
+export async function interiorOf(mcl: MclAccess, locator: string, holders: readonly string[]): Promise<string[]> {
   const rows = async (schema: string) => (await mcl.runCommand(locator, { kind: "query", schema: `scflow.${schema}` } as never)).after as Row[];
   const of = async (schema: string, field: string, owners: readonly string[]) => {
     const wanted = new Set(owners);
     return (await rows(schema)).filter((row) => wanted.has(refOf(row[field]))).map((row) => String(row.id));
   };
-  const held = await of("held_item", "holder", actors);
-  const transformations = await of("transformation", "holder", actors);
+  const held = await of("held_item", "holder", holders);
+  const transformations = await of("transformation", "holder", holders);
   return [
     ...held, ...await of("source", "held_item", held), ...await of("demand", "held_item", held),
     ...transformations, ...await of("transformation_line", "transformation", transformations),
+    ...await of("flow", "route", holders),
   ];
 }
 

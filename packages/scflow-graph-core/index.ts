@@ -2270,7 +2270,7 @@ export interface GraphAnnotationView {
 
 /**
  * Graph element showing an entity: the node of an actor, held item or
- * transformation, the mark of a source or demand, the edge of a flow, a transformation or one of its lines, the lane
+ * transformation, the mark of a source or demand, the edge of a flow, a transformation or one of its lines, the first leg of a route, the lane
  * of a scope. Null when the graph does not show it.
  */
 export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: string, entityId: string, shown?: { nodes: GraphNodeView[]; edges: GraphEdgeView[] }): Promise<AnnotationTarget | null> {
@@ -2278,7 +2278,8 @@ export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: st
   const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.heldItemId === entityId || n.transformationId === entityId || n.declarationId === entityId);
   if (node) return { type: "node", id: node.id };
   const edges = shown?.edges ?? await projectEdges(mcl, locator, graphId, "en", nodes);
-  const edge = edges.find((e) => (e.kind === "flow" && e.flowId === entityId) || (e.kind === "flow_group" && e.flowIds?.includes(entityId)) || e.transformationId === entityId || e.transformationLineIds?.includes(entityId));
+  const edge = edges.find((e) => (e.kind === "flow" && e.flowId === entityId) || (e.kind === "flow_group" && e.flowIds?.includes(entityId)) || e.transformationId === entityId || e.transformationLineIds?.includes(entityId)
+    || (e.kind === "route_leg" && (e.routeIds ? e.routeIds.includes(entityId) : e.routeId === entityId)));
   if (edge) return { type: "edge", id: edge.id };
   const lanes = await run(mcl, locator, { kind: "query", schema: "graph.graph_lane", filters: { graph: graphId } });
   const lane = lanes.find((l) => refId(l.scope) === entityId);

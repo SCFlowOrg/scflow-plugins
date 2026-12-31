@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { createTestDocument } from "./helpers/runtime";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
 import {
-  GRAPH_SCHEMAS, actorMarks, createEdge, createRouteThroughActors, ensureGraph, executeModelAction, geometryWrites, groupByTags, edgeTargetOf, placeActors,
-  placeRouteContent, projectEdges, projectNodes, routeLinkOf,
+  GRAPH_SCHEMAS, actorMarks, createEdge, createRouteThroughActors, ensureGraph, executeModelAction, geometryWrites, groupByTags, edgeTargetOf, interiorOf, placeActors,
+  placeRouteContent, projectAnnotations, projectEdges, projectNodes, routeLinkOf, showNote,
 } from "scflow-graph-core";
 import { writeRecords } from "./helpers/records";
 
@@ -129,4 +129,20 @@ test("a route type chooses the label and the icon of its edges, unless the graph
   expect((await drawn())[1]).toBeUndefined();
   await shape({ label_content: "type", route_icon: "shown" });
   expect(await drawn()).toEqual([named, "truck"]);
+});
+
+test("a note on a route targets a leg that draws it", async () => {
+  const s = await setup();
+  const note = await s.act("scflow/add_note", { annotated: s.route, content: "Weekly" });
+  await showNote(s.mcl, s.locator, s.graph, String(note.id));
+  const [leg] = await s.drawn();
+  expect(await projectAnnotations(s.mcl, s.locator, s.graph, "en")).toEqual([expect.objectContaining({ noteId: note.id, target: { type: "edge", id: leg!.id } })]);
+});
+
+test("the inside of a route holds its held items, its transformations and the flows that travel on it", async () => {
+  const s = await setup();
+  const flow = await s.act("scflow/create_flow", { from_held_item: s.atA, to_held_item: s.onRoad, route: s.route });
+  const type = await s.act("scflow/create_transformation_type", { name: "Packing" });
+  const [pack] = await s.run({ kind: "create", schema: "scflow.transformation", input: { name: "Pack", holder: s.route, type: type.id } });
+  expect((await interiorOf(s.mcl, s.locator, [s.route])).sort()).toEqual([s.onRoad, String(pack!.id), String(flow.id)].sort());
 });
