@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 8.5.0
+version: 8.6.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -73,7 +73,7 @@ scalar_types:
   # icon. The domain grouping used by the selector lives in icons.ts.
   - name: graph_icon
     extends: string
-    enum: &graph_icons ["", person, users, factory, warehouse, store, building, truck, ship, airplane, train, forklift, bike, package, boxes, container, shoppingCart, shoppingBag, anchor, fuel, database, server, cloud, chip, cpu, document, fileText, globe, barcode, money, banknote, wallet, landmark, receipt, gear, handshake, shieldCheck, clipboard, flask, microscope, tag, layers, mapPin, recycle, leaf, zap, calendar]
+    enum: &graph_icons ["", person, users, factory, warehouse, store, building, truck, ship, airplane, train, forklift, bike, package, boxes, container, shoppingCart, shoppingBag, anchor, fuel, drop, database, server, cloud, chip, cpu, document, fileText, globe, barcode, money, banknote, wallet, landmark, receipt, gear, handshake, shieldCheck, clipboard, flask, microscope, tag, layers, mapPin, recycle, leaf, zap, calendar]
 
   # "" is automatic: outline, or the silhouette of a node without a shape.
   - name: graph_icon_variant
