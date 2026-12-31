@@ -388,6 +388,10 @@
       "graph_edge_label.schedule": "Schedule (routes)",
       "graph_edge_label.description": "Description",
       "graph_edge_label.none": "Nothing",
+      "graph_edge.route_icon": "Route type icon",
+      "graph_edge_icon.graph": "As the graph",
+      "graph_edge_icon.shown": "Shown",
+      "graph_edge_icon.hidden": "Hidden",
       "graph_edge.label_placement": "Label placement (line)",
       "graph_label_placement.center": "Horizontal, centred",
       "graph_label_placement.along": "Along the line",
@@ -464,6 +468,7 @@
       "graph_flow_label.items": "Items",
       "graph_flow_label.none": "Nothing",
       "flow_graph.route_labels": "Route labels",
+      "flow_graph.route_icons": "Route type icons",
       "graph_route_label.type": "Route type",
       "graph_route_label.route": "Route",
       "graph_route_label.schedule": "Schedule",
@@ -930,6 +935,10 @@
       "graph_edge_label.schedule": "Horaire (routes)",
       "graph_edge_label.description": "Description",
       "graph_edge_label.none": "Rien",
+      "graph_edge.route_icon": "Icône du type de route",
+      "graph_edge_icon.graph": "Comme le graphe",
+      "graph_edge_icon.shown": "Affichée",
+      "graph_edge_icon.hidden": "Masquée",
       "graph_edge.label_placement": "Position du libellé (ligne)",
       "graph_label_placement.center": "Horizontal, centré",
       "graph_label_placement.along": "Le long de la ligne",
@@ -1006,6 +1015,7 @@
       "graph_flow_label.items": "Items",
       "graph_flow_label.none": "Rien",
       "flow_graph.route_labels": "Libellés des routes",
+      "flow_graph.route_icons": "Icônes des types de route",
       "graph_route_label.type": "Type de route",
       "graph_route_label.route": "Route",
       "graph_route_label.schedule": "Horaire",
@@ -5591,6 +5601,28 @@
           }
         },
         {
+          "key": "route_icon",
+          "type": "enum",
+          "label": "graph_edge.route_icon",
+          "order": 77,
+          "config": {
+            "options": [
+              {
+                "value": "graph",
+                "label": "graph_edge_icon.graph"
+              },
+              {
+                "value": "shown",
+                "label": "graph_edge_icon.shown"
+              },
+              {
+                "value": "hidden",
+                "label": "graph_edge_icon.hidden"
+              }
+            ]
+          }
+        },
+        {
           "key": "font_size",
           "type": "number",
           "label": "graph_edge.font_size",
@@ -5694,6 +5726,12 @@
               }
             ]
           }
+        },
+        {
+          "key": "route_icons",
+          "type": "boolean",
+          "label": "flow_graph.route_icons",
+          "order": 45
         },
         {
           "key": "grid",

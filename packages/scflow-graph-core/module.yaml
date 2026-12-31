@@ -6,7 +6,7 @@
 name: scflow:graph
 namespace: graph
 # always the version of package.json
-version: 8.4.0
+version: 8.5.0
 mcl: ^1.0
 title: Graph views of a supply chain flow model
 dependencies:
@@ -114,6 +114,11 @@ scalar_types:
     extends: string
     enum: [graph, type, items, route, schedule, description, none]
 
+  # Whether one route leg shows the icon of its route type; `graph`: as its graph says.
+  - name: graph_edge_icon
+    extends: string
+    enum: [graph, shown, hidden]
+
   - name: graph_taxi_direction
     extends: string
     enum: [auto, horizontal, vertical]
@@ -174,6 +179,10 @@ schemas:
       - name: route_labels
         type: graph_route_label
         default_value: type
+      # Whether the route legs show the icon of their route type. A graph without a value shows it.
+      - name: route_icons
+        type: boolean
+        default_value: true
       # The nodes of a graph with a grid snap to it; the positions stay in x and y.
       - name: grid
         type: boolean
@@ -444,6 +453,9 @@ schemas:
         maximum: 32
       - name: label_content
         type: graph_edge_label
+        default_value: graph
+      - name: route_icon
+        type: graph_edge_icon
         default_value: graph
       # Correction of the depth given to the flow layout; the levels count with `longer` only.
       - name: layout_correction
@@ -1036,7 +1048,8 @@ actions:
     description: >-
       Sets what the labels of the edges of a graph show: for the flows, the name of the flow type,
       the names of the items or nothing; for the route legs, the name of the route type, the name
-      of the route, its schedule or nothing.
+      of the route, its schedule or nothing. route_icons says whether the route legs also show the
+      icon of their route type.
     kind: action
     writes:
       - flow_graph
@@ -1050,9 +1063,12 @@ actions:
         route_labels:
           type: string
           enum: [type, route, schedule, none]
+        route_icons:
+          type: boolean
       anyOf:
         - required: [flow_labels]
         - required: [route_labels]
+        - required: [route_icons]
       additionalProperties: false
   - id: graph/set_main_domain
     title: Set the main flow domain
@@ -1538,6 +1554,10 @@ actions:
           type: string
           enum: [graph, type, items, route, schedule, description, none]
           description: What the label shows; graph, as the graph says. description is the first line of the description of the flows or routes.
+        route_icon:
+          type: string
+          enum: [graph, shown, hidden]
+          description: Whether a route leg shows the icon of its route type; graph, as the graph says.
         font_size:
           type: integer
           minimum: 0

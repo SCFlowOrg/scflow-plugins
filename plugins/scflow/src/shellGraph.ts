@@ -49,6 +49,7 @@ export function toShellEdge(e: GraphEdgeView) {
     target: e.target,
     kind: e.kind,
     label: e.label || undefined,
+    icon: e.icon ? { name: e.icon, variant: e.iconVariant } : undefined,
     routing: e.routing,
     color: e.color,
     lineStyle: e.lineStyle,

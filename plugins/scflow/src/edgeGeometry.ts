@@ -45,6 +45,7 @@ export function geometryValues(edge: GraphEdgeView): Row {
     gap: edge.gap ?? "",
     label_placement: edge.labelPlacement ?? "center",
     label_content: edge.labelContent ?? "graph",
+    route_icon: edge.routeIcon ?? "graph",
     font_size: edge.fontSize ?? "",
     layout_correction: edge.correction,
     layout_levels: edge.levels,
