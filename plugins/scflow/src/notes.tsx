@@ -21,8 +21,8 @@ interface Picked {
   docId: string;
   /** The selected elements. */
   ids: string[];
-  /** The actors among them, whose inside can be listed too. */
-  actors: string[];
+  /** The actors and routes among them, whose inside can be listed too. */
+  holders: string[];
   /** The element a new note annotates: the selected one, when there is exactly one. */
   addTo?: string;
 }
@@ -33,7 +33,7 @@ function pickedOf(entries: readonly AppSelection[]): Picked | null {
   let docId: string | undefined;
   let single = true;
   const ids: string[] = [];
-  const actors: string[] = [];
+  const holders: string[] = [];
   // A compound selection names one element by several schemas, the first of `ANNOTABLE` being the element itself.
   for (const schema of ANNOTABLE) {
     const entry = entries.find((e) => e.kind === `core-plugin:${schema}` && e.ids.length > 0);
@@ -42,9 +42,9 @@ function pickedOf(entries: readonly AppSelection[]): Picked | null {
     docId ??= doc;
     if (entry.ids.length > 1) single = false;
     ids.push(...entry.ids);
-    if (schema === "actor") actors.push(...entry.ids);
+    if (schema === "actor" || schema === "route") holders.push(...entry.ids);
   }
-  return docId && ids.length ? { docId, ids, actors, ...(single ? { addTo: ids[0]! } : {}) } : null;
+  return docId && ids.length ? { docId, ids, holders, ...(single ? { addTo: ids[0]! } : {}) } : null;
 }
 
 const pick = (map: Record<string, string>, language: string) =>
@@ -176,7 +176,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
         if (!core.isOpen(docId)) { setNotes([]); return; }
         try {
           const locator = core.locatorOf(docId);
-          const entities = restricted ? [...picked!.ids, ...(inside && picked!.actors.length ? await interiorOf(core.mcl, locator, picked!.actors) : [])] : undefined;
+          const entities = restricted ? [...picked!.ids, ...(inside && picked!.holders.length ? await interiorOf(core.mcl, locator, picked!.holders) : [])] : undefined;
           const rows = await listNotes(core.mcl, locator, language, { ...(entities ? { entities } : {}), search });
           const graphId = await activeGraph(core, docs, locator, ctx.views);
           const visible = graphId ? await shownNoteAligns(core.mcl, locator, graphId) : new Map<string, "left" | "center" | "right">();
@@ -315,7 +315,7 @@ export function registerNotes(ctx: PluginContext, core: CorePluginApi): () => vo
             {t("notes.currentGraph")}
           </label>
           {picked ? <button type="button" style={toolButton} onClick={() => setAll(!all)}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
-          {restricted && picked!.actors.length ? (
+          {restricted && picked!.holders.length ? (
             <label style={row}>
               <input type="checkbox" checked={inside} onChange={(e) => setInside(e.target.checked)} />
               {t("notes.inside")}
