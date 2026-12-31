@@ -2270,12 +2270,12 @@ export interface GraphAnnotationView {
 
 /**
  * Graph element showing an entity: the node of an actor, held item or
- * transformation, the edge of a flow, a transformation or one of its lines, the lane
+ * transformation, the mark of a source or demand, the edge of a flow, a transformation or one of its lines, the lane
  * of a scope. Null when the graph does not show it.
  */
 export async function graphTargetOf(mcl: MclAccess, locator: string, graphId: string, entityId: string, shown?: { nodes: GraphNodeView[]; edges: GraphEdgeView[] }): Promise<AnnotationTarget | null> {
   const nodes = shown?.nodes ?? await projectNodes(mcl, locator, graphId, "en");
-  const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.heldItemId === entityId || n.transformationId === entityId);
+  const node = nodes.find((n) => (n.kind === "actor" && n.actorId === entityId) || n.heldItemId === entityId || n.transformationId === entityId || n.declarationId === entityId);
   if (node) return { type: "node", id: node.id };
   const edges = shown?.edges ?? await projectEdges(mcl, locator, graphId, "en", nodes);
   const edge = edges.find((e) => (e.kind === "flow" && e.flowId === entityId) || (e.kind === "flow_group" && e.flowIds?.includes(entityId)) || e.transformationId === entityId || e.transformationLineIds?.includes(entityId));
@@ -2444,5 +2444,5 @@ export { groupByTags, geometryWrites, groupTagsOf, mergeEdges, tagBoxes, tagBoxI
 export * from "./palette";
 export * from "./actorMarks";
 
-export { ANNOTABLE, drawnAs, listNotes, type ListedNote, type NoteFilter } from "./notes";
+export { ANNOTABLE, drawnAs, interiorOf, listNotes, type ListedNote, type NoteFilter } from "./notes";
 export { listTags, type ListedTag } from "./tags";

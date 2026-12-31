@@ -1,14 +1,16 @@
 /**
  * Tags panel: the tags of the document with how many elements carry each; a
  * click highlights those elements on the graph without selecting them. With
- * elements selected, a box on each tag shows whether all, some or none carry it
- * and adds or removes it, and a field creates a tag. Writes go through handlers
+ * elements selected, only the tags they carry are listed until "Show all", a box
+ * on each shows whether all, some or none carry it and adds or removes it, and a
+ * field creates a tag. With an actor selected, a box also lists the tags of what
+ * is inside it. Writes go through handlers
  * that run the tag actions of scflow, so each gesture is one undo step.
  */
 import { useEffect, useState } from "react";
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { ANNOTABLE, drawnAs, graphRouteOf, groupTagsOf, listTags, productItemsOf, projectEdges, projectNodes, type ListedTag } from "scflow-graph-core";
+import { actorMarks, ANNOTABLE, drawnAs, graphRouteOf, groupTagsOf, interiorOf, listTags, productItemsOf, projectEdges, projectNodes, type ListedTag } from "scflow-graph-core";
 import { activeGraph } from "./graphViews";
 import { highlight } from "./highlight";
 import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
@@ -46,6 +48,8 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
       .filter((e) => ANNOTABLE.includes(e.kind.replace("core-plugin:", "")) && (e.context as { docId?: unknown } | undefined)?.docId === docId)
       .flatMap((e) => e.ids))];
   };
+  const actorsIn = (ids: readonly string[]) => ctx.selection.currentAll.get()
+    .filter((e) => e.kind === "core-plugin:actor").flatMap((e) => e.ids).filter((id) => ids.includes(id));
   const row = { display: "flex", gap: 8, alignItems: "flex-start", flexWrap: "wrap" } as const;
   const box = { ...row, padding: 8, fontSize: 13 } as const;
   const muted = { opacity: 0.6 } as const;
@@ -60,6 +64,13 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
     const [source, setSource] = useState(highlight.get()?.source);
     const [picked, setPicked] = useState<string[]>([]);
     const [draft, setDraft] = useState("");
+    const [all, setAll] = useState(false);
+    const [inside, setInside] = useState(false);
+    /** What is inside the selected actors, when it is listed too. */
+    const [interior, setInterior] = useState<string[]>([]);
+    const pickedKey = picked.join();
+    const actors = actorsIn(picked);
+    const actorKey = actors.join();
     /** The tags that something drawn on the graph carries. */
     const [drawn, setDrawn] = useState<Set<string>>(new Set());
 
@@ -73,6 +84,8 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
       return ctx.selection.currentAll.subscribe(read);
     }, [docId]);
 
+    useEffect(() => { setAll(false); }, [docId, pickedKey]);
+
     useEffect(() => {
       if (!docId) { setTags([]); return; }
       let alive = true;
@@ -82,13 +95,17 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
           const locator = core.locatorOf(docId);
           const listed = await listTags(core.mcl, locator, language);
           const graphId = listed.length ? await activeGraph(core, docs, locator, ctx.views) : undefined;
-          const nodes = graphId ? await projectNodes(core.mcl, locator, graphId, "en") : [];
-          const edges = graphId ? await projectEdges(core.mcl, locator, graphId, "en", nodes) : [];
+          const boxes = graphId ? await projectNodes(core.mcl, locator, graphId, "en") : [];
+          const edges = graphId ? await projectEdges(core.mcl, locator, graphId, "en", boxes) : [];
+          // The graph of an actor or a route draws sources and demands as marks.
+          const nodes = graphId ? [...boxes, ...(await actorMarks(core.mcl, locator, graphId, boxes, "en", edges)).nodes] : [];
+          const within = inside && actors.length ? await interiorOf(core.mcl, locator, actors) : [];
           // The graph of a route and the graph of a product group nothing.
           const groups = graphId && !(await graphRouteOf(core.mcl, locator, graphId)) && !(await productItemsOf(core.mcl, locator, graphId)).length;
           const grouped = groups ? { graph: graphId, tags: await groupTagsOf(core.mcl, locator, graphId) } : undefined;
           if (!alive) return;
           setGrouping(grouped);
+          setInterior(within);
           setTags(listed);
           setDrawn(new Set(listed.filter((entry) => entry.lit.some((id) => drawnAs(id, nodes, edges).length)).map((entry) => entry.tag)));
         } catch {
@@ -101,11 +118,14 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
       const off = core.onChange(docId, () => void load());
       const offViews = docs?.model.subscribe(() => void load());
       return () => { alive = false; off(); offViews?.(); };
-    }, [docId, language]);
+    }, [docId, language, inside, actorKey]);
 
     if (!docId) return <div style={{ ...box, ...muted }}>{t("tags.noDocument")}</div>;
     const detail = (entry: ListedTag) => Object.entries(entry.counts).map(([kind, count]) => `${t(`notes.kind.${kind}`)} : ${count}`).join(", ");
     const active = tags.find((entry) => source === `tag:${entry.tag}`);
+    const restricted = picked.length > 0 && !all;
+    const listedFor = new Set([...picked, ...interior]);
+    const visible = restricted ? tags.filter((entry) => entry.carriers.some((id) => listedFor.has(id))) : tags;
     // The origin makes the event open a transaction, hence an undo step.
     const write = (event: string, tag: string) => ctx.emit(event, { docId, tag, entities: picked }, { origin: "ui" });
     const create = () => {
@@ -147,9 +167,17 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
             onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") create(); }} />
           <button type="button" disabled={!picked.length || !draft.trim()} onClick={create}
             style={{ padding: "2px 10px", borderRadius: 4, border: "1px solid var(--border, #ccc)" }}>{t("tags.create")}</button>
+          {picked.length ? <button type="button" onClick={() => setAll(!all)}
+            style={{ padding: "2px 10px", borderRadius: 4, border: "1px solid var(--border, #ccc)" }}>{t(all ? "notes.showSelected" : "notes.showAll")}</button> : null}
+          {restricted && actors.length ? (
+            <label style={{ ...row, alignItems: "center" }}>
+              <input type="checkbox" checked={inside} onChange={(e) => setInside(e.target.checked)} />
+              {t("notes.inside")}
+            </label>
+          ) : null}
         </div>
-        {tags.length ? null : <div style={muted}>{t("tags.none")}</div>}
-        {tags.map((entry) => (
+        {visible.length ? null : <div style={muted}>{t(tags.length ? "tags.noneOnSelection" : "tags.none")}</div>}
+        {visible.map((entry) => (
           <span key={entry.tag} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
             {picked.length ? carried(entry) : null}
             <button type="button" title={detail(entry)} aria-pressed={active === entry}
