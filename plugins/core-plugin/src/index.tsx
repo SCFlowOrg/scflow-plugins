@@ -74,7 +74,7 @@ function localNames(manifest: { schemas?: Row[]; scalar_types?: Row[] }): { sche
 const plugin: PluginDefinition = {
   id: "core-plugin",
   name: "Core (MCL documents)",
-  version: "0.1.6",
+  version: "0.1.7",
   description: "One MCL dataset per document, shared schemas, undo / redo, MclAccess.",
   dependsOn: ["documents"],
 

@@ -32,7 +32,7 @@ Create `src/i18n/es.ts` (replace `es` with your locale code):
 
 ```ts
 export const es = {
-  "shell.app.name": "Workbench",
+  "shell.app.name": "SCFlow",
   "shell.starting": "Iniciando espacio de trabajo…",
   // … copy keys from src/i18n/en.ts and translate them
   "shell.locale.label": "Idioma",
