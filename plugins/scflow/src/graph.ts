@@ -5,7 +5,7 @@
  */
 import type { DialogService, DocumentsApi, GraphViewSnapshot, IconComponent, PluginContext, TransferDropPayload } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, routeStopActors, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, createItemsFromTypes, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
+import { projectAnnotations, executeModelAction, nodeTargetOf, edgeTargetOf, geometryWrites, contentOfNodes, syncActorScope, type ContentEntities, type EntityPaletteSectionView, type GraphAnnotationView, paletteLists, paletteShows, type PaletteContext, type PaletteSchema, projectScopeTypePalette, createScopesFromTypes, scopeOfLane, createTypeFromPalette, createTagStyleFromPalette, deleteTagStyles, projectTagStylePalette, projectEntityPaletteSections, graphGridOf, NO_GRID, type GraphGridView, addRouteStops, routeStopActors, createRouteThroughActors, createRouteFromGroup, createEmptyRoute, createRouteType, linkDomains, setFlowsRoute, createFlowOnEdge, setEdgeFlowType, createItemsFromTypes, addItemsToActor, addTransformationsFromTypes, projectActorTypePalette, projectTypePalette, resolveContainer, addScopeLanes, applyLaneGeometries, createActorsFromTypes, createEdge, ensureGraph, findGraph, graphDirection, laneOrientationOf, toggleGraphDirection, placeActors, projectLanes, laneTitle, projectLegend, type GraphLegendSectionView, projectNodes, removeNodes, targetsFromGraph, targetsFromSelection, impactLines, inspectDelete, deleteTargets, type DeleteTarget, setLaneGroup, nameGroupsOfGesture, reindexGroupsByPosition, type FlowDirection, type GraphEdgeView, type GraphLaneView, type LaneGeometry, type PaletteNodeView, type GraphNodeView } from "scflow-graph-core";
 import { drawnAs } from "scflow-graph-core";
 import { highlight } from "./highlight";
 import { defaultOrientation } from "./settings";
@@ -1781,11 +1781,11 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(typeof curve === "number" && Number.isFinite(curve) ? { curve_distance: curve } : {}),
     };
     if (!Object.keys(input).length) return;
-    const view = (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.edgeId && e.kind !== "boundary" && !e.merged);
+    const view = (edgeCache.get(keyOf(payload)) ?? []).find((e) => e.id === payload.edgeId && e.kind !== "boundary");
     const graphId = view ? await graphOf(docId, payload) : null;
     if (!view || !graphId) return;
-    await graphAction(docId, "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), ...input });
-    if (!view.recordId || view.autoRouting) await refresh(docId);
+    for (const write of geometryWrites(view, input)) await graphAction(docId, "graph/shape_edge", { graph: graphId, ...edgeTargetOf(write.edge), ...write.input });
+    if (view.merged || !view.recordId || view.autoRouting) await refresh(docId);
   });
 
   const selectEdges = (payload: Payload & { edgeId?: string; edgeIds?: string[] }) => {
@@ -1828,8 +1828,7 @@ export function registerGraph(ctx: PluginContext, core: CorePluginApi, facetValu
       ...(flowIds.length ? [{ kind: EDGE_SELECTION, ids: flowIds, context: { docId, schema: "scflow.flow" } }] : []),
       ...(edges.some((e) => e.missingRoute) ? [{ kind: MISSING_ROUTE_SELECTION, ids: edges.filter((e) => e.missingRoute).map((e) => e.id), context: viewContext }] : []),
       ...(transformationIds.length ? [{ kind: TRANSFORMATION_SELECTION, ids: transformationIds, context: { ...viewContext, schema: "scflow.transformation" } }] : []),
-      // A merged edge keeps no geometry.
-      ...(edges.some((e) => !e.merged) ? [{ kind: EDGE_GEOMETRY_SELECTION, ids: edges.filter((e) => !e.merged).map((e) => e.id), context: viewContext }] : []),
+      ...(edges.length ? [{ kind: EDGE_GEOMETRY_SELECTION, ids: edges.map((e) => e.id), context: viewContext }] : []),
     ];
     ctx.selection.set(payload as never, entries);
   };

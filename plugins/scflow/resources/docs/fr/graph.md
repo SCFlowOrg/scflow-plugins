@@ -244,9 +244,10 @@ graphe actif, du réseau ou d'un acteur.
   restent sur les membres. Entre deux boîtes, il n'y a qu'un lien quand chaque
   membre de l'une est lié à chaque membre de l'autre ; sinon, un membre lié à
   tous les membres de l'autre boîte a un seul lien vers cette boîte.
-- Un lien fusionné sélectionne, et supprime, tous ses flux. Sa forme n'est pas
-  modifiable : arrêtez de grouper le tag pour travailler sur l'un des liens
-  qu'il représente.
+- Un lien fusionné sélectionne, et supprime, tous ses flux. Changer son tracé
+  (droit, taxi, courbe, automatique, sa poignée ou son formulaire) le change sur
+  tous les liens qu'il représente, qui le gardent quand le tag ne groupe plus.
+  Il est dessiné avec le tracé qu'ils partagent, automatique s'ils diffèrent.
 - Faites glisser une boîte par son titre pour la déplacer avec ses membres.
 - Grouper ne déplace rien : les acteurs placés ensuite vont à côté des autres
   membres, ceux déjà là restent en place, et deux boîtes peuvent se chevaucher

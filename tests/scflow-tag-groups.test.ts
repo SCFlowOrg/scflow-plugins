@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { SCHEMAS } from "@scfloworg/module-scflow-core";
-import { GRAPH_SCHEMAS, ensureGraph, groupByTags, groupTagsOf, placeActors, projectShown, showEntities, targetsFromGraph } from "scflow-graph-core";
+import { GRAPH_SCHEMAS, edgeTargetOf, ensureGraph, geometryWrites, groupByTags, groupTagsOf, placeActors, projectShown, showEntities, targetsFromGraph } from "scflow-graph-core";
 import { executeModelAction } from "../packages/scflow-graph-core/modelActions";
 import { writeRecords } from "./helpers/records";
 import { createTestDocument } from "./helpers/runtime";
@@ -90,6 +90,33 @@ describe("grouping by tag", () => {
     await s.group("factory");
     await s.group("customer");
     expect((await s.draw()).links).toEqual(["F1>[customer]", "F2>C1"]);
+  });
+
+  test("shaping a merged edge shapes every edge it stands for", async () => {
+    const s = await setup();
+    await s.link("F1", "W");
+    await s.link("F2", "W");
+    await s.group("factory");
+    const shape = async (input: Record<string, unknown>) => {
+      const [edge] = (await s.draw()).edges;
+      for (const write of geometryWrites(edge!, input)) await executeModelAction(s.mcl, s.locator, "graph/shape_edge", { graph: s.graph, ...edgeTargetOf(write.edge), ...write.input });
+    };
+    const drawn = async () => (await s.draw()).edges[0]!;
+    expect((await drawn()).shaped).toBeUndefined();
+
+    await shape({ gap: 12 });
+    expect(await drawn()).toMatchObject({ gap: 12 });
+    expect((await drawn()).shaped).toBeUndefined();
+
+    await shape({ routing: "curved" });
+    await shape({ curve_distance: 70 });
+    expect(await drawn()).toMatchObject({ routing: "curved", curveDistance: 70, shaped: true });
+    await s.group("factory", false);
+    expect((await s.draw()).edges.map((edge) => [edge.routing, edge.curveDistance, edge.gap])).toEqual([["curved", 70, 12], ["curved", 70, 12]]);
+
+    await s.group("factory");
+    await shape({ routing: "auto" });
+    expect((await drawn()).shaped).toBeUndefined();
   });
 
   test("an edge only some members have stays on them", async () => {

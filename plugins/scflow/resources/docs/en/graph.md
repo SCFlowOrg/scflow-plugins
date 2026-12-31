@@ -223,8 +223,10 @@ graph, of the network or of an actor.
   members. Between two boxes there is one edge when every member of one is
   linked to every member of the other; failing that, a member linked to every
   member of the other box has one edge to that box.
-- A merged edge selects, and deletes, all its flows. It has no shape to edit:
-  stop grouping the tag to work on one of the edges it stands for.
+- A merged edge selects, and deletes, all its flows. Shaping it (straight,
+  taxi, curved, automatic, its handle or its form) shapes every edge it stands
+  for, which keep that shape once the tag no longer groups. It is drawn with the
+  shape they share, automatic when they differ.
 - Drag a box by its title to move it with its members.
 - Grouping moves nothing: actors placed afterwards go next to the other members,
   those already there stay where they are, so two boxes may overlap until you

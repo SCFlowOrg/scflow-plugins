@@ -60,8 +60,8 @@ export function toShellEdge(e: GraphEdgeView) {
     fontSize: e.fontSize,
     parallelIndex: e.parallelIndex,
     taxiDirection: e.taxiDirection,
-    taxiTurn: e.chainId && (!e.recordId || e.autoRouting) ? undefined : e.taxiTurn,
-    curveDistance: e.chainId && (!e.recordId || e.autoRouting) ? undefined : e.curveDistance,
+    taxiTurn: e.chainId && !(e.merged ? e.shaped : e.recordId && !e.autoRouting) ? undefined : e.taxiTurn,
+    curveDistance: e.chainId && !(e.merged ? e.shaped : e.recordId && !e.autoRouting) ? undefined : e.curveDistance,
     reconnect: e.reconnect,
     payload: { flowId: e.flowId, flowIds: e.flowIds, routeId: e.routeId, transformationId: e.transformationId, transformationLineId: e.transformationLineId },
   };

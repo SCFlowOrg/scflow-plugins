@@ -7,7 +7,7 @@
  */
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { edgeTargetOf, executeModelAction, type GraphEdgeView } from "scflow-graph-core";
+import { edgeTargetOf, executeModelAction, geometryWrites, type GeometryInput, type GraphEdgeView } from "scflow-graph-core";
 
 export const EDGE_GEOMETRY_SELECTION = "scflow:edge_geometry";
 
@@ -33,7 +33,7 @@ const ROUTING_CHOICES = ["straight", "taxi", "curved", "auto"] as const;
 
 /** The button an edge presses: automatic until its shape is written. */
 export const routingChoice = (edge: GraphEdgeView): (typeof ROUTING_CHOICES)[number] =>
-  !edge.recordId || edge.autoRouting ? "auto" : edge.routing;
+  (edge.merged ? edge.shaped : edge.recordId && !edge.autoRouting) ? edge.routing : "auto";
 
 /** The values of the form for one edge. */
 export function geometryValues(edge: GraphEdgeView): Row {
@@ -74,6 +74,13 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
     },
   };
 
+  /** Writes a change of geometry on the records of drawn edges. */
+  const shape = async (docId: string, graphId: string, views: readonly GraphEdgeView[], input: GeometryInput) => {
+    for (const write of views.flatMap((view) => geometryWrites(view, input))) {
+      await executeModelAction(core.mcl, core.locatorOf(docId), "graph/shape_edge", { graph: graphId, ...edgeTargetOf(write.edge), ...write.input });
+    }
+  };
+
   /** The edges selected in the tab a toolbar stands over. */
   const pickedOf = (context: unknown) => {
     const docId = deps.docOf(context);
@@ -99,7 +106,7 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
       if (!docId || !views.length || core.isReadOnly(docId)) return;
       const graphId = await deps.graphOf(docId, payload);
       if (!graphId) return;
-      for (const view of views) await executeModelAction(core.mcl, core.locatorOf(docId), "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), routing });
+      await shape(docId, graphId, views, { routing });
       await deps.refresh(docId);
     });
   }
@@ -114,7 +121,7 @@ export function registerEdgeGeometry(ctx: PluginContext, core: CorePluginApi, de
     const empty = payload.value === "" || payload.value === null || payload.value === undefined;
     if (empty && !(field in NOT_SET)) return;
     const input = { [field]: empty ? NOT_SET[field] : payload.value };
-    for (const view of views) await executeModelAction(core.mcl, core.locatorOf(docId), "graph/shape_edge", { graph: graphId, ...edgeTargetOf(view), ...input });
+    await shape(docId, graphId, views, input);
     await deps.refresh(docId);
   });
 

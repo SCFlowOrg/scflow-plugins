@@ -77,6 +77,10 @@ export interface GraphEdgeView extends EdgeLook, EdgeGeometry {
   merged?: boolean;
   /** Merged legs: their routes. */
   routeIds?: string[];
+  /** Merged edge: the edges it stands for; its shape is written on them. */
+  parts?: GraphEdgeView[];
+  /** Merged edge: every edge it stands for has the same hand-made shape. */
+  shaped?: boolean;
   /** Leg: the actors of its two stops, in the order of the stops. */
   stopActors?: [string, string];
   /** Flow domain of the edge, `""` when unknown. */
