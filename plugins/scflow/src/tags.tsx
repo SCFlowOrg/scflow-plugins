@@ -1,16 +1,44 @@
 /**
  * Tags panel: the tags of the document with how many elements carry each; a
- * click highlights those elements on the graph without selecting them.
+ * click highlights those elements on the graph without selecting them. With
+ * elements selected, a box on each tag shows whether all, some or none carry it
+ * and adds or removes it, and a field creates a tag. Writes go through handlers
+ * that run the tag actions of scflow, so each gesture is one undo step.
  */
 import { useEffect, useState } from "react";
 import type { PluginContext } from "@app/kernel/plugin-api";
 import type { CorePluginApi } from "document-runtime-core";
-import { drawnAs, listTags, projectEdges, projectNodes, type ListedTag } from "scflow-graph-core";
+import { ANNOTABLE, drawnAs, listTags, projectEdges, projectNodes, type ListedTag } from "scflow-graph-core";
 import { activeGraph } from "./graphViews";
 import { highlight } from "./highlight";
+import { executeModelAction } from "../../../packages/scflow-graph-core/modelActions";
 
 export function registerTags(ctx: PluginContext, core: CorePluginApi): () => void {
   const docs = ctx.useApi("documents");
+
+  type Payload = { docId?: string; entities?: string[]; tag?: string };
+  const writes = [["scflow/tags.add", "scflow/add_tags"], ["scflow/tags.remove", "scflow/remove_tags"]] as const;
+  for (const [event, action] of writes) {
+    ctx.registerHandler<Payload>(event, async ({ payload }) => {
+      if (!payload?.docId || !payload.tag || !payload.entities?.length) return;
+      const locator = core.locatorOf(payload.docId);
+      for (const entity of payload.entities) await executeModelAction(core.mcl, locator, action, { entity, tags: [payload.tag] });
+      ctx.emit("scflow/graph.refresh", { docId: payload.docId });
+    });
+  }
+
+  /**
+   * The elements of a document selected on a graph or a table. What the type
+   * palette marks is left out: a cleared graph selection falls back to it, and a
+   * type would be tagged unnoticed.
+   */
+  const pickedIn = (docId: string | undefined) => {
+    const current = ctx.selection.currentAll.get();
+    if (JSON.stringify(current) === JSON.stringify(ctx.selection.getAll("panel:scflow.type_palette"))) return [];
+    return [...new Set(current
+      .filter((e) => ANNOTABLE.includes(e.kind.replace("core-plugin:", "")) && (e.context as { docId?: unknown } | undefined)?.docId === docId)
+      .flatMap((e) => e.ids))];
+  };
   const row = { display: "flex", gap: 8, alignItems: "flex-start", flexWrap: "wrap" } as const;
   const box = { ...row, padding: 8, fontSize: 13 } as const;
   const muted = { opacity: 0.6 } as const;
@@ -23,11 +51,18 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
     const [docId, setDocId] = useState(docs?.model.get().activeDocId ?? undefined);
     const [tags, setTags] = useState<ListedTag[]>([]);
     const [source, setSource] = useState(highlight.get()?.source);
+    const [picked, setPicked] = useState<string[]>([]);
+    const [draft, setDraft] = useState("");
     /** The tags that something drawn on the graph carries. */
     const [drawn, setDrawn] = useState<Set<string>>(new Set());
 
     useEffect(() => highlight.subscribe(() => setSource(highlight.get()?.source)), []);
     useEffect(() => docs?.model.subscribe(() => setDocId(docs.model.get().activeDocId ?? undefined)), []);
+    useEffect(() => {
+      const read = () => setPicked(pickedIn(docId));
+      read();
+      return ctx.selection.currentAll.subscribe(read);
+    }, [docId]);
 
     useEffect(() => {
       if (!docId) { setTags([]); return; }
@@ -56,17 +91,48 @@ export function registerTags(ctx: PluginContext, core: CorePluginApi): () => voi
     }, [docId, language]);
 
     if (!docId) return <div style={{ ...box, ...muted }}>{t("tags.noDocument")}</div>;
-    if (!tags.length) return <div style={{ ...box, ...muted }}>{t("tags.none")}</div>;
     const detail = (entry: ListedTag) => Object.entries(entry.counts).map(([kind, count]) => `${t(`notes.kind.${kind}`)} : ${count}`).join(", ");
     const active = tags.find((entry) => source === `tag:${entry.tag}`);
+    // The origin makes the event open a transaction, hence an undo step.
+    const write = (event: string, tag: string) => ctx.emit(event, { docId, tag, entities: picked }, { origin: "ui" });
+    const create = () => {
+      const tag = draft.trim();
+      if (!tag || !picked.length) return;
+      write("scflow/tags.add", tag);
+      setDraft("");
+    };
+    /** A box that adds the tag to the selection, or removes it when all of it carries it. */
+    const carried = (entry: ListedTag) => {
+      const carriers = new Set(entry.carriers);
+      const count = picked.filter((id) => carriers.has(id)).length;
+      const all = count === picked.length;
+      const state = all ? "all" : count ? "some" : "none";
+      const label = `${t(`tags.carried.${state}`)} ${t(all ? "tags.remove" : "tags.add")}`;
+      return (
+        <input type="checkbox" checked={all} title={label} aria-label={`#${entry.tag} : ${label}`}
+          ref={(box) => { if (box) box.indeterminate = state === "some"; }}
+          onChange={() => write(all ? "scflow/tags.remove" : "scflow/tags.add", entry.tag)} />
+      );
+    };
     return (
       <div style={box}>
+        <div style={{ ...row, width: "100%", alignItems: "center" }}>
+          <input type="text" value={draft} disabled={!picked.length} placeholder={t(picked.length ? "tags.new" : "tags.selectFirst")} aria-label={t("tags.new")}
+            style={{ width: 260, font: "inherit", padding: 4, background: "transparent", color: "inherit", border: "1px solid var(--border, #ccc)", borderRadius: 4 }}
+            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") create(); }} />
+          <button type="button" disabled={!picked.length || !draft.trim()} onClick={create}
+            style={{ padding: "2px 10px", borderRadius: 4, border: "1px solid var(--border, #ccc)" }}>{t("tags.create")}</button>
+        </div>
+        {tags.length ? null : <div style={muted}>{t("tags.none")}</div>}
         {tags.map((entry) => (
-          <button key={entry.tag} type="button" title={detail(entry)} aria-pressed={active === entry}
-            style={{ border: "1px solid var(--border, #ccc)", borderRadius: 999, padding: "2px 10px", cursor: "pointer", ...(active === entry ? { borderColor: "#2563eb", boxShadow: "0 0 0 1px #2563eb" } : {}) }}
-            onClick={() => highlight.set(active === entry ? null : { docId, ids: entry.lit, source: `tag:${entry.tag}` })}>
-            #{entry.tag} <span style={muted}>{entry.total}</span>
-          </button>
+          <span key={entry.tag} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            {picked.length ? carried(entry) : null}
+            <button type="button" title={detail(entry)} aria-pressed={active === entry}
+              style={{ border: "1px solid var(--border, #ccc)", borderRadius: 999, padding: "2px 10px", cursor: "pointer", ...(active === entry ? { borderColor: "#2563eb", boxShadow: "0 0 0 1px #2563eb" } : {}) }}
+              onClick={() => highlight.set(active === entry ? null : { docId, ids: entry.lit, source: `tag:${entry.tag}` })}>
+              #{entry.tag} <span style={muted}>{entry.total}</span>
+            </button>
+          </span>
         ))}
         {active && !drawn.has(active.tag) ? <em style={{ ...muted, width: "100%" }}>{t("tags.notInGraph")}</em> : null}
       </div>

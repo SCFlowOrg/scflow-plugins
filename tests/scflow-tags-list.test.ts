@@ -18,6 +18,7 @@ test("lists the tags with their carriers, and lights the held items of a tagged 
   const tags = await listTags(mcl, locator);
   expect(tags.map((t) => [t.tag, t.total])).toEqual([["critical", 2], ["north", 2]]);
   expect(tags[0]!.counts).toEqual({ actor: 1, item: 1 });
+  expect(tags[0]!.carriers.sort()).toEqual([paris, bolt].sort());
   expect(tags[0]!.lit.sort()).toEqual([paris, bolt, held].sort());
   expect(tags[1]!.counts).toEqual({ actor: 1, actor_type: 1 });
 });
